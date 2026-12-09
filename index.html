@@ -1,0 +1,660 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Dunham HVAC Field</title>
+<meta name="claude:search" content="A phone-first job board for an HVAC company, styled like the company website. Admin and foreman assign work on a board of lanes per person, plan a week schedule and keep to-dos; techs open their day, send end-of-day reports covering the jobs they pick, which become priced invoice drafts (hourly, flat rate or service agreement) for accounting to verify, log refrigerant added, check each numbered unit Good, Needs work or Down and complete jobs. Locations open to tiles or a blueprint with roof, inside and outside levels and a stacked 3D view, where every exhaust fan, heat pump, swamp cooler and chiller can be tapped. Sample data, saves on one device.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* Dunham HVAC site palette and type. Layout: sticky brand bar, one column, bottom tabs, bottom sheets for quick actions */
+:root{--bg:#f8f7f5;--surface:#fff;--ink:#2f3b4c;--navy:#2b4a6f;--muted:#667385;--blue:#3f70a8;--btn:#3f70a8;--blue-soft:#e8f0f8;--line:#e4e6ea;--line2:#cfd8e3;--red:#bf4f54;--red-soft:#fbeceb;--good:#2f7d55;--good-soft:#e6f3ec;--warn:#a8650f;--warn-soft:#fbf0e1;--shadow:0 6px 20px rgba(20,35,60,.07);--r:18px;--f:"Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#0d1523;--surface:#172338;--ink:#d6deea;--navy:#e6edf6;--muted:#9bacc1;--blue:#7fb0e6;--blue-soft:#1a2b43;--line:#26364d;--line2:#334762;--red:#f0898d;--red-soft:#3a2327;--good:#6fcf9b;--good-soft:#173528;--warn:#f0b98d;--warn-soft:#3a2b1f;--shadow:0 6px 20px rgba(0,0,0,.35)}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#0d1523;--surface:#172338;--ink:#d6deea;--navy:#e6edf6;--muted:#9bacc1;--blue:#7fb0e6;--blue-soft:#1a2b43;--line:#26364d;--line2:#334762;--red:#f0898d;--red-soft:#3a2327;--good:#6fcf9b;--good-soft:#173528;--warn:#f0b98d;--warn-soft:#3a2b1f;--shadow:0 6px 20px rgba(0,0,0,.35)}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 var(--f);-webkit-text-size-adjust:100%}
+h1,h2,h3{color:var(--navy);margin:0;line-height:1.2;text-wrap:balance}h1{font-size:22px;font-weight:800}h2{font-size:17px;font-weight:700}h3{font-size:15px;font-weight:700}
+svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{position:sticky;top:0;z-index:5;background:var(--surface);border-bottom:1px solid var(--line)}
+.topin{max-width:760px;margin:0 auto;padding:10px 16px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.brand{font-weight:800;letter-spacing:.06em;color:var(--navy);font-size:15px;line-height:1.1}.brand b{color:var(--blue)}.brand span{display:block;font-size:11px;letter-spacing:.02em;font-weight:600;color:var(--muted)}
+.as{margin-left:auto;display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);font-weight:600}
+.as select{width:auto;padding:7px 10px;font-size:14px;font-weight:600}
+.sample{max-width:760px;margin:0 auto;padding:6px 16px 0;font-size:12px;color:var(--muted)}
+</style>
+<header class="top"><div class="topin">
+<div class="brand">DUNHAM <b>HVAC</b><span>Field</span></div>
+<div class="as" id="who"></div>
+</div></header>
+<div class="sample" id="sync" role="status"></div>
+
+<style>
+main{max-width:760px;margin:0 auto;padding:12px 16px 110px;display:flex;flex-direction:column;gap:12px}
+.enter{animation:in .22s ease-out}@keyframes in{from{opacity:0;transform:translateY(8px)}}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:14px;display:flex;flex-direction:column;gap:10px;box-shadow:var(--shadow)}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.between{justify-content:space-between}.grow{flex:1}
+.meta{color:var(--muted);font-size:13px}
+button{font:600 15px var(--f);color:var(--ink);background:var(--surface);border:1px solid var(--line2);border-radius:12px;min-height:44px;padding:8px 14px;cursor:pointer;transition:background-color .15s,border-color .15s,transform .1s;-webkit-tap-highlight-color:transparent}
+button:active{transform:scale(.98)}
+.primary{background:var(--btn);border-color:var(--btn);color:#fff}
+.icon{display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.ghost{background:transparent;border-color:transparent;color:var(--blue);padding:6px 8px;min-height:36px}
+.danger{color:var(--red);border-color:var(--red)}
+.chip{min-height:38px;padding:6px 14px;border-radius:99px;font-size:14px}
+.chip.on{background:var(--blue-soft);border-color:var(--blue);color:var(--blue)}
+input,select,textarea{font:15px var(--f);width:100%;padding:11px 12px;border-radius:12px;border:1px solid var(--line2);background:var(--surface);color:var(--ink)}
+label.f,div.f{display:flex;flex-direction:column;gap:5px;font-size:13px;font-weight:600;color:var(--muted)}
+label.check{display:flex;gap:10px;align-items:center;min-height:38px;font-size:14px}
+input[type=checkbox]{width:22px;height:22px;flex:none;accent-color:var(--btn)}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.pill{font-size:12px;font-weight:700;padding:3px 9px;border-radius:99px;white-space:nowrap}
+.p-todo{background:var(--blue-soft);color:var(--navy)}.p-doing{background:var(--btn);color:#fff}.p-done,.p-Good{background:var(--good-soft);color:var(--good)}.p-Needs{background:var(--warn-soft);color:var(--warn)}.p-Down,.p-urgent{background:var(--red-soft);color:var(--red)}
+.backbtn{align-self:flex-start;border:0;background:transparent;color:var(--blue);padding:4px 8px 4px 0;display:flex;align-items:center;gap:2px;min-height:40px}
+.empty{padding:18px;text-align:center;color:var(--muted);font-size:14px;border:1.5px dashed var(--line2);border-radius:14px}
+.err{color:var(--red);font-weight:600;font-size:14px}
+dl{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:0;font-size:14px}dt{color:var(--muted)}dd{margin:0}
+pre{white-space:pre-wrap;margin:0;font:14px/1.5 var(--f);background:var(--bg);border-radius:12px;padding:12px}
+img.ph{max-width:160px;border-radius:10px}
+.stat{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.stat div{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:10px 6px;text-align:center;font-size:12px;color:var(--muted);font-weight:600}
+.stat b{display:block;font-size:24px;color:var(--navy);font-variant-numeric:tabular-nums}
+.lanes{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;margin:0 -16px;padding:2px 16px 10px;scroll-padding:0 16px}
+.lane{flex:0 0 min(86%,320px);min-width:0;scroll-snap-align:start;background:color-mix(in srgb,var(--line) 45%,var(--bg));border-radius:var(--r);padding:10px;display:flex;flex-direction:column;gap:8px;align-self:flex-start}
+.lanehead{display:flex;justify-content:space-between;align-items:center;padding:2px 4px 4px}
+.count{background:var(--surface);border:1px solid var(--line);border-radius:99px;min-width:30px;text-align:center;font-weight:700;padding:2px 8px;color:var(--navy);font-variant-numeric:tabular-nums}
+.wcard{background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--line2);border-radius:14px;display:flex;flex-direction:column;overflow:hidden;box-shadow:var(--shadow)}
+.wcard.doing{border-left-color:var(--btn)}.wcard.urgent{border-left-color:var(--red)}.wcard.done{border-left-color:var(--good);opacity:.75}
+.wmain{border:0;border-radius:0;text-align:left;padding:12px;background:transparent;display:flex;flex-direction:column;gap:4px;font-weight:400;width:100%}
+.wtop{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.wtitle{font-weight:700;color:var(--navy)}.pills{display:flex;gap:4px;flex:none}
+.assignbtn{border:0;border-top:1px solid var(--line);border-radius:0;min-height:42px;font-size:13px;color:var(--blue);background:transparent;text-align:left;padding:0 12px}
+.place{text-align:left;align-items:stretch;font-weight:400;width:100%}
+.ttl{font-size:17px;font-weight:700;color:var(--navy)}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:8px}
+.tile{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:64px;padding:6px 4px;border-radius:14px;font-weight:800;font-size:16px;color:var(--navy);border:1.5px solid var(--line2)}
+.tile small{font-size:11px;font-weight:600;color:var(--muted)}
+.tile.Good small{color:var(--good)}.tile.Needs{background:var(--warn-soft);border-color:var(--warn)}.tile.Needs small{color:var(--warn)}.tile.Down{background:var(--red-soft);border-color:var(--red)}.tile.Down small{color:var(--red)}
+.tile.chk.Good{background:var(--good-soft);border-color:var(--good)}
+.tile.on{background:var(--btn);border-color:var(--btn);color:#fff}.tile.on small{color:#fff}
+.unit{border-left:5px solid var(--line2)}.unit.Good{border-left-color:var(--good)}.unit.Needs{border-left-color:var(--warn)}.unit.Down{border-left-color:var(--red)}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.seg .Good{color:var(--good)}.seg .Needs{color:var(--warn)}.seg .Down{color:var(--red)}
+.seg .on.Good{background:var(--good);border-color:var(--good);color:var(--surface)}.seg .on.Needs{background:var(--warn);border-color:var(--warn);color:var(--surface)}.seg .on.Down{background:var(--red);border-color:var(--red);color:var(--surface)}
+.week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.day{display:flex;flex-direction:column;align-items:center;padding:6px 0;min-height:66px;font-size:12px;gap:0}
+.day b{font-size:19px;color:var(--navy)}.day .dot{font-size:11px;color:var(--blue)}
+.day.on{background:var(--btn);border-color:var(--btn);color:#fff}.day.on b,.day.on .dot{color:#fff}
+.people{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.person{display:flex;flex-direction:column;align-items:flex-start;text-align:left;min-height:58px}
+.person.on{border-color:var(--btn);background:var(--blue-soft);box-shadow:inset 0 0 0 1px var(--btn)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.bpwrap{background:#0c2747;border-radius:var(--r);overflow:hidden;border:1px solid #1d4a78;position:relative}
+.bpwrap svg.bp{display:block;width:100%;height:auto;touch-action:manipulation}
+.bp .mk{cursor:pointer}.bp .mk:hover rect{stroke-width:2.6}
+.bp3{height:min(560px,118vw);display:grid;place-items:center;perspective:1100px;overflow:hidden;background:#0c2747;border-radius:var(--r);border:1px solid #1d4a78}
+.stack{position:relative;width:78%;aspect-ratio:400/260;transform-style:preserve-3d;transform:translateY(70px) rotateX(56deg) rotateZ(-32deg);transition:transform .4s}
+.plane{position:absolute;inset:0;transition:opacity .25s,transform .4s}.plane svg{width:100%;height:100%;display:block}
+.plane.off{opacity:.28;pointer-events:none}
+.bplegend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--muted)}.bplegend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:-1px}
+.hint{background:var(--blue-soft);color:var(--navy);border-radius:12px;padding:10px 12px;font-size:14px;font-weight:600}
+.line{display:flex;flex-direction:column;gap:6px;padding:10px 0;border-top:1px solid var(--line)}.lgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.totals{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;background:var(--bg);border-radius:12px;padding:10px}.totals div{display:flex;flex-direction:column;font-size:12px;color:var(--muted)}.totals b{font-size:16px;color:var(--navy);font-variant-numeric:tabular-nums}.totals b.lowm{color:var(--red)}
+.hist{font-size:14px;padding:8px 0;border-top:1px solid var(--line)}
+</style>
+<main id="page"></main>
+
+<style>
+.sheetwrap{position:fixed;inset:0;z-index:10;background:rgba(10,18,30,.45);display:flex;align-items:flex-end;justify-content:center}
+.sheet{background:var(--bg);width:100%;max-width:760px;max-height:90%;overflow:auto;border-radius:22px 22px 0 0;padding:6px 16px 24px;display:flex;flex-direction:column;gap:12px}
+.sheetwrap.anim{animation:fade .2s}.sheetwrap.anim .sheet{animation:up .28s cubic-bezier(.2,.8,.2,1)}
+@keyframes up{from{transform:translateY(60px);opacity:.3}}@keyframes fade{from{background:rgba(10,18,30,0)}}
+.grab{width:40px;height:5px;border-radius:9px;background:var(--line2);margin:4px auto 2px;flex:none}
+.toast{position:fixed;left:50%;top:70px;transform:translateX(-50%);background:var(--navy);color:var(--bg);padding:11px 18px;border-radius:12px;font-weight:600;font-size:14px;z-index:20;box-shadow:var(--shadow);animation:up .25s;max-width:90vw;text-align:center}
+nav.tabs{position:fixed;bottom:0;left:0;right:0;z-index:6;background:var(--surface);border-top:1px solid var(--line);padding:6px 8px}
+.tabsin{max-width:760px;margin:0 auto;display:flex;gap:4px}
+.tab{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;border:0;background:transparent;color:var(--muted);font-size:12px;min-height:54px;padding:4px}
+.tab.on{color:var(--blue);background:var(--blue-soft)}
+</style>
+<div id="sheet"></div><div id="toastbox"></div>
+<nav class="tabs" id="nav"></nav>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+const KEY='dunham-board-v2';
+const D=n=>{const d=new Date();d.setDate(d.getDate()+n);return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
+const today=()=>D(0);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>Math.random().toString(36).slice(2,9);
+const money=n=>'$'+(+n||0).toFixed(2);
+const WD=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+const dObj=s=>new Date(s+'T12:00');
+const short=s=>{const d=dObj(s);return WD[d.getDay()]+' '+(d.getMonth()+1)+'/'+d.getDate()};
+const dayLabel=(s,done)=>s===today()?'Today':s===D(1)?'Tomorrow':s<today()&&!done?'Overdue · '+short(s):short(s);
+const I={
+ board:'<svg viewBox="0 0 24 24"><rect x="3" y="4" width="5" height="16" rx="1.5"/><rect x="10" y="4" width="5" height="11" rx="1.5"/><rect x="17" y="4" width="4" height="7" rx="1.5"/></svg>',
+ cal:'<svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>',
+ pin:'<svg viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>',
+ bill:'<svg viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"/></svg>',
+ check:'<svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="3"/><path d="M8 12.5l3 3 5-6"/></svg>',
+ clip:'<svg viewBox="0 0 24 24"><path d="M9 4h6v3H9zM7 5.5H5.5v15h13v-15H17M8.5 12h7M8.5 16h4.5"/></svg>',
+ back:'<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>',
+ plus:'<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>'
+};
+const TYPES={
+ 'Exhaust fan':['EF',['Belt condition and tension','Bearings greased, no noise','Motor amps','Wheel and housing clean','Disconnect and wiring','Curb, hinge kit and grease trap']],
+ 'Heat pump':['HP',['Filters','Coils clean','Pressures, superheat and subcooling','Reversing valve and defrost','Contactor and capacitors','Condensate drain','Thermostat']],
+ 'Swamp cooler':['SC',['Pads','Water pump','Float valve and water level','Belt and pulleys','Blower bearings and motor amps','Pan, scale and drain']],
+ 'Chiller':['CH',['Entering and leaving water temps','Refrigerant pressures','Compressor amps and oil','Condenser coil or tubes','Flow, pumps and strainers','Alarms and fault history']],
+ 'Rooftop unit':['RTU',['Filters','Belt condition and tension','Coils and drain','Pressures and temperatures','Electrical and contactors','Thermostat and controls']]
+};
+const TN=Object.keys(TYPES);
+const SW={Good:'Good',Needs:'Needs work',Down:'Down'};
+
+function seed(){
+ const units=[];
+ const mk=(loc,type,n,where,size,belt='')=>{const p=TYPES[type][0];for(let i=1;i<=n;i++)units.push({id:loc+'-'+p+i,loc,tag:p+'-'+i,type,where,size,belt,make:'',model:'',serial:'',status:'Good',history:[]})};
+ mk('gav','Exhaust fan',8,'Roof','1 HP, 208V','A42');mk('gav','Heat pump',3,'Office roof','5 ton, 208V');mk('gav','Swamp cooler',2,'Production wall','1 HP, 208V','A46');mk('gav','Chiller',1,'Equipment yard','40 ton, 480V');mk('gav','Rooftop unit',2,'Office roof','10 ton, 480V','BX48');
+ mk('wh','Exhaust fan',2,'Warehouse roof','3/4 HP, 208V','A38');mk('wh','Rooftop unit',3,'Front office','5 ton, 208V','A36');
+ mk('op','Heat pump',4,'Roof','3 ton, 208V');mk('op','Swamp cooler',2,'Shop','1/2 HP, 120V','A40');
+ const set=(id,st,note)=>{const u=units.find(x=>x.id===id);u.status=st;u.history.push({date:D(-27),by:'Luis',result:st,note})};
+ ['gav-EF7','gav-EF8'].forEach(i=>{const u=units.find(x=>x.id===i);u.lv='Inside';u.where='Production ceiling'});
+ set('gav-EF2','Needs','Belt glazed, replace next visit');set('gav-CH1','Down','High head pressure alarm');set('wh-RTU2','Down','Not cooling');
+ const W=(id,title,loc,us,date,who,urgent=false)=>({id,title,loc,units:us,date,who,urgent,status:'todo',checks:{},hours:'',parts:[],notes:''});
+ return {v:2,me:'mark',rate:150,dn:{},bills:[],units,
+  people:[{id:'mark',name:'Mark',role:'admin'},{id:'joe',name:'Joe',role:'foreman'},{id:'luis',name:'Luis',role:'tech',crew:'joe'},{id:'ryan',name:'Ryan',role:'tech',crew:'joe'},{id:'matt',name:'Matt',role:'tech',crew:'joe'},{id:'chris',name:'Chris',role:'tech',crew:'joe'},{id:'acct',name:'Accounts',role:'office'}],
+  locs:[{id:'gav',name:'Gavina',site:'Main plant'},{id:'wh',name:'Sample Warehouse Co.',site:'Unit B'},{id:'op',name:'Sample Office Park',site:'Building 2'}],
+  work:[W('w1','Monthly fan PM','gav',[1,2,3,4,5,6,7,8].map(i=>'gav-EF'+i),today(),'luis'),
+   W('w2','Chiller alarm, high head pressure','gav',['gav-CH1'],today(),'ryan',true),
+   W('w3','No cooling, front office','wh',['wh-RTU2'],today(),null,true),
+   W('w4','Order two A42 belts for Gavina EF-2',null,[],today(),'joe'),
+   W('w5','Heat pump PM','op',['op-HP1','op-HP2','op-HP3','op-HP4'],D(1),'matt'),
+   W('w6','Pick up filters at the supply house',null,[],D(1),null),
+   W('w7','Swamp cooler pad change','gav',['gav-SC1','gav-SC2'],D(2),'chris')]};
+}
+const SB_URL='https://ewhfdyasrnvrcicnorcv.supabase.co',SB_KEY='sb_publishable_vx0Izu2julNawJcc4gj6Rg_YotZfk7y';
+const sb=supabase.createClient(SB_URL,SB_KEY);
+const TABLES=['locs','units','work','reports','bills'];
+let S={v:2,me:null,uid:null,dn:{},people:[],locs:[],units:[],work:[],reports:[],bills:[],price:{bill:150,cost:45,markup:35,trip:95,ot:1.5,refCost:30,refPrice:85},book:[]};
+try{S.dn=JSON.parse(localStorage.getItem('dunham-field-notes'))||{}}catch(e){}
+const snap={settings:{}};TABLES.forEach(t=>snap[t]={});
+const docOf=o=>JSON.stringify(o);
+let saveT=null,syncing=false,again=false;
+const mapPerson=p=>({id:p.id,name:p.name,role:p.role,crew:p.crew,email:p.email,phone:p.phone,user_id:p.user_id});
+async function reloadPeople(){const {data}=await sb.from('people').select('*').eq('active',true);if(data)S.people=data.map(mapPerson);later()}
+async function load(){
+ const {data:{user}}=await sb.auth.getUser();if(!user)return 'nouser';
+ const {data:ppl,error}=await sb.from('people').select('*').eq('active',true);if(error)throw error;
+ const mine=(ppl||[]).find(p=>p.user_id===user.id);if(!mine)return 'notlisted';
+ S.people=ppl.map(mapPerson);S.me=mine.id;S.uid=user.id;
+ await Promise.all(TABLES.map(async t=>{const {data,error}=await sb.from(t).select('id,data');if(error)throw error;S[t]=(data||[]).map(r=>({...r.data,id:r.id}));snap[t]={};S[t].forEach(o=>snap[t][o.id]=docOf(o))}));
+ const {data:st}=await sb.from('settings').select('id,data');
+ (st||[]).forEach(r=>{if(r.id==='price')S.price=Object.assign(S.price,r.data);if(r.id==='book')S.book=Array.isArray(r.data)?r.data:[]});
+ snap.settings={price:docOf(S.price),book:docOf(S.book)};
+ S.locs.forEach(l=>{l.bill=l.bill||'hourly';l.access=l.access||'';l.contact=l.contact||'';l.site=l.site||''});
+ return 'ok';
+}
+const canPrice=()=>role()==='admin'||role()==='office';
+const save=()=>{try{localStorage.setItem('dunham-field-notes',JSON.stringify(S.dn))}catch(e){}clearTimeout(saveT);saveT=setTimeout(sync,500)};
+function setSync(t){const el=document.getElementById('sync');if(el)el.textContent=t}
+async function sync(){
+ if(!S.me)return;if(syncing){again=true;return}syncing=true;let bad=false;
+ try{
+  for(const t of TABLES){
+   const cur={};S[t].forEach(o=>cur[o.id]=o);
+   for(const id in cur){const d=docOf(cur[id]);if(snap[t][id]===d)continue;
+    const {id:_x,...data}=cur[id],isNew=!(id in snap[t]);
+    const r=isNew?await sb.from(t).insert({id,data}):await sb.from(t).update({data,updated_at:new Date().toISOString()}).eq('id',id);
+    if(r.error){bad=true;console.warn(t,r.error.message)}else snap[t][id]=d}
+   for(const id of Object.keys(snap[t]))if(!(id in cur)){const r=await sb.from(t).delete().eq('id',id);if(r.error)bad=true;else delete snap[t][id]}
+  }
+  if(canPrice())for(const k of ['price','book']){const d=docOf(S[k]);if(snap.settings[k]!==d){const r=await sb.from('settings').upsert({id:k,data:S[k]});if(r.error)bad=true;else snap.settings[k]=d}}
+ }catch(e){bad=true}
+ syncing=false;setSync(bad?'Some changes are not saved yet. They will retry when you have signal.':'');
+ if(bad){clearTimeout(saveT);saveT=setTimeout(sync,15000)}
+ if(again){again=false;sync()}
+}
+addEventListener('online',()=>sync());
+let laterT;function later(){clearTimeout(laterT);laterT=setTimeout(()=>{const a=document.activeElement;if(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)&&a.id!=='q'){a.addEventListener('blur',later,{once:true});return}render()},250)}
+function onChange(t,p){
+ if(t==='people'){reloadPeople();return}
+ if(t==='settings'){const r=p.new;if(r&&r.id==='price'){S.price=Object.assign(S.price,r.data);snap.settings.price=docOf(S.price)}if(r&&r.id==='book'){S.book=r.data||[];snap.settings.book=docOf(S.book)}later();return}
+ if(p.eventType==='DELETE'){const id=p.old&&p.old.id;if(!id)return;S[t]=S[t].filter(o=>o.id!==id);delete snap[t][id]}
+ else{const o={...p.new.data,id:p.new.id},d=docOf(o);if(snap[t][o.id]===d)return;const i=S[t].findIndex(x=>x.id===o.id);if(i>=0)S[t][i]=o;else S[t].push(o);snap[t][o.id]=d}
+ later();
+}
+function live(){const ch=sb.channel('dunham');[...TABLES,'settings','people'].forEach(t=>ch.on('postgres_changes',{event:'*',schema:'public',table:t},p=>onChange(t,p)));ch.subscribe()}
+
+const P=id=>S.people.find(p=>p.id===id),L=id=>S.locs.find(l=>l.id===id),U=id=>S.units.find(u=>u.id===id),WK=id=>S.work.find(w=>w.id===id);
+const me=()=>P(S.me),role=()=>{const r=me().role;return r==='super'?'admin':r},boss=()=>role()==='admin'||role()==='foreman';
+const lanePeople=()=>role()==='admin'?S.people.filter(p=>p.role==='foreman'||p.role==='tech'):S.people.filter(p=>p.id===S.me||p.crew===S.me);
+const roleName=r=>({super:'Owner',admin:'Admin',foreman:'Foreman',tech:'Tech',office:'Accounting'})[r]||'';
+const tabsFor=()=>role()==='office'?[['bills','Invoices','bill'],['reports','Reports','clip'],['places','Locations','pin']]:role()==='admin'?[['board','Board','board'],['sched','Schedule','cal'],['places','Locations','pin'],['reports','Reports','clip'],['bills','Invoices','bill']]
+ :role()==='foreman'?[['board','Board','board'],['sched','Schedule','cal'],['places','Locations','pin'],['reports','Reports','clip']]
+ :[['mine','My work','check'],['places','Locations','pin'],['day','Reports','clip']];
+const NAMES={team:'Team',board:'Board',sched:'Schedule',places:'Locations',bills:'Invoices',mine:'My work',day:'Reports',reports:'Reports',work:'Job'};
+const unread=()=>S.reports.filter(r=>!r.read&&(role()==='admin'||role()==='office'||P(r.by).crew===S.me||r.by===S.me)).length;
+const home=()=>tabsFor()[0][0];
+let stack=[{v:'board'}],sheet=null,draft=null,msg='',anim=true,toastT;
+const ui={sel:[],unsel:[],xl:'',rt:'',open:null,q:'',day:today(),typeF:'All',range:'today',pv:'list',lv:'Roof',d3:false,move:false,mv:null};
+const cur=()=>stack[stack.length-1];
+const go=(v,a)=>{stack.push({v,a});anim=true;msg='';scrollTo(0,0)};
+const back=()=>{if(stack.length>1)stack.pop();anim=true;msg='';scrollTo(0,0)};
+const val=id=>(document.getElementById(id)?.value||'').trim();
+const ck=(w,id)=>w.checks[id]||(w.checks[id]={items:{}});
+const pill=(c,t)=>`<span class="pill ${c}">${t}</span>`;
+const stPill=w=>(w.urgent&&w.status!=='done'?pill('p-urgent','Urgent'):'')+pill('p-'+w.status,{todo:'To do',doing:'In progress',done:'Done'}[w.status]);
+const B=(a,label,cls='',v='')=>`<button type="button" class="${cls}" data-a="${a}" data-v="${esc(v)}">${label}</button>`;
+const groupT=us=>TN.map(t=>[t,us.filter(u=>u.type===t).sort((a,b)=>a.tag.localeCompare(b.tag,undefined,{numeric:true}))]).filter(g=>g[1].length);
+const openLoad=pid=>S.work.filter(w=>w.who===pid&&w.status!=='done').length;
+
+function card(w,assign){
+ const l=w.loc&&L(w.loc),n=w.units.filter(id=>w.checks[id]?.result).length;
+ const bits=[l?esc(l.name):'To-do',w.units.length?(w.status==='todo'?w.units.length+' unit'+(w.units.length>1?'s':''):n+' of '+w.units.length+' checked'):'',dayLabel(w.date,w.status==='done')].filter(Boolean).join(' · ');
+ return `<article class="wcard ${w.status}${w.urgent?' urgent':''}"><button type="button" class="wmain" data-a="work" data-v="${w.id}"><span class="wtop"><span class="wtitle">${esc(w.title)}</span><span class="pills">${stPill(w)}</span></span><span class="meta">${bits}</span></button>${assign&&w.status!=='done'?`<button type="button" class="assignbtn" data-a="assign" data-v="${w.id}">${w.who?'Move or change day':'+ Assign someone'}</button>`:''}</article>`;
+}
+
+function vBoard(){
+ const end=ui.range==='today'?today():ui.range==='week'?D(6):'9999';
+ const vis=S.work.filter(w=>(w.status!=='done'||w.doneOn===today())&&w.date<=end);
+ const lanes=[{id:null,name:'Unassigned',sub:'Needs a person'},...lanePeople().map(p=>({id:p.id,name:p.name,sub:roleName(p.role)}))];
+ const ord=(a,b)=>(a.status==='done')-(b.status==='done')||b.urgent-a.urgent||a.date.localeCompare(b.date);
+ const un=vis.filter(w=>!w.who&&w.status!=='done').length,urg=vis.filter(w=>w.urgent&&w.status!=='done').length,dn=S.work.filter(w=>w.doneOn===today()).length;
+ return `<div class="row between"><h1>Board</h1><span class="row">${role()==='admin'?B('team','Team',''):''}${B('new',I.plus+'New work','primary icon')}</span></div>
+ <div class="stat"><div><b>${un}</b>Unassigned</div><div><b>${urg}</b>Urgent</div><div><b>${dn}</b>Done today</div></div>
+ <div class="row">${[['today','Today'],['week','This week'],['all','Everything']].map(([k,t])=>B('range',t,'chip'+(ui.range===k?' on':''),k)).join('')}</div>
+ <div class="lanes">${lanes.map(l=>{const ws=vis.filter(w=>(w.who||null)===l.id).sort(ord);
+  return `<section class="lane" aria-label="${esc(l.name)}"><div class="lanehead"><div><h2>${esc(l.name)}</h2><div class="meta">${l.sub}</div></div><span class="count">${ws.filter(w=>w.status!=='done').length}</span></div>${ws.map(w=>card(w,true)).join('')||'<div class="empty">Nothing here</div>'}</section>`}).join('')}</div>
+ <div class="meta">Swipe sideways to see everyone. Tap a job to open it, or tap Assign to hand it off.</div>`;
+}
+
+function vSched(){
+ const days=[...Array(7)].map((_,i)=>D(i)),on=ui.day;
+ const ws=S.work.filter(w=>w.date===on||(on===today()&&w.date<today()&&w.status!=='done'));
+ const groups=[{id:null,name:'Unassigned'},...lanePeople()];
+ const body=groups.map(g=>{const gw=ws.filter(w=>(w.who||null)===g.id);return gw.length?`<h3>${esc(g.name)}</h3>`+gw.map(w=>card(w,true)).join(''):''}).join('');
+ return `<h1>Schedule</h1>
+ <div class="week">${days.map(d=>{const n=S.work.filter(w=>w.date===d&&w.status!=='done').length;return `<button type="button" class="day${d===on?' on':''}" data-a="day" data-v="${d}" aria-pressed="${d===on}">${WD[dObj(d).getDay()]}<b>${dObj(d).getDate()}</b><span class="dot">${n?n+' job'+(n>1?'s':''):'Open'}</span></button>`}).join('')}</div>
+ <div class="row between"><h2>${dObj(on).toLocaleDateString('en-US',{weekday:'long',month:'short',day:'numeric'})}</h2>${B('new',I.plus+'Add to this day','primary icon',on)}</div>
+ ${body||'<div class="empty">Nothing scheduled yet. Tap Add to this day.</div>'}`;
+}
+
+function vPlaces(){
+ const f=ui.q.trim().toLowerCase();
+ const ls=S.locs.filter(l=>(l.name+' '+l.site).toLowerCase().includes(f));
+ return `<h1>Locations</h1><input id="q" type="search" placeholder="Search locations" value="${esc(ui.q)}" aria-label="Search locations">
+ ${ls.map(l=>{const us=S.units.filter(u=>u.loc===l.id),bad=us.filter(u=>u.status!=='Good').length,down=us.some(u=>u.status==='Down'),open=S.work.filter(w=>w.loc===l.id&&w.status!=='done').length;
+  return `<button type="button" class="card place" data-a="place" data-v="${l.id}"><span class="wtop"><span class="ttl">${esc(l.name)}</span>${bad?pill(down?'p-Down':'p-Needs',bad+' need attention'):pill('p-Good','All good')}</span><span class="meta">${esc(l.site)}</span><span class="meta">${TN.map(t=>{const n=us.filter(u=>u.type===t).length;return n?n+' '+TYPES[t][0]:''}).filter(Boolean).join(' · ')||'No units yet'}${open?' · '+open+' open job'+(open>1?'s':''):''}</span></button>`}).join('')}
+ ${ls.length?'':'<div class="empty">No location matches that search.</div>'}
+ ${role()==='admin'?`<div class="card"><h3>Add a location</h3><input id="ln" placeholder="Customer or building name" aria-label="Location name"><input id="ls" placeholder="Site, like Main plant" aria-label="Site">${msg?`<div class="err">${msg}</div>`:''}${B('addLoc','Add location')}</div>`:''}`;
+}
+
+const LV=['Roof','Inside','Outside'];
+const REFS=['R-410A','R-454B','R-32','R-22','R-134a','R-407C','R-404A'];
+const warr=u=>u.warranty&&u.warranty>=today();
+const BILLN={hourly:'Hourly plus parts',flat:'Flat rate per visit',contract:'Service agreement (labor covered)'};
+const lvOf=u=>u.lv||(u.type==='Chiller'||u.type==='Swamp cooler'?'Outside':'Roof');
+const ST={Good:'#8fd3ff',Needs:'#ffc46b',Down:'#ff7b7b'};
+function spots(us,lv){
+ const auto=us.filter(u=>u.x==null).sort((a,b)=>TN.indexOf(a.type)-TN.indexOf(b.type)||a.tag.localeCompare(b.tag,undefined,{numeric:true}));
+ const m={};auto.forEach((u,i)=>{if(lv==='Outside'){m[u.id]=[8+(i%9)*10.5,80+Math.floor(i/9)*9]}else{m[u.id]=[20+(i%6)*12,24+Math.floor(i/6)*17]}});
+ return u=>u.x!=null?[u.x,u.y]:m[u.id];
+}
+function drawing(lv,k){
+ const L1='stroke="#cfe8ff" fill="none"',T=(x,y,t,sz=7)=>`<text x="${x}" y="${y}" fill="#9cc9f0" font-size="${sz}" font-family="ui-monospace,Menlo,monospace" letter-spacing="1.2" text-anchor="middle">${t}</text>`;
+ let d=`<defs><pattern id="g${k}" width="10" height="10" patternUnits="userSpaceOnUse"><path d="M10 0H0V10" fill="none" stroke="#7fc4ff" stroke-opacity=".13" stroke-width=".5"/></pattern><pattern id="G${k}" width="50" height="50" patternUnits="userSpaceOnUse"><path d="M50 0H0V50" fill="none" stroke="#7fc4ff" stroke-opacity=".25" stroke-width=".7"/></pattern></defs>
+ <rect width="400" height="260" fill="#0c2747"/><rect width="400" height="260" fill="url(#g${k})"/><rect width="400" height="260" fill="url(#G${k})"/>`;
+ if(lv==='Roof')d+=`<rect x="40" y="30" width="320" height="200" ${L1} stroke-width="1.6"/><rect x="46" y="36" width="308" height="188" ${L1} stroke-opacity=".45" stroke-dasharray="4 3"/>
+  <rect x="312" y="196" width="22" height="18" ${L1} stroke-opacity=".7"/><path d="M312 196l22 18M334 196l-22 18" stroke="#cfe8ff" stroke-opacity=".5"/>${T(323,222,'HATCH',5)}${T(200,246,'ROOF PLAN · PARAPET',7)}`;
+ if(lv==='Inside')d+=`<path d="M40 30H360V230H40Z" ${L1} stroke-width="3"/><path d="M160 30V95M160 115V230M40 130H95M115 130H160" ${L1} stroke-width="2"/>
+  <path d="M95 130a20 20 0 0 1 20-20M160 95a20 20 0 0 1 20 20" ${L1} stroke-opacity=".45"/>${T(100,82,'OFFICE')}${T(100,185,'BREAK ROOM')}${T(262,135,'PRODUCTION')}${T(200,246,'FLOOR PLAN',7)}`;
+ if(lv==='Outside')d+=`<rect x="10" y="10" width="380" height="240" ${L1} stroke-opacity=".5" stroke-dasharray="10 4 2 4"/><rect x="70" y="40" width="260" height="140" fill="#cfe8ff" fill-opacity=".07" ${L1} stroke-width="1.6"/>${T(200,114,'BUILDING')}
+  ${[0,1,2,3,4,5,6].map(i=>`<path d="M${40+i*22} 250V232" stroke="#cfe8ff" stroke-opacity=".35"/>`).join('')}${T(200,30,'SITE PLAN · PROPERTY LINE',7)}`;
+ d+=`<g transform="translate(378 26)"><circle r="10" ${L1} stroke-opacity=".6"/><path d="M0 -8L4 4L0 1L-4 4Z" fill="#cfe8ff"/>${T(0,-13,'N',6)}</g>`;
+ return d;
+}
+function marks(us,lv){
+ const at=spots(us,lv);
+ return us.map(u=>{const[x,y]=at(u),w=u.tag.length*6.8+12,sel=ui.mv===u.id;
+  return `<g class="mk" data-a="mk" data-v="${u.id}" transform="translate(${x*4} ${y*2.6})" role="button" aria-label="${esc(u.tag)}, ${SW[u.status]}"><rect x="${-w/2}" y="-10" width="${w}" height="20" rx="5" fill="${sel?'#3f70a8':'#0c2747'}" stroke="${ST[u.status]}" stroke-width="${sel?2.6:1.6}"/><text y="3.6" fill="#fff" font-size="10" font-weight="700" font-family="Plus Jakarta Sans,system-ui,sans-serif" text-anchor="middle">${esc(u.tag)}</text></g>`}).join('');
+}
+function blueprint(id){
+ const all=S.units.filter(u=>u.loc===id),on=lv=>all.filter(u=>lvOf(u)===lv),cur=on(ui.lv);
+ const lvChips=`<div class="row">${LV.map(l=>B('lv',l+' '+on(l).length,'chip'+(ui.lv===l?' on':''),l)).join('')}<span class="grow"></span>${B('d3',ui.d3?'Flat plan':'3D view','chip'+(ui.d3?' on':''))}</div>`;
+ const view=ui.d3?`<div class="bp3"><div class="stack">${['Outside','Inside','Roof'].map((l,i)=>`<div class="plane${l===ui.lv?'':' off'}" style="transform:translateZ(${i*58}px)"><svg viewBox="0 0 400 260" aria-label="${l} level">${drawing(l,'3'+i)}${marks(on(l),l)}</svg></div>`).join('')}</div></div>`
+  :`<div class="bpwrap"><svg class="bp" viewBox="0 0 400 260" data-a="bpdrop" aria-label="${ui.lv} blueprint">${drawing(ui.lv,'f')}${marks(cur,ui.lv)}</svg></div>`;
+ return lvChips+view+`<div class="bplegend"><span><i style="background:${ST.Good}"></i>Good</span><span><i style="background:${ST.Needs}"></i>Needs work</span><span><i style="background:${ST.Down}"></i>Down</span></div>`+
+  (cur.length?'':`<div class="empty">No units on the ${ui.lv.toLowerCase()} yet.${boss()?' Open a unit and change its level to put it here.':''}</div>`)+
+  (boss()&&!ui.d3?(ui.move?`<div class="hint">${ui.mv?'Now tap where '+esc(U(ui.mv).tag)+' sits on the plan.':'Tap a unit to pick it up.'}</div>${B('move','Done moving','primary')}`:B('move','Move units on the plan','')):'')+
+  (ui.d3?'<div class="meta">Levels are stacked: outside on the bottom, roof on top. Tap a level above to bring it forward.</div>':'');
+}
+function vPlace(id){
+ const l=L(id),all=S.units.filter(u=>u.loc===id),us=all.filter(u=>ui.typeF==='All'||u.type===ui.typeF);
+ const open=S.work.filter(w=>w.loc===id&&w.status!=='done');
+ return `<div class="row between"><div><h1>${esc(l.name)}</h1><div class="meta">${esc(l.site)} · ${all.length} units</div></div>${boss()?B('new',I.plus+'New work here','primary icon','@'+id):''}</div>
+ <div class="row">${B('pv','Unit list','chip'+(ui.pv==='list'?' on':''),'list')}${B('pv','Blueprint','chip'+(ui.pv==='plan'?' on':''),'plan')}</div>
+ ${ui.pv==='plan'?blueprint(id):`<div class="row">${['All',...TN.filter(t=>all.some(u=>u.type===t))].map(t=>B('typeF',t==='All'?'All '+all.length:t+'s '+all.filter(u=>u.type===t).length,'chip'+(ui.typeF===t?' on':''),t)).join('')}</div>
+ ${groupT(us).map(([t,g])=>`<h2>${t}s</h2><div class="tiles">${g.map(u=>`<button type="button" class="tile ${u.status}" data-a="unit" data-v="${u.id}">${esc(u.tag)}<small>${SW[u.status]}</small></button>`).join('')}</div>`).join('')||'<div class="empty">No units here yet.</div>'}`}
+ ${open.length?'<h2>Open work here</h2>'+open.map(w=>card(w,false)).join(''):''}
+ <div class="card"><h2>Site notes</h2>${boss()?`<label class="f">Access, keys, ladders, safety<textarea id="la" rows="2" data-lf="${id}|access">${esc(l.access)}</textarea></label><label class="f">On-site contact<input id="lc" data-lf="${id}|contact" value="${esc(l.contact)}"></label>`:`<div>${esc(l.access)||'No notes yet.'}</div>${l.contact?`<div class="meta">Contact: ${esc(l.contact)}</div>`:''}`}<div class="meta">Techs see these notes at the top of every job here.</div></div>
+ ${role()==='admin'||role()==='office'?`<div class="card"><h2>Billing for this customer</h2><select id="lb" data-lbill="${id}" aria-label="Billing type">${Object.entries(BILLN).map(([k,t])=>`<option value="${k}"${l.bill===k?' selected':''}>${t}</option>`).join('')}</select>${l.bill==='flat'?`<label class="f">Flat rate per visit<input id="lfl" type="number" inputmode="decimal" data-lf="${id}|flat" value="${l.flat||0}"></label>`:''}<div class="meta">${l.bill==='contract'?'Labor and trip charge show as covered. Parts and refrigerant are still billed.':l.bill==='flat'?'One flat line per visit. Parts and refrigerant are billed on top.':'Trip charge, hours times the labor rate, then parts and refrigerant.'}</div></div>`:''}
+ ${boss()?`<div class="card"><h3>Add numbered units</h3><div class="row" style="flex-wrap:nowrap"><select id="at" aria-label="Unit type">${TN.map(t=>`<option${t===ui.typeF?' selected':''}>${t}</option>`).join('')}</select><input id="an" type="number" inputmode="numeric" min="1" max="50" value="1" style="width:84px" aria-label="How many"></div><div class="meta">Numbers continue from the last one, like EF-9, EF-10.</div>${B('addUnits','Add units','',id)}</div>`:''}`;
+}
+
+function unitCard(w,id,lock){
+ const u=U(id),c=w.checks[id]||{},list=TYPES[u.type][1],show=c.open||c.result==='Needs'||c.result==='Down',k=w.id+'|'+id;
+ return `<div id="u-${id}" class="card unit ${c.result||''}"><div class="wtop"><div><h2>${esc(u.tag)}${u.where?' · '+esc(u.where):''}</h2><div class="meta">${esc(u.type)}${u.size?' · '+esc(u.size):''}${u.belt?' · belt '+esc(u.belt):''}${u.filters?' · filters '+esc(u.filters):''}${u.ref?' · '+esc(u.ref):''}</div></div><span class="pills">${warr(u)?pill('p-todo','Warranty'):''}${c.result?pill('p-'+c.result,SW[c.result]):''}</span></div>
+ ${u.history[0]?`<div class="meta">Last visit ${dayLabel(u.history[0].date,true)}: ${esc(u.history[0].note||SW[u.history[0].result])}</div>`:''}
+ ${lock?(c.note?`<div>${esc(c.note)}</div>`:'')+(c.lbs?`<div class="meta">Refrigerant added: ${c.lbs} lb ${esc(c.ref||u.ref)}</div>`:''):`<div class="seg">${['Good','Needs','Down'].map(r=>B('res',SW[r],r+(c.result===r?' on':''),k+'|'+r)).join('')}</div>`}
+ ${c.photo?`<img class="ph" src="${c.photo}" alt="Photo of ${esc(u.tag)}">`:''}
+ ${lock?'':show?`<textarea id="n-${id}" data-note="${k}" rows="2" placeholder="What did you find? Tap the mic on your keyboard to talk.">${esc(c.note||'')}</textarea>
+  ${u.ref||u.type!=='Exhaust fan'?`<div class="row" style="flex-wrap:nowrap"><label class="f grow">Refrigerant added (lb)<input id="r-${id}" type="number" inputmode="decimal" step="0.1" min="0" data-lbs="${k}" value="${esc(c.lbs||'')}"></label><label class="f grow">Type<select id="rt-${id}" data-rtype="${k}">${REFS.map(x=>`<option${(c.ref||u.ref)===x?' selected':''}>${x}</option>`).join('')}</select></label></div>`:''}
+  <label class="f">Add a photo<input id="p-${id}" type="file" accept="image/*" data-photo="${k}"></label>
+  ${list.map((t,i)=>`<label class="check"><input id="k-${id}-${i}" type="checkbox" data-item="${k}|${i}"${c.items?.[i]?' checked':''}>${t}</label>`).join('')}`:B('more','Checklist, notes and photo','ghost',k)}
+ </div>`;
+}
+
+function vWork(id){
+ const w=WK(id);if(!w)return '<div class="empty">This job was removed.</div>';
+ const l=w.loc&&L(w.loc),lock=w.status==='done';
+ let h=`<div class="card"><div class="wtop"><h1>${esc(w.title)}</h1><span class="pills">${stPill(w)}</span></div>
+ <dl><dt>Where</dt><dd>${l?esc(l.name)+', '+esc(l.site):'No location'}</dd><dt>Day</dt><dd>${dayLabel(w.date,lock)}</dd><dt>Assigned</dt><dd>${w.who?esc(P(w.who).name):'Nobody yet'}</dd>${w.ot?'<dt>Rate</dt><dd>After hours / emergency</dd>':''}</dl>
+ ${l&&(l.access||l.contact)?`<div class="hint">Before you go: ${esc(l.access)}${l.contact?' Contact: '+esc(l.contact)+'.':''}</div>`:''}
+ ${boss()&&!lock?B('assign','Assign, move or change day','',id):''}${!lock&&w.status==='todo'?B('start','Start job','primary',id):''}</div>`;
+ if(w.units.length){
+  h+=`<div class="tiles">${w.units.map(x=>{const r=w.checks[x]?.result;return `<button type="button" class="tile${r?' chk '+r:''}" data-a="jump" data-v="${x}">${esc(U(x).tag)}<small>${r?SW[r]:'Not checked'}</small></button>`}).join('')}</div>`;
+  if(!lock)h+=B('allGood','Mark the rest Good','',id);
+  h+=w.units.map(x=>unitCard(w,x,lock)).join('');
+ }
+ if(lock)return h+`<div class="card"><h2>Completed</h2><div class="meta">${w.hours?w.hours+' hr on site':''}${w.parts.length?' · '+w.parts.map(p=>esc(p.name)).join(', '):''}</div>${w.notes?`<div>${esc(w.notes)}</div>`:''}</div>`;
+ return h+`<div class="card"><h2>${w.loc?'Finish job':'Finish to-do'}</h2>
+ ${w.loc?`<label class="f">Hours on site<input id="hrs" type="number" inputmode="decimal" step="0.25" min="0" data-w="${id}|hours" value="${esc(w.hours)}"></label>
+ ${w.parts.map((p,i)=>`<div class="row between"><span>${p.qty||1} × ${esc(p.name)}</span><span class="row">${money((p.cost??p.price)*(p.qty||1))}${B('rmPart','Remove','ghost',id+'|'+i)}</span></div>`).join('')}
+ <datalist id="pb">${S.book.map(b=>`<option value="${esc(b.name)}">`).join('')}</datalist>
+ <label class="f">Part used<input id="pn" list="pb" placeholder="Start typing, like A42 belt" autocomplete="off"></label>
+ <div class="row" style="flex-wrap:nowrap"><label class="f grow">Qty<input id="pq" type="number" inputmode="numeric" min="1" value="1"></label><label class="f grow">Our cost each<input id="pp" type="number" inputmode="decimal" placeholder="$"></label><span style="align-self:flex-end">${B('addPart','Add','',id)}</span></div>`:''}
+ <textarea id="wn" data-w="${id}|notes" rows="2" placeholder="${w.loc?'Summary for the customer':'Notes'}">${esc(w.notes)}</textarea>
+ ${msg?`<div class="err">${msg}</div>`:''}${B('complete',w.loc?'Complete job':'Mark done','primary',id)}
+ ${w.loc?'<div class="meta">Completing saves unit history and puts any repairs on the board. The invoice goes to QuickBooks when you send it in a report.</div>':''}</div>`;
+}
+
+function vMine(){
+ const mine=S.work.filter(w=>w.who===S.me);
+ const now=mine.filter(w=>w.status!=='done'&&w.date<=today()).sort((a,b)=>b.urgent-a.urgent||a.date.localeCompare(b.date));
+ const next=mine.filter(w=>w.status!=='done'&&w.date>today()).sort((a,b)=>a.date.localeCompare(b.date));
+ const done=mine.filter(w=>w.doneOn===today()),hr=new Date().getHours();
+ return `<div><h1>Good ${hr<12?'morning':hr<17?'afternoon':'evening'}, ${esc(me().name.split(' ')[0])}</h1><div class="meta">${new Date().toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'})} · ${now.length} job${now.length===1?'':'s'} for today</div></div>
+ <h2>Today</h2>${now.map(w=>card(w,false)).join('')||'<div class="empty">Nothing assigned for today. Check with your foreman.</div>'}
+ ${next.length?'<h2>Coming up</h2>'+next.map(w=>card(w,false)).join(''):''}
+ ${done.length?'<h2>Done today</h2>'+done.map(w=>card(w,false)).join(''):''}`;
+}
+
+const jobLine=w=>`${w.loc?L(w.loc).name+': ':''}${w.title}${w.hours?' ('+w.hours+' hr)':''}`+w.units.map(i=>`\n  ${U(i).tag}: ${SW[w.checks[i].result]}${w.checks[i].note?' - '+w.checks[i].note:''}${w.checks[i].lbs?' · added '+w.checks[i].lbs+' lb '+(w.checks[i].ref||U(i).ref):''}`).join('')+(w.parts.length?'\n  Parts: '+w.parts.map(p=>p.name).join(', '):'')+(w.notes?'\n  '+w.notes:'');
+const repText=(title,ids,notes,by,date)=>`${title||'Report'}\n${P(by).name} · ${date}\n\n`+(ids.length?ids.map(i=>jobLine(WK(i))).join('\n\n'):'No jobs picked yet.')+(notes?'\n\nNotes: '+notes:'');
+const reportText=()=>repText(ui.rt,ui.sel,S.dn[S.me]||'',S.me,today());
+function vDay(){
+ const free=S.work.filter(w=>w.status==='done'&&w.doneBy===S.me&&!w.rep).sort((a,b)=>b.doneOn.localeCompare(a.doneOn));
+ ui.unsel=ui.unsel.filter(i=>free.some(w=>w.id===i));ui.sel=free.filter(w=>!ui.unsel.includes(w.id)).map(w=>w.id);
+ const sent=S.reports.filter(r=>r.by===S.me&&r.date===today());
+ return `<h1>Reports</h1><div class="meta">Everything you finished is already checked. Uncheck anything that belongs in a separate report, like a second report for the same customer.</div>
+ <div class="row between"><h2>Done, not reported yet · ${free.length}</h2>${free.length?B('rall',ui.unsel.length?'Check all':'Uncheck all','ghost'):''}</div>
+ ${free.map(w=>`<label class="card" style="flex-direction:row;align-items:center;gap:12px"><input id="rs-${w.id}" type="checkbox" data-rsel="${w.id}"${ui.sel.includes(w.id)?' checked':''}><span><span class="wtitle">${esc(w.title)}</span><br><span class="meta">${w.loc?esc(L(w.loc).name)+' · ':''}${w.units.length?w.units.length+' units · ':''}${w.hours?w.hours+' hr · ':''}${dayLabel(w.doneOn,true)}</span></span></label>`).join('')||'<div class="empty">Nothing waiting. Completed jobs show up here.</div>'}
+ <div class="card"><h3>Did something that wasn't on your list?</h3><select id="xl" aria-label="Customer"><option value="">Pick the customer</option>${S.locs.map(l=>`<option value="${l.id}">${esc(l.name)}</option>`).join('')}</select><input id="xt" placeholder="What you did" aria-label="What you did"><input id="xh" type="number" inputmode="decimal" step="0.25" placeholder="Hours" aria-label="Hours">${B('addExtra','Add to my report')}</div>
+ ${free.length?`<div class="card"><h2>New report · ${ui.sel.length} job${ui.sel.length===1?'':'s'}</h2>
+ <label class="f">Report title<input id="rt" value="${esc(ui.rt)}" placeholder="Like: Gavina roof fans"></label>
+ <textarea id="dn" rows="2" placeholder="Anything else? Drive time, supply runs, problems">${esc(S.dn[S.me]||'')}</textarea>
+ <pre id="report">${esc(reportText())}</pre><div class="meta">Sending this report makes a priced invoice draft for each customer in it. Accounting checks it before anything goes to QuickBooks.</div>${msg?`<div class="err">${msg}</div>`:''}${B('sendRep','Send report','primary')}</div>`:''}
+ ${sent.length?'<h2>Sent today</h2>'+sent.map(r=>`<div class="card"><div class="wtop"><span class="wtitle">${esc(r.title)}</span>${pill('p-done','Sent '+r.time)}</div><div class="meta">${r.jobs.length} job${r.jobs.length>1?'s':''}</div></div>`).join(''):''}`;
+}
+function vReports(){
+ const crew=role()==='admin'||role()==='office'?null:S.people.filter(p=>p.id===S.me||p.crew===S.me).map(p=>p.id);
+ const rs=S.reports.filter(r=>!crew||crew.includes(r.by));
+ const days=[...new Set(rs.map(r=>r.date))].sort().reverse();
+ return `<h1>Reports</h1><div class="meta">Reports techs sent in. Tap one to read it.</div>
+ ${days.map(d=>`<h2>${dayLabel(d,true)}</h2>`+rs.filter(r=>r.date===d).map(r=>`<div class="card"><button type="button" class="wmain" style="padding:0" data-a="rOpen" data-v="${r.id}"><span class="wtop"><span class="wtitle">${esc(r.title)}</span>${r.read?pill('p-done','Read'):pill('p-doing','New')}</span><span class="meta">${esc(P(r.by).name)} · ${r.time} · ${r.jobs.length} job${r.jobs.length>1?'s':''}${r.locs?' · '+esc(r.locs):''}</span></button>
+  ${ui.open===r.id?`<pre>${esc(r.text)}</pre><div class="row">${B('copyRep','Copy','grow',r.id)}</div>`:''}</div>`).join('')).join('')||'<div class="empty">No reports yet. When a tech sends one, it shows up here.</div>'}`;
+}
+const PR=()=>S.price;
+function makeBill(loc,ws,r){
+ const lines=[],l=L(loc),mode=l.bill||'hourly',flags=[];
+ if(mode==='hourly')lines.push({desc:'Trip charge',qty:1,cost:0,price:PR().trip});
+ if(mode==='contract')lines.push({desc:'Trip charge (covered by service agreement)',qty:1,cost:0,price:0});
+ ws.forEach(w=>{const h=+w.hours||0,ot=w.ot?PR().ot:1,tags=w.units.length?' ('+w.units.map(i=>U(i).tag).join(', ')+')':'';
+  if(mode==='flat')lines.push({desc:'Flat rate visit: '+w.title+tags,qty:1,cost:+(h*PR().cost*ot).toFixed(2),price:+(l.flat*(w.ot?PR().ot:1)).toFixed(2)});
+  else if(h)lines.push({desc:'Labor'+(w.ot?' (after hours)':'')+(mode==='contract'?' (covered)':'')+': '+w.title+tags,qty:h,cost:+(PR().cost*ot).toFixed(2),price:mode==='contract'?0:+(PR().bill*ot).toFixed(2)});
+  w.parts.forEach(p=>{const c=+(p.cost??p.price)||0;lines.push({desc:p.name,qty:p.qty||1,cost:c,price:+(c*(1+PR().markup/100)).toFixed(2)})});
+  w.units.forEach(i=>{const c=w.checks[i]||{},u=U(i);if(+c.lbs>0)lines.push({desc:'Refrigerant '+(c.ref||u.ref)+' for '+u.tag,qty:+c.lbs,cost:PR().refCost,price:PR().refPrice});
+   if(warr(u)&&(w.parts.length||+c.lbs>0))flags.push(u.tag+' is under warranty until '+u.warranty+'. Check if parts should go to the manufacturer.')});
+  if(w.ot)flags.push(w.title+' was after hours. Overtime rate applied.');
+  if(!h&&mode!=='flat')flags.push(w.title+' has no hours entered.')});
+ return {id:uid(),loc,rep:r.id,by:r.by,date:today(),title:ws.map(w=>w.title).join('; '),lines,flags,status:'draft'};
+}
+const calc=b=>{const cost=b.lines.reduce((a,l)=>a+l.qty*l.cost,0),charge=b.lines.reduce((a,l)=>a+l.qty*l.price,0);return {cost,charge,profit:charge-cost,margin:charge?Math.round((charge-cost)/charge*100):0}};
+const billText=b=>{const c=calc(b);return `Dunham HVAC · (951) 312-5767 · Lic. #993612\nInvoice for ${L(b.loc).name}, ${b.date}\n${b.title}\n\n`+b.lines.map(l=>`${l.desc}  ${l.qty} x ${money(l.price)} = ${money(l.qty*l.price)}`).join('\n')+`\n\nTotal ${money(c.charge)}`};
+function vBills(){
+ const f=ui.bf||'draft',bs=S.bills.filter(b=>b.status===f),nd=S.bills.filter(b=>b.status==='draft').length;
+ const ed=b=>b.status==='draft';
+ return `<h1>Invoices</h1><div class="meta">Drafts are built from tech reports and priced for you. Check them, fix anything, then mark them verified.</div>
+ <div class="row">${B('bf','To verify '+nd,'chip'+(f==='draft'?' on':''),'draft')}${B('bf','Verified '+(S.bills.length-nd),'chip'+(f==='verified'?' on':''),'verified')}</div>
+ ${bs.map(b=>{const c=calc(b),rp=S.reports.find(r=>r.id===b.rep);return `<div class="card"><div class="wtop"><div><h2>${esc(L(b.loc).name)}</h2><div class="meta">${dayLabel(b.date,true)}${rp?' · '+esc(P(rp.by).name)+' · report "'+esc(rp.title)+'"':''}</div></div>${ed(b)?pill('p-Needs','To verify'):pill('p-done','Verified')}</div>
+  <div class="meta">Billing: ${BILLN[L(b.loc).bill||'hourly']}</div>${(b.flags||[]).map(f=>`<div class="hint" style="background:var(--warn-soft);color:var(--warn)">${esc(f)}</div>`).join('')}
+  ${b.lines.map((l,i)=>`<div class="line">${ed(b)?`<input id="bl-${b.id}-${i}-d" data-bl="${b.id}|${i}|desc" value="${esc(l.desc)}" aria-label="Line description">
+   <div class="lgrid"><label class="f">Qty<input id="bl-${b.id}-${i}-q" type="number" inputmode="decimal" step="0.25" data-bl="${b.id}|${i}|qty" value="${l.qty}"></label><label class="f">Our cost<input id="bl-${b.id}-${i}-c" type="number" inputmode="decimal" data-bl="${b.id}|${i}|cost" value="${l.cost}"></label><label class="f">We charge<input id="bl-${b.id}-${i}-p" type="number" inputmode="decimal" data-bl="${b.id}|${i}|price" value="${l.price}"></label></div>
+   <div class="row between"><span class="meta">Line total ${money(l.qty*l.price)} · cost ${money(l.qty*l.cost)}</span>${B('rmLine','Remove','ghost',b.id+'|'+i)}</div>`
+   :`<div class="row between"><span>${esc(l.desc)}</span><span>${money(l.qty*l.price)}</span></div><div class="meta">${l.qty} × ${money(l.price)} · our cost ${money(l.qty*l.cost)}</div>`}</div>`).join('')}
+  ${ed(b)?B('addLine',I.plus+'Add line','ghost icon',b.id):''}
+  <div class="totals"><div><span>Our cost</span><b>${money(c.cost)}</b></div><div><span>We charge</span><b>${money(c.charge)}</b></div><div><span>Profit</span><b class="${c.margin<20?'lowm':''}">${money(c.profit)} · ${c.margin}%</b></div></div>
+  <div class="row">${B('copyBill','Copy','grow',b.id)}${ed(b)?B('verify','Looks right, verify','primary grow',b.id):B('unverify','Reopen','grow',b.id)}</div></div>`}).join('')||`<div class="empty">${f==='draft'?'Nothing to verify. When a tech sends a report, the priced draft shows up here.':'No verified invoices yet.'}</div>`}
+ <div class="hint">QuickBooks is not connected yet. Once it is, verified invoices can go over as QuickBooks drafts with one tap.</div>
+ <div class="card"><h2>Pricing used for drafts</h2><div class="meta">Sample numbers. Changes apply to new drafts.</div>
+  <div class="grid2"><label class="f">Labor charge per hour<input id="pr-bill" data-pr="bill" type="number" inputmode="decimal" value="${PR().bill}"></label><label class="f">Labor cost per hour<input id="pr-cost" data-pr="cost" type="number" inputmode="decimal" value="${PR().cost}"></label>
+  <label class="f">Parts markup %<input id="pr-markup" data-pr="markup" type="number" inputmode="decimal" value="${PR().markup}"></label><label class="f">Trip charge<input id="pr-trip" data-pr="trip" type="number" inputmode="decimal" value="${PR().trip}"></label>
+  <label class="f">After-hours multiplier<input id="pr-ot" data-pr="ot" type="number" inputmode="decimal" step="0.25" value="${PR().ot}"></label><label class="f">Refrigerant charge per lb<input id="pr-rp" data-pr="refPrice" type="number" inputmode="decimal" value="${PR().refPrice}"></label>
+  <label class="f">Refrigerant cost per lb<input id="pr-rc" data-pr="refCost" type="number" inputmode="decimal" value="${PR().refCost}"></label></div></div>`;
+}
+
+function vTeam(){
+ const foremen=S.people.filter(p=>p.role==='foreman');
+ return `<h1>Team</h1><div class="meta">People who can sign in. Each one signs in with the email listed here.</div>
+ ${S.people.map(p=>`<div class="card"><div class="wtop"><div><h2>${esc(p.name)}</h2><div class="meta">${esc(p.email)}${p.phone?' · '+esc(p.phone):''}${p.crew&&P(p.crew)?' · crew of '+esc(P(p.crew).name):''}</div></div><span class="pills">${pill(p.user_id?'p-done':'p-todo',p.user_id?'Signed in':'Not yet')}${pill('p-todo',roleName(p.role))}</span></div>${p.role!=='super'&&p.id!==S.me?B('rmPerson','Remove access','ghost',p.id):''}</div>`).join('')}
+ <div class="card"><h2>Add someone</h2><input id="tn" placeholder="Full name" aria-label="Full name"><input id="te" type="email" placeholder="Email" aria-label="Email"><input id="tp" type="tel" placeholder="Phone" aria-label="Phone">
+ <div class="row" style="flex-wrap:nowrap"><select id="tr" aria-label="Role"><option value="tech">Tech</option><option value="foreman">Foreman</option><option value="office">Accounting</option><option value="admin">Admin</option></select><select id="tc" aria-label="Crew"><option value="">No crew</option>${foremen.map(f=>`<option value="${f.id}">Crew of ${esc(f.name)}</option>`).join('')}</select></div>
+ ${msg?`<div class="err">${msg}</div>`:''}${B('addPerson','Add to team','primary')}</div>`;
+}
+function showLogin(note){
+ booting=false;
+ whoEl.innerHTML='';navEl.innerHTML='';sheetEl.innerHTML='';
+ pageEl.innerHTML=`<div class="card" style="margin-top:24px"><h1>Sign in</h1><div class="meta">Enter your work email. We will email you a sign-in link. Open it on this phone.</div>
+ <input id="le" type="email" autocomplete="email" placeholder="you@dunhamhvac.com" aria-label="Email">${note?`<div class="err">${esc(note)}</div>`:''}<button type="button" class="primary" data-a="login">Email me a sign-in link</button></div>`;
+}
+let booting=false;
+async function boot(){
+ if(booting||S.me)return;booting=true;
+ const {data:{session}}=await sb.auth.getSession();
+ if(!session)return showLogin();
+ let st;try{st=await load()}catch(e){return showLogin('Could not load the job board. Check your signal and try again.')}
+ if(st==='notlisted'){await sb.auth.signOut();return showLogin('That email is not on the Dunham team list. Ask Mark or Daniel to add you.')}
+ if(st!=='ok')return showLogin();
+ stack=[{v:home()}];anim=true;render();live();
+}
+function shNew(){
+ const d=draft,us=d.loc?S.units.filter(u=>u.loc===d.loc):[];
+ return `<h1>New work</h1>
+ <label class="f">What needs doing?<input id="nt" data-d="title" value="${esc(d.title)}" placeholder="Like: No cooling, front office"></label>
+ <div class="row">${['Service call','Preventive maintenance','Repair','Pick up parts'].map(t=>B('tpl',t,'chip'+(d.title===t?' on':''),t)).join('')}</div>
+ <label class="f">Location<select id="nl" data-d="loc"><option value="">None, just a to-do</option>${S.locs.map(l=>`<option value="${l.id}"${l.id===d.loc?' selected':''}>${esc(l.name)}</option>`).join('')}</select></label>
+ ${d.loc?`<div class="f">Units to work on · ${d.units.length} picked</div>${groupT(us).map(([t,g])=>`<div class="row between"><span class="meta">${t}s</span>${B('pickAll','Pick all '+TYPES[t][0],'ghost',t)}</div><div class="tiles">${g.map(u=>`<button type="button" class="tile ${u.status}${d.units.includes(u.id)?' on':''}" data-a="pick" data-v="${u.id}" aria-pressed="${d.units.includes(u.id)}">${esc(u.tag)}<small>${SW[u.status]}</small></button>`).join('')}</div>`).join('')||'<div class="meta">No units at this location yet.</div>'}`:''}
+ <label class="f">Day<input id="nd" type="date" data-d="date" value="${d.date}"></label>
+ <div class="f">Assign to</div><div class="people">${[{id:'',name:'Nobody yet',role:''},...lanePeople()].map(p=>`<button type="button" class="person${(d.who||'')===p.id?' on':''}" data-a="who" data-v="${p.id}"><b>${esc(p.name)}</b><span class="meta">${p.id?roleName(p.role)+' · '+openLoad(p.id)+' open':'Goes to Unassigned'}</span></button>`).join('')}</div>
+ <label class="check"><input id="nu" type="checkbox" data-d="urgent"${d.urgent?' checked':''}>Urgent</label>
+ <label class="check"><input id="no" type="checkbox" data-d="ot"${d.ot?' checked':''}>After hours or emergency (overtime rate)</label>
+ ${msg?`<div class="err">${msg}</div>`:''}
+ <div class="row">${B('close','Cancel','grow')}${B('saveNew','Add to board','primary grow')}</div>`;
+}
+function shAssign(id){
+ const w=WK(id);
+ return `<h1>${esc(w.title)}</h1><div class="meta">${w.loc?esc(L(w.loc).name)+' · ':''}${dayLabel(w.date)}</div>
+ <div class="f">Assign to</div><div class="people">${[{id:'',name:'Nobody yet',role:''},...lanePeople()].map(p=>`<button type="button" class="person${(w.who||'')===p.id?' on':''}" data-a="setWho" data-v="${p.id}"><b>${esc(p.name)}</b><span class="meta">${p.id?roleName(p.role)+' · '+openLoad(p.id)+' open':'Back to Unassigned'}</span></button>`).join('')}</div>
+ <label class="f">Day<input id="ad" type="date" data-aw="${id}|date" value="${w.date}"></label>
+ <label class="check"><input id="au" type="checkbox" data-aw="${id}|urgent"${w.urgent?' checked':''}>Urgent</label>
+ <div class="row">${role()==='admin'?B('del','Delete','grow danger',id):''}${B('close','Done','primary grow')}</div>`;
+}
+function shUnit(id){
+ const u=U(id),l=L(u.loc),F=[['where','Where it is'],['size','Size and voltage'],['belt','Belt size'],['filters','Filters (size and count)'],['ref','Refrigerant'],['make','Make'],['model','Model'],['serial','Serial'],['installed','Installed (date)'],['warranty','Warranty until (date)']];
+ const open=S.work.filter(w=>w.status!=='done'&&w.units.includes(id));
+ return `<div class="wtop"><div><h1>${esc(u.tag)}</h1><div class="meta">${esc(u.type)} · ${esc(l.name)}</div></div><span class="pills">${warr(u)?pill('p-todo','Under warranty'):''}${pill('p-'+u.status,SW[u.status])}</span></div>
+ ${boss()?`<label class="f">Level<select id="uf-lv" data-uf="${id}|lv">${LV.map(x=>`<option${lvOf(u)===x?' selected':''}>${x}</option>`).join('')}</select></label><div class="grid2">${F.map(([k,t])=>`<label class="f">${t}<input id="uf-${k}" data-uf="${id}|${k}" value="${esc(u[k])}"></label>`).join('')}</div>`:`<dl><dt>Level</dt><dd>${lvOf(u)}</dd>${F.map(([k,t])=>`<dt>${t}</dt><dd>${esc(u[k])||'Not recorded'}</dd>`).join('')}</dl>`}
+ <h2>History</h2>${u.history.length?u.history.map(h=>`<div class="hist"><b>${dayLabel(h.date,true)}</b> · ${esc(h.by)} · ${SW[h.result]}${h.lbs?'<br>Refrigerant added: '+h.lbs+' lb '+esc(h.ref||''):''}${h.note?'<br>'+esc(h.note):''}</div>`).join(''):'<div class="meta">No visits logged yet.</div>'}
+ ${open.length?'<h2>Open work</h2>'+open.map(w=>card(w,false)).join(''):''}
+ <div class="row">${B('close','Close','grow')}${boss()?B('new','New work for '+esc(u.tag),'primary grow','u:'+id):''}</div>`;
+}
+
+function complete(w){
+ if(w.units.some(id=>!w.checks[id]?.result))return 'Mark every unit Good, Needs work or Down first.';
+ if(w.loc&&!(+w.hours>0))return 'Enter the hours on site.';
+ w.status='done';w.doneOn=today();w.doneBy=S.me;let fu=0;
+ w.units.forEach(id=>{const u=U(id),c=w.checks[id];u.status=c.result;u.history.unshift({date:today(),by:me().name,result:c.result,note:c.note||'',lbs:+c.lbs||0,ref:c.lbs?(c.ref||u.ref):''});
+  if(c.result!=='Good'){fu++;S.work.push({id:uid(),title:'Repair '+u.tag+(c.note?': '+c.note:''),loc:w.loc,units:[id],date:today(),who:null,urgent:c.result==='Down',status:'todo',checks:{},hours:'',parts:[],notes:''})}});
+ back();toast(w.loc?'Job done'+(fu?', '+fu+' repair'+(fu>1?'s':'')+' sent to the board':'')+'. Add it to a report when you are ready.':'Marked done.');
+ return '';
+}
+
+const pageEl=document.getElementById('page'),sheetEl=document.getElementById('sheet'),toastEl=document.getElementById('toastbox'),navEl=document.getElementById('nav'),whoEl=document.getElementById('who');
+function toast(t){clearTimeout(toastT);toastEl.innerHTML=`<div class="toast" role="status">${esc(t)}</div>`;toastT=setTimeout(()=>toastEl.innerHTML='',2800)}
+function copy(t,b){navigator.clipboard.writeText(t).then(()=>{b.textContent='Copied'}).catch(()=>{b.textContent='Press and hold the text to copy'})}
+function render(){
+ if(!S.me||!me())return;
+ const tabs=tabsFor();
+ if(![...tabs.map(t=>t[0]),'work','place','team'].includes(cur().v)||!tabs.some(t=>t[0]===stack[0].v))stack=[{v:home()}];
+ const c=cur();
+ whoEl.innerHTML=`<span>${esc(me().name.split(' ')[0])} · ${roleName(me().role)}</span>${B('signout','Sign out','ghost')}`;
+ navEl.innerHTML='<div class="tabsin">'+tabs.map(([k,t,i])=>`<button type="button" class="tab${stack[0].v===k?' on':''}" data-a="tab" data-v="${k}"${stack[0].v===k?' aria-current="page"':''}>${I[i]}${t}${k==='reports'&&unread()?' ('+unread()+')':''}</button>`).join('')+'</div>';
+ const prev=stack[stack.length-2];
+ const body={team:vTeam,reports:vReports,board:vBoard,sched:vSched,places:vPlaces,bills:vBills,mine:vMine,day:vDay,work:()=>vWork(c.a),place:()=>vPlace(c.a)}[c.v]();
+ pageEl.innerHTML=(prev?`<button type="button" class="backbtn" data-a="back">${I.back}${prev.v==='place'?esc(L(prev.a).name):NAMES[prev.v]}</button>`:'')+body;
+ if(anim){pageEl.classList.remove('enter');void pageEl.offsetWidth;pageEl.classList.add('enter');anim=false}
+ const st=sheetEl.querySelector('.sheet')?.scrollTop||0;
+ sheetEl.innerHTML=sheet?`<div class="sheetwrap${sheet.fresh?' anim':''}" data-a="close"><div class="sheet" role="dialog" aria-modal="true"><div class="grab"></div>${sheet.k==='new'?shNew():sheet.k==='assign'?shAssign(sheet.id):shUnit(sheet.id)}</div></div>`:'';
+ if(sheet){if(!sheet.fresh)sheetEl.querySelector('.sheet').scrollTop=st;sheet.fresh=0}
+ document.body.style.overflow=sheet?'hidden':'';
+ save();
+}
+
+document.addEventListener('click',e=>{
+ const b=e.target.closest('[data-a]');if(!b)return;
+ const a=b.dataset.a,v=b.dataset.v||'',[x,y,z]=v.split('|');
+ if(a==='login'){const em=val('le');if(!/^\S+@\S+\.\S+$/.test(em)){showLogin('Type your full email.');return}b.disabled=true;b.textContent='Sending…';
+  sb.auth.signInWithOtp({email:em,options:{emailRedirectTo:location.origin+location.pathname}}).then(({error})=>{if(error)showLogin(error.message);else pageEl.innerHTML=`<div class="card" style="margin-top:24px"><h1>Check your email</h1><div>We sent a sign-in link to <b>${esc(em)}</b>. Open it on this phone and you will land on the job board.</div></div>`});return}
+ if(a==='signout'){sb.auth.signOut().then(()=>location.reload());return}
+ if(a==='team'){go('team');render();return}
+ if(a==='addPerson'){const n=val('tn'),em=val('te').toLowerCase();if(!n||!/^\S+@\S+\.\S+$/.test(em)){msg='Add a name and a full email.';render();return}
+  sb.from('people').insert({id:n.toLowerCase().replace(/[^a-z]+/g,'-').replace(/^-|-$/g,'')+'-'+uid().slice(0,3),name:n,email:em,phone:val('tp'),role:val('tr'),crew:val('tc')||null}).then(({error})=>{msg=error?(error.code==='23505'?'That email is already on the team.':'Could not add: '+error.message):'';if(!error)toast(n+' added. They can sign in now.');reloadPeople().then(render)});return}
+ if(a==='rmPerson'){sb.from('people').update({active:false}).eq('id',v).then(({error})=>{toast(error?'Could not remove.':'Access removed');reloadPeople()});return}
+ if(a==='close'&&b.classList.contains('sheetwrap')&&e.target!==b)return;
+ switch(a){
+  case 'tab':stack=[{v}];anim=true;msg='';ui.typeF='All';scrollTo(0,0);break;
+  case 'back':back();break;
+  case 'close':sheet=null;msg='';break;
+  case 'range':ui.range=v;break;
+  case 'day':ui.day=v;break;
+  case 'place':ui.typeF='All';ui.move=false;ui.mv=null;go('place',v);break;
+  case 'typeF':ui.typeF=v;break;
+  case 'pv':ui.pv=v;ui.move=false;ui.mv=null;break;
+  case 'lv':ui.lv=v;ui.mv=null;break;
+  case 'd3':ui.d3=!ui.d3;ui.move=false;ui.mv=null;break;
+  case 'move':ui.move=!ui.move;ui.mv=null;break;
+  case 'mk':if(ui.move&&!ui.d3){ui.mv=ui.mv===v?null:v;break}sheet={k:'unit',id:v,fresh:1};break;
+  case 'bpdrop':{if(!ui.move||!ui.mv)return;const sv=b,pt=sv.createSVGPoint();pt.x=e.clientX;pt.y=e.clientY;const q=pt.matrixTransform(sv.getScreenCTM().inverse()),u=U(ui.mv);
+   u.x=Math.max(4,Math.min(96,q.x/4));u.y=Math.max(4,Math.min(96,q.y/2.6));u.lv=ui.lv;toast(u.tag+' placed');ui.mv=null;break}
+  case 'unit':sheet={k:'unit',id:v,fresh:1};break;
+  case 'work':sheet=null;go('work',v);break;
+  case 'assign':sheet={k:'assign',id:v,fresh:1};break;
+  case 'setWho':{WK(sheet.id).who=v||null;sheet=null;toast(v?'Assigned to '+P(v).name:'Moved to Unassigned');break}
+  case 'del':if(sheet.del){S.work=S.work.filter(w=>w.id!==v);sheet=null;if(cur().v==='work'&&cur().a===v)back();toast('Deleted');break}
+   sheet.del=1;b.textContent='Tap again to delete';return;
+  case 'new':{const d={title:'',loc:'',units:[],date:cur().v==='sched'?ui.day:today(),who:null,urgent:false};
+   if(v.startsWith('@'))d.loc=v.slice(1);else if(v.startsWith('u:')){const u=U(v.slice(2));d.loc=u.loc;d.units=[u.id]}else if(/^\d{4}-/.test(v))d.date=v;
+   draft=d;msg='';sheet={k:'new',fresh:1};break}
+  case 'tpl':draft.title=v;break;
+  case 'pick':draft.units=draft.units.includes(v)?draft.units.filter(i=>i!==v):[...draft.units,v];break;
+  case 'pickAll':{const ids=S.units.filter(u=>u.loc===draft.loc&&u.type===v).map(u=>u.id),all=ids.every(i=>draft.units.includes(i));draft.units=all?draft.units.filter(i=>!ids.includes(i)):[...new Set([...draft.units,...ids])];break}
+  case 'who':draft.who=v||null;break;
+  case 'saveNew':if(!draft.title.trim()){msg='Type what needs doing.';break}
+   S.work.push({id:uid(),title:draft.title.trim(),loc:draft.loc||null,units:draft.loc?draft.units:[],date:draft.date||today(),who:draft.who,urgent:draft.urgent,ot:!!draft.ot,status:'todo',checks:{},hours:'',parts:[],notes:''});
+   toast('Added'+(draft.who?' for '+P(draft.who).name:' to Unassigned'));sheet=null;msg='';break;
+  case 'start':WK(v).status='doing';toast('Job started');break;
+  case 'jump':document.getElementById('u-'+v)?.scrollIntoView({behavior:'smooth',block:'start'});return;
+  case 'res':{const w=WK(x);ck(w,y).result=z;if(w.status==='todo')w.status='doing';break}
+  case 'more':ck(WK(x),y).open=1;break;
+  case 'allGood':{const w=WK(v);w.units.forEach(i=>{const c=ck(w,i);c.result=c.result||'Good'});if(w.status==='todo')w.status='doing';break}
+  case 'addPart':{const n=val('pn');if(!n)break;const bk=S.book.find(q=>q.name.toLowerCase()===n.toLowerCase());const cost=val('pp')!==''?Math.max(0,+val('pp')||0):bk?bk.cost:0;
+   WK(v).parts.push({name:n,qty:Math.max(1,parseInt(val('pq'))||1),cost});if(!bk&&cost)S.book.push({name:n,cost});break}
+  case 'rmPart':WK(x).parts.splice(+y,1);break;
+  case 'complete':msg=complete(WK(v));break;
+  case 'addLoc':{const n=val('ln');if(!n){msg='Type a location name.';break}S.locs.push({id:uid(),name:n,site:val('ls')});msg='';toast('Location added');break}
+  case 'addUnits':{const t=val('at'),pre=TYPES[t][0],n=Math.min(50,Math.max(1,parseInt(val('an'))||1));
+   let last=Math.max(0,...S.units.filter(u=>u.loc===v&&u.type===t).map(u=>parseInt(u.tag.split('-').pop())||0));
+   for(let i=0;i<n;i++){last++;S.units.push({id:v+'-'+pre+last+'-'+uid().slice(0,4),loc:v,tag:pre+'-'+last,type:t,where:'',size:'',belt:'',make:'',model:'',serial:'',status:'Good',history:[]})}
+   toast(n+' '+t.toLowerCase()+(n>1?'s':'')+' added');break}
+  case 'bf':ui.bf=v;break;
+  case 'verify':S.bills.find(q=>q.id===v).status='verified';toast('Verified');break;
+  case 'unverify':S.bills.find(q=>q.id===v).status='draft';ui.bf='draft';break;
+  case 'addLine':S.bills.find(q=>q.id===v).lines.push({desc:'',qty:1,cost:0,price:0});break;
+  case 'rmLine':S.bills.find(q=>q.id===x).lines.splice(+y,1);break;
+  case 'copyBill':return copy(billText(S.bills.find(q=>q.id===v)),b);
+  case 'rall':{const free=S.work.filter(w=>w.status==='done'&&w.doneBy===S.me&&!w.rep).map(w=>w.id);ui.unsel=ui.unsel.length?[]:free;break}
+  case 'sendRep':{if(!ui.sel.length){msg='Check at least one job for this report.';break}
+   const js=ui.sel.map(WK),locs=[...new Set(js.filter(w=>w.loc).map(w=>L(w.loc).name))].join(', '),title=ui.rt.trim()||(locs||'Report')+' · '+js.length+' job'+(js.length>1?'s':'');
+   const r={id:uid(),by:S.me,date:today(),time:new Date().toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}),title,jobs:ui.sel.slice(),locs,read:false,by_user:S.uid};
+   r.text=repText(title,r.jobs,S.dn[S.me]||'',S.me,today());js.forEach(w=>w.rep=r.id);S.reports.unshift(r);
+   const byLoc={};js.filter(w=>w.loc).forEach(w=>(byLoc[w.loc]=byLoc[w.loc]||[]).push(w));
+   const nb=Object.entries(byLoc).map(([loc,ws])=>makeBill(loc,ws,r));
+   S.bills.unshift(...nb);r.bills=nb.length;S.dn[S.me]='';ui.sel=[];ui.unsel=[];ui.rt='';msg='';toast('Report sent'+(r.bills?'. Invoice draft is ready for accounting.':'.'));break}
+  case 'addExtra':{const l=val('xl'),t=val('xt');if(!l||!t){toast('Pick the customer and say what you did.');return}
+   S.work.push({id:uid(),title:t,loc:l,units:[],date:today(),who:S.me,urgent:false,status:'done',doneOn:today(),doneBy:S.me,checks:{},hours:val('xh')||'',parts:[],notes:''});toast('Added and checked');break}
+  case 'rOpen':{ui.open=ui.open===v?null:v;const r=S.reports.find(q=>q.id===v);if(ui.open)r.read=true;break}
+  case 'copyRep':return copy(S.reports.find(q=>q.id===v).text,b);
+  default:return;
+ }
+ render();
+});
+document.addEventListener('input',e=>{
+ const t=e.target;
+ if(t.id==='q'){ui.q=t.value;render();const q=document.getElementById('q');q.focus();try{q.setSelectionRange(ui.q.length,ui.q.length)}catch(err){}return}
+ if(t.dataset.d==='title'){draft.title=t.value;return}
+ if(t.dataset.d==='date'){draft.date=t.value;return}
+ if(t.dataset.lbs){const[w,u]=t.dataset.lbs.split('|');ck(WK(w),u).lbs=t.value}
+ else if(t.dataset.lf){const[l,k]=t.dataset.lf.split('|');L(l)[k]=k==='flat'?+t.value||0:t.value}
+ else if(t.dataset.note){const[w,u]=t.dataset.note.split('|');ck(WK(w),u).note=t.value}
+ else if(t.dataset.w){const[w,k]=t.dataset.w.split('|');WK(w)[k]=t.value}
+ else if(t.dataset.uf){const[u,k]=t.dataset.uf.split('|'),x=U(u);x[k]=t.value;if(k==='lv'){delete x.x;delete x.y}}
+ else if(t.dataset.pr)S.price[t.dataset.pr]=+t.value||0;
+ else if(t.dataset.bl){const[bid,i,k]=t.dataset.bl.split('|');S.bills.find(q=>q.id===bid).lines[i][k]=k==='desc'?t.value:+t.value||0}
+ else if(t.id==='pn'){const bk=S.book.find(q=>q.name.toLowerCase()===t.value.trim().toLowerCase()),pp=document.getElementById('pp');if(bk&&pp)pp.value=bk.cost;return}
+ else if(t.id==='dn'||t.id==='rt'){if(t.id==='dn')S.dn[S.me]=t.value;else ui.rt=t.value;document.getElementById('report').textContent=reportText()}
+ else return;
+ save();
+});
+document.addEventListener('change',e=>{
+ const t=e.target;
+ if(t.dataset.d==='loc'){draft.loc=t.value;draft.units=[];render();return}
+ if(t.dataset.d==='urgent'||t.dataset.d==='ot'){draft[t.dataset.d]=t.checked;return}
+ if(t.dataset.rtype){const[w,u]=t.dataset.rtype.split('|');ck(WK(w),u).ref=t.value;save();return}
+ if(t.dataset.lbill){const l=L(t.dataset.lbill);l.bill=t.value;save();render();return}
+ if(t.dataset.aw){const[w,k]=t.dataset.aw.split('|');if(k==='urgent')WK(w).urgent=t.checked;else if(t.value)WK(w).date=t.value;render();return}
+ if(t.dataset.bl){render();return}
+ if(t.dataset.rsel){const i=t.dataset.rsel;ui.unsel=t.checked?ui.unsel.filter(x=>x!==i):[...ui.unsel,i];msg='';render();return}
+ if(t.dataset.item){const[w,u,i]=t.dataset.item.split('|');ck(WK(w),u).items[i]=t.checked;save();return}
+ if(t.dataset.photo&&t.files[0]){const[w,u]=t.dataset.photo.split('|'),img=new Image(),url=URL.createObjectURL(t.files[0]);
+  img.onload=()=>{const k=Math.min(1,480/img.width),c=document.createElement('canvas');c.width=img.width*k;c.height=img.height*k;c.getContext('2d').drawImage(img,0,0,c.width,c.height);const x=ck(WK(w),u);x.photo=c.toDataURL('image/jpeg',.7);x.open=1;URL.revokeObjectURL(url);render()};img.src=url}
+});
+sb.auth.onAuthStateChange(ev=>{if(ev==='SIGNED_IN'&&!S.me)boot()});
+boot();
+</script>
+</body>
+</html>
