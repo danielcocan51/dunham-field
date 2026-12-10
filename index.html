@@ -233,7 +233,7 @@ function seed(){
 const SB_URL='https://ewhfdyasrnvrcicnorcv.supabase.co',SB_KEY='sb_publishable_vx0Izu2julNawJcc4gj6Rg_YotZfk7y';
 const sb=supabase.createClient(SB_URL,SB_KEY);
 const TABLES=['locs','units','work','reports','bills','shifts'];
-let S={shifts:[],billing:{},partnames:[],v:2,me:null,uid:null,dn:{},people:[],locs:[],units:[],work:[],reports:[],bills:[],price:{bill:150,cost:45,markup:35,trip:95,ot:1.5,refCost:30,refPrice:85},book:[]};
+let S={prefs:{perJobHours:false},shifts:[],billing:{},partnames:[],v:2,me:null,uid:null,dn:{},people:[],locs:[],units:[],work:[],reports:[],bills:[],price:{bill:150,cost:45,markup:35,trip:95,ot:1.5,refCost:30,refPrice:85},book:[]};
 try{S.dn=JSON.parse(localStorage.getItem('dunham-field-notes'))||{}}catch(e){}
 const snap={settings:{}};TABLES.forEach(t=>snap[t]={});
 const docOf=o=>JSON.stringify(o);
@@ -247,15 +247,15 @@ async function load(){
  S.people=ppl.map(mapPerson);S.me=mine.id;S.real=mine.id;try{S.mode=mine.it?localStorage.getItem('dunham-mode')||null:null}catch(e){}S.uid=user.id;
  await Promise.all(TABLES.map(async t=>{const {data,error}=await sb.from(t).select('id,data');if(error)throw error;S[t]=(data||[]).map(r=>({...r.data,id:r.id}));snap[t]={};S[t].forEach(o=>snap[t][o.id]=docOf(o))}));
  const {data:st}=await sb.from('settings').select('id,data');
- (st||[]).forEach(r=>{if(r.id==='price')S.price=Object.assign(S.price,r.data);if(r.id==='book')S.book=Array.isArray(r.data)?r.data:[];if(r.id==='billing')S.billing=r.data||{};if(r.id==='partnames')S.partnames=Array.isArray(r.data)?r.data:[]});
- snap.settings={price:docOf(S.price),book:docOf(S.book),billing:docOf(S.billing),partnames:docOf(S.partnames)};
+ (st||[]).forEach(r=>{if(r.id==='price')S.price=Object.assign(S.price,r.data);if(r.id==='book')S.book=Array.isArray(r.data)?r.data:[];if(r.id==='billing')S.billing=r.data||{};if(r.id==='partnames')S.partnames=Array.isArray(r.data)?r.data:[];if(r.id==='prefs')S.prefs=Object.assign({perJobHours:false},r.data)});
+ snap.settings={prefs:docOf(S.prefs),price:docOf(S.price),book:docOf(S.book),billing:docOf(S.billing),partnames:docOf(S.partnames)};
  S.locs.forEach(l=>{l.access=l.access||'';l.contact=l.contact||'';l.site=l.site||''});
  return 'ok';
 }
 const acctAdmin=()=>role()==='admin'||(role()==='office'&&(me().acct_admin||me().it));
 const canPrice=()=>acctAdmin();
 const priceRead=()=>role()==='admin'||role()==='office'||(role()==='foreman'&&me().can_price);
-const canWriteSet=k=>k==='partnames'?true:k==='book'?priceRead():acctAdmin();
+const canWriteSet=k=>k==='prefs'?role()==='admin':k==='partnames'?true:k==='book'?priceRead():acctAdmin();
 const BL=lid=>S.billing[lid]||(S.billing[lid]={bill:'hourly',flat:0,billto:''});
 const partNames=()=>[...new Set([...S.partnames,...S.book.map(b=>b.name)])].sort();
 const bookCost=n=>{const b=S.book.find(q=>q.name.toLowerCase()===String(n).toLowerCase());return b?b.cost:null};
@@ -275,7 +275,7 @@ async function sync(){
     if(r.error){bad=true;console.warn(t,r.error.message)}else snap[t][id]=d}
    for(const id of Object.keys(snap[t]))if(!(id in cur)){const r=await sb.from(t).delete().eq('id',id);if(r.error)bad=true;else delete snap[t][id]}
   }
-  for(const k of ['price','book','billing','partnames']){if(!canWriteSet(k))continue;const d=docOf(S[k]);if(snap.settings[k]!==d){const r=await sb.from('settings').upsert({id:k,data:S[k]});if(r.error)bad=true;else snap.settings[k]=d}}
+  for(const k of ['price','book','billing','partnames','prefs']){if(!canWriteSet(k))continue;const d=docOf(S[k]);if(snap.settings[k]!==d){const r=await sb.from('settings').upsert({id:k,data:S[k]});if(r.error)bad=true;else snap.settings[k]=d}}
  }catch(e){bad=true}
  syncing=false;setSync(bad?'Some changes are not saved yet. They will retry when you have signal.':'');
  if(bad){clearTimeout(saveT);saveT=setTimeout(sync,15000)}
@@ -285,7 +285,7 @@ addEventListener('online',()=>sync());
 let laterT;function later(){clearTimeout(laterT);laterT=setTimeout(()=>{const a=document.activeElement;if(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)&&a.id!=='q'){a.addEventListener('blur',later,{once:true});return}render()},250)}
 function onChange(t,p){
  if(t==='people'){reloadPeople();return}
- if(t==='settings'){const r=p.new;if(r&&['price','book','billing','partnames'].includes(r.id)){S[r.id]=r.id==='price'?Object.assign(S.price,r.data):r.data;snap.settings[r.id]=docOf(S[r.id])}later();return}
+ if(t==='settings'){const r=p.new;if(r&&['price','book','billing','partnames','prefs'].includes(r.id)){S[r.id]=r.id==='price'?Object.assign(S.price,r.data):r.data;snap.settings[r.id]=docOf(S[r.id])}later();return}
  if(p.eventType==='DELETE'){const id=p.old&&p.old.id;if(!id)return;S[t]=S[t].filter(o=>o.id!==id);delete snap[t][id]}
  else{const o={...p.new.data,id:p.new.id},d=docOf(o);if(snap[t][o.id]===d)return;const i=S[t].findIndex(x=>x.id===o.id);if(i>=0)S[t][i]=o;else S[t].push(o);snap[t][o.id]=d}
  later();
@@ -512,7 +512,7 @@ function vWork(id){
  if(!done&&lock)return h+`<div class="hint">${w.who?'This job is assigned to '+esc(P(w.who)?.name||'someone else')+'.':'This job is not assigned yet.'} ${role()==='office'?'Accounting can view it here. The invoice shows up after the tech sends a report.':'Only that person or a foreman can update it.'}</div>`;
  if(lock)return h+`<div class="card"><h2>Completed</h2><div class="meta">${w.hours?w.hours+' hr on site':''}${w.parts.length?' · '+w.parts.map(p=>esc(p.name)).join(', '):''}</div>${w.notes?`<div>${esc(w.notes)}</div>`:''}</div>`;
  return h+`<div class="card"><h2>${w.loc?'Finish job':'Finish to-do'}</h2>
- ${w.loc?`<label class="f">Hours on site<input id="hrs" type="number" inputmode="decimal" step="0.25" min="0" data-w="${id}|hours" value="${esc(w.hours)}"></label>
+ ${w.loc?`${perJob()?`<label class="f">Hours on site<input id="hrs" type="number" inputmode="decimal" step="0.25" min="0" data-w="${id}|hours" value="${esc(w.hours)}"></label>`:''}
  ${w.parts.map((p,i)=>`<div class="row between"><span>${p.qty||1} × ${esc(p.name)}</span><span class="row">${priceRead()&&(p.cost??bookCost(p.name))!=null?money((p.cost??bookCost(p.name))*(p.qty||1)):''}${B('rmPart','Remove','ghost',id+'|'+i)}</span></div>`).join('')}
  <datalist id="pb">${partNames().map(n=>`<option value="${esc(n)}">`).join('')}</datalist>
  <label class="f">Part used<input id="pn" list="pb" placeholder="Start typing, like A42 belt" autocomplete="off"></label>
@@ -551,7 +551,7 @@ function vWalk(id){
   <div class="row">${B('wnext','Next unit','primary grow',w.id)}</div></div>`;}
  const fixed=w.units.filter(i=>w.checks[i]?.plan==='now'&&w.checks[i].result!=='Good').length,later=w.units.filter(i=>w.checks[i]?.result!=='Good'&&w.checks[i]?.plan&&w.checks[i].plan!=='now').length,undecided=w.units.filter(i=>w.checks[i]?.result!=='Good'&&!w.checks[i]?.plan).length;
  h+=`<div class="card"><h2>Finish walk-through</h2><div class="meta">${w.units.length} checked · ${fixed} fixed on the spot · ${later} for later${undecided?` · <b>${undecided} need a decision</b>`:''}</div>
- <label class="f">Hours on site<input id="whrs" type="number" inputmode="decimal" step="0.25" min="0" data-w="${w.id}|hours" value="${esc(w.hours)}"></label>
+ ${perJob()?`<label class="f">Hours on site<input id="whrs" type="number" inputmode="decimal" step="0.25" min="0" data-w="${w.id}|hours" value="${esc(w.hours)}"></label>`:''}
  ${w.parts.map((p,i)=>`<div class="row between"><span>${p.qty||1} × ${esc(p.name)}</span>${B('rmPart','Remove','ghost',w.id+'|'+i)}</div>`).join('')}
  <datalist id="pb">${partNames().map(n=>`<option value="${esc(n)}">`).join('')}</datalist>
  <div class="row" style="flex-wrap:nowrap"><input id="pn" list="pb" placeholder="Part used (optional)" aria-label="Part used" autocomplete="off"><input id="pq" type="number" value="1" min="1" style="width:64px" aria-label="Qty">${priceRead()?'<input id="pp" type="number" inputmode="decimal" placeholder="$" style="width:76px" aria-label="Our cost each">':''}${B('addPart','Add','',w.id)}</div>
@@ -562,7 +562,7 @@ function vWalk(id){
 function finishWalk(w){
  if(!w.units.length)return 'Check at least one unit first.';
  if(w.units.some(i=>w.checks[i].result!=='Good'&&!w.checks[i].plan))return 'Pick what happens next for every problem: fixed now, later today or schedule.';
- if(!(+w.hours>0))return 'Enter your hours on site.';
+ if(perJob()&&!(+w.hours>0))return 'Enter your hours on site.';
  let nNow=0,nToday=0,nLater=0;
  w.units.forEach(i=>{const c=w.checks[i],u=U(i);
   if(c.result==='Good'){c.kind=c.kind||'Inspection';return}
@@ -575,6 +575,7 @@ function finishWalk(w){
  toast('Walk saved. '+nNow+' fixed, '+nToday+' for later today, '+nLater+' scheduled. Your report is ready.');
  return '';
 }
+const perJob=()=>!!S.prefs.perJobHours;
 const shiftOf=(pid,d)=>S.shifts.find(x=>x.who===pid&&x.date===d);
 const fmtT=iso=>iso?new Date(iso).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}):'';
 const brk=sh=>(sh.breaks||[]).reduce((a,b)=>a+((b.e?new Date(b.e):new Date())-new Date(b.s)),0);
@@ -614,7 +615,9 @@ function vMine(){
 const jobLine=w=>`${w.loc?L(w.loc).name+': ':''}${w.title}${w.hours?' ('+w.hours+' hr)':''}`+w.units.map(i=>`\n  ${U(i).tag}${w.checks[i].kind?' ('+w.checks[i].kind.toLowerCase()+')':''}: ${SW[w.checks[i].result]}${w.checks[i].note?' - '+w.checks[i].note:''}${w.checks[i].lbs?' · added '+w.checks[i].lbs+' lb '+(w.checks[i].ref||U(i).ref||'refrigerant'):''}`).join('')+(w.parts.length?'\n  Parts: '+w.parts.map(p=>p.name).join(', '):'')+(w.notes?'\n  '+w.notes:'');
 const repText=(title,ids,notes,by,date)=>`${title||'Report'}\n${P(by).name} · ${date}\n\n`+(ids.length?ids.map(i=>jobLine(WK(i))).join('\n\n'):'No jobs picked yet.')+(notes?'\n\nNotes: '+notes:'');
 const fuText=ids=>ids&&ids.length?'\n\nFollow-up tasks:'+ids.map(i=>WK(i)).filter(Boolean).map(w=>`\n  ${w.title}${w.loc?' ('+L(w.loc).name+(w.units.length?', '+w.units.map(i=>U(i).tag).join(', '):'')+')':''} · ${dayLabel(w.date)} · ${w.who?P(w.who).name:'foreman to assign'}`).join(''):'';
-const reportText=()=>repText(ui.rt,ui.sel,S.dn[S.me]||'',S.me,today())+fuText(ui.fuIds)+timeText(S.me,today());
+const defHours=()=>{const known=ui.sel.map(WK).reduce((a,w)=>a+(+w.hours||0),0);if(known)return String(known);const sh=shiftOf(S.me,today());return sh?String(Math.round(workedMs(sh)/9e5)/4):''};
+const hrsText=()=>{const h=ui.rh??defHours();return h?'\n\nHours: '+h:''};
+const reportText=()=>repText(ui.rt,ui.sel,S.dn[S.me]||'',S.me,today())+hrsText()+fuText(ui.fuIds)+timeText(S.me,today());
 function vDay(){
  const free=S.work.filter(w=>w.status==='done'&&w.doneBy===S.me&&!w.rep).sort((a,b)=>b.doneOn.localeCompare(a.doneOn));
  ui.unsel=ui.unsel.filter(i=>free.some(w=>w.id===i));ui.sel=free.filter(w=>!ui.unsel.includes(w.id)).map(w=>w.id);
@@ -630,6 +633,7 @@ function vDay(){
  ${fuForm()}
  ${free.length?`<div class="card"><h2>New report · ${ui.sel.length} job${ui.sel.length===1?'':'s'}</h2>
  <label class="f">Report title<input id="rt" value="${esc(ui.rt)}" placeholder="Like: Gavina roof fans"></label>
+ <label class="f">Hours for this report${(()=>{const sh=shiftOf(S.me,today());return sh?` <span class="meta">(on the clock ${dur(workedMs(sh))} today)</span>`:''})()}<input id="rh" type="number" inputmode="decimal" step="0.25" min="0" value="${esc(ui.rh??defHours())}" placeholder="Like 7.5"></label>
  <textarea id="dn" rows="2" placeholder="Anything else? Drive time, supply runs, problems">${esc(S.dn[S.me]||'')}</textarea>
  <pre id="report">${esc(reportText())}</pre>${repPhotos(ui.sel)}<div class="meta">Sending this report makes a priced invoice draft for each customer in it. Accounting checks it before anything goes to QuickBooks.</div>${msg?`<div class="err">${msg}</div>`:''}${B('sendRep','Send report','primary')}</div>`:''}
  ${sent.length?'<h2>Sent today</h2>'+sent.map(r=>`<div class="card"><div class="wtop"><span class="wtitle">${esc(r.title)}</span>${pill('p-done','Sent '+r.time)}</div><div class="meta">${r.jobs.length} job${r.jobs.length>1?'s':''}</div></div>`).join(''):''}`;
@@ -675,7 +679,7 @@ function quickForm(has){
  ${q.loc?(us.length?`<div class="f">Unit you worked on</div><div class="row" style="flex-wrap:nowrap"><select id="qx-type" aria-label="Unit type"><option value="">Type of unit</option>${TN.filter(t=>us.some(u=>u.type===t)).map(t=>`<option${q.type===t?' selected':''}>${t}</option>`).join('')}</select><select id="qx-unit" aria-label="Unit number"${q.type?'':' disabled'}><option value="">Unit number</option>${us.filter(u=>u.type===q.type&&!q.units[u.id]).sort((a,b)=>a.tag.localeCompare(b.tag,undefined,{numeric:true})).map(u=>`<option value="${u.id}">${esc(u.tag)}${u.where?' · '+esc(u.where):''}</option>`).join('')}</select></div>
   ${picked.map(id=>{const e=q.units[id],u=U(id),h=u.history[0];return `<div class="card" style="box-shadow:none;padding:10px;gap:6px"><div class="wtop"><b>${esc(u.tag)} <span class="meta">${esc(u.type)}</span></b>${B('qxu','Remove','ghost',id)}</div>${h?`<div class="meta">Last: ${longDate(h.date)}${h.kind?' · '+esc(h.kind):''} · ${esc(h.by)}</div>`:''}<select id="qk-${id}" data-qk="${id}" aria-label="Work done on ${esc(u.tag)}">${KINDS.map(x=>`<option${e.kind===x?' selected':''}>${x}</option>`).join('')}</select><div class="seg">${['Good','Needs','Down'].map(r=>B('qxr',SW[r],r+(e.result===r?' on':''),id+'|'+r)).join('')}</div></div>`}).join('')}`:'<div class="meta">No units listed for this customer yet. Just describe the work.</div>'):''}
  <input id="qx-title" value="${esc(q.title)}" placeholder="What did you do? Like: Replaced belt, no cooling call" aria-label="What you did">
- <div class="row" style="flex-wrap:nowrap"><label class="f grow">Hours<input id="qx-hours" type="number" inputmode="decimal" step="0.25" min="0" value="${esc(q.hours)}"></label><label class="f grow" style="flex:2">Part used (optional)<input id="qx-part" list="pb" placeholder="Like A42 belt" autocomplete="off"></label><span style="align-self:flex-end">${B('qxpart','Add')}</span></div>
+ <div class="row" style="flex-wrap:nowrap">${perJob()?`<label class="f grow">Hours<input id="qx-hours" type="number" inputmode="decimal" step="0.25" min="0" value="${esc(q.hours)}"></label>`:''}<label class="f grow" style="flex:2">Part used (optional)<input id="qx-part" list="pb" placeholder="Like A42 belt" autocomplete="off"></label><span style="align-self:flex-end">${B('qxpart','Add')}</span></div>
  <datalist id="pb">${partNames().map(n=>`<option value="${esc(n)}">`).join('')}</datalist>
  ${q.parts.map((p,i)=>`<div class="row between"><span>${esc(p.name)}</span>${B('qxrm','Remove','ghost',String(i))}</div>`).join('')}
  <textarea id="qx-note" rows="2" placeholder="Notes for the office or customer (optional)">${esc(q.note)}</textarea>
@@ -740,6 +744,7 @@ function vTeam(){
  const foremen=S.people.filter(p=>p.role==='foreman');
  return `<h1>Team</h1><div class="meta">People who can sign in. Each one signs in with the email listed here.</div>
  ${S.people.map(p=>`<div class="card"><div class="wtop"><div><h2>${esc(p.name)}</h2><div class="meta">${esc(p.email)}${p.phone?' · '+esc(p.phone):''}${p.crew&&P(p.crew)?' · crew of '+esc(P(p.crew).name):''}</div></div><span class="pills">${pill(p.user_id?'p-done':'p-todo',p.user_id?'Signed in':'Not yet')}${pill('p-todo',p.role==='office'&&p.acct_admin?'Accounting admin':roleName(p.role))}</span></div>${p.role==='foreman'?`<label class="check"><input id="cp-${p.id}" type="checkbox" data-perm="${p.id}|can_price"${p.can_price?' checked':''}>Can see and set prices on parts</label>`:''}${p.role==='office'?`<label class="check"><input id="aa-${p.id}" type="checkbox" data-perm="${p.id}|acct_admin"${p.acct_admin?' checked':''}>Accounting admin: can change prices and invoice amounts</label>`:''}${p.role!=='super'&&p.id!==S.me?B('rmPerson','Remove access','ghost',p.id):''}</div>`).join('')}
+ <div class="card"><h2>Hours</h2><label class="check"><input id="pjh" type="checkbox" data-pref="perJobHours"${perJob()?' checked':''}>Ask for hours on each job</label><div class="meta">Off: techs put their hours on the daily report, and they are split across the jobs in it. Turn it on when people do 3 or more jobs a day.</div></div>
  <div class="card"><h2>Add someone</h2><input id="tn" placeholder="Full name" aria-label="Full name"><input id="te" type="email" placeholder="Email" aria-label="Email"><input id="tp" type="tel" placeholder="Phone" aria-label="Phone">
  <div class="row" style="flex-wrap:nowrap"><select id="tr" aria-label="Role"><option value="tech">Tech</option><option value="foreman">Foreman</option><option value="office">Accounting</option><option value="office-admin">Accounting admin</option><option value="admin">Admin</option></select><select id="tc" aria-label="Crew"><option value="">No crew</option>${foremen.map(f=>`<option value="${f.id}">Crew of ${esc(f.name)}</option>`).join('')}</select></div>
  ${msg?`<div class="err">${msg}</div>`:''}${B('addPerson','Add to team','primary')}</div>`;
@@ -879,7 +884,7 @@ function shUnit(id){
 
 function complete(w,stay){
  if(w.units.some(id=>!w.checks[id]?.result))return 'Mark every unit Good, Needs work or Down first.';
- if(w.loc&&!(+w.hours>0))return 'Enter the hours on site.';
+ if(perJob()&&w.loc&&!(+w.hours>0))return 'Enter the hours on site.';
  w.status='done';w.doneOn=today();w.doneBy=S.me;let fu=0;
  if(w.repeat){const d=dObj(w.date>today()?w.date:today());d.setMonth(d.getMonth()+w.repeat);const nd=new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10);S.work.push({id:uid(),title:w.title,loc:w.loc,units:w.units.slice(),date:nd,who:w.who,urgent:false,ot:false,repeat:w.repeat,status:'todo',checks:{},hours:'',parts:[],notes:''})}
  w.units.forEach(id=>{const u=U(id),c=w.checks[id];u.status=c.result;u.history.unshift({job:w.id,date:today(),by:me().name,kind:c.kind||defKind(w),result:c.result,note:c.note||'',lbs:+c.lbs||0,ref:c.lbs?(c.ref||u.ref):''});
@@ -1021,17 +1026,18 @@ document.addEventListener('click',e=>{
   case 'copyBill':return copy(billText(S.bills.find(q=>q.id===v)),b);
   case 'rall':{const free=S.work.filter(w=>w.status==='done'&&w.doneBy===S.me&&!w.rep).map(w=>w.id);ui.unsel=ui.unsel.length?[]:free;break}
   case 'sendRep':{if(!ui.sel.length){msg='Check at least one job for this report.';break}
+   {const hrs=+(ui.rh??defHours())||0,js0=ui.sel.map(WK),known=js0.reduce((a,w)=>a+(+w.hours||0),0),open=js0.filter(w=>w.loc&&!(+w.hours>0));if(hrs>known&&open.length){const share=Math.round((hrs-known)/open.length*100)/100;open.forEach(w=>w.hours=String(share))}}
    const js=ui.sel.map(WK),locs=[...new Set(js.filter(w=>w.loc).map(w=>L(w.loc).name))].join(', '),title=ui.rt.trim()||(locs?locs+': ':'')+js.map(w=>w.title).join(', ').slice(0,80);
    const r={id:uid(),by:S.me,date:today(),time:new Date().toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}),title,jobs:ui.sel.slice(),locs,read:false,by_user:S.uid};
-   r.followups=(ui.fuIds||[]).slice();r.text=repText(title,r.jobs,S.dn[S.me]||'',S.me,today())+fuText(r.followups)+timeText(S.me,today());ui.fuIds=[];js.forEach(w=>w.rep=r.id);S.reports.unshift(r);
+   r.followups=(ui.fuIds||[]).slice();r.text=repText(title,r.jobs,S.dn[S.me]||'',S.me,today())+hrsText()+fuText(r.followups)+timeText(S.me,today());ui.fuIds=[];js.forEach(w=>w.rep=r.id);S.reports.unshift(r);
    const byLoc={};js.filter(w=>w.loc).forEach(w=>(byLoc[w.loc]=byLoc[w.loc]||[]).push(w));
    const nb=Object.entries(byLoc).map(([loc,ws])=>priceRead()?makeBill(loc,ws,r):{id:uid(),loc,rep:r.id,by:r.by,date:today(),title:ws.map(w=>w.title).join('; '),jobs:ws.map(w=>w.id),lines:[],flags:[],status:'draft',priced:false});
-   S.bills.unshift(...nb);r.bills=nb.length;S.dn[S.me]='';ui.sel=[];ui.unsel=[];ui.rt='';msg='';toast('Report sent'+(r.bills?'. Invoice draft is ready for accounting.':'.'));break}
+   S.bills.unshift(...nb);r.bills=nb.length;S.dn[S.me]='';ui.sel=[];ui.unsel=[];ui.rh=undefined;ui.rt='';msg='';toast('Report sent'+(r.bills?'. Invoice draft is ready for accounting.':'.'));break}
   case 'qxu':{const q=ui.qx;if(q.units[v])delete q.units[v];else q.units[v]={result:'Good',kind:'Maintenance'};break}
   case 'qxr':ui.qx.units[x].result=y;break;
   case 'qxpart':{const n=val('qx-part');if(n){notePart(n);ui.qx.parts.push({name:n,qty:1})}break}
   case 'qxrm':ui.qx.parts.splice(+v,1);break;
-  case 'qxadd':{const q=ui.qx;ui.qmsg='';if(!q.loc){ui.qmsg='Pick the customer.';break}if(!q.title.trim()){ui.qmsg='Say what you did.';break}if(!(+q.hours>0)){ui.qmsg='Enter your hours.';break}
+  case 'qxadd':{const q=ui.qx;ui.qmsg='';if(!q.loc){ui.qmsg='Pick the customer.';break}if(!q.title.trim()){ui.qmsg='Say what you did.';break}if(perJob()&&!(+q.hours>0)){ui.qmsg='Enter your hours.';break}
    const ids=Object.keys(q.units),w={id:uid(),title:q.title.trim(),loc:q.loc,units:ids,date:today(),who:S.me,urgent:false,status:'doing',checks:{},hours:q.hours,parts:q.parts,notes:q.note,quick:true};
    ids.forEach(i=>w.checks[i]={result:q.units[i].result,kind:q.units[i].kind,note:q.units[i].result!=='Good'?q.note:''});S.work.push(w);ui.qx=null;complete(w,true);toast('Added. It is checked in your report below.');break}
   case 'addExtra':{const l=val('xl'),t=val('xt');if(!l||!t){toast('Pick the customer and say what you did.');return}
@@ -1063,7 +1069,7 @@ document.addEventListener('input',e=>{
  else if(t.dataset.pr)S.price[t.dataset.pr]=+t.value||0;
  else if(t.dataset.bl){const[bid,i,k]=t.dataset.bl.split('|');S.bills.find(q=>q.id===bid).lines[i][k]=k==='desc'?t.value:+t.value||0}
  else if(t.id==='pn'){const c=bookCost(t.value.trim()),pp=document.getElementById('pp');if(c!=null&&pp)pp.value=c;return}
- else if(t.id==='dn'||t.id==='rt'){if(t.id==='dn')S.dn[S.me]=t.value;else ui.rt=t.value;document.getElementById('report').textContent=reportText()}
+ else if(t.id==='dn'||t.id==='rt'||t.id==='rh'){if(t.id==='dn')S.dn[S.me]=t.value;else if(t.id==='rh')ui.rh=t.value;else ui.rt=t.value;document.getElementById('report').textContent=reportText()}
  else return;
  save();
 });
@@ -1091,6 +1097,7 @@ document.addEventListener('change',e=>{
  if(t.id==='qx-type'){ui.qx.type=t.value;render();return}
  if(t.id==='qx-unit'){if(t.value)ui.qx.units[t.value]={result:'Good',kind:'Maintenance'};render();return}
  if(t.dataset.qk){ui.qx.units[t.dataset.qk].kind=t.value;return}
+ if(t.dataset.pref){S.prefs[t.dataset.pref]=t.checked;save();toast('Saved');render();return}
  if(t.dataset.perm){const[id,k]=t.dataset.perm.split('|');if(S.demo){P(id)[k]=t.checked;render();return}sb.from('people').update({[k]:t.checked}).eq('id',id).then(({error})=>{toast(error?'Could not change that.':'Saved');reloadPeople()});return}
  if(t.dataset.rsel){const i=t.dataset.rsel;ui.unsel=t.checked?ui.unsel.filter(x=>x!==i):[...ui.unsel,i];msg='';render();return}
  if(t.dataset.item){const[w,u,i]=t.dataset.item.split('|');ck(WK(w),u).items[i]=t.checked;save();return}
