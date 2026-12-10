@@ -13,6 +13,7 @@
 <link rel="icon" type="image/png" sizes="96x96" href="favicon-96.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <meta name="robots" content="noindex, nofollow">
 <title>Dunham HVAC Field</title>
 <meta name="claude:search" content="A phone-first job board for an HVAC company, styled like the company website. Admin and foreman assign work on a board of lanes per person, plan a week schedule and keep to-dos; techs open their day, send end-of-day reports covering the jobs they pick, which become priced invoice drafts (hourly, flat rate or service agreement) for accounting to verify, log refrigerant added, check each numbered unit Good, Needs work or Down and complete jobs. Locations open to tiles or a blueprint with roof, inside and outside levels and a stacked 3D view, where every exhaust fan, heat pump, swamp cooler and chiller can be tapped. Sample data, saves on one device.">
@@ -121,6 +122,9 @@ img.ph{max-width:160px;border-radius:10px}
 .totals{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;background:var(--bg);border-radius:12px;padding:10px}.totals div{display:flex;flex-direction:column;font-size:12px;color:var(--muted)}.totals b{font-size:16px;color:var(--navy);font-variant-numeric:tabular-nums}.totals b.lowm{color:var(--red)}
 svg.bp.designing{touch-action:none;cursor:grab;outline:2px dashed var(--blue);outline-offset:-2px}svg.bp.designing .mk,svg.bp.designing .area{cursor:move}
 .designbar{border-color:var(--blue)}
+.photos{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}.photos figure{margin:0;display:flex;flex-direction:column;gap:4px}.photos img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:10px;border:1px solid var(--line)}.photos figcaption{font-size:12px;color:var(--muted)}
+.clock.on{border-color:var(--good)}
+.bpwrap.hasmap{position:relative;background:#0c2747}#bpmap{position:absolute;inset:0;z-index:0;background:#0c2747}.bpwrap.hasmap svg.bp{position:relative;z-index:1}.bpwrap.mapmove svg.bp{pointer-events:none;opacity:.55}
 .hist{font-size:14px;padding:8px 0;border-top:1px solid var(--line)}
 </style>
 <main id="page"></main>
@@ -172,6 +176,7 @@ nav.tabs{position:fixed;bottom:0;left:0;right:0;z-index:6;background:color-mix(i
 <div id="sheet"></div><div id="toastbox"></div>
 <nav class="tabs" id="nav"></nav>
 
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
 const KEY='dunham-board-v2';
@@ -227,8 +232,8 @@ function seed(){
 }
 const SB_URL='https://ewhfdyasrnvrcicnorcv.supabase.co',SB_KEY='sb_publishable_vx0Izu2julNawJcc4gj6Rg_YotZfk7y';
 const sb=supabase.createClient(SB_URL,SB_KEY);
-const TABLES=['locs','units','work','reports','bills'];
-let S={billing:{},partnames:[],v:2,me:null,uid:null,dn:{},people:[],locs:[],units:[],work:[],reports:[],bills:[],price:{bill:150,cost:45,markup:35,trip:95,ot:1.5,refCost:30,refPrice:85},book:[]};
+const TABLES=['locs','units','work','reports','bills','shifts'];
+let S={shifts:[],billing:{},partnames:[],v:2,me:null,uid:null,dn:{},people:[],locs:[],units:[],work:[],reports:[],bills:[],price:{bill:150,cost:45,markup:35,trip:95,ot:1.5,refCost:30,refPrice:85},book:[]};
 try{S.dn=JSON.parse(localStorage.getItem('dunham-field-notes'))||{}}catch(e){}
 const snap={settings:{}};TABLES.forEach(t=>snap[t]={});
 const docOf=o=>JSON.stringify(o);
@@ -318,7 +323,7 @@ function card(w,assign){
 
 function dueCard(){
  const open=new Set(S.work.filter(w=>w.status!=='done').flatMap(w=>w.units));
- const items=S.units.filter(u=>!open.has(u.id)).flatMap(u=>dueList(u).filter(d=>d.next<=D(21)).map(d=>({u,...d}))).sort((a,b)=>a.next.localeCompare(b.next));
+ const items=S.units.filter(u=>!u.retired&&!open.has(u.id)).flatMap(u=>dueList(u).filter(d=>d.next<=D(21)).map(d=>({u,...d}))).sort((a,b)=>a.next.localeCompare(b.next));
  if(!items.length)return '';
  return `<div class="card"><div class="wtop"><h2>Coming due · ${items.length}</h2><span class="meta">Next 3 weeks</span></div>
  ${items.slice(0,ui.dueAll?99:5).map(it=>`<div class="row between" style="flex-wrap:nowrap;border-top:1px solid var(--line);padding-top:8px"><span><b>${esc(L(it.u.loc).name)} ${esc(it.u.tag)}</b> · ${esc(it.kind)}<br><span class="meta">Due ${longDate(it.next)} · last done ${longDate(it.last)}</span></span><span class="row" style="flex-wrap:nowrap">${pill(it.next<today()?'p-Down':'p-Needs',it.next<today()?'Overdue':'Due')}${B('dueNew','Schedule','',it.u.id+'|'+it.kind+'|'+(it.next<today()?today():it.next))}</span></div>`).join('')}
@@ -330,7 +335,7 @@ function vBoard(){
  const lanes=[{id:null,name:'Unassigned',sub:'Needs a person'},...lanePeople().map(p=>({id:p.id,name:p.name,sub:roleName(p.role)}))];
  const ord=(a,b)=>(a.status==='done')-(b.status==='done')||b.urgent-a.urgent||a.date.localeCompare(b.date);
  const un=vis.filter(w=>!w.who&&w.status!=='done').length,urg=vis.filter(w=>w.urgent&&w.status!=='done').length,dn=S.work.filter(w=>w.doneOn===today()).length;
- return `${walkBanner()}<div class="row between"><h1>Board</h1><span class="row">${B('walk',I.check+'Walk-through','icon')}${role()==='admin'?B('team','Team',''):''}${B('new',I.plus+'New work','primary icon')}</span></div>
+ return `${walkBanner()}${role()==='foreman'?clockCard():''}<div class="row between"><h1>Board</h1><span class="row">${B('walk',I.check+'Walk-through','icon')}${role()==='admin'?B('team','Team',''):''}${B('new',I.plus+'New work','primary icon')}</span></div>
  ${dueCard()}
  <div class="stat"><div><b>${un}</b>Unassigned</div><div><b>${urg}</b>Urgent</div><div><b>${dn}</b>Done today</div></div>
  <div class="row">${[['today','Today'],['week','This week'],['all','Everything']].map(([k,t])=>B('range',t,'chip'+(ui.range===k?' on':''),k)).join('')}</div>
@@ -356,9 +361,9 @@ function vSched(){
 
 function vPlaces(){
  const f=ui.q.trim().toLowerCase();
- const ls=S.locs.filter(l=>(l.name+' '+l.site).toLowerCase().includes(f));
+ const ls=S.locs.filter(l=>!l.archived&&(l.name+' '+l.site).toLowerCase().includes(f));
  return `<h1>Locations</h1><input id="q" type="search" placeholder="Search locations" value="${esc(ui.q)}" aria-label="Search locations">
- ${ls.map(l=>{const us=S.units.filter(u=>u.loc===l.id),bad=us.filter(u=>u.status!=='Good').length,down=us.some(u=>u.status==='Down'),open=S.work.filter(w=>w.loc===l.id&&w.status!=='done').length;
+ ${ls.map(l=>{const us=S.units.filter(u=>!u.retired&&u.loc===l.id),bad=us.filter(u=>u.status!=='Good').length,down=us.some(u=>u.status==='Down'),open=S.work.filter(w=>w.loc===l.id&&w.status!=='done').length;
   return `<button type="button" class="card place" data-a="place" data-v="${l.id}"><span class="wtop"><span class="ttl">${esc(l.name)}</span>${bad?pill(down?'p-Down':'p-Needs',bad+' need attention'):pill('p-Good','All good')}</span><span class="meta">${esc(l.site)}</span><span class="meta">${TN.map(t=>{const n=us.filter(u=>u.type===t).length;return n?n+' '+TYPES[t][0]:''}).filter(Boolean).join(' · ')||'No units yet'}${open?' · '+open+' open job'+(open>1?'s':''):''}</span></button>`}).join('')}
  ${ls.length?'':'<div class="empty">No location matches that search.</div>'}
  ${role()==='admin'?`<div class="card"><h3>Add a location</h3><input id="ln" placeholder="Customer or building name" aria-label="Location name"><input id="ls" placeholder="Site, like Main plant" aria-label="Site">${msg?`<div class="err">${msg}</div>`:''}${B('addLoc','Add location')}</div>`:''}`;
@@ -383,10 +388,10 @@ function spots(us,lv){
  const m={};auto.forEach((u,i)=>{if(lv==='Outside'){m[u.id]=[8+(i%9)*10.5,80+Math.floor(i/9)*9]}else{m[u.id]=[20+(i%6)*12,24+Math.floor(i/6)*17]}});
  return u=>u.x!=null?[u.x,u.y]:m[u.id];
 }
-function drawing(lv,k,lid){
+function drawing(lv,k,lid,clear){
  const L1='stroke="#cfe8ff" fill="none"',T=(x,y,t,sz=7)=>`<text x="${x}" y="${y}" fill="#9cc9f0" font-size="${sz}" font-family="ui-monospace,Menlo,monospace" letter-spacing="1.2" text-anchor="middle">${t}</text>`;
  let d=`<defs><pattern id="g${k}" width="10" height="10" patternUnits="userSpaceOnUse"><path d="M10 0H0V10" fill="none" stroke="#7fc4ff" stroke-opacity=".13" stroke-width=".5"/></pattern><pattern id="G${k}" width="50" height="50" patternUnits="userSpaceOnUse"><path d="M50 0H0V50" fill="none" stroke="#7fc4ff" stroke-opacity=".25" stroke-width=".7"/></pattern></defs>
- <rect width="400" height="260" fill="#0c2747"/><rect width="400" height="260" fill="url(#g${k})"/><rect width="400" height="260" fill="url(#G${k})"/>`;
+ ${clear?'<rect width="400" height="260" fill="#0c2747" fill-opacity=".18"/>':`<rect width="400" height="260" fill="#0c2747"/><rect width="400" height="260" fill="url(#g${k})"/><rect width="400" height="260" fill="url(#G${k})"/>`}`;
  const plan=lid&&L(lid)&&L(lid).plan&&L(lid).plan[lv];
  if(plan&&plan.length){d+=plan.map(a=>{const sel=ui.design&&ui.selArea===a.id;return `<g class="area" data-area="${a.id}"><rect x="${a.x*4}" y="${a.y*2.6}" width="${a.w*4}" height="${a.h*2.6}" fill="#cfe8ff" fill-opacity="${sel?.14:.05}" stroke="${sel?'#ffffff':'#cfe8ff'}" stroke-width="${sel?2.2:1.5}" ${a.dash?'stroke-dasharray="6 4"':''}/>${T(a.x*4+a.w*2,a.y*2.6+12,esc(a.label||'').toUpperCase(),7)}${sel?`<rect data-handle="${a.id}" x="${(a.x+a.w)*4-9}" y="${(a.y+a.h)*2.6-9}" width="14" height="14" rx="3" fill="#ffffff"/>`:''}</g>`}).join('')}
  else{
@@ -412,7 +417,22 @@ function designBar(id){
  <div class="meta">Drag units and areas to where they really are. Drag an area's white corner to resize it. Tap an area to rename it. Changes save as you go.</div>
  <div class="row">${B('addArea',I.plus+'Add area','icon','box')}${plan.length?'':B('addArea','Start with building outline','','outline')}${B('addArea','Add dashed zone','','dash')}</div>
  ${a?`<div class="row" style="flex-wrap:nowrap"><input id="arl" data-arl="${id}|${a.id}" value="${esc(a.label||'')}" placeholder="Name, like Production roof" aria-label="Area name">${B('rmArea','Delete area','danger',a.id)}</div>`:''}
+ ${ui.lv!=='Inside'?`<div class="row">${B('mapFind',l.map?'Re-center map on address':'Show satellite map',l.map?'ghost':'')}${l.map?B('mapToggle',l.map.show?'Hide map':'Show map','ghost'):''}${l.map&&l.map.show?B('mapMove',ui.mapMove?'Done moving map':'Move and zoom map',ui.mapMove?'primary':''):''}</div>${ui.mapMove?'<div class="hint">Drag and pinch the map to line the building up. Tap Done moving map, then trace areas and place units on top.</div>':''}`:''}
  <div class="meta">Rooms, roof sections, equipment yards, parking: add an area for each. Units you have not placed yet line up on their own.</div></div>`;
+}
+function mountMap(){
+ const el=document.getElementById('bpmap');if(!el||!window.L||!window.L.map)return;const l=L(cur().a),m0=l.map;if(!m0)return;
+ const mv=!!ui.mapMove,m=window.L.map(el,{zoomControl:mv,attributionControl:false,dragging:mv,scrollWheelZoom:mv,touchZoom:mv,doubleClickZoom:mv,boxZoom:false,keyboard:false,zoomSnap:0.25}).setView([m0.lat,m0.lng],m0.zoom||19);
+ window.L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:21,maxNativeZoom:19}).addTo(m);
+ if(mv)m.on('moveend',()=>{const c=m.getCenter();l.map.lat=c.lat;l.map.lng=c.lng;l.map.zoom=m.getZoom();save()});
+}
+async function findMap(lid){
+ const l=L(lid);if(!l.addr){toast('Add the address in Site notes first.');return}
+ toast('Finding the address…');
+ try{const r=await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&q='+encodeURIComponent(l.addr));const j=await r.json();
+  if(!j.length){toast('Could not find that address. Check it in Site notes.');return}
+  l.map={lat:+j[0].lat,lng:+j[0].lon,zoom:19,show:true};ui.mapMove=true;save();render();toast('Map found. Move and zoom it to line up the building.')}
+ catch(e){toast('Could not reach the map service. Check your signal.')}
 }
 function svgPt(svg,e){const pt=svg.createSVGPoint();pt.x=e.clientX;pt.y=e.clientY;return pt.matrixTransform(svg.getScreenCTM().inverse())}
 let drag=null;
@@ -440,23 +460,24 @@ document.addEventListener('pointerup',e=>{
  save();render();
 });
 function blueprint(id){
- const all=S.units.filter(u=>u.loc===id),on=lv=>all.filter(u=>lvOf(u)===lv),cur=on(ui.lv);
+ const all=S.units.filter(u=>!u.retired&&u.loc===id),on=lv=>all.filter(u=>lvOf(u)===lv),cur=on(ui.lv);
  const lvChips=`<div class="row">${LV.map(l=>B('lv',l+' '+on(l).length,'chip'+(ui.lv===l?' on':''),l)).join('')}<span class="grow"></span>${B('d3',ui.d3?'Flat plan':'3D view','chip'+(ui.d3?' on':''))}</div>`;
  const view=ui.d3?`<div class="bp3"><div class="stack">${['Outside','Inside','Roof'].map((l,i)=>`<div class="plane${l===ui.lv?'':' off'}" style="transform:translateZ(${i*58}px)"><svg viewBox="0 0 400 260" aria-label="${l} level">${drawing(l,'3'+i,id)}${marks(on(l),l)}</svg></div>`).join('')}</div></div>`
-  :`<div class="bpwrap"><svg class="bp${ui.design?' designing':''}" viewBox="0 0 400 260" data-a="bpdrop" aria-label="${ui.lv} blueprint">${drawing(ui.lv,'f',id)}${marks(cur,ui.lv)}</svg></div>`;
+  :(()=>{const lm=L(id).map,sm=lm&&lm.show&&ui.lv!=='Inside';return `<div class="bpwrap${sm?' hasmap':''}${ui.mapMove?' mapmove':''}">${sm?'<div id="bpmap"></div>':''}<svg class="bp${ui.design?' designing':''}" viewBox="0 0 400 260" data-a="bpdrop" aria-label="${ui.lv} blueprint">${drawing(ui.lv,'f',id,sm)}${marks(cur,ui.lv)}</svg></div>${sm?'<div class="meta">Imagery © Esri, Maxar, Earthstar Geographics</div>':''}`})();
  return lvChips+view+`<div class="bplegend"><span><i style="background:${ST.Good}"></i>Good</span><span><i style="background:${ST.Needs}"></i>Needs work</span><span><i style="background:${ST.Down}"></i>Down</span></div>`+
   (cur.length?'':`<div class="empty">No units on the ${ui.lv.toLowerCase()} yet.${boss()?' Open a unit and change its level to put it here.':''}</div>`)+
   (boss()&&!ui.d3?designBar(id):'')+
   (ui.d3?'<div class="meta">Levels are stacked: outside on the bottom, roof on top. Tap a level above to bring it forward.</div>':'');
 }
 function vPlace(id){
- const l=L(id),all=S.units.filter(u=>u.loc===id),us=all.filter(u=>ui.typeF==='All'||u.type===ui.typeF);
+ const l=L(id),all=S.units.filter(u=>!u.retired&&u.loc===id),us=all.filter(u=>ui.typeF==='All'||u.type===ui.typeF);
  const open=S.work.filter(w=>w.loc===id&&w.status!=='done');
  return `<div class="row between"><div><h1>${esc(l.name)}</h1><div class="meta">${esc(l.site)} · ${all.length} units</div></div>${boss()?B('new',I.plus+'New work here','primary icon','@'+id):''}</div>
  <div class="row">${B('pv','Unit list','chip'+(ui.pv==='list'?' on':''),'list')}${B('pv','Blueprint','chip'+(ui.pv==='plan'?' on':''),'plan')}</div>
  ${ui.pv==='plan'?blueprint(id):`<div class="row">${['All',...TN.filter(t=>all.some(u=>u.type===t))].map(t=>B('typeF',t==='All'?'All '+all.length:t+'s '+all.filter(u=>u.type===t).length,'chip'+(ui.typeF===t?' on':''),t)).join('')}</div>
  ${groupT(us).map(([t,g])=>`<h2>${t}s</h2><div class="tiles">${g.map(u=>`<button type="button" class="tile ${u.status}" data-a="unit" data-v="${u.id}">${esc(u.tag)}<small>${SW[u.status]}</small></button>`).join('')}</div>`).join('')||'<div class="empty">No units here yet.</div>'}`}
  ${open.length?'<h2>Open work here</h2>'+open.map(w=>card(w,false)).join(''):''}
+ ${role()==='admin'?`<div class="card"><h2>Customer details</h2><div class="grid2"><label class="f">Name<input id="lnm" data-lf="${id}|name" value="${esc(l.name)}"></label><label class="f">Site<input id="lst" data-lf="${id}|site" value="${esc(l.site||'')}"></label></div>${B('archLoc',ui.arch===id?'Tap again to remove this customer':'Remove customer','danger',id)}<div class="meta">Removing hides the customer and their units from lists. Past reports and invoices stay.</div></div>`:''}
  <div class="card"><h2>Site notes</h2>${boss()?`<label class="f">Address<input id="lad" data-lf="${id}|addr" value="${esc(l.addr||'')}" placeholder="Street, city" autocomplete="off"></label><label class="f">Access, keys, ladders, safety<textarea id="la" rows="2" data-lf="${id}|access">${esc(l.access)}</textarea></label><label class="f">On-site contact<input id="lc" data-lf="${id}|contact" value="${esc(l.contact)}"></label>`:`${l.addr?`<a href="https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(l.addr)}" target="_blank" rel="noopener">${esc(l.addr)} · Directions</a>`:''}<div>${esc(l.access)||'No notes yet.'}</div>${l.contact?`<div class="meta">Contact: ${esc(l.contact)}</div>`:''}`}<div class="meta">Techs see these notes at the top of every job here.</div></div>
  ${acctAdmin()?`<div class="card"><h2>Billing for this customer</h2><label class="f">Bill to (name and email for invoices)<input id="lbt" data-blf="${id}|billto" value="${esc(BL(id).billto||'')}" placeholder="Accounts payable, ap@customer.com"></label><select id="lb" data-lbill="${id}" aria-label="Billing type">${Object.entries(BILLN).map(([k,t])=>`<option value="${k}"${BL(id).bill===k?' selected':''}>${t}</option>`).join('')}</select>${BL(id).bill==='flat'?`<label class="f">Flat rate per visit<input id="lfl" type="number" inputmode="decimal" data-blf="${id}|flat" value="${BL(id).flat||0}"></label>`:''}<div class="meta">${BL(id).bill==='contract'?'Labor and trip charge show as covered. Parts and refrigerant are still billed.':BL(id).bill==='flat'?'One flat line per visit. Parts and refrigerant are billed on top.':'Trip charge, hours times the labor rate, then parts and refrigerant.'}</div></div>`:''}
  ${boss()?`<div class="card"><h3>Add numbered units</h3><div class="row" style="flex-wrap:nowrap"><select id="at" aria-label="Unit type">${TN.map(t=>`<option${t===ui.typeF?' selected':''}>${t}</option>`).join('')}</select><input id="an" type="number" inputmode="numeric" min="1" max="50" value="1" style="width:84px" aria-label="How many"></div><div class="meta">Numbers continue from the last one, like EF-9, EF-10.</div>${B('addUnits','Add units','',id)}</div>`:''}`;
@@ -504,11 +525,11 @@ function vWork(id){
 const WPLAN={now:'Fixed now',today:'Later today',later:'Schedule'};
 function walkBanner(){const ws=S.work.filter(w=>w.walk&&w.status!=='done'&&w.who===S.me);return ws.map(w=>`<div class="hint" style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span>Walk-through at ${esc(L(w.loc).name)} in progress · ${w.units.length} unit${w.units.length===1?'':'s'} checked</span>${B('wopen','Continue','primary',w.id)}</div>`).join('')}
 function shWalk(){return `<h1>Start a walk-through</h1><div class="meta">Walk the building and check units one by one. Fix things on the spot or send them for later. You can leave and come back.</div>
- <select id="wl" aria-label="Customer"><option value="">Pick the customer</option>${S.locs.map(l=>`<option value="${l.id}">${esc(l.name)}</option>`).join('')}</select>${msg?`<div class="err">${msg}</div>`:''}
+ <select id="wl" aria-label="Customer"><option value="">Pick the customer</option>${S.locs.filter(l=>!l.archived).map(l=>`<option value="${l.id}">${esc(l.name)}</option>`).join('')}</select>${msg?`<div class="err">${msg}</div>`:''}
  <div class="row">${B('close','Cancel','grow')}${B('walkStart','Start walking','primary grow')}</div>`}
 function vWalk(id){
  const w=WK(id);if(!w)return '<div class="empty">This walk-through was removed.</div>';
- const l=L(w.loc),all=S.units.filter(u=>u.loc===w.loc).sort((a,b)=>TN.indexOf(a.type)-TN.indexOf(b.type)||a.tag.localeCompare(b.tag,undefined,{numeric:true}));
+ const l=L(w.loc),all=S.units.filter(u=>!u.retired&&u.loc===w.loc).sort((a,b)=>TN.indexOf(a.type)-TN.indexOf(b.type)||a.tag.localeCompare(b.tag,undefined,{numeric:true}));
  const tf=ui.wtype||'All',list=all.filter(u=>tf==='All'||u.type===tf),sel=ui.wu&&U(ui.wu)?ui.wu:null;
  if(w.status==='done')return `<div class="card"><h1>Walk-through done</h1><div class="meta">${esc(l.name)} · ${w.units.length} units checked</div></div>`;
  const cnt=r=>w.units.filter(i=>w.checks[i]?.result===r).length;
@@ -554,12 +575,37 @@ function finishWalk(w){
  toast('Walk saved. '+nNow+' fixed, '+nToday+' for later today, '+nLater+' scheduled. Your report is ready.');
  return '';
 }
+const shiftOf=(pid,d)=>S.shifts.find(x=>x.who===pid&&x.date===d);
+const fmtT=iso=>iso?new Date(iso).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}):'';
+const brk=sh=>(sh.breaks||[]).reduce((a,b)=>a+((b.e?new Date(b.e):new Date())-new Date(b.s)),0);
+const workedMs=sh=>Math.max(0,((sh.end?new Date(sh.end):new Date())-new Date(sh.start))-brk(sh));
+const dur=ms=>{const m=Math.round(ms/6e4);return Math.floor(m/60)+'h '+String(m%60).padStart(2,'0')+'m'};
+const timeText=(pid,d)=>{const sh=shiftOf(pid,d);if(!sh)return '';return `\n\nTime on the clock: ${fmtT(sh.start)} to ${sh.end?fmtT(sh.end):'still clocked in'} · ${dur(workedMs(sh))} worked${brk(sh)?' ('+dur(brk(sh))+' break)':''}`};
+function clockCard(){
+ const sh=shiftOf(S.me,today()),onBreak=sh&&(sh.breaks||[]).some(b=>!b.e);
+ if(!sh)return `<div class="card clock"><div class="wtop"><div><h2>Not clocked in</h2><div class="meta">Clock in when you start your day. Your hours go in your report.</div></div>${B('clockIn','Clock in','primary')}</div></div>`;
+ if(!sh.end)return `<div class="card clock on"><div class="wtop"><div><h2>${onBreak?'On break':'On the clock'}</h2><div class="meta">In at ${fmtT(sh.start)} · <span id="clkw">${dur(workedMs(sh))}</span> worked${brk(sh)?' · '+dur(brk(sh))+' break':''}</div></div>${pill(onBreak?'p-Needs':'p-done',onBreak?'Break':'Working')}</div>
+  <div class="row">${onBreak?B('breakEnd','Back to work','grow'):B('breakStart','Start break or lunch','grow')}${B('clockOut','Clock out','primary grow')}</div>${clockFix(sh)}</div>`;
+ return `<div class="card clock"><div class="wtop"><div><h2>Clocked out</h2><div class="meta">${fmtT(sh.start)} to ${fmtT(sh.end)} · ${dur(workedMs(sh))} worked${brk(sh)?' · '+dur(brk(sh))+' break':''}</div></div>${pill('p-todo','Done for today')}</div>${clockFix(sh)}</div>`;
+}
+function clockFix(sh){
+ if(ui.clkFix!==sh.id)return B('clockFix','Fix my times','ghost',sh.id);
+ const t=iso=>iso?new Date(iso).toTimeString().slice(0,5):'';
+ return `<div class="grid2"><label class="f">Clock in<input id="ci-${sh.id}" type="time" data-sht="${sh.id}|start" value="${t(sh.start)}"></label><label class="f">Clock out<input id="co-${sh.id}" type="time" data-sht="${sh.id}|end" value="${t(sh.end)}"></label></div>${B('clockFix','Done','ghost','')}`;
+}
+function timesheet(){
+ const ppl=S.people.filter(p=>p.role==='tech'||p.role==='foreman'||p.it).filter(p=>role()==='foreman'?(p.id===S.me||p.crew===S.me||!S.people.some(q=>q.crew===S.me)):true);
+ const d0=dObj(today());const mon=new Date(d0);mon.setDate(d0.getDate()-((d0.getDay()+6)%7));const wk=[...Array(7)].map((_,i)=>{const d=new Date(mon);d.setDate(mon.getDate()+i);return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)});
+ return `<div class="card"><div class="wtop"><h2>Time</h2><span class="meta">This week from Monday</span></div>
+ ${ppl.map(p=>{const sh=shiftOf(p.id,today()),wkMs=wk.map(d=>shiftOf(p.id,d)).filter(Boolean).reduce((a,x)=>a+workedMs(x),0);return `<div class="row between" style="flex-wrap:nowrap;border-top:1px solid var(--line);padding-top:8px"><span><b>${esc(p.name)}</b><br><span class="meta">${sh?`Today ${fmtT(sh.start)} to ${sh.end?fmtT(sh.end):'now'} · ${dur(workedMs(sh))}`:'Not clocked in today'}</span></span><span style="text-align:right">${sh&&!sh.end?pill('p-done','On the clock'):''}<br><span class="meta">Week ${dur(wkMs)}</span></span></div>`}).join('')}</div>`;
+}
+setInterval(()=>{const el=document.getElementById('clkw'),sh=S.me&&shiftOf(S.me,today());if(el&&sh)el.textContent=dur(workedMs(sh))},30000);
 function vMine(){
  const mine=S.work.filter(w=>w.who===S.me);
  const now=mine.filter(w=>w.status!=='done'&&w.date<=today()).sort((a,b)=>b.urgent-a.urgent||a.date.localeCompare(b.date));
  const next=mine.filter(w=>w.status!=='done'&&w.date>today()).sort((a,b)=>a.date.localeCompare(b.date));
  const done=mine.filter(w=>w.doneOn===today()),hr=new Date().getHours();
- return `${walkBanner()}<div class="row between" style="align-items:flex-start"><div><h1>Good ${hr<12?'morning':hr<17?'afternoon':'evening'}, ${esc(me().name.split(' ')[0])}</h1><div class="meta">${new Date().toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'})} · ${now.length} job${now.length===1?'':'s'} for today</div></div><span class="row" style="flex-wrap:nowrap">${B('task',I.plus+'New task','icon')}${B('walk',I.check+'Walk-through','icon')}</span></div>
+ return `${walkBanner()}${clockCard()}<div class="row between" style="align-items:flex-start"><div><h1>Good ${hr<12?'morning':hr<17?'afternoon':'evening'}, ${esc(me().name.split(' ')[0])}</h1><div class="meta">${new Date().toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'})} · ${now.length} job${now.length===1?'':'s'} for today</div></div><span class="row" style="flex-wrap:nowrap">${B('task',I.plus+'New task','icon')}${B('walk',I.check+'Walk-through','icon')}</span></div>
  <h2>Today</h2>${now.map(w=>card(w,false)).join('')||'<div class="empty">Nothing assigned for today. Check with your foreman.</div>'}
  ${next.length?'<h2>Coming up</h2>'+next.map(w=>card(w,false)).join(''):''}
  ${done.length?'<h2>Done today</h2>'+done.map(w=>card(w,false)).join(''):''}`;
@@ -568,7 +614,7 @@ function vMine(){
 const jobLine=w=>`${w.loc?L(w.loc).name+': ':''}${w.title}${w.hours?' ('+w.hours+' hr)':''}`+w.units.map(i=>`\n  ${U(i).tag}${w.checks[i].kind?' ('+w.checks[i].kind.toLowerCase()+')':''}: ${SW[w.checks[i].result]}${w.checks[i].note?' - '+w.checks[i].note:''}${w.checks[i].lbs?' · added '+w.checks[i].lbs+' lb '+(w.checks[i].ref||U(i).ref||'refrigerant'):''}`).join('')+(w.parts.length?'\n  Parts: '+w.parts.map(p=>p.name).join(', '):'')+(w.notes?'\n  '+w.notes:'');
 const repText=(title,ids,notes,by,date)=>`${title||'Report'}\n${P(by).name} · ${date}\n\n`+(ids.length?ids.map(i=>jobLine(WK(i))).join('\n\n'):'No jobs picked yet.')+(notes?'\n\nNotes: '+notes:'');
 const fuText=ids=>ids&&ids.length?'\n\nFollow-up tasks:'+ids.map(i=>WK(i)).filter(Boolean).map(w=>`\n  ${w.title}${w.loc?' ('+L(w.loc).name+(w.units.length?', '+w.units.map(i=>U(i).tag).join(', '):'')+')':''} · ${dayLabel(w.date)} · ${w.who?P(w.who).name:'foreman to assign'}`).join(''):'';
-const reportText=()=>repText(ui.rt,ui.sel,S.dn[S.me]||'',S.me,today())+fuText(ui.fuIds);
+const reportText=()=>repText(ui.rt,ui.sel,S.dn[S.me]||'',S.me,today())+fuText(ui.fuIds)+timeText(S.me,today());
 function vDay(){
  const free=S.work.filter(w=>w.status==='done'&&w.doneBy===S.me&&!w.rep).sort((a,b)=>b.doneOn.localeCompare(a.doneOn));
  ui.unsel=ui.unsel.filter(i=>free.some(w=>w.id===i));ui.sel=free.filter(w=>!ui.unsel.includes(w.id)).map(w=>w.id);
@@ -585,11 +631,11 @@ function vDay(){
  ${free.length?`<div class="card"><h2>New report · ${ui.sel.length} job${ui.sel.length===1?'':'s'}</h2>
  <label class="f">Report title<input id="rt" value="${esc(ui.rt)}" placeholder="Like: Gavina roof fans"></label>
  <textarea id="dn" rows="2" placeholder="Anything else? Drive time, supply runs, problems">${esc(S.dn[S.me]||'')}</textarea>
- <pre id="report">${esc(reportText())}</pre><div class="meta">Sending this report makes a priced invoice draft for each customer in it. Accounting checks it before anything goes to QuickBooks.</div>${msg?`<div class="err">${msg}</div>`:''}${B('sendRep','Send report','primary')}</div>`:''}
+ <pre id="report">${esc(reportText())}</pre>${repPhotos(ui.sel)}<div class="meta">Sending this report makes a priced invoice draft for each customer in it. Accounting checks it before anything goes to QuickBooks.</div>${msg?`<div class="err">${msg}</div>`:''}${B('sendRep','Send report','primary')}</div>`:''}
  ${sent.length?'<h2>Sent today</h2>'+sent.map(r=>`<div class="card"><div class="wtop"><span class="wtitle">${esc(r.title)}</span>${pill('p-done','Sent '+r.time)}</div><div class="meta">${r.jobs.length} job${r.jobs.length>1?'s':''}</div></div>`).join(''):''}`;
 }
 function upick(scope,loc,exclude){
- const us=S.units.filter(u=>u.loc===loc&&!exclude.includes(u.id));if(!S.units.some(u=>u.loc===loc))return '<div class="meta">No units listed for this customer yet.</div>';
+ const us=S.units.filter(u=>!u.retired&&u.loc===loc&&!exclude.includes(u.id));if(!S.units.some(u=>u.loc===loc))return '<div class="meta">No units listed for this customer yet.</div>';
  const t=(ui.upt||{})[scope]||'';
  return `<div class="row" style="flex-wrap:nowrap"><select id="upt-${scope}" data-upt="${scope}" aria-label="Unit type"><option value="">Type of unit</option>${TN.filter(x=>S.units.some(u=>u.loc===loc&&u.type===x)).map(x=>`<option${t===x?' selected':''}>${x}</option>`).join('')}</select><select id="upu-${scope}" data-upu="${scope}" aria-label="Unit number"${t?'':' disabled'}><option value="">Unit number</option>${us.filter(u=>u.type===t).sort((a,b)=>a.tag.localeCompare(b.tag,undefined,{numeric:true})).map(u=>`<option value="${u.id}">${esc(u.tag)}${u.where?' · '+esc(u.where):''}</option>`).join('')}</select></div>`;
 }
@@ -605,7 +651,7 @@ function shTask(){
  return `<h1>New task for me</h1><div class="meta">Add something to your own list. It shows on My work and your schedule.</div>
  <label class="f">What needs doing?<input id="nt" data-d="title" value="${esc(d.title)}" placeholder="Like: Check RTU-2 belt"></label>
  <div class="row">${['Maintenance','Repair','Filter change','Pick up parts'].map(t=>B('tpl',t,'chip'+(d.title===t?' on':''),t)).join('')}</div>
- <label class="f">Customer<select id="nl" data-d="loc"><option value="">None, just a to-do</option>${S.locs.map(l=>`<option value="${l.id}"${l.id===d.loc?' selected':''}>${esc(l.name)}</option>`).join('')}</select></label>
+ <label class="f">Customer<select id="nl" data-d="loc"><option value="">None, just a to-do</option>${S.locs.filter(l=>!l.archived).map(l=>`<option value="${l.id}"${l.id===d.loc?' selected':''}>${esc(l.name)}</option>`).join('')}</select></label>
  ${d.loc?`<div class="f">Units</div>${upick('task',d.loc,d.units)}${d.units.map(id=>`<div class="row between"><b>${esc(U(id).tag)} <span class="meta">${esc(U(id).type)}</span></b>${B('tunrm','Remove','ghost',id)}</div>`).join('')}`:''}
  <label class="f">Day<input id="nd" type="date" data-d="date" value="${d.date}"></label>
  <label class="check"><input id="nu" type="checkbox" data-d="urgent"${d.urgent?' checked':''}>Urgent</label>
@@ -616,16 +662,16 @@ function fuForm(){
  const mine=S.work.filter(w=>(ui.fuIds||[]).includes(w.id));
  return `<div class="card"><h2>Need to come back?</h2><div class="meta">Make a task for later. It goes in this report so the office sees it.</div>
  <input id="fu-title" value="${esc(f.title)}" placeholder="Like: Replace EF-3 motor, part on order" aria-label="Task">
- <select id="fu-loc" aria-label="Customer"><option value="">Customer</option>${S.locs.map(l=>`<option value="${l.id}"${f.loc===l.id?' selected':''}>${esc(l.name)}</option>`).join('')}</select>
+ <select id="fu-loc" aria-label="Customer"><option value="">Customer</option>${S.locs.filter(l=>!l.archived).map(l=>`<option value="${l.id}"${f.loc===l.id?' selected':''}>${esc(l.name)}</option>`).join('')}</select>
  ${f.loc?upick('fu',f.loc,f.units)+f.units.map(id=>`<div class="row between"><b>${esc(U(id).tag)}</b>${B('furm','Remove','ghost',id)}</div>`).join(''):''}
  <div class="grid2"><label class="f">Day<input id="fu-date" type="date" value="${f.date}"></label><label class="f">Who<select id="fu-who"><option value="${S.me}"${f.who===S.me?' selected':''}>Me</option><option value=""${!f.who?' selected':''}>${role()==='tech'?'Foreman assigns it':'Nobody yet'}</option>${boss()?lanePeople().filter(p=>p.id!==S.me).map(p=>`<option value="${p.id}"${f.who===p.id?' selected':''}>${esc(p.name)}</option>`).join(''):''}</select></label></div>
  ${ui.fmsg?`<div class="err">${esc(ui.fmsg)}</div>`:''}${B('fuAdd',I.plus+'Add task','icon')}
  ${mine.map(w=>`<div class="row between" style="border-top:1px solid var(--line);padding-top:6px"><span>${esc(w.title)}<br><span class="meta">${w.loc?esc(L(w.loc).name)+' · ':''}${dayLabel(w.date)} · ${w.who?esc(P(w.who).name):'Foreman assigns'}</span></span>${pill('p-todo','In report')}</div>`).join('')}</div>`;
 }
 function quickForm(has){
- const q=ui.qx||(ui.qx={loc:'',units:{},title:'',hours:'',note:'',parts:[]}),us=q.loc?S.units.filter(u=>u.loc===q.loc):[],picked=Object.keys(q.units);
+ const q=ui.qx||(ui.qx={loc:'',units:{},title:'',hours:'',note:'',parts:[]}),us=q.loc?S.units.filter(u=>!u.retired&&u.loc===q.loc):[],picked=Object.keys(q.units);
  return `<div class="card"><h2>${has?'Did something that was not on your list?':'Quick report'}</h2><div class="meta">${has?'Add it here and it goes in the same report.':'No job on your list? Fill this in and send it. It takes a minute.'}</div>
- <select id="qx-loc" aria-label="Customer"><option value="">Pick the customer</option>${S.locs.map(l=>`<option value="${l.id}"${q.loc===l.id?' selected':''}>${esc(l.name)}</option>`).join('')}</select>
+ <select id="qx-loc" aria-label="Customer"><option value="">Pick the customer</option>${S.locs.filter(l=>!l.archived).map(l=>`<option value="${l.id}"${q.loc===l.id?' selected':''}>${esc(l.name)}</option>`).join('')}</select>
  ${q.loc?(us.length?`<div class="f">Unit you worked on</div><div class="row" style="flex-wrap:nowrap"><select id="qx-type" aria-label="Unit type"><option value="">Type of unit</option>${TN.filter(t=>us.some(u=>u.type===t)).map(t=>`<option${q.type===t?' selected':''}>${t}</option>`).join('')}</select><select id="qx-unit" aria-label="Unit number"${q.type?'':' disabled'}><option value="">Unit number</option>${us.filter(u=>u.type===q.type&&!q.units[u.id]).sort((a,b)=>a.tag.localeCompare(b.tag,undefined,{numeric:true})).map(u=>`<option value="${u.id}">${esc(u.tag)}${u.where?' · '+esc(u.where):''}</option>`).join('')}</select></div>
   ${picked.map(id=>{const e=q.units[id],u=U(id),h=u.history[0];return `<div class="card" style="box-shadow:none;padding:10px;gap:6px"><div class="wtop"><b>${esc(u.tag)} <span class="meta">${esc(u.type)}</span></b>${B('qxu','Remove','ghost',id)}</div>${h?`<div class="meta">Last: ${longDate(h.date)}${h.kind?' · '+esc(h.kind):''} · ${esc(h.by)}</div>`:''}<select id="qk-${id}" data-qk="${id}" aria-label="Work done on ${esc(u.tag)}">${KINDS.map(x=>`<option${e.kind===x?' selected':''}>${x}</option>`).join('')}</select><div class="seg">${['Good','Needs','Down'].map(r=>B('qxr',SW[r],r+(e.result===r?' on':''),id+'|'+r)).join('')}</div></div>`}).join('')}`:'<div class="meta">No units listed for this customer yet. Just describe the work.</div>'):''}
  <input id="qx-title" value="${esc(q.title)}" placeholder="What did you do? Like: Replaced belt, no cooling call" aria-label="What you did">
@@ -635,15 +681,17 @@ function quickForm(has){
  <textarea id="qx-note" rows="2" placeholder="Notes for the office or customer (optional)">${esc(q.note)}</textarea>
  ${ui.qmsg?`<div class="err">${esc(ui.qmsg)}</div>`:''}${B('qxadd',has?'Add to my report':'Add to my report','primary')}</div>`;
 }
+function repPhotos(ids){const ph=(ids||[]).map(WK).filter(Boolean).flatMap(w=>Object.entries(w.checks||{}).filter(([i,c])=>c.photo).map(([i,c])=>({src:c.photo,tag:U(i)?.tag||'',note:c.note||''})));
+ return ph.length?`<div class="f">Photos · ${ph.length}</div><div class="photos">${ph.map(p=>`<figure><img src="${p.src}" alt="Photo of ${esc(p.tag)}" loading="lazy"><figcaption><b>${esc(p.tag)}</b>${p.note?' · '+esc(p.note):''}</figcaption></figure>`).join('')}</div>`:''}
 function vReports(){
  const crew=role()==='admin'||role()==='office'?null:S.people.filter(p=>p.id===S.me||p.crew===S.me).map(p=>p.id);
  const rs=S.reports.filter(r=>!crew||crew.includes(r.by));
  const days=[...new Set(rs.map(r=>r.date))].sort().reverse();
  const myFree=S.work.filter(w=>w.status==='done'&&w.doneBy===S.me&&!w.rep).length;
- return `<h1>Reports</h1><div class="meta">Reports techs sent in. Tap one to read it.</div>
+ return `<h1>Reports</h1>${timesheet()}<div class="meta">Reports techs sent in. Tap one to read it.</div>
  ${myFree?`<div class="hint">You finished ${myFree} job${myFree>1?'s':''} yourself that ${myFree>1?'are':'is'} not in a report yet. ${B('myrep','Send my report','primary')}</div>`:boss()?B('myrep',I.plus+'Make a report','icon'):''}
  ${days.map(d=>`<h2>${dayLabel(d,true)}</h2><div class="repgrid">`+rs.filter(r=>r.date===d).map(r=>`<div class="card"><button type="button" class="wmain" style="padding:0" data-a="rOpen" data-v="${r.id}"><span class="wtop"><span class="wtitle">${esc(r.title)}</span>${r.read?pill('p-done','Read'):pill('p-doing','New')}</span><span class="meta">${esc(P(r.by).name)} · ${r.time} · ${r.jobs.length} job${r.jobs.length>1?'s':''}${r.locs?' · '+esc(r.locs):''}</span></button>
-  ${ui.open===r.id?`<pre>${esc(r.text)}</pre><div class="row">${B('copyRep','Copy','grow',r.id)}</div>`:''}</div>`).join('')+'</div>').join('')||'<div class="empty">No reports yet. When a tech sends one, it shows up here.</div>'}`;
+  ${ui.open===r.id?`<pre>${esc(r.text)}</pre>${repPhotos(r.jobs)}<div class="row">${B('copyRep','Copy','grow',r.id)}</div>`:''}</div>`).join('')+'</div>').join('')||'<div class="empty">No reports yet. When a tech sends one, it shows up here.</div>'}`;
 }
 const PR=()=>S.price;
 function makeBill(loc,ws,r){
@@ -716,7 +764,7 @@ function demoSeed(){
   {id:'alex',name:'Alex Rivera (sample)',role:'tech',crew:'david',email:'alex@example.com'},{id:'jordan',name:'Jordan Lee (sample)',role:'tech',crew:'david',email:'jordan@example.com'},
   {id:'sarah',name:'Sarah Cocan',role:'office',acct_admin:true,email:'sarahc@dunhamhvac.com'},{id:'pat',name:'Pat Morgan (sample)',role:'office',email:'pat@example.com'}];
  const locs=[
-  {id:'rfp',name:'Riverside Foods Plant',site:'Main plant',addr:'1200 Sample Way, Riverside, CA',bill:'hourly',access:'Sign in at the guard shack. Roof ladder at the north dock door. Hairnets past the yellow line.',contact:'Plant engineer (sample)',billto:'Accounts payable, ap@example.com',
+  {id:'rfp',map:{lat:33.9533,lng:-117.3962,zoom:18,show:false},name:'Riverside Foods Plant',site:'Main plant',addr:'1200 Sample Way, Riverside, CA',bill:'hourly',access:'Sign in at the guard shack. Roof ladder at the north dock door. Hairnets past the yellow line.',contact:'Plant engineer (sample)',billto:'Accounts payable, ap@example.com',
    plan:{Roof:[{id:'a1',x:6,y:8,w:88,h:84,label:'Main roof'},{id:'a2',x:10,y:14,w:30,h:34,label:'Office roof'},{id:'a3',x:44,y:14,w:46,h:72,label:'Production roof'}],
          Inside:[{id:'b1',x:6,y:8,w:34,h:40,label:'Office'},{id:'b2',x:6,y:52,w:34,h:40,label:'Break room'},{id:'b3',x:44,y:8,w:50,h:84,label:'Production'}],
          Outside:[{id:'c1',x:20,y:10,w:60,h:52,label:'Building'},{id:'c2',x:64,y:68,w:32,h:26,label:'Equipment yard',dash:true},{id:'c3',x:4,y:70,w:52,h:24,label:'Parking',dash:true}]}},
@@ -762,6 +810,11 @@ function demoSeed(){
  S.reports=reps;reps.forEach(r=>{r.text=repText(r.title,r.jobs,'',r.by,r.date);r.jobs.forEach(j=>WK(j).rep=r.id)});
  S.bills=reps.map(r=>{const b=makeBill(WK(r.jobs[0]).loc,r.jobs.map(WK),r);b.date=r.date;return b});S.bills[0].status='verified';
  S.price={bill:150,cost:45,markup:35,trip:95,ot:1.5,refCost:30,refPrice:85};S.dn={};
+ const at=(d,h,m)=>{const x=dObj(d);x.setHours(h,m,0,0);return x.toISOString()};
+ S.shifts=[{id:'s1',who:'chris',date:now,start:at(now,7,5),end:null,breaks:[]},{id:'s2',who:'david',date:now,start:at(now,6,45),end:null,breaks:[{s:at(now,11,30),e:at(now,12,0)}]},
+  {id:'s3',who:'alex',date:now,start:at(now,7,30),end:at(now,15,40),breaks:[{s:at(now,12,0),e:at(now,12,30)}]},{id:'s4',who:'jordan',date:D(-1),start:at(D(-1),7,0),end:at(D(-1),16,10),breaks:[{s:at(D(-1),12,0),e:at(D(-1),12,30)}]}];
+ const ph=c=>'data:image/svg+xml;base64,'+btoa(`<svg xmlns="http://www.w3.org/2000/svg" width="320" height="240"><rect width="320" height="240" fill="#556270"/><rect x="40" y="50" width="240" height="140" rx="10" fill="#8a96a3"/><circle cx="160" cy="120" r="46" fill="#c9d1d9"/><text x="160" y="226" font-family="Arial" font-size="16" fill="#fff" text-anchor="middle">${c} (sample photo)</text></svg>`);
+ WK('d11').checks['rfp-EF3'].photo=ph('EF-3 belt');WK('d10').checks['cwh-RTU2'].photo=ph('RTU-2 service valve');
 }
 function startDemo(){
  S.demo=true;demoSeed();S.me=S.real='daniel';S.mode=null;sheet=null;stack=[{v:home()}];anim=true;
@@ -789,11 +842,11 @@ function shViewAs(){
  ${B('close','Close','')}`;
 }
 function shNew(){
- const d=draft,us=d.loc?S.units.filter(u=>u.loc===d.loc):[];
+ const d=draft,us=d.loc?S.units.filter(u=>!u.retired&&u.loc===d.loc):[];
  return `<h1>New work</h1>
  <label class="f">What needs doing?<input id="nt" data-d="title" value="${esc(d.title)}" placeholder="Like: No cooling, front office"></label>
  <div class="row">${['Service call','Preventive maintenance','Repair','Pick up parts'].map(t=>B('tpl',t,'chip'+(d.title===t?' on':''),t)).join('')}</div>
- <label class="f">Location<select id="nl" data-d="loc"><option value="">None, just a to-do</option>${S.locs.map(l=>`<option value="${l.id}"${l.id===d.loc?' selected':''}>${esc(l.name)}</option>`).join('')}</select></label>
+ <label class="f">Location<select id="nl" data-d="loc"><option value="">None, just a to-do</option>${S.locs.filter(l=>!l.archived).map(l=>`<option value="${l.id}"${l.id===d.loc?' selected':''}>${esc(l.name)}</option>`).join('')}</select></label>
  ${d.loc?`<div class="f">Units to work on · ${d.units.length} picked</div>${groupT(us).map(([t,g])=>`<div class="row between"><span class="meta">${t}s</span>${B('pickAll','Pick all '+TYPES[t][0],'ghost',t)}</div><div class="tiles">${g.map(u=>`<button type="button" class="tile ${u.status}${d.units.includes(u.id)?' on':''}" data-a="pick" data-v="${u.id}" aria-pressed="${d.units.includes(u.id)}">${esc(u.tag)}<small>${SW[u.status]}</small></button>`).join('')}</div>`).join('')||'<div class="meta">No units at this location yet.</div>'}`:''}
  <label class="f">Day<input id="nd" type="date" data-d="date" value="${d.date}"></label>
  <div class="f">Assign to</div><div class="people">${[{id:'',name:'Nobody yet',role:''},...lanePeople()].map(p=>`<button type="button" class="person${(d.who||'')===p.id?' on':''}" data-a="who" data-v="${p.id}"><b>${esc(p.name)}</b><span class="meta">${p.id?(p.it?'Admin, also works jobs':roleName(p.role))+' · '+openLoad(p.id)+' open':'Goes to Unassigned'}</span></button>`).join('')}</div>
@@ -820,6 +873,7 @@ function shUnit(id){
  ${boss()?`<div class="grid2"><label class="f">Maintenance every (months)<input id="uf-pm" type="number" min="0" inputmode="numeric" data-uf="${id}|pmEvery" value="${every(u,'pm')}"></label><label class="f">Filters every (months)<input id="uf-fi" type="number" min="0" inputmode="numeric" data-uf="${id}|filterEvery" value="${every(u,'filter')}"></label></div><div class="meta">0 means no reminder. The foreman sees units coming due on the board.</div>`:''}
  <h2>History</h2>${u.history.length?u.history.map(h=>`<div class="hist"><b>${longDate(h.date)}</b> · ${esc(h.by)}${h.kind?' · '+esc(h.kind):''} · ${SW[h.result]}${h.lbs?'<br>Refrigerant added: '+h.lbs+' lb '+esc(h.ref||''):''}${h.note?'<br>'+esc(h.note):''}</div>`).join(''):'<div class="meta">No visits logged yet.</div>'}
  ${open.length?'<h2>Open work</h2>'+open.map(w=>card(w,false)).join(''):''}
+ ${boss()?`<div class="row"><label class="f grow">Unit number<input id="uf-tag" data-uf="${id}|tag" value="${esc(u.tag)}"></label>${B('retire',ui.ret===id?'Tap again to retire':'Retire unit','danger',id)}</div><div class="meta">Retire a unit that was removed or replaced. Its history stays.</div>`:''}
  <div class="row">${B('close','Close','grow')}${boss()?B('new','New work for '+esc(u.tag),'primary grow','u:'+id):''}</div>`;
 }
 
@@ -849,6 +903,7 @@ function render(){
  const prev=stack[stack.length-2];
  const body={walk:()=>vWalk(c.a),team:vTeam,reports:vReports,board:vBoard,sched:vSched,places:vPlaces,bills:vBills,mine:vMine,day:vDay,work:()=>vWork(c.a),place:()=>vPlace(c.a)}[c.v]();
  pageEl.innerHTML=(prev?`<button type="button" class="backbtn" data-a="back">${I.back}${prev.v==='place'?esc(L(prev.a).name):NAMES[prev.v]}</button>`:'')+body;
+ mountMap();
  if(anim){pageEl.classList.remove('enter');void pageEl.offsetWidth;pageEl.classList.add('enter');anim=false}
  const st=sheetEl.querySelector('.sheet')?.scrollTop||0;
  sheetEl.innerHTML=sheet?`<div class="sheetwrap${sheet.fresh?' anim':''}" data-a="close"><div class="sheet" role="dialog" aria-modal="true"><div class="grab"></div>${sheet.k==='task'?shTask():sheet.k==='walk'?shWalk():sheet.k==='viewas'?shViewAs():sheet.k==='new'?shNew():sheet.k==='assign'?shAssign(sheet.id):shUnit(sheet.id)}</div></div>`:'';
@@ -874,7 +929,7 @@ document.addEventListener('click',e=>{
  if(a==='mymode'){if(S.demo){S.me=S.real;S.mode=v==='admin'?null:v;sheet=null;stack=[{v:home()}];anim=true;scrollTo(0,0);toast('Mode: '+roleLabel());render();return}const was=viewing();S.mode=v==='admin'?null:v;try{v==='admin'?localStorage.removeItem('dunham-mode'):localStorage.setItem('dunham-mode',v)}catch(e){}if(was){location.reload();return}S.me=S.real;sheet=null;stack=[{v:home()}];anim=true;msg='';scrollTo(0,0);toast('Mode: '+roleLabel());render();return}
  if(a==='viewpick'){sheet={k:'viewas',fresh:1};render();return}
  if(a==='viewas'){if(v===S.real&&!S.demo){location.reload();return}S.me=v;sheet=null;stack=[{v:home()}];anim=true;msg='';scrollTo(0,0);render();return}
- if(viewing()&&/^(res|more|allGood|addPart|rmPart|complete|start|setWho|del|saveNew|addLoc|addUnits|verify|unverify|addLine|rmLine|sendRep|addExtra|qxadd|dueNew|saveTask|rjr|fuAdd|walkStart|wres|wplan|wfinish|wcancel|bpdrop|design|addArea|rmArea|addPerson|rmPerson|move|rall|tpl|pick|pickAll|who)$/.test(a)){toast('View only. Tap Back to me to make changes.');return}
+ if(viewing()&&/^(res|more|allGood|addPart|rmPart|complete|start|setWho|del|saveNew|addLoc|addUnits|verify|unverify|addLine|rmLine|sendRep|addExtra|qxadd|dueNew|clockIn|clockOut|breakStart|breakEnd|saveTask|rjr|fuAdd|walkStart|wres|wplan|wfinish|wcancel|bpdrop|design|addArea|rmArea|mapFind|mapToggle|archLoc|retire|addPerson|rmPerson|move|rall|tpl|pick|pickAll|who)$/.test(a)){toast('View only. Tap Back to me to make changes.');return}
  if(a==='addPerson'){const n=val('tn'),em=val('te').toLowerCase();if(!n||!/^\S+@\S+\.\S+$/.test(em)){msg='Add a name and a full email.';render();return}
   sb.from('people').insert({id:n.toLowerCase().replace(/[^a-z]+/g,'-').replace(/^-|-$/g,'')+'-'+uid().slice(0,3),name:n,email:em,phone:val('tp'),role:val('tr').replace('-admin',''),acct_admin:val('tr')==='office-admin',crew:val('tc')||null}).then(({error})=>{msg=error?(error.code==='23505'?'That email is already on the team.':'Could not add: '+error.message):'';if(!error)toast(n+' added. They can sign in now.');reloadPeople().then(render)});return}
  if(a==='rmPerson'){sb.from('people').update({active:false}).eq('id',v).then(({error})=>{toast(error?'Could not remove.':'Access removed');reloadPeople()});return}
@@ -886,13 +941,18 @@ document.addEventListener('click',e=>{
   case 'range':ui.range=v;break;
   case 'day':ui.day=v;break;
   case 'wk':ui.wk=+v;ui.day=v==='0'?today():D(+v*7);break;
-  case 'place':ui.typeF='All';ui.move=false;ui.mv=null;ui.design=false;go('place',v);break;
+  case 'place':ui.typeF='All';ui.move=false;ui.mv=null;ui.design=false;ui.mapMove=false;go('place',v);break;
   case 'typeF':ui.typeF=v;break;
   case 'pv':ui.pv=v;ui.move=false;ui.mv=null;break;
   case 'lv':ui.lv=v;ui.mv=null;break;
   case 'd3':ui.d3=!ui.d3;ui.move=false;ui.mv=null;break;
   case 'move':ui.move=!ui.move;ui.mv=null;break;
-  case 'design':ui.design=!ui.design;ui.selArea=null;break;
+  case 'design':ui.design=!ui.design;ui.selArea=null;ui.mapMove=false;break;
+  case 'mapFind':findMap(cur().a);return;
+  case 'archLoc':if(ui.arch!==v){ui.arch=v;break}L(v).archived=true;ui.arch=null;back();toast('Customer removed');break;
+  case 'retire':if(ui.ret!==v){ui.ret=v;break}U(v).retired=true;ui.ret=null;sheet=null;toast('Unit retired');break;
+  case 'mapToggle':{const l=L(cur().a);l.map.show=!l.map.show;ui.mapMove=false;break}
+  case 'mapMove':ui.mapMove=!ui.mapMove;break;
   case 'addArea':{const l=L(cur().a);l.plan=l.plan||{};const pl=l.plan[ui.lv]=l.plan[ui.lv]||[];const a=v==='outline'?{id:uid(),x:8,y:10,w:84,h:80,label:ui.lv==='Outside'?'Building':ui.lv==='Roof'?'Main roof':'Building'}:{id:uid(),x:35,y:35,w:30,h:25,label:v==='dash'?'Zone':'Area',dash:v==='dash'};pl.push(a);ui.selArea=a.id;break}
   case 'rmArea':{const l=L(cur().a);l.plan[ui.lv]=l.plan[ui.lv].filter(a=>a.id!==v);ui.selArea=null;break}
   case 'mk':if(ui.design)return;if(ui.move&&!ui.d3){ui.mv=ui.mv===v?null:v;break}sheet={k:'unit',id:v,fresh:1};break;
@@ -909,6 +969,11 @@ document.addEventListener('click',e=>{
    draft=d;msg='';sheet={k:'new',fresh:1};break}
   case 'tpl':draft.title=v;break;
   case 'walk':msg='';sheet={k:'walk',fresh:1};break;
+  case 'clockIn':S.shifts.push({id:uid(),who:S.me,date:today(),start:new Date().toISOString(),end:null,breaks:[]});toast('Clocked in at '+fmtT(new Date().toISOString()));break;
+  case 'clockOut':{const sh=shiftOf(S.me,today());(sh.breaks||[]).forEach(b=>{if(!b.e)b.e=new Date().toISOString()});sh.end=new Date().toISOString();toast('Clocked out. '+dur(workedMs(sh))+' today.');break}
+  case 'breakStart':{const sh=shiftOf(S.me,today());(sh.breaks=sh.breaks||[]).push({s:new Date().toISOString()});break}
+  case 'breakEnd':{const sh=shiftOf(S.me,today());const b=sh.breaks.find(x=>!x.e);if(b)b.e=new Date().toISOString();break}
+  case 'clockFix':ui.clkFix=v||null;break;
   case 'task':draft={title:'',loc:'',units:[],date:cur().v==='sched'?ui.day:today(),who:S.me,urgent:false};(ui.upt=ui.upt||{}).task='';msg='';sheet={k:'task',fresh:1};break;
   case 'tunrm':draft.units=draft.units.filter(i=>i!==v);break;
   case 'saveTask':if(!draft.title.trim()){msg='Type what needs doing.';break}S.work.push({id:uid(),title:draft.title.trim(),loc:draft.loc||null,units:draft.loc?draft.units:[],date:draft.date||today(),who:S.me,urgent:!!draft.urgent,status:'todo',checks:{},hours:'',parts:[],notes:''});sheet=null;msg='';toast('Added to your list');break;
@@ -922,14 +987,14 @@ document.addEventListener('click',e=>{
   case 'wu':{const w=WK(cur().a);ui.wu=ui.wu===v?null:v;render();if(ui.wu)document.getElementById('wcard')?.scrollIntoView({behavior:'smooth',block:'start'});return}
   case 'wres':{const w=WK(x),c=ck(w,y);c.result=z;if(z==='Good')delete c.plan;if(!w.units.includes(y))w.units.push(y);break}
   case 'wplan':{const c=ck(WK(x),y);c.plan=z;if(z==='later'&&!c.date)c.date=D(1);break}
-  case 'wnext':{const w=WK(v),all=S.units.filter(u=>u.loc===w.loc&&(ui.wtype==='All'||!ui.wtype||u.type===ui.wtype)).sort((a,b)=>TN.indexOf(a.type)-TN.indexOf(b.type)||a.tag.localeCompare(b.tag,undefined,{numeric:true}));
+  case 'wnext':{const w=WK(v),all=S.units.filter(u=>!u.retired&&u.loc===w.loc&&(ui.wtype==='All'||!ui.wtype||u.type===ui.wtype)).sort((a,b)=>TN.indexOf(a.type)-TN.indexOf(b.type)||a.tag.localeCompare(b.tag,undefined,{numeric:true}));
    const i=all.findIndex(u=>u.id===ui.wu),nx=all.slice(i+1).concat(all.slice(0,i+1)).find(u=>!w.checks[u.id]?.result);ui.wu=nx?nx.id:null;render();if(nx)document.getElementById('wcard')?.scrollIntoView({behavior:'smooth',block:'start'});else toast('Every unit is checked. Finish the walk below.');return}
   case 'wfinish':msg=finishWalk(WK(v));break;
   case 'wcancel':if(ui.wdel!==v){ui.wdel=v;b.textContent='Tap again to discard';return}S.work=S.work.filter(w=>w.id!==v);ui.wdel=null;back();toast('Walk-through discarded');break;
   case 'dueAll':ui.dueAll=!ui.dueAll;break;
   case 'dueNew':{const u=U(x);draft={title:y+' '+u.tag,loc:u.loc,units:[u.id],date:z,who:null,urgent:false};msg='';sheet={k:'new',fresh:1};break}
   case 'pick':draft.units=draft.units.includes(v)?draft.units.filter(i=>i!==v):[...draft.units,v];break;
-  case 'pickAll':{const ids=S.units.filter(u=>u.loc===draft.loc&&u.type===v).map(u=>u.id),all=ids.every(i=>draft.units.includes(i));draft.units=all?draft.units.filter(i=>!ids.includes(i)):[...new Set([...draft.units,...ids])];break}
+  case 'pickAll':{const ids=S.units.filter(u=>!u.retired&&u.loc===draft.loc&&u.type===v).map(u=>u.id),all=ids.every(i=>draft.units.includes(i));draft.units=all?draft.units.filter(i=>!ids.includes(i)):[...new Set([...draft.units,...ids])];break}
   case 'who':draft.who=v||null;break;
   case 'saveNew':if(!draft.title.trim()){msg='Type what needs doing.';break}
    S.work.push({id:uid(),title:draft.title.trim(),loc:draft.loc||null,units:draft.loc?draft.units:[],date:draft.date||today(),who:draft.who,urgent:draft.urgent,ot:!!draft.ot,repeat:+draft.repeat||0,status:'todo',checks:{},hours:'',parts:[],notes:''});
@@ -945,7 +1010,7 @@ document.addEventListener('click',e=>{
   case 'complete':msg=complete(WK(v));break;
   case 'addLoc':{const n=val('ln');if(!n){msg='Type a location name.';break}S.locs.push({id:uid(),name:n,site:val('ls')});msg='';toast('Location added');break}
   case 'addUnits':{const t=val('at'),pre=TYPES[t][0],n=Math.min(50,Math.max(1,parseInt(val('an'))||1));
-   let last=Math.max(0,...S.units.filter(u=>u.loc===v&&u.type===t).map(u=>parseInt(u.tag.split('-').pop())||0));
+   let last=Math.max(0,...S.units.filter(u=>!u.retired&&u.loc===v&&u.type===t).map(u=>parseInt(u.tag.split('-').pop())||0));
    for(let i=0;i<n;i++){last++;S.units.push({id:v+'-'+pre+last+'-'+uid().slice(0,4),loc:v,tag:pre+'-'+last,type:t,where:'',size:'',belt:'',make:'',model:'',serial:'',status:'Good',history:[]})}
    toast(n+' '+t.toLowerCase()+(n>1?'s':'')+' added');break}
   case 'bf':ui.bf=v;break;
@@ -958,7 +1023,7 @@ document.addEventListener('click',e=>{
   case 'sendRep':{if(!ui.sel.length){msg='Check at least one job for this report.';break}
    const js=ui.sel.map(WK),locs=[...new Set(js.filter(w=>w.loc).map(w=>L(w.loc).name))].join(', '),title=ui.rt.trim()||(locs?locs+': ':'')+js.map(w=>w.title).join(', ').slice(0,80);
    const r={id:uid(),by:S.me,date:today(),time:new Date().toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}),title,jobs:ui.sel.slice(),locs,read:false,by_user:S.uid};
-   r.followups=(ui.fuIds||[]).slice();r.text=repText(title,r.jobs,S.dn[S.me]||'',S.me,today())+fuText(r.followups);ui.fuIds=[];js.forEach(w=>w.rep=r.id);S.reports.unshift(r);
+   r.followups=(ui.fuIds||[]).slice();r.text=repText(title,r.jobs,S.dn[S.me]||'',S.me,today())+fuText(r.followups)+timeText(S.me,today());ui.fuIds=[];js.forEach(w=>w.rep=r.id);S.reports.unshift(r);
    const byLoc={};js.filter(w=>w.loc).forEach(w=>(byLoc[w.loc]=byLoc[w.loc]||[]).push(w));
    const nb=Object.entries(byLoc).map(([loc,ws])=>priceRead()?makeBill(loc,ws,r):{id:uid(),loc,rep:r.id,by:r.by,date:today(),title:ws.map(w=>w.title).join('; '),jobs:ws.map(w=>w.id),lines:[],flags:[],status:'draft',priced:false});
    S.bills.unshift(...nb);r.bills=nb.length;S.dn[S.me]='';ui.sel=[];ui.unsel=[];ui.rt='';msg='';toast('Report sent'+(r.bills?'. Invoice draft is ready for accounting.':'.'));break}
@@ -1009,6 +1074,7 @@ document.addEventListener('change',e=>{
  if(t.dataset.d==='repeat'){draft.repeat=+t.value;return}
  if(t.dataset.d==='loc'){draft.loc=t.value;draft.units=[];render();return}
  if(t.dataset.d==='urgent'||t.dataset.d==='ot'){draft[t.dataset.d]=t.checked;return}
+ if(t.dataset.sht){const[id,k]=t.dataset.sht.split('|'),sh=S.shifts.find(x=>x.id===id);if(sh&&t.value){const[h,m]=t.value.split(':');const d=dObj(sh.date);d.setHours(+h,+m,0,0);sh[k]=d.toISOString()}else if(sh&&k==='end')sh.end=null;save();render();return}
  if(t.dataset.upt){(ui.upt=ui.upt||{})[t.dataset.upt]=t.value;render();return}
  if(t.dataset.upu){if(t.value){onPick(t.dataset.upu,t.value);ui.upt[t.dataset.upu]=''}render();return}
  if(t.dataset.rjk){const[w,u]=t.dataset.rjk.split('|');rjSet(WK(w),u,'kind',t.value);render();return}
