@@ -796,6 +796,7 @@ function vWalk(id){
  ${l.access?`<div class="hint">${esc(l.access)}</div>`:''}
  <div class="stat"><div><b>${w.units.length}</b>Checked</div><div><b>${cnt('Needs')+cnt('Down')}</b>Problems</div><div><b>${all.length-w.units.length}</b>Left</div></div></div>
  <div class="row">${['All',...TN.filter(t=>all.some(u=>u.type===t))].map(t=>B('wtype',t==='All'?'All':TYPES[t][0],'chip'+(tf===t?' on':''),t)).join('')}</div>
+ ${list.some(u=>!w.checks[u.id])&&w.units.length?`<div class="row between"><span class="meta">${list.filter(u=>!w.checks[u.id]).length} not checked${tf==='All'?'':' here'}</span>${B('walkRest','Mark '+(tf==='All'?'the rest':'these')+' Good','ghost sm',w.id)}</div>`:''}
  <div class="tiles">${list.map(u=>{const c=w.checks[u.id];return `<button type="button" class="tile ${c?'chk '+c.result:''}${sel===u.id?' on':''}" data-a="wu" data-v="${u.id}">${esc(u.tag)}<small>${c?SW[c.result]+(c.plan&&c.result!=='Good'?' · '+WPLAN[c.plan]:''):'Not checked'}</small></button>`}).join('')||'<div class="meta">No units listed here yet. Add them on the location page.</div>'}</div>`;
  if(sel){const u=U(sel),c=w.checks[sel]||{},k=w.id+'|'+sel,bad=c.result&&c.result!=='Good',last=u.history[0];
   h+=`<div id="wcard" class="card unit ${c.result||''}"><div class="wtop"><div><h2>${esc(u.tag)}${u.where?' · '+esc(u.where):''}</h2><div class="meta">${esc(u.type)}${u.size?' · '+esc(u.size):''}${u.belt?' · belt '+esc(u.belt):''}${u.filters?' · filters '+esc(u.filters):''}</div></div>${warr(u)?pill('p-todo','Warranty'):''}</div>
@@ -814,7 +815,7 @@ function vWalk(id){
  ${perJob()?`<label class="f">Hours on site<input id="whrs" type="number" inputmode="decimal" step="0.25" min="0" data-w="${w.id}|hours" value="${esc(w.hours)}"></label>`:''}
  ${w.parts.map((p,i)=>`<div class="row between"><span>${p.qty||1} × ${esc(p.name)}</span>${B('rmPart','Remove','ghost',w.id+'|'+i)}</div>`).join('')}
  <datalist id="pb">${partNames().map(n=>`<option value="${esc(n)}">`).join('')}</datalist>
- <div class="row" style="flex-wrap:nowrap"><input id="pn" list="pb" placeholder="Part used (optional)" aria-label="Part used" autocomplete="off"><input id="pq" type="number" value="1" min="1" style="width:64px" aria-label="Qty">${priceRead()?'<input id="pp" type="number" inputmode="decimal" placeholder="$" style="width:76px" aria-label="Our cost each">':''}${B('addPart','Add','',w.id)}</div>
+ ${B('catOpen',I.plus+'Pick parts used','icon',`job|${w.id}`)}<input id="pn" list="pb" placeholder="Or type a part" aria-label="Part used" autocomplete="off"><div class="row" style="flex-wrap:nowrap"><label class="f grow">Qty<input id="pq" type="number" value="1" min="1" aria-label="Qty"></label>${priceRead()?'<label class="f grow">Our cost each<input id="pp" type="number" inputmode="decimal" placeholder="$" aria-label="Our cost each"></label>':''}<span style="align-self:flex-end">${B('addPart','Add','',w.id)}</span></div>
  <textarea id="wnotes" data-w="${w.id}|notes" rows="2" placeholder="Summary for the customer (optional)">${esc(w.notes)}</textarea>
  ${msg?`<div class="err">${msg}</div>`:''}<div class="row">${B('wcancel','Discard walk','grow danger',w.id)}${B('wfinish','Finish and make order','primary grow',w.id)}</div></div>`;
  return h;
@@ -1373,7 +1374,7 @@ function complete(w,stay){
 }
 
 const pageEl=document.getElementById('page'),sheetEl=document.getElementById('sheet'),toastEl=document.getElementById('toastbox'),navEl=document.getElementById('nav'),whoEl=document.getElementById('who');
-const UNDO=/^(bulkSave|bulkDel|complete|del|pqSt|pqReadyGo|pqStock|pqDel|stUseGo|stMoveGo|stDel|puDel|qtAdd|setWho|dgSave|puSave|prSave|retire)$/;
+const UNDO=/^(walkRest|oAllGood|addMany|bulkSave|bulkDel|complete|del|pqSt|pqReadyGo|pqStock|pqDel|stUseGo|stMoveGo|stDel|puDel|qtAdd|setWho|dgSave|puSave|prSave|retire)$/;
 function toast(t){clearTimeout(toastT);const u=!!ui.undoSnap;toastEl.innerHTML=`<div class="toast${u?' hasundo':''}" role="status"><span>${esc(t)}</span>${u?'<button type="button" class="undo" data-a="undo">Undo</button>':''}</div>`;toastT=setTimeout(()=>{toastEl.innerHTML='';ui.undoSnap=null},u?6000:2800)}
 function copy(t,b){navigator.clipboard.writeText(t).then(()=>{b.textContent='Copied'}).catch(()=>{b.textContent='Press and hold the text to copy'})}
 /* ===== Diagnose mode ===== */
@@ -1949,6 +1950,7 @@ function dayClick(a,v){switch(a){
  case 'qaN':{const[t,d]=v.split('|');ui.qa=ui.qa||{};ui.qa[t]=Math.max(0,Math.min(50,(ui.qa[t]||0)+(+d)));return 1}
  case 'qaMore':ui.qaMore=!ui.qaMore;return 1;
  case 'addMany':{let n=0;for(const[t,c] of Object.entries(ui.qa||{})){if(!c)continue;const pre=TYPES[t][0];let last=Math.max(0,...S.units.filter(u=>!u.retired&&u.loc===v&&u.type===t).map(u=>parseInt(u.tag.split('-').pop())||0));for(let i=0;i<c;i++){last++;n++;S.units.push({id:v+'-'+pre+last+'-'+uid().slice(0,4),loc:v,tag:pre+'-'+last,type:t,where:'',size:'',belt:'',make:'',model:'',serial:'',status:'Good',history:[]})}}ui.qa={};toast(n+' unit'+(n>1?'s':'')+' added. Tap any unit to add its details.');return 1}
+ case 'walkRest':{const w=WK(v),tf=ui.wtype||'All';S.units.filter(u=>!u.retired&&u.loc===w.loc&&(tf==='All'||u.type===tf)&&!w.checks[u.id]).forEach(u=>{w.checks[u.id]={result:'Good',kind:'Inspection'};if(!w.units.includes(u.id))w.units.push(u.id)});toast('Marked Good');return 1}
  case 'prOpen':ui.prOpen=!ui.prOpen;return 1;
  case 'oAllGood':{const w=WK(v);w.units.forEach(i=>{const c=ck(w,i);if(!c.result)c.result='Good'});if(w.status==='todo')w.status='doing';return 1}
  case 'odone':{const w=WK(v),m=complete(w,true);ui.omsg=m?[v,m]:null;if(!m){ui.unsel=ui.unsel.filter(x=>x!==v);toast('Done. It is on this order now.')}return 1}
@@ -2069,7 +2071,7 @@ function partsClick(a,v,b,e){
  }
  return 0;
 }
-const PARTS_MUT=/^(addMany|oAllGood|dgUnit|phRm|catPick|odone|nx|wtAdd|bulkSave|bulkDel|qtAdd|ucAdd|ucRm|pqNote|pqDel|stDel|pqInstall|dgSave|prSave|pqSt|pqReadyGo|pqStock|puSave|puRev|puUnrev|puPaid|puDel|puLines|stSave|stQ|stUseGo|stMoveGo|stReq)$/;
+const PARTS_MUT=/^(walkRest|addMany|oAllGood|dgUnit|phRm|catPick|odone|nx|wtAdd|bulkSave|bulkDel|qtAdd|ucAdd|ucRm|pqNote|pqDel|stDel|pqInstall|dgSave|prSave|pqSt|pqReadyGo|pqStock|puSave|puRev|puUnrev|puPaid|puDel|puLines|stSave|stQ|stUseGo|stMoveGo|stReq)$/;
 function partsInput(t){
  if(t.dataset.dgp&&ui.dg){const[si,ci,k]=t.dataset.dgp.split('|'),[sn,list]=dgSysD()[+si],c=ui.dg.comp[sn+'::'+list[+ci]];if(c)c[k]=t.value;return 1}
  if(t.dataset.dgr&&ui.dg){ui.dg.read[dgInfo(U(ui.dg.u).type).read[+t.dataset.dgr]]=t.value;return 1}
