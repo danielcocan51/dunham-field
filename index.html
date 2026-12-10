@@ -185,6 +185,8 @@ nav.tabs{position:fixed;bottom:0;left:0;right:0;z-index:6;background:color-mix(i
 .steps{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}.step{font-size:13px;font-weight:600;text-align:center;padding:8px 2px;border-radius:8px;background:var(--bg);color:var(--muted)}.step small{display:block;font-weight:400;font-size:11px;min-height:14px}.step.on{background:var(--blue-soft);color:var(--blue)}.step.cur{background:var(--blue);color:var(--surface)}
 .ucard{flex:none;border:1px solid var(--line);border-left:5px solid var(--line2);border-radius:12px;padding:10px 12px;display:grid;gap:6px}.ucard.Down{border-left-color:var(--red)}.ucard.Needs{border-left-color:var(--warn)}.ucard.Good{border-left-color:var(--good)}
 .tl{display:grid;gap:8px}.tli{border-left:2px solid var(--line2);padding-left:10px;font-size:14px}.tli small{display:block;color:var(--muted)}
+.utabs{position:sticky;top:-1px;z-index:2;background:var(--surface);padding:6px 0}.specdl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:0}.specdl dt{color:var(--muted)}.specdl dd{margin:0;font-weight:600;overflow-wrap:anywhere}
+.specg{flex:none;border:1px solid var(--line);border-radius:12px;padding:0 12px}.specg .dgh{padding:0;background:none}.specg.open{padding-bottom:12px}.ustat{grid-template-columns:repeat(4,1fr)}
 .pul{display:flex;gap:6px;align-items:center}.pul input[type=checkbox]{width:24px;height:24px;flex:none}.pul input:not([type=checkbox]){min-width:0}.pul>input:nth-child(2){flex:1}.pul.mine input:not([type=checkbox]){opacity:.55;text-decoration:line-through}
 </style>
 <div id="sheet"></div><div id="toastbox"></div><div id="printq"></div>
@@ -1130,19 +1132,85 @@ function shAssign(id){
  <label class="check"><input id="au" type="checkbox" data-aw="${id}|urgent"${w.urgent?' checked':''}>Urgent</label>
  <div class="row">${role()==='admin'?B('del','Delete','grow danger',id):''}${B('close','Done','primary grow')}</div>`;
 }
+const SPEC={
+ plate:['Nameplate',[['make','Make'],['model','Model'],['serial','Serial'],['mfg','Manufactured','month'],['installed','Installed','date'],['warranty','Warranty until','date'],['installer','Installed by'],['where','Where it is']]],
+ cap:['Size and capacity',[['size','Short size (shows on cards)'],['tons','Cooling tons'],['btu','Cooling BTU'],['heatIn','Heat input BTU'],['heatOut','Heat output BTU'],['eff','Efficiency (SEER, EER, AFUE)']]],
+ elec:['Electrical',[['volts','Voltage',['115','208','230','208/230','277','460','480','575']],['phase','Phase',['1','3']],['mca','MCA'],['mocp','Max fuse or breaker'],['rla','Compressor RLA'],['lra','Compressor LRA'],['fla','Fan motor FLA'],['disc','Disconnect location']]],
+ ref:['Refrigerant',[['ref','Refrigerant type'],['charge','Factory charge (lb, oz)'],['meter','Metering device',['TXV','EXV','Piston','Cap tube']],['compType','Compressor type',['Scroll','Recip','Screw','Rotary','Inverter scroll','Centrifugal']],['comp','Compressor model'],['ncomp','Number of compressors'],['circuits','Circuits']]],
+ air:['Blower and airflow',[['filters','Filters (size and count)'],['cfm','CFM'],['drive','Drive',['Belt','Direct','ECM','Variable speed']],['belt','Belt size'],['mPulley','Motor pulley'],['bPulley','Blower pulley'],['bmHp','Blower motor HP'],['bmRpm','Blower motor RPM'],['bmFrame','Motor frame'],['shaft','Shaft size'],['bmModel','Blower motor model'],['bearing','Bearing size']]],
+ cond:['Condenser fan',[['cfmHp','Condenser fan motor HP'],['cfmRpm','Condenser fan RPM'],['cfmModel','Condenser fan motor model'],['blade','Fan blade size and rotation']]],
+ fan:['Fan',[['cfm','CFM'],['drive','Drive',['Belt','Direct']],['belt','Belt size'],['mPulley','Motor pulley'],['bPulley','Fan pulley'],['wheel','Wheel size'],['bmHp','Motor HP'],['bmRpm','Motor RPM'],['bmFrame','Motor frame'],['bearing','Bearing size'],['curb','Curb size']]],
+ evap:['Swamp cooler',[['pads','Pad size and count'],['pump','Pump model'],['float','Float valve'],['bmHp','Motor HP'],['speeds','Speeds',['1','2']],['belt','Belt size'],['cfm','CFM']]],
+ gas:['Gas heat',[['gasType','Gas type',['Natural gas','Propane']],['stages','Heat stages'],['igniter','Igniter type and part number'],['flame','Flame sensor part number'],['gasValve','Gas valve model'],['manifold','Manifold pressure in WC'],['vent','Venting']]],
+ boiler:['Boiler and steam',[['mawp','Max working pressure psi'],['relief','Relief valve setting psi'],['steamPsi','Operating pressure psi'],['burner','Burner make and model'],['lwco','Low water cutoff model'],['feed','Feed pump or valve'],['water','Water treatment'],['permit','Inspection or permit due','date']]],
+ box:['Box and refrigeration',[['setpoint','Setpoint °F'],['boxSize','Box or cabinet size'],['compHp','Compressor HP'],['defrostType','Defrost',['Off cycle','Electric','Hot gas','Timed','Adaptive']],['defrostSched','Defrost schedule'],['gasket','Door gasket size or part number'],['evapModel','Evaporator model']]],
+ water:['Water side',[['gpm','Design GPM'],['ewt','Entering water °F (design)'],['lwt','Leaving water °F (design)'],['glycol','Glycol %'],['pumpModel','Pump model'],['strainer','Strainer size']]],
+ onfile:['Parts on file',[['cap','Run capacitor µF'],['cap2','Fan capacitor µF'],['contactor','Contactor'],['xfmr','Transformer VA'],['board','Control board part number'],['defrost','Defrost board or timer'],['tstat','Thermostat or controller model']]],
+ control:['Controls',[['bms','BMS point or address'],['sensor','Sensors'],['comm','Communication or address']]]
+};
+const TOPK=['size','belt','filters','ref','make','model','serial','installed','warranty','where'];
+const FRIDGE=/Refrigerator|Reach-in|Prep table|Display case|Walk-in|Ice machine|Water cooler/;
+function specGroups(t){const s=dgInfo(t).sys,has=k=>!!s[k],g=['plate','cap','elec'];
+ const ref=has('Refrigerant')||has('Sealed system')||has('Outdoor');
+ if(t==='Exhaust fan'||t==='Kitchen hood')g.push('fan');else if(t==='Swamp cooler')g.push('evap');else if(has('Airflow')||has('Indoor')||has('Fan'))g.push('air');
+ if(ref)g.push('ref');if(ref&&!FRIDGE.test(t)&&t!=='Window unit'&&t!=='Water cooler')g.push('cond');
+ if(has('Gas'))g.push('gas');if(t==='Boiler')g.push('boiler');if(FRIDGE.test(t)||has('Box'))g.push('box');
+ if(has('Water side')||has('Process side')||t==='Cooling tower'||t==='Fan coil'||t==='Pump'||t==='Evaporative condenser')g.push('water');
+ g.push('onfile');if(has('Controls'))g.push('control');return g}
+const sv=(u,k)=>TOPK.includes(k)?(u[k]||''):(u.specs?.[k]||'');
+const fmtSpec=(k,v,kind)=>kind==='date'?longDate(v):kind==='month'?(v?new Date(v+'-15').toLocaleDateString('en-US',{month:'short',year:'numeric'}):''):v;
+const ageOf=u=>{const d=u.installed||u.specs?.mfg;if(!d)return '';const y=(dObj(today())-dObj(d.length===7?d+'-01':d))/31557600000;return y<1?Math.max(0,Math.round(y*12))+' mo':y.toFixed(y<10?1:0)+' yrs'};
+function unitStats(u){const H=u.history,yr=D(-365),jobs=S.work.filter(w=>w.status==='done'&&w.units.includes(u.id));
+ const parts=jobs.flatMap(w=>w.parts.filter(p=>p.unit===u.id||(!p.unit&&w.units.length===1)).map(p=>({...p,date:w.doneOn,job:w.id})));
+ const reps=H.filter(h=>h.kind==='Repair'),downs=H.filter(h=>h.result==='Down');
+ let gap='';if(reps.length>1){const ds=reps.map(h=>dObj(h.date)).sort((a,b)=>a-b);gap=Math.round((ds[ds.length-1]-ds[0])/864e5/(ds.length-1))}
+ return {visits:H.length,year:H.filter(h=>h.date>=yr).length,repairs:reps.length,downs:downs.length,lbs:+H.reduce((a,h)=>a+(+h.lbs||0),0).toFixed(1),parts,gap,since:H[0]?Math.round((dObj(today())-dObj(H[0].date))/864e5):null,hours:+jobs.reduce((a,w)=>a+(+w.hours||0)/(w.units.length||1),0).toFixed(1)}}
 function shUnit(id){
- const u=U(id),l=L(u.loc),F=[['where','Where it is'],['size','Size and voltage'],['belt','Belt size'],['filters','Filters (size and count)'],['ref','Refrigerant'],['make','Make'],['model','Model'],['serial','Serial'],['installed','Installed (date)'],['warranty','Warranty until (date)']];
- const open=S.work.filter(w=>w.status!=='done'&&w.units.includes(id));
- return `<div class="wtop"><div><h1>${esc(u.tag)}</h1><div class="meta">${esc(u.type)} · ${esc(l.name)}</div></div><span class="pills">${warr(u)?pill('p-todo','Under warranty'):''}${pill('p-'+u.status,SW[u.status])}</span></div>
- ${boss()?`<label class="f">Level<select id="uf-lv" data-uf="${id}|lv">${LV.map(x=>`<option${lvOf(u)===x?' selected':''}>${x}</option>`).join('')}</select></label>`:`<div class="meta">Level: ${lvOf(u)}</div>`}${role()!=='office'?`${boss()?'':'<div class="meta">Fill in anything missing from the nameplate.</div>'}<div class="grid2">${F.map(([k,t])=>`<label class="f">${t}<input id="uf-${k}" data-uf="${id}|${k}" value="${esc(u[k])}"></label>`).join('')}</div>`:`<dl>${F.map(([k,t])=>`<dt>${t}</dt><dd>${esc(u[k])||'Not recorded'}</dd>`).join('')}</dl>`}
- <h2>Service</h2><dl>${[['Last maintenance',['Maintenance']],['Last repair',['Repair','Diagnosis']],['Last filter change',['Filter change','Maintenance']],['Last belt change',['Belt change']]].map(([t,ks])=>{const h=lastOf(u,ks);return `<dt>${t}</dt><dd>${h?longDate(h.date)+' · '+esc(h.by):'Not recorded'}</dd>`}).join('')}${dueList(u).map(d=>`<dt>Next ${d.kind.toLowerCase()}</dt><dd>${longDate(d.next)}${d.next<=D(14)?' '+pill(d.next<today()?'p-Down':'p-Needs',d.next<today()?'Overdue':'Due soon'):''}</dd>`).join('')}</dl>
- ${boss()?`<div class="grid2"><label class="f">Maintenance every (months)<input id="uf-pm" type="number" min="0" inputmode="numeric" data-uf="${id}|pmEvery" value="${every(u,'pm')}"></label><label class="f">Filters every (months)<input id="uf-fi" type="number" min="0" inputmode="numeric" data-uf="${id}|filterEvery" value="${every(u,'filter')}"></label></div><div class="meta">0 means no reminder. The foreman sees units coming due on the board.</div>`:''}
- <h2>History</h2>${u.history.length?u.history.map(h=>`<div class="hist"><b>${longDate(h.date)}</b> · ${esc(h.by)}${h.kind?' · '+esc(h.kind):''} · ${SW[h.result]}${h.lbs?'<br>Refrigerant added: '+h.lbs+' lb '+esc(h.ref||''):''}${h.note?'<br>'+esc(h.note):''}</div>`).join(''):'<div class="meta">No visits logged yet.</div>'}
- ${open.length?'<h2>Open work</h2>'+open.map(w=>card(w,false)).join(''):''}
- ${unitParts(id)}
- ${boss()?`<div class="row"><label class="f grow">Unit number<input id="uf-tag" data-uf="${id}|tag" value="${esc(u.tag)}"></label>${B('retire',ui.ret===id?'Tap again to retire':'Retire unit','danger',id)}</div><div class="meta">Retire a unit that was removed or replaced. Its history stays.</div>`:''}
- ${priceRead()?B('mkquote','Make a quote for '+esc(u.tag),'','u:'+id):''}<div class="row">${B('close','Close','grow')}${boss()?B('new','New work for '+esc(u.tag),'primary grow','u:'+id):''}</div>`;
+ const u=U(id),l=L(u.loc),t=ui.utab||'over',canEd=role()!=='office',st=unitStats(u),open=S.work.filter(w=>w.status!=='done'&&w.units.includes(id));
+ const filled=SPEC_ALL(u).length;
+ let h=`<div class="wtop"><div><h1>${esc(u.tag)}</h1><div class="meta">${esc(u.type)} · ${esc(l.name)}${u.where?' · '+esc(u.where):''}</div></div><span class="pills">${warr(u)?pill('p-todo','Under warranty'):''}${pill('p-'+u.status,SW[u.status])}</span></div>
+ <div class="row utabs">${[['over','Overview'],['specs','Specs'+(filled?' '+filled:'')],['hist','History '+u.history.length],['parts','Parts']].map(([k,x])=>B('utab',x,'chip'+(t===k?' on':''),k)).join('')}</div>`;
+ if(t==='over'){
+  const q=[['Make',u.make],['Model',u.model],['Serial',u.serial],['Size',u.size],['Installed',u.installed?longDate(u.installed)+(ageOf(u)?' · '+ageOf(u)+' old':''):''],['Warranty',u.warranty?(warr(u)?'Until ':'Ended ')+longDate(u.warranty):'']].filter(x=>x[1]);
+  h+=`${u.plate?`<img class="ph" src="${u.plate}" alt="Nameplate of ${esc(u.tag)}">`:''}
+  ${q.length?`<dl class="specdl">${q.map(([a,b])=>`<dt>${a}</dt><dd>${esc(b)}</dd>`).join('')}</dl>`:`<div class="hint">No specs yet. ${canEd?B('utab','Add the nameplate info','primary','specs'):''}</div>`}
+  <div class="stat ustat"><div><b>${st.visits}</b>Visits</div><div><b>${st.year}</b>Last 12 months</div><div><b>${st.repairs}</b>Repairs</div><div><b>${st.downs}</b>Times down</div></div>
+  <div class="stat ustat"><div><b>${st.since===null?'None':st.since+' d'}</b>Since last visit</div><div><b>${st.parts.length}</b>Parts used</div><div><b>${st.lbs||0} lb</b>Refrigerant added</div><div><b>${st.gap?st.gap+' d':'n/a'}</b>Between repairs</div></div>
+  ${st.repairs>=3&&st.gap&&st.gap<90?`<div class="hint" style="background:var(--warn-soft);color:var(--warn)">${st.repairs} repairs, about every ${st.gap} days. Worth a replacement quote.</div>`:''}
+  ${st.lbs>=5?`<div class="hint" style="background:var(--warn-soft);color:var(--warn)">${st.lbs} lb of refrigerant added over time. Likely a leak.</div>`:''}
+  <h2>Service</h2><dl>${[['Last maintenance',['Maintenance']],['Last repair',['Repair','Diagnosis']],['Last filter change',['Filter change','Maintenance']],['Last belt change',['Belt change']]].map(([x,ks])=>{const hh=lastOf(u,ks);return `<dt>${x}</dt><dd>${hh?longDate(hh.date)+' · '+esc(hh.by):'Not recorded'}</dd>`}).join('')}${dueList(u).map(d=>`<dt>Next ${d.kind.toLowerCase()}</dt><dd>${longDate(d.next)}${d.next<=D(14)?' '+pill(d.next<today()?'p-Down':'p-Needs',d.next<today()?'Overdue':'Due soon'):''}</dd>`).join('')}</dl>
+  ${boss()?`<div class="grid2"><label class="f">Maintenance every (months)<input id="uf-pm" type="number" min="0" inputmode="numeric" data-uf="${id}|pmEvery" value="${every(u,'pm')}"></label><label class="f">Filters every (months)<input id="uf-fi" type="number" min="0" inputmode="numeric" data-uf="${id}|filterEvery" value="${every(u,'filter')}"></label></div><div class="meta">0 means no reminder.</div>`:''}
+  ${open.length?'<h2>Open work</h2>'+open.map(w=>card(w,false)).join(''):''}
+  ${boss()?`<label class="f">Level<select id="uf-lv" data-uf="${id}|lv">${LV.map(x=>`<option${lvOf(u)===x?' selected':''}>${x}</option>`).join('')}</select></label>`:`<div class="meta">Level: ${lvOf(u)}</div>`}`;
+ }
+ if(t==='specs'){const ed=ui.uedit&&canEd;
+  h+=`<div class="row between"><span class="meta">${ed?'Fill in what you know. Leave the rest blank.':'Everything known about this unit. Blank fields are hidden.'}</span>${canEd?B('uedit',ed?'Done':'Edit specs',ed?'primary':'',id):''}</div>
+  ${ed?`<label class="f">${u.plate?'Retake':'Photo of the'} nameplate<input id="uplate" type="file" accept="image/*" data-plate="${id}"></label>`:''}${u.plate?`<img class="ph" src="${u.plate}" alt="Nameplate of ${esc(u.tag)}">`:''}
+  ${specGroups(u.type).map(gk=>{const [name,fs]=SPEC[gk],have=fs.filter(([k])=>sv(u,k));
+   if(!ed)return have.length?`<h2>${name}</h2><dl class="specdl">${have.map(([k,lab,kind])=>`<dt>${lab}</dt><dd>${esc(fmtSpec(k,sv(u,k),kind))}</dd>`).join('')}</dl>`:'';
+   const op=(ui.uopen||{})[gk]??(have.length>0||gk==='plate');return `<div class="specg${op?' open':''}"><button type="button" class="dgh" data-a="ugrp" data-v="${gk}"><b>${name}</b><span class="meta">${have.length?have.length+' of '+fs.length:'Empty'} ${op?'▴':'▾'}</span></button>${op?`<div class="grid2">${fs.map(([k,lab,kind])=>{const v=sv(u,k),attr=TOPK.includes(k)?`data-uf="${id}|${k}"`:`data-us="${id}|${k}"`;
+    return `<label class="f">${lab}${Array.isArray(kind)?`<select id="us-${k}" ${attr}><option value="">Not known</option>${kind.map(o=>`<option${v===o?' selected':''}>${o}</option>`).join('')}</select>`:`<input id="us-${k}" ${attr} value="${esc(v)}"${kind==='date'?' type="date"':kind==='month'?' type="month"':''}${k==='ref'?' list="refl"':''}>`}</label>`}).join('')}</div>`:''}</div>`}).join('')}
+  <datalist id="refl">${REFS.map(r=>`<option value="${r}">`).join('')}</datalist>
+  ${(u.custom||[]).length||ed?`<h2>Other details</h2>`:''}${ed?(u.custom||[]).map((c,i)=>`<div class="row" style="flex-wrap:nowrap"><input id="uc-k${i}" data-uc="${id}|${i}|k" value="${esc(c.k)}" placeholder="What" aria-label="Field name" style="width:40%"><input id="uc-v${i}" data-uc="${id}|${i}|v" value="${esc(c.v)}" placeholder="Value" aria-label="Value" class="grow">${B('ucRm','×','ghost',id+'|'+i)}</div>`).join('')+B('ucAdd',I.plus+'Add a detail','ghost icon',id):`<dl class="specdl">${(u.custom||[]).filter(c=>c.k||c.v).map(c=>`<dt>${esc(c.k)}</dt><dd>${esc(c.v)}</dd>`).join('')}</dl>`}
+  ${!ed&&!filled?'<div class="empty">No specs yet. Tap Edit specs and copy the nameplate.</div>':''}
+  ${ed&&boss()?`<div class="row"><label class="f grow">Unit number<input id="uf-tag" data-uf="${id}|tag" value="${esc(u.tag)}"></label></div>`:''}`;
+ }
+ if(t==='hist'){const f=ui.uhf||'All',kinds=['All',...new Set(u.history.map(x=>x.kind).filter(Boolean))],list=u.history.filter(x=>f==='All'||x.kind===f);
+  h+=`<div class="row">${kinds.map(k=>B('uhf',k,'chip'+(f===k?' on':''),k)).join('')}</div>
+  ${list.map(x=>{const w=x.job&&WK(x.job),ps=w?w.parts.filter(p=>p.unit===id||(!p.unit&&w.units.length===1)):[],c=w&&w.checks[id];
+   return `<div class="hist"><div class="row between" style="flex-wrap:nowrap"><b>${longDate(x.date)}</b>${pill('p-'+x.result,SW[x.result])}</div><div class="meta">${esc(x.by)}${x.kind?' · '+esc(x.kind):''}${w&&w.rep&&S.reports.find(r=>r.id===w.rep)?' · order '+esc(S.reports.find(r=>r.id===w.rep).no||''):''}</div>
+   ${x.note?`<div>${esc(x.note)}</div>`:''}${c&&dgText(c)&&!(x.note||'').includes(dgText(c))?`<div class="dgsum">${esc(dgText(c))}</div>`:''}${x.lbs?`<div class="meta">Refrigerant added: ${x.lbs} lb ${esc(x.ref||'')}</div>`:''}
+   ${ps.length?`<div class="meta">Parts: ${ps.map(p=>(p.qty>1?p.qty+' × ':'')+esc(p.name)).join(', ')}</div>`:''}${c&&c.photo?`<img class="ph" src="${c.photo}" alt="Photo from ${longDate(x.date)}">`:''}
+   ${w?`<button type="button" class="linkish meta" data-a="work" data-v="${w.id}" style="color:var(--blue)">Open the job</button>`:''}</div>`}).join('')||'<div class="meta">No visits logged yet.</div>'}`;
+ }
+ if(t==='parts'){h+=unitParts(id);if(st.parts.length)h+=`<h2>Parts used</h2>${st.parts.map(p=>`<div class="row between"><span>${p.qty>1?p.qty+' × ':''}${esc(p.name)}</span><span class="meta">${short(p.date)}</span></div>`).join('')}`}
+ h+=`${priceRead()?B('mkquote','Make a quote for '+esc(u.tag),'','u:'+id):''}
+ ${boss()&&t==='over'?`${B('retire',ui.ret===id?'Tap again to retire':'Retire unit','danger',id)}<div class="meta">Retire a unit that was removed or replaced. Its history stays.</div>`:''}
+ <div class="row">${B('close','Close','grow')}${boss()?B('new','New work for '+esc(u.tag),'primary grow','u:'+id):''}</div>`;
+ return h;
 }
+const SPEC_ALL=u=>[...new Set(specGroups(u.type).flatMap(g=>SPEC[g][1].map(f=>f[0])))].filter(k=>sv(u,k)).concat((u.custom||[]).filter(c=>c.v));
+
 
 function complete(w,stay){
  if(w.units.some(id=>!w.checks[id]?.result))return 'Mark every unit Good, Needs work or Down first.';
@@ -1442,6 +1510,12 @@ function shStd(id){
 }
 function parts2Click(a,v){
  switch(a){
+ case 'utab':ui.utab=v;if(v==='specs'&&!SPEC_ALL(U(sheet.id)).length&&role()!=='office')ui.uedit=true;return 1;
+ case 'uedit':ui.uedit=!ui.uedit;if(!ui.uedit)save();return 1;
+ case 'uhf':ui.uhf=v;return 1;
+ case 'ugrp':{ui.uopen=ui.uopen||{};const u=U(sheet.id),have=SPEC[v][1].some(([k])=>sv(u,k));ui.uopen[v]=!((ui.uopen[v])??(have||v==='plate'));return 1}
+ case 'ucAdd':{const u=U(v);(u.custom=u.custom||[]).push({k:'',v:''});return 1}
+ case 'ucRm':{const[a_,i]=v.split('|');U(a_).custom.splice(+i,1);return 1}
  case 'pqOpen':ui.pqReady=null;sheet={k:'pqd',id:v,fresh:sheet?0:1};return 1;
  case 'stOpenD':sheet={k:'std',id:v,fresh:1};return 1;
  case 'pqNote':{const r=S.partreq.find(q=>q.id===v),t=val('pqnote').trim();if(!t)return 1;rqLog(r,'note',{text:t});return 1}
@@ -1499,7 +1573,7 @@ function partsClick(a,v,b,e){
  }
  return 0;
 }
-const PARTS_MUT=/^(pqNote|pqDel|stDel|pqInstall|dgSave|prSave|pqSt|pqReadyGo|pqStock|puSave|puRev|puUnrev|puPaid|puDel|puLines|stSave|stQ|stUseGo|stMoveGo|stReq)$/;
+const PARTS_MUT=/^(ucAdd|ucRm|pqNote|pqDel|stDel|pqInstall|dgSave|prSave|pqSt|pqReadyGo|pqStock|puSave|puRev|puUnrev|puPaid|puDel|puLines|stSave|stQ|stUseGo|stMoveGo|stReq)$/;
 function partsInput(t){
  if(t.dataset.dgp&&ui.dg){const[si,ci,k]=t.dataset.dgp.split('|'),[sn,list]=dgSysD()[+si],c=ui.dg.comp[sn+'::'+list[+ci]];if(c)c[k]=t.value;return 1}
  if(t.dataset.dgr&&ui.dg){ui.dg.read[dgInfo(U(ui.dg.u).type).read[+t.dataset.dgr]]=t.value;return 1}
@@ -1519,6 +1593,7 @@ function partsChange(t){
  if(t.dataset.rcpt&&t.files[0]){const p=S.purchases.find(q=>q.id===t.dataset.rcpt);imgTo(t.files[0],1100,.6).then(d=>{p.receipt=d;save();render();toast('Receipt added')});return 1}
  if(t.dataset.prq&&ui.pr){ui.pr[t.dataset.prq]=t.value;if(t.dataset.prq==='loc')ui.pr.unit='';render();return 1}
  if(t.dataset.stf&&ui.st){ui.st[t.dataset.stf]=t.value;render();return 1}
+ if(t.dataset.plate&&t.files[0]){const u=U(t.dataset.plate);imgTo(t.files[0],1200,.7).then(d=>{u.plate=d;save();render();toast('Nameplate photo saved')});return 1}
  if(t.dataset.pqe){const[id,k]=t.dataset.pqe.split('|'),r=S.partreq.find(q=>q.id===id);let v=t.value;if(k==='qty')v=Math.max(1,parseInt(v)||1);if(k==='cost')v=v===''?null:+v;if(r[k]!==v){r[k]=v;if(['vendor','po','eta','pick'].includes(k))rqLog(r,'edit',{f:{vendor:'supplier',po:'PO',eta:'expected date',pick:'pick up'}[k],v:k==='pick'?(P(v)?.name||'nobody'):k==='eta'?longDate(v):v})}if(k==='eta'&&v&&r.status==='requested'){r.status='ordered';rqLog(r,'ordered')}save();render();return 1}
  if(t.dataset.ste){const[id,k]=t.dataset.ste.split('|'),q=S.stock.find(x=>x.id===id);q[k]=['min','cost'].includes(k)?(t.value===''?null:+t.value):t.value;save();render();return 1}
  if(t.dataset.pua){const[id,k]=t.dataset.pua.split('|'),p=S.purchases.find(q=>q.id===id);p[k]=t.value||null;if(k==='order'&&t.value&&p.for==='unsure')p.for='job';save();render();return 1}
@@ -1596,7 +1671,7 @@ document.addEventListener('click',e=>{
   case 'mk':if(ui.design)return;if(ui.move&&!ui.d3){ui.mv=ui.mv===v?null:v;break}sheet={k:'unit',id:v,fresh:1};break;
   case 'bpdrop':{if(ui.design||!ui.move||!ui.mv)return;const sv=b,pt=sv.createSVGPoint();pt.x=e.clientX;pt.y=e.clientY;const q=pt.matrixTransform(sv.getScreenCTM().inverse()),u=U(ui.mv);
    u.x=Math.max(4,Math.min(96,q.x/4));u.y=Math.max(4,Math.min(96,q.y/2.6));u.lv=ui.lv;toast(u.tag+' placed');ui.mv=null;break}
-  case 'unit':sheet={k:'unit',id:v,fresh:1};break;
+  case 'unit':ui.utab='over';ui.uopen={};ui.uedit=false;ui.uhf='All';sheet={k:'unit',id:v,fresh:1};break;
   case 'work':sheet=null;go('work',v);break;
   case 'assign':sheet={k:'assign',id:v,fresh:1};break;
   case 'setWho':{WK(sheet.id).who=v||null;sheet=null;toast(v?'Assigned to '+P(v).name:'Moved to Unassigned');break}
@@ -1705,6 +1780,8 @@ document.addEventListener('input',e=>{
  else if(t.dataset.lf){const[l,k]=t.dataset.lf.split('|');L(l)[k]=k==='flat'?+t.value||0:t.value}
  else if(t.dataset.note){const[w,u]=t.dataset.note.split('|');ck(WK(w),u).note=t.value}
  else if(t.dataset.w){const[w,k]=t.dataset.w.split('|');WK(w)[k]=t.value}
+ else if(t.dataset.us){const[u,k]=t.dataset.us.split('|'),x=U(u);(x.specs=x.specs||{})[k]=t.value}
+ else if(t.dataset.uc){const[u,i,k]=t.dataset.uc.split('|');U(u).custom[+i][k]=t.value}
  else if(t.dataset.uf){const[u,k]=t.dataset.uf.split('|'),x=U(u);x[k]=t.value;if(k==='lv'){delete x.x;delete x.y}}
  else if(t.id==='fu-title'){ui.fu.title=t.value;return}
  else if(t.id==='qx-title'){ui.qx.title=t.value;return}
