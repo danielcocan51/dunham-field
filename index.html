@@ -247,6 +247,8 @@ a{color:var(--blue)}dd a{text-decoration:none;font-weight:600}
 .boardtop{display:grid;gap:12px}.boardtop:empty{display:none}@media(min-width:1024px){.boardtop{grid-template-columns:1fr 1fr;align-items:start}}
 .segsm{display:inline-flex;border:1px solid var(--line2);border-radius:999px;padding:2px;background:var(--surface)}.segsm button{border:0;background:none;border-radius:999px;min-height:34px;padding:4px 14px;font-size:14px;font-weight:600;color:var(--muted)}.segsm button.on{background:var(--navy);color:#fff}
 .setup{gap:10px}.sstep{display:grid;grid-template-columns:30px minmax(0,1fr) auto;gap:10px;align-items:center}.sdot{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-weight:700;background:var(--blue-soft);color:var(--blue)}.sstep.ok .sdot{background:var(--good);color:#fff}.sstep.ok b{color:var(--muted);text-decoration:line-through}
+.qagrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px}.qa{display:flex;justify-content:space-between;align-items:center;gap:6px;border:1px solid var(--line);border-radius:12px;padding:6px 6px 6px 10px;min-width:0}.qa>span:first-child{min-width:0;display:grid}.qa b{font-size:14px}.qa.on{border-color:var(--blue);background:var(--blue-soft)}.qactl{display:flex;align-items:center;gap:6px;flex:none}.qactl button{width:36px;height:36px;min-height:0;padding:0;border-radius:50%;font-size:18px}
+.qanum{width:46px;min-height:36px;padding:4px;text-align:center;font-weight:700}
 .pul{display:flex;gap:6px;align-items:center}.pul input[type=checkbox]{width:24px;height:24px;flex:none}.pul input:not([type=checkbox]){min-width:0}.pul>input:nth-child(2){flex:1}.pul.mine input:not([type=checkbox]){opacity:.55;text-decoration:line-through}
 </style>
 <div id="sheet"></div><div id="toastbox"></div><div id="printq"></div>
@@ -716,13 +718,21 @@ function vPlace(id){
  return `<div class="row between"><div><h1>${esc(l.name)}</h1><div class="meta">${esc(l.site)} · ${all.length} units</div></div>${boss()?B('new',I.plus+'New work here','primary icon','@'+id):''}</div>
  <div class="row">${B('pv','Unit list','chip'+(ui.pv==='list'?' on':''),'list')}${B('pv','Blueprint','chip'+(ui.pv==='plan'?' on':''),'plan')}</div>
  ${ui.pv==='plan'?blueprint(id):`<div class="row">${['All',...TN.filter(t=>all.some(u=>u.type===t))].map(t=>B('typeF',t==='All'?'All '+all.length:t+'s '+all.filter(u=>u.type===t).length,'chip'+(ui.typeF===t?' on':''),t)).join('')}</div>
- ${groupT(us).map(([t,g])=>`<h2>${t}s</h2><div class="tiles">${g.map(u=>`<button type="button" class="tile ${u.status}" data-a="unit" data-v="${u.id}">${esc(u.tag)}<small>${SW[u.status]}${S.partreq.some(r=>r.unit===u.id&&['requested','ordered','ready'].includes(r.status))?' · part '+(S.partreq.some(r=>r.unit===u.id&&r.status==='ready')?'here':'waiting'):''}</small></button>`).join('')}</div>`).join('')||'<div class="empty">No units here yet.</div>'}`}
+ ${groupT(us).map(([t,g])=>`<h2>${t}s</h2><div class="tiles">${g.map(u=>`<button type="button" class="tile ${u.status}" data-a="unit" data-v="${u.id}">${esc(u.tag)}<small>${SW[u.status]}${S.partreq.some(r=>r.unit===u.id&&['requested','ordered','ready'].includes(r.status))?' · part '+(S.partreq.some(r=>r.unit===u.id&&r.status==='ready')?'here':'waiting'):''}</small></button>`).join('')}</div>`).join('')||('<div class="empty">No units here yet.</div>'+(boss()?addUnitsCard(id):''))}`}
  ${open.length?'<h2>Open work here</h2>'+open.map(w=>card(w,false)).join(''):''}
  ${role()==='admin'?`<div class="card"><h2>Customer details</h2><div class="grid2"><label class="f">Name<input id="lnm" data-lf="${id}|name" value="${esc(l.name)}"></label><label class="f">Site<input id="lst" data-lf="${id}|site" value="${esc(l.site||'')}"></label></div>${B('archLoc',ui.arch===id?'Tap again to remove this customer':'Remove customer','danger',id)}<div class="meta">Removing hides the customer and their units from lists. Past reports and invoices stay.</div></div>`:''}
  <div class="card"><h2>Site notes</h2>${boss()?`<label class="f">Address<input id="lad" data-lf="${id}|addr" value="${esc(l.addr||'')}" placeholder="Street, city" autocomplete="off"></label><label class="f">Access, keys, ladders, safety<textarea id="la" rows="2" data-lf="${id}|access">${esc(l.access)}</textarea></label><label class="f">On-site contact<input id="lc" data-lf="${id}|contact" value="${esc(l.contact)}" placeholder="Name and title"></label><div class="grid2"><label class="f">Contact phone<input id="lcp" type="tel" inputmode="tel" data-lf="${id}|cphone" value="${esc(l.cphone||'')}"></label><label class="f">Contact email<input id="lce" type="email" inputmode="email" data-lf="${id}|cemail" value="${esc(l.cemail||'')}"></label></div>`:`${l.addr?`<a href="https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(l.addr)}" target="_blank" rel="noopener">${esc(l.addr)} · Directions</a>`:''}<div>${esc(l.access)||'No notes yet.'}</div>${l.contact?`<div class="meta">Contact: ${esc(l.contact)}</div>`:''}`}<div class="meta">Techs see these notes at the top of every job here.</div></div>
  ${acctAdmin()?`<div class="card"><h2>Billing for this customer</h2><label class="f">Bill to (name and email for invoices)<input id="lbt" data-blf="${id}|billto" value="${esc(BL(id).billto||'')}" placeholder="Accounts payable, ap@customer.com"></label><select id="lb" data-lbill="${id}" aria-label="Billing type">${Object.entries(BILLN).map(([k,t])=>`<option value="${k}"${BL(id).bill===k?' selected':''}>${t}</option>`).join('')}</select>${BL(id).bill==='flat'?`<label class="f">Flat rate per visit<input id="lfl" type="number" inputmode="decimal" data-blf="${id}|flat" value="${BL(id).flat||0}"></label>`:''}<div class="meta">${BL(id).bill==='contract'?'Labor and trip charge show as covered. Parts and refrigerant are still billed.':BL(id).bill==='flat'?'One flat line per visit. Parts and refrigerant are billed on top.':'Trip charge, hours times the labor rate, then parts and refrigerant.'}</div></div>`:''}
- ${boss()?`<div class="card"><h3>Add numbered units</h3><div class="row" style="flex-wrap:nowrap"><select id="at" aria-label="Unit type">${TN.map(t=>`<option${t===ui.typeF?' selected':''}>${t}</option>`).join('')}</select><input id="an" type="number" inputmode="numeric" min="1" max="50" value="1" style="width:84px" aria-label="How many"></div><div class="meta">Numbers continue from the last one, like EF-9, EF-10.</div>${B('addUnits','Add units','',id)}</div>`:''}`;
+ ${boss()&&S.units.some(u=>u.loc===id&&!u.retired)?addUnitsCard(id):''}`;
 }
+
+const QA_TYPES=['Exhaust fan','Rooftop unit','Heat pump','Split AC','Mini split','Swamp cooler','Make-up air unit','Chiller','Boiler','Furnace','Unit heater','Walk-in cooler','Refrigerator','Ice machine','Enclosure AC','Kitchen hood'];
+function addUnitsCard(id){const qa=ui.qa||{},tot=Object.values(qa).reduce((a,n)=>a+n,0),more=ui.qaMore;
+ return `<div class="card"><h3>Add units</h3><div class="meta">Tap + for each kind. Numbers continue from the last one, like EF-9, EF-10.</div>
+ <div class="qagrid">${(more?TN:QA_TYPES).map(t=>{const n=qa[t]||0;return `<div class="qa${n?' on':''}"><span><b>${esc(t)}</b><span class="meta">${TYPES[t][0]}</span></span><span class="qactl">${n?B('qaN','−','',t+'|-1'):''}${n?`<input class="qanum" type="number" inputmode="numeric" min="0" max="50" value="${n}" data-qa="${esc(t)}" aria-label="How many ${esc(t)}">`:''}${B('qaN','+',n?'':'',t+'|1')}</span></div>`}).join('')}</div>
+ ${B('qaMore',more?'Fewer kinds':'More kinds ('+(TN.length-QA_TYPES.length)+')','ghost sm')}
+ ${tot?B('addMany','Add '+tot+' unit'+(tot>1?'s':''),'primary',id):''}
+ <details class="pmlist"><summary>Add one kind by number</summary><div class="row" style="flex-wrap:nowrap"><select id="at" aria-label="Unit type">${TN.map(t=>`<option${t===ui.typeF?' selected':''}>${t}</option>`).join('')}</select><input id="an" type="number" inputmode="numeric" min="1" max="50" value="1" style="width:84px" aria-label="How many"></div>${B('addUnits','Add units','',id)}</details></div>`}
 
 function unitCard(w,id,lock){
  const u=U(id),c=w.checks[id]||{},list=TYPES[u.type][1],show=c.open||c.result==='Needs'||c.result==='Down',k=w.id+'|'+id;
@@ -1761,6 +1771,7 @@ function bulkChange(t){
  if(t.dataset.sel){const id=t.dataset.sel;ui.wsel=t.checked?[...new Set([...ui.wsel,id])]:ui.wsel.filter(x=>x!==id);render();return 1}
  if(t.dataset.selg){const ids=t.dataset.selg.split(',');ui.wsel=t.checked?[...new Set([...ui.wsel,...ids])]:ui.wsel.filter(x=>!ids.includes(x));render();return 1}
  if(t.dataset.dgmk&&ui.dg){ui.dg.mkJob=t.checked;return 1}
+ if(t.dataset.qa){ui.qa=ui.qa||{};ui.qa[t.dataset.qa]=Math.max(0,Math.min(50,parseInt(t.value)||0));render();return 1}
  if(t.dataset.ocs){if(t.value){ui.ocust=t.value;ui.unsel=[];if(ui.qx&&!ui.qx.title)ui.qx.loc=t.value}render();return 1}
  if(t.dataset.nxw||t.dataset.nxd){const[w,u]=(t.dataset.nxw||t.dataset.nxd).split('|'),c=ck(WK(w),u);if(t.dataset.nxw)c.nextWho=t.value;else c.nextDate=t.value;save();render();return 1}
  if(t.dataset.wlf){ui.lf[t.dataset.wlf]=t.value;render();return 1}
@@ -1933,6 +1944,9 @@ function dayClick(a,v){switch(a){
  case 'oreview':if(!ui.sel.length){msg='Check at least one job for this order.';return 1}msg='';sheet={k:'rev',fresh:1};return 1;
  case 'revCust':sheet=null;setTimeout(()=>{scrollTo({top:0,behavior:'smooth'});document.getElementById('ocs')?.focus()},60);toast('Pick the right customer at the top');return 1;
  case 'setupHide':try{localStorage.setItem('dunham-setup-done','1')}catch(e){}return 1;
+ case 'qaN':{const[t,d]=v.split('|');ui.qa=ui.qa||{};ui.qa[t]=Math.max(0,Math.min(50,(ui.qa[t]||0)+(+d)));return 1}
+ case 'qaMore':ui.qaMore=!ui.qaMore;return 1;
+ case 'addMany':{let n=0;for(const[t,c] of Object.entries(ui.qa||{})){if(!c)continue;const pre=TYPES[t][0];let last=Math.max(0,...S.units.filter(u=>!u.retired&&u.loc===v&&u.type===t).map(u=>parseInt(u.tag.split('-').pop())||0));for(let i=0;i<c;i++){last++;n++;S.units.push({id:v+'-'+pre+last+'-'+uid().slice(0,4),loc:v,tag:pre+'-'+last,type:t,where:'',size:'',belt:'',make:'',model:'',serial:'',status:'Good',history:[]})}}ui.qa={};toast(n+' unit'+(n>1?'s':'')+' added. Tap any unit to add its details.');return 1}
  case 'prOpen':ui.prOpen=!ui.prOpen;return 1;
  case 'oAllGood':{const w=WK(v);w.units.forEach(i=>{const c=ck(w,i);if(!c.result)c.result='Good'});if(w.status==='todo')w.status='doing';return 1}
  case 'odone':{const w=WK(v),m=complete(w,true);ui.omsg=m?[v,m]:null;if(!m){ui.unsel=ui.unsel.filter(x=>x!==v);toast('Done. It is on this order now.')}return 1}
@@ -2053,7 +2067,7 @@ function partsClick(a,v,b,e){
  }
  return 0;
 }
-const PARTS_MUT=/^(oAllGood|dgUnit|phRm|catPick|odone|nx|wtAdd|bulkSave|bulkDel|qtAdd|ucAdd|ucRm|pqNote|pqDel|stDel|pqInstall|dgSave|prSave|pqSt|pqReadyGo|pqStock|puSave|puRev|puUnrev|puPaid|puDel|puLines|stSave|stQ|stUseGo|stMoveGo|stReq)$/;
+const PARTS_MUT=/^(addMany|oAllGood|dgUnit|phRm|catPick|odone|nx|wtAdd|bulkSave|bulkDel|qtAdd|ucAdd|ucRm|pqNote|pqDel|stDel|pqInstall|dgSave|prSave|pqSt|pqReadyGo|pqStock|puSave|puRev|puUnrev|puPaid|puDel|puLines|stSave|stQ|stUseGo|stMoveGo|stReq)$/;
 function partsInput(t){
  if(t.dataset.dgp&&ui.dg){const[si,ci,k]=t.dataset.dgp.split('|'),[sn,list]=dgSysD()[+si],c=ui.dg.comp[sn+'::'+list[+ci]];if(c)c[k]=t.value;return 1}
  if(t.dataset.dgr&&ui.dg){ui.dg.read[dgInfo(U(ui.dg.u).type).read[+t.dataset.dgr]]=t.value;return 1}
