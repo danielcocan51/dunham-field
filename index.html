@@ -343,7 +343,7 @@ function vSched(){
  const range=dObj(days[0]).toLocaleDateString('en-US',{month:'short',day:'numeric'})+' to '+dObj(days[6]).toLocaleDateString('en-US',{month:'short',day:'numeric'});
  return `<div class="row between"><h1>${mine?'My schedule':'Schedule'}</h1><span class="row" style="flex-wrap:nowrap">${B('wk','‹','',String(wk-1))}<span class="meta">${wk===0?'This week':range}</span>${B('wk','›','',String(wk+1))}</span></div>
  <div class="week">${days.map(d=>{const n=S.work.filter(w=>vis(w)&&w.date===d&&w.status!=='done').length;return `<button type="button" class="day${d===on?' on':''}" data-a="day" data-v="${d}" aria-pressed="${d===on}">${WD[dObj(d).getDay()]}<b>${dObj(d).getDate()}</b><span class="dot">${n?n+' job'+(n>1?'s':''):mine?'Free':'Open'}</span></button>`}).join('')}</div>
- <div class="row between"><h2>${dObj(on).toLocaleDateString('en-US',{weekday:'long',month:'short',day:'numeric'})}</h2>${mine?'':B('new',I.plus+'Add to this day','primary icon',on)}</div>
+ <div class="row between"><h2>${dObj(on).toLocaleDateString('en-US',{weekday:'long',month:'short',day:'numeric'})}</h2>${mine?B('task',I.plus+'New task','primary icon'):B('new',I.plus+'Add to this day','primary icon',on)}</div>
  ${body||`<div class="empty">${mine?'Nothing assigned to you this day.':'Nothing scheduled yet. Tap Add to this day.'}</div>`}
  ${up.length?'<h2>Coming up after this week</h2>'+up.map(w=>card(w,false)).join(''):''}`;
 }
@@ -553,7 +553,7 @@ function vMine(){
  const now=mine.filter(w=>w.status!=='done'&&w.date<=today()).sort((a,b)=>b.urgent-a.urgent||a.date.localeCompare(b.date));
  const next=mine.filter(w=>w.status!=='done'&&w.date>today()).sort((a,b)=>a.date.localeCompare(b.date));
  const done=mine.filter(w=>w.doneOn===today()),hr=new Date().getHours();
- return `${walkBanner()}<div class="row between" style="align-items:flex-start"><div><h1>Good ${hr<12?'morning':hr<17?'afternoon':'evening'}, ${esc(me().name.split(' ')[0])}</h1><div class="meta">${new Date().toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'})} · ${now.length} job${now.length===1?'':'s'} for today</div></div>${B('walk',I.check+'Walk-through','icon')}</div>
+ return `${walkBanner()}<div class="row between" style="align-items:flex-start"><div><h1>Good ${hr<12?'morning':hr<17?'afternoon':'evening'}, ${esc(me().name.split(' ')[0])}</h1><div class="meta">${new Date().toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'})} · ${now.length} job${now.length===1?'':'s'} for today</div></div><span class="row" style="flex-wrap:nowrap">${B('task',I.plus+'New task','icon')}${B('walk',I.check+'Walk-through','icon')}</span></div>
  <h2>Today</h2>${now.map(w=>card(w,false)).join('')||'<div class="empty">Nothing assigned for today. Check with your foreman.</div>'}
  ${next.length?'<h2>Coming up</h2>'+next.map(w=>card(w,false)).join(''):''}
  ${done.length?'<h2>Done today</h2>'+done.map(w=>card(w,false)).join(''):''}`;
@@ -561,21 +561,60 @@ function vMine(){
 
 const jobLine=w=>`${w.loc?L(w.loc).name+': ':''}${w.title}${w.hours?' ('+w.hours+' hr)':''}`+w.units.map(i=>`\n  ${U(i).tag}${w.checks[i].kind?' ('+w.checks[i].kind.toLowerCase()+')':''}: ${SW[w.checks[i].result]}${w.checks[i].note?' - '+w.checks[i].note:''}${w.checks[i].lbs?' · added '+w.checks[i].lbs+' lb '+(w.checks[i].ref||U(i).ref||'refrigerant'):''}`).join('')+(w.parts.length?'\n  Parts: '+w.parts.map(p=>p.name).join(', '):'')+(w.notes?'\n  '+w.notes:'');
 const repText=(title,ids,notes,by,date)=>`${title||'Report'}\n${P(by).name} · ${date}\n\n`+(ids.length?ids.map(i=>jobLine(WK(i))).join('\n\n'):'No jobs picked yet.')+(notes?'\n\nNotes: '+notes:'');
-const reportText=()=>repText(ui.rt,ui.sel,S.dn[S.me]||'',S.me,today());
+const fuText=ids=>ids&&ids.length?'\n\nFollow-up tasks:'+ids.map(i=>WK(i)).filter(Boolean).map(w=>`\n  ${w.title}${w.loc?' ('+L(w.loc).name+(w.units.length?', '+w.units.map(i=>U(i).tag).join(', '):'')+')':''} · ${dayLabel(w.date)} · ${w.who?P(w.who).name:'foreman to assign'}`).join(''):'';
+const reportText=()=>repText(ui.rt,ui.sel,S.dn[S.me]||'',S.me,today())+fuText(ui.fuIds);
 function vDay(){
  const free=S.work.filter(w=>w.status==='done'&&w.doneBy===S.me&&!w.rep).sort((a,b)=>b.doneOn.localeCompare(a.doneOn));
  ui.unsel=ui.unsel.filter(i=>free.some(w=>w.id===i));ui.sel=free.filter(w=>!ui.unsel.includes(w.id)).map(w=>w.id);
  const sent=S.reports.filter(r=>r.by===S.me&&r.date===today());
- if(!free.length)return `<h1>Reports</h1>${quickForm(false)}${sent.length?'<h2>Sent today</h2>'+sent.map(r=>`<div class="card"><div class="wtop"><span class="wtitle">${esc(r.title)}</span>${pill('p-done','Sent '+r.time)}</div><div class="meta">${r.jobs.length} job${r.jobs.length>1?'s':''}</div></div>`).join(''):''}`;
+ if(!free.length)return `<h1>Reports</h1>${quickForm(false)}${(ui.fuIds||[]).length?fuForm():''}${sent.length?'<h2>Sent today</h2>'+sent.map(r=>`<div class="card"><div class="wtop"><span class="wtitle">${esc(r.title)}</span>${pill('p-done','Sent '+r.time)}</div><div class="meta">${r.jobs.length} job${r.jobs.length>1?'s':''}</div></div>`).join(''):''}`;
  return `<h1>Reports</h1><div class="meta">Everything you finished is already checked. Uncheck anything that belongs in a separate report, like a second report for the same customer.</div>
  <div class="row between"><h2>Done, not reported yet · ${free.length}</h2>${free.length?B('rall',ui.unsel.length?'Check all':'Uncheck all','ghost'):''}</div>
- ${free.map(w=>`<label class="card" style="flex-direction:row;align-items:center;gap:12px"><input id="rs-${w.id}" type="checkbox" data-rsel="${w.id}"${ui.sel.includes(w.id)?' checked':''}><span><span class="wtitle">${esc(w.title)}</span><br><span class="meta">${w.loc?esc(L(w.loc).name)+' · ':''}${w.units.length?w.units.length+' unit'+(w.units.length>1?'s':'')+' · ':''}${w.hours?w.hours+' hr · ':''}${dayLabel(w.doneOn,true)}</span></span></label>`).join('')||'<div class="empty">Nothing waiting. Completed jobs show up here.</div>'}
+ ${free.map(w=>`<div class="card" style="gap:8px"><label style="display:flex;align-items:center;gap:12px"><input id="rs-${w.id}" type="checkbox" data-rsel="${w.id}"${ui.sel.includes(w.id)?' checked':''}><span><span class="wtitle">${esc(w.title)}</span><br><span class="meta">${w.loc?esc(L(w.loc).name)+' · ':''}${w.hours?w.hours+' hr · ':''}${dayLabel(w.doneOn,true)}</span></span></label>
+  ${w.units.length?`<div class="row">${w.units.map(i=>`<span class="pill p-${w.checks[i]?.result||'todo'}">${esc(U(i).tag)}${w.checks[i]?.kind?' · '+esc(w.checks[i].kind.toLowerCase()):''}</span>`).join('')}</div>`:''}
+  ${w.loc?(ui.rjOpen===w.id?`<div class="f">Units you worked on</div>${w.units.map(i=>{const c=w.checks[i]||{};return `<div class="card" style="box-shadow:none;padding:10px;gap:6px"><b>${esc(U(i).tag)} <span class="meta">${esc(U(i).type)}</span></b><select id="rk-${w.id}-${i}" data-rjk="${w.id}|${i}" aria-label="Work done">${KINDS.map(x=>`<option${(c.kind||defKind(w))===x?' selected':''}>${x}</option>`).join('')}</select><div class="seg">${['Good','Needs','Down'].map(r=>B('rjr',SW[r],r+(c.result===r?' on':''),w.id+'|'+i+'|'+r)).join('')}</div></div>`}).join('')}<div class="f">Add a unit</div>${upick('rj-'+w.id,w.loc,w.units)}${B('rjOpen','Done with units','ghost','')}`:B('rjOpen',w.units.length?'Edit units':'+ Add the unit you worked on','ghost',w.id)):''}
+ </div>`).join('')||'<div class="empty">Nothing waiting. Completed jobs show up here.</div>'}
  ${quickForm(free.length)}
+ ${fuForm()}
  ${free.length?`<div class="card"><h2>New report · ${ui.sel.length} job${ui.sel.length===1?'':'s'}</h2>
  <label class="f">Report title<input id="rt" value="${esc(ui.rt)}" placeholder="Like: Gavina roof fans"></label>
  <textarea id="dn" rows="2" placeholder="Anything else? Drive time, supply runs, problems">${esc(S.dn[S.me]||'')}</textarea>
  <pre id="report">${esc(reportText())}</pre><div class="meta">Sending this report makes a priced invoice draft for each customer in it. Accounting checks it before anything goes to QuickBooks.</div>${msg?`<div class="err">${msg}</div>`:''}${B('sendRep','Send report','primary')}</div>`:''}
  ${sent.length?'<h2>Sent today</h2>'+sent.map(r=>`<div class="card"><div class="wtop"><span class="wtitle">${esc(r.title)}</span>${pill('p-done','Sent '+r.time)}</div><div class="meta">${r.jobs.length} job${r.jobs.length>1?'s':''}</div></div>`).join(''):''}`;
+}
+function upick(scope,loc,exclude){
+ const us=S.units.filter(u=>u.loc===loc&&!exclude.includes(u.id));if(!S.units.some(u=>u.loc===loc))return '<div class="meta">No units listed for this customer yet.</div>';
+ const t=(ui.upt||{})[scope]||'';
+ return `<div class="row" style="flex-wrap:nowrap"><select id="upt-${scope}" data-upt="${scope}" aria-label="Unit type"><option value="">Type of unit</option>${TN.filter(x=>S.units.some(u=>u.loc===loc&&u.type===x)).map(x=>`<option${t===x?' selected':''}>${x}</option>`).join('')}</select><select id="upu-${scope}" data-upu="${scope}" aria-label="Unit number"${t?'':' disabled'}><option value="">Unit number</option>${us.filter(u=>u.type===t).sort((a,b)=>a.tag.localeCompare(b.tag,undefined,{numeric:true})).map(u=>`<option value="${u.id}">${esc(u.tag)}${u.where?' · '+esc(u.where):''}</option>`).join('')}</select></div>`;
+}
+function onPick(scope,id){
+ if(scope==='task'){if(!draft.units.includes(id))draft.units.push(id);return}
+ if(scope==='fu'){const f=ui.fu;if(!f.units.includes(id))f.units.push(id);return}
+ if(scope.startsWith('rj-')){const w=WK(scope.slice(3)),u=U(id);if(w.units.includes(id))return;w.units.push(id);w.checks[id]={result:'Good',kind:defKind(w)};u.history.unshift({job:w.id,date:w.doneOn||today(),by:me().name,kind:defKind(w),result:'Good',note:''});save();return}
+}
+function rjSet(w,id,k,v){const c=w.checks[id],u=U(id);c[k]=v;const h=u.history.find(x=>x.job===w.id);if(h){if(k==='result'){h.result=v;if(u.history[0]===h)u.status=v}if(k==='kind')h.kind=v}
+ if(k==='result'&&v!=='Good'&&!S.work.some(x=>x.status!=='done'&&x.units.includes(id)))S.work.push({id:uid(),title:'Repair '+u.tag,loc:w.loc,units:[id],date:today(),who:null,urgent:v==='Down',status:'todo',checks:{},hours:'',parts:[],notes:''});save()}
+function shTask(){
+ const d=draft;
+ return `<h1>New task for me</h1><div class="meta">Add something to your own list. It shows on My work and your schedule.</div>
+ <label class="f">What needs doing?<input id="nt" data-d="title" value="${esc(d.title)}" placeholder="Like: Check RTU-2 belt"></label>
+ <div class="row">${['Maintenance','Repair','Filter change','Pick up parts'].map(t=>B('tpl',t,'chip'+(d.title===t?' on':''),t)).join('')}</div>
+ <label class="f">Customer<select id="nl" data-d="loc"><option value="">None, just a to-do</option>${S.locs.map(l=>`<option value="${l.id}"${l.id===d.loc?' selected':''}>${esc(l.name)}</option>`).join('')}</select></label>
+ ${d.loc?`<div class="f">Units</div>${upick('task',d.loc,d.units)}${d.units.map(id=>`<div class="row between"><b>${esc(U(id).tag)} <span class="meta">${esc(U(id).type)}</span></b>${B('tunrm','Remove','ghost',id)}</div>`).join('')}`:''}
+ <label class="f">Day<input id="nd" type="date" data-d="date" value="${d.date}"></label>
+ <label class="check"><input id="nu" type="checkbox" data-d="urgent"${d.urgent?' checked':''}>Urgent</label>
+ ${msg?`<div class="err">${msg}</div>`:''}<div class="row">${B('close','Cancel','grow')}${B('saveTask','Add to my list','primary grow')}</div>`;
+}
+function fuForm(){
+ const f=ui.fu||(ui.fu={title:'',loc:'',units:[],date:D(1),who:S.me});
+ const mine=S.work.filter(w=>(ui.fuIds||[]).includes(w.id));
+ return `<div class="card"><h2>Need to come back?</h2><div class="meta">Make a task for later. It goes in this report so the office sees it.</div>
+ <input id="fu-title" value="${esc(f.title)}" placeholder="Like: Replace EF-3 motor, part on order" aria-label="Task">
+ <select id="fu-loc" aria-label="Customer"><option value="">Customer</option>${S.locs.map(l=>`<option value="${l.id}"${f.loc===l.id?' selected':''}>${esc(l.name)}</option>`).join('')}</select>
+ ${f.loc?upick('fu',f.loc,f.units)+f.units.map(id=>`<div class="row between"><b>${esc(U(id).tag)}</b>${B('furm','Remove','ghost',id)}</div>`).join(''):''}
+ <div class="grid2"><label class="f">Day<input id="fu-date" type="date" value="${f.date}"></label><label class="f">Who<select id="fu-who"><option value="${S.me}"${f.who===S.me?' selected':''}>Me</option><option value=""${!f.who?' selected':''}>${role()==='tech'?'Foreman assigns it':'Nobody yet'}</option>${boss()?lanePeople().filter(p=>p.id!==S.me).map(p=>`<option value="${p.id}"${f.who===p.id?' selected':''}>${esc(p.name)}</option>`).join(''):''}</select></label></div>
+ ${ui.fmsg?`<div class="err">${esc(ui.fmsg)}</div>`:''}${B('fuAdd',I.plus+'Add task','icon')}
+ ${mine.map(w=>`<div class="row between" style="border-top:1px solid var(--line);padding-top:6px"><span>${esc(w.title)}<br><span class="meta">${w.loc?esc(L(w.loc).name)+' · ':''}${dayLabel(w.date)} · ${w.who?esc(P(w.who).name):'Foreman assigns'}</span></span>${pill('p-todo','In report')}</div>`).join('')}</div>`;
 }
 function quickForm(has){
  const q=ui.qx||(ui.qx={loc:'',units:{},title:'',hours:'',note:'',parts:[]}),us=q.loc?S.units.filter(u=>u.loc===q.loc):[],picked=Object.keys(q.units);
@@ -780,7 +819,7 @@ function complete(w,stay){
  if(w.loc&&!(+w.hours>0))return 'Enter the hours on site.';
  w.status='done';w.doneOn=today();w.doneBy=S.me;let fu=0;
  if(w.repeat){const d=dObj(w.date>today()?w.date:today());d.setMonth(d.getMonth()+w.repeat);const nd=new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10);S.work.push({id:uid(),title:w.title,loc:w.loc,units:w.units.slice(),date:nd,who:w.who,urgent:false,ot:false,repeat:w.repeat,status:'todo',checks:{},hours:'',parts:[],notes:''})}
- w.units.forEach(id=>{const u=U(id),c=w.checks[id];u.status=c.result;u.history.unshift({date:today(),by:me().name,kind:c.kind||defKind(w),result:c.result,note:c.note||'',lbs:+c.lbs||0,ref:c.lbs?(c.ref||u.ref):''});
+ w.units.forEach(id=>{const u=U(id),c=w.checks[id];u.status=c.result;u.history.unshift({job:w.id,date:today(),by:me().name,kind:c.kind||defKind(w),result:c.result,note:c.note||'',lbs:+c.lbs||0,ref:c.lbs?(c.ref||u.ref):''});
   if(c.result!=='Good'&&!w.walk){fu++;S.work.push({id:uid(),title:'Repair '+u.tag+(c.note?': '+c.note:''),loc:w.loc,units:[id],date:today(),who:null,urgent:c.result==='Down',status:'todo',checks:{},hours:'',parts:[],notes:''})}});
  if(stay)return '';back();toast(w.loc?'Job done'+(fu?', '+fu+' repair'+(fu>1?'s':'')+' sent to the board':'')+'. Add it to a report when you are ready.':'Marked done.');
  return '';
@@ -803,7 +842,7 @@ function render(){
  pageEl.innerHTML=(prev?`<button type="button" class="backbtn" data-a="back">${I.back}${prev.v==='place'?esc(L(prev.a).name):NAMES[prev.v]}</button>`:'')+body;
  if(anim){pageEl.classList.remove('enter');void pageEl.offsetWidth;pageEl.classList.add('enter');anim=false}
  const st=sheetEl.querySelector('.sheet')?.scrollTop||0;
- sheetEl.innerHTML=sheet?`<div class="sheetwrap${sheet.fresh?' anim':''}" data-a="close"><div class="sheet" role="dialog" aria-modal="true"><div class="grab"></div>${sheet.k==='walk'?shWalk():sheet.k==='viewas'?shViewAs():sheet.k==='new'?shNew():sheet.k==='assign'?shAssign(sheet.id):shUnit(sheet.id)}</div></div>`:'';
+ sheetEl.innerHTML=sheet?`<div class="sheetwrap${sheet.fresh?' anim':''}" data-a="close"><div class="sheet" role="dialog" aria-modal="true"><div class="grab"></div>${sheet.k==='task'?shTask():sheet.k==='walk'?shWalk():sheet.k==='viewas'?shViewAs():sheet.k==='new'?shNew():sheet.k==='assign'?shAssign(sheet.id):shUnit(sheet.id)}</div></div>`:'';
  if(sheet){if(!sheet.fresh)sheetEl.querySelector('.sheet').scrollTop=st;sheet.fresh=0}
  document.body.style.overflow=sheet?'hidden':'';
  save();
@@ -826,7 +865,7 @@ document.addEventListener('click',e=>{
  if(a==='mymode'){if(S.demo){S.me=S.real;S.mode=v==='admin'?null:v;sheet=null;stack=[{v:home()}];anim=true;scrollTo(0,0);toast('Mode: '+roleLabel());render();return}const was=viewing();S.mode=v==='admin'?null:v;try{v==='admin'?localStorage.removeItem('dunham-mode'):localStorage.setItem('dunham-mode',v)}catch(e){}if(was){location.reload();return}S.me=S.real;sheet=null;stack=[{v:home()}];anim=true;msg='';scrollTo(0,0);toast('Mode: '+roleLabel());render();return}
  if(a==='viewpick'){sheet={k:'viewas',fresh:1};render();return}
  if(a==='viewas'){if(v===S.real&&!S.demo){location.reload();return}S.me=v;sheet=null;stack=[{v:home()}];anim=true;msg='';scrollTo(0,0);render();return}
- if(viewing()&&/^(res|more|allGood|addPart|rmPart|complete|start|setWho|del|saveNew|addLoc|addUnits|verify|unverify|addLine|rmLine|sendRep|addExtra|qxadd|dueNew|walkStart|wres|wplan|wfinish|wcancel|bpdrop|design|addArea|rmArea|addPerson|rmPerson|move|rall|tpl|pick|pickAll|who)$/.test(a)){toast('View only. Tap Back to me to make changes.');return}
+ if(viewing()&&/^(res|more|allGood|addPart|rmPart|complete|start|setWho|del|saveNew|addLoc|addUnits|verify|unverify|addLine|rmLine|sendRep|addExtra|qxadd|dueNew|saveTask|rjr|fuAdd|walkStart|wres|wplan|wfinish|wcancel|bpdrop|design|addArea|rmArea|addPerson|rmPerson|move|rall|tpl|pick|pickAll|who)$/.test(a)){toast('View only. Tap Back to me to make changes.');return}
  if(a==='addPerson'){const n=val('tn'),em=val('te').toLowerCase();if(!n||!/^\S+@\S+\.\S+$/.test(em)){msg='Add a name and a full email.';render();return}
   sb.from('people').insert({id:n.toLowerCase().replace(/[^a-z]+/g,'-').replace(/^-|-$/g,'')+'-'+uid().slice(0,3),name:n,email:em,phone:val('tp'),role:val('tr').replace('-admin',''),acct_admin:val('tr')==='office-admin',crew:val('tc')||null}).then(({error})=>{msg=error?(error.code==='23505'?'That email is already on the team.':'Could not add: '+error.message):'';if(!error)toast(n+' added. They can sign in now.');reloadPeople().then(render)});return}
  if(a==='rmPerson'){sb.from('people').update({active:false}).eq('id',v).then(({error})=>{toast(error?'Could not remove.':'Access removed');reloadPeople()});return}
@@ -861,6 +900,13 @@ document.addEventListener('click',e=>{
    draft=d;msg='';sheet={k:'new',fresh:1};break}
   case 'tpl':draft.title=v;break;
   case 'walk':msg='';sheet={k:'walk',fresh:1};break;
+  case 'task':draft={title:'',loc:'',units:[],date:cur().v==='sched'?ui.day:today(),who:S.me,urgent:false};(ui.upt=ui.upt||{}).task='';msg='';sheet={k:'task',fresh:1};break;
+  case 'tunrm':draft.units=draft.units.filter(i=>i!==v);break;
+  case 'saveTask':if(!draft.title.trim()){msg='Type what needs doing.';break}S.work.push({id:uid(),title:draft.title.trim(),loc:draft.loc||null,units:draft.loc?draft.units:[],date:draft.date||today(),who:S.me,urgent:!!draft.urgent,status:'todo',checks:{},hours:'',parts:[],notes:''});sheet=null;msg='';toast('Added to your list');break;
+  case 'rjOpen':ui.rjOpen=v||null;break;
+  case 'rjr':rjSet(WK(x),y,'result',z);break;
+  case 'furm':ui.fu.units=ui.fu.units.filter(i=>i!==v);break;
+  case 'fuAdd':{const f=ui.fu;ui.fmsg='';if(!f.title.trim()){ui.fmsg='Type the task.';break}S.work.push({id:uid(),title:f.title.trim(),loc:f.loc||null,units:f.loc?f.units:[],date:f.date||D(1),who:f.who||null,urgent:false,status:'todo',checks:{},hours:'',parts:[],notes:''});(ui.fuIds=ui.fuIds||[]).push(S.work[S.work.length-1].id);ui.fu=null;toast('Task added. It is listed in your report.');break}
   case 'walkStart':{const l=val('wl');if(!l){msg='Pick the customer.';break}const w={id:uid(),title:'Walk-through',loc:l,units:[],date:today(),who:S.me,urgent:false,status:'doing',checks:{},hours:'',parts:[],notes:'',walk:true};S.work.push(w);sheet=null;msg='';ui.wu=null;ui.wtype='All';go('walk',w.id);break}
   case 'wopen':ui.wu=null;ui.wtype='All';go('walk',v);break;
   case 'wtype':ui.wtype=v;break;
@@ -903,7 +949,7 @@ document.addEventListener('click',e=>{
   case 'sendRep':{if(!ui.sel.length){msg='Check at least one job for this report.';break}
    const js=ui.sel.map(WK),locs=[...new Set(js.filter(w=>w.loc).map(w=>L(w.loc).name))].join(', '),title=ui.rt.trim()||(locs?locs+': ':'')+js.map(w=>w.title).join(', ').slice(0,80);
    const r={id:uid(),by:S.me,date:today(),time:new Date().toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}),title,jobs:ui.sel.slice(),locs,read:false,by_user:S.uid};
-   r.text=repText(title,r.jobs,S.dn[S.me]||'',S.me,today());js.forEach(w=>w.rep=r.id);S.reports.unshift(r);
+   r.followups=(ui.fuIds||[]).slice();r.text=repText(title,r.jobs,S.dn[S.me]||'',S.me,today())+fuText(r.followups);ui.fuIds=[];js.forEach(w=>w.rep=r.id);S.reports.unshift(r);
    const byLoc={};js.filter(w=>w.loc).forEach(w=>(byLoc[w.loc]=byLoc[w.loc]||[]).push(w));
    const nb=Object.entries(byLoc).map(([loc,ws])=>makeBill(loc,ws,r));
    S.bills.unshift(...nb);r.bills=nb.length;S.dn[S.me]='';ui.sel=[];ui.unsel=[];ui.rt='';msg='';toast('Report sent'+(r.bills?'. Invoice draft is ready for accounting.':'.'));break}
@@ -935,6 +981,7 @@ document.addEventListener('input',e=>{
  else if(t.dataset.note){const[w,u]=t.dataset.note.split('|');ck(WK(w),u).note=t.value}
  else if(t.dataset.w){const[w,k]=t.dataset.w.split('|');WK(w)[k]=t.value}
  else if(t.dataset.uf){const[u,k]=t.dataset.uf.split('|'),x=U(u);x[k]=t.value;if(k==='lv'){delete x.x;delete x.y}}
+ else if(t.id==='fu-title'){ui.fu.title=t.value;return}
  else if(t.id==='qx-title'){ui.qx.title=t.value;return}
  else if(t.id==='qx-hours'){ui.qx.hours=t.value;return}
  else if(t.id==='qx-note'){ui.qx.note=t.value;return}
@@ -952,6 +999,12 @@ document.addEventListener('change',e=>{
  if(t.dataset.d==='repeat'){draft.repeat=+t.value;return}
  if(t.dataset.d==='loc'){draft.loc=t.value;draft.units=[];render();return}
  if(t.dataset.d==='urgent'||t.dataset.d==='ot'){draft[t.dataset.d]=t.checked;return}
+ if(t.dataset.upt){(ui.upt=ui.upt||{})[t.dataset.upt]=t.value;render();return}
+ if(t.dataset.upu){if(t.value){onPick(t.dataset.upu,t.value);ui.upt[t.dataset.upu]=''}render();return}
+ if(t.dataset.rjk){const[w,u]=t.dataset.rjk.split('|');rjSet(WK(w),u,'kind',t.value);render();return}
+ if(t.id==='fu-loc'){ui.fu.loc=t.value;ui.fu.units=[];render();return}
+ if(t.id==='fu-date'){ui.fu.date=t.value;return}
+ if(t.id==='fu-who'){ui.fu.who=t.value||null;return}
  if(t.dataset.wset){const[w,u,k]=t.dataset.wset.split('|');ck(WK(w),u)[k]=t.value||null;save();return}
  if(t.dataset.kind){const[w,u]=t.dataset.kind.split('|');ck(WK(w),u).kind=t.value;save();return}
  if(t.dataset.rtype){const[w,u]=t.dataset.rtype.split('|');ck(WK(w),u).ref=t.value;save();return}
