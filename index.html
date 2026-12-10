@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="20261210225410">
+<meta name="build" content="20261210225806">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <script>try{var t=localStorage.getItem("dunham-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
@@ -335,6 +335,8 @@ input[type=file]::file-selector-button{min-height:44px}
 .stat b{overflow-wrap:normal;white-space:nowrap;font-size:clamp(15px,4.4vw,26px)}
 @media (min-width:720px){.stat b{font-size:24px}}
 .selbar.ubar{max-width:min(560px,calc(100% - 20px))}
+.pressing{transition:transform .35s cubic-bezier(.4,0,.6,1) .12s}
+.toast{transition:opacity .2s}
 </style>
 <div id="sheet"></div><div id="toastbox"></div><div id="printq"></div>
 <nav class="tabs" id="nav"></nav>
