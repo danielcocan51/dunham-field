@@ -173,6 +173,14 @@ nav.tabs{position:fixed;bottom:0;left:0;right:0;z-index:6;background:color-mix(i
  main{max-width:1180px;padding-bottom:40px}
  .lanes{margin:0;padding:2px 0 10px}
 }
+.dgsys{flex:none;border:1px solid var(--line);border-radius:12px;overflow:hidden}.dgsys.open{border-color:var(--line2)}
+.dgh{width:100%;display:flex;justify-content:space-between;align-items:center;gap:8px;border:0;border-radius:0;background:var(--surface);min-height:48px;text-align:left}
+.dgc{display:grid;gap:6px;padding:10px 12px;border-top:1px solid var(--line)}.dgc.bad{background:var(--red-soft)}.dgc.fixed{background:var(--blue-soft)}
+.dgn{font-weight:600}.dgs button{min-height:36px;padding:4px 6px;font-size:14px}.seg .Fix{color:var(--blue)}.seg .on.Fix{background:var(--blue);border-color:var(--blue);color:var(--surface)}
+.dgx{display:grid;gap:8px}.dgsum{font-size:14px;background:var(--blue-soft);border-radius:10px;padding:8px 10px}
+@media(min-width:560px){.dgc{grid-template-columns:1fr 210px;align-items:center}.dgx{grid-column:1/-1}}
+.pmlist summary{cursor:pointer;color:var(--blue);font-weight:600;min-height:40px;display:flex;align-items:center}
+.pul{display:flex;gap:6px;align-items:center}.pul input[type=checkbox]{width:24px;height:24px;flex:none}.pul input:not([type=checkbox]){min-width:0}.pul>input:nth-child(2){flex:1}.pul.mine input:not([type=checkbox]){opacity:.55;text-decoration:line-through}
 </style>
 <div id="sheet"></div><div id="toastbox"></div><div id="printq"></div>
 <nav class="tabs" id="nav"></nav>
@@ -198,8 +206,90 @@ const I={
  check:'<svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="3"/><path d="M8 12.5l3 3 5-6"/></svg>',
  clip:'<svg viewBox="0 0 24 24"><path d="M9 4h6v3H9zM7 5.5H5.5v15h13v-15H17M8.5 12h7M8.5 16h4.5"/></svg>',
  back:'<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>',
+ box:'<svg viewBox="0 0 24 24"><path d="M3.5 7.5L12 3l8.5 4.5v9L12 21l-8.5-4.5z"/><path d="M3.5 7.5L12 12l8.5-4.5M12 12v9"/></svg>',
  plus:'<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>'
 };
+/* Dunham HVAC Field: diagnostic knowledge by unit type.
+   Each type has: symptoms to pick, readings to take, and components grouped by system.
+   Components marked with a part name suggest what to request or buy when they are bad. */
+(function(){
+const E={ // electrical
+ disc:'Disconnect and fuses',brk:'Breaker',con:'Contactor',rcap:'Run capacitor',scap:'Start capacitor',relay:'Relay',xfmr:'Transformer (24V)',board:'Control board',wire:'Wiring and terminals',hsk:'Hard start kit',vfd:'VFD or motor drive',ol:'Overload or thermal protector'};
+const R={ // refrigerant
+ chg:'Refrigerant charge',leak:'Refrigerant leak',txv:'TXV or metering device',drier:'Filter drier',comp:'Compressor',rv:'Reversing valve',dfb:'Defrost board',dfs:'Defrost sensor',hps:'High pressure switch',lps:'Low pressure switch',sv:'Service valves',sol:'Liquid line solenoid',exv:'EXV',oil:'Compressor oil level',crank:'Crankcase heater'};
+const A={ // air side
+ filt:'Air filter',evap:'Evaporator coil',cond:'Condenser coil',bm:'Blower motor',bw:'Blower wheel',belt:'Belt',pul:'Pulleys and bearings',cfm:'Condenser fan motor',blade:'Fan blade',damp:'Dampers or economizer',duct:'Ductwork and connections',ecm:'ECM module'};
+const W={ // water and drain
+ drain:'Condensate drain and pan',cpump:'Condensate pump',float:'Float or safety switch'};
+const C={ // controls
+ tstat:'Thermostat',sens:'Sensors',bms:'BMS or controls communication',code:'Fault or error code'};
+const G={ // gas heat
+ ign:'Igniter',fs:'Flame sensor',gv:'Gas valve',ind:'Inducer motor',ps:'Pressure switch',lim:'Limit switch',roll:'Rollout switch',hx:'Heat exchanger',vent:'Flue and venting',gp:'Gas pressure',burn:'Burners'};
+const SYM_COOL=['No cooling','Not enough cooling','Won\'t turn on','Short cycling','Runs nonstop','Frozen coil or ice','Water leaking','Noisy','Vibration','Tripping breaker','Fault code','Weak airflow','Bad smell','High head pressure','Low suction'];
+const SYM_HEAT=['No heat','Not enough heat','Won\'t light','Lights then shuts off','Short cycling','Noisy','Gas smell','Tripping breaker','Fault code','Weak airflow'];
+const RD_DX=['Volts','Compressor amps','Fan amps','Suction psi','Head psi','Superheat °F','Subcooling °F','Supply air °F','Return air °F','Outdoor °F','Capacitor µF'];
+const RD_GAS=['Inlet gas pressure in WC','Manifold pressure in WC','Flame signal µA','Temperature rise °F','CO ppm'];
+const DX={Electrical:[E.disc,E.brk,E.con,E.rcap,E.scap,E.relay,E.xfmr,E.board,E.wire,E.hsk],Refrigerant:[R.chg,R.leak,R.txv,R.drier,R.comp,R.hps,R.lps,R.sv],Airflow:[A.filt,A.evap,A.cond,A.bm,A.bw,A.cfm,A.blade,A.duct],'Water and drain':[W.drain,W.cpump,W.float],Controls:[C.tstat,C.sens,C.code]};
+const HP_EXTRA={Refrigerant:[R.rv,R.dfb,R.dfs,R.crank]};
+const merge=(a,b)=>{const o=JSON.parse(JSON.stringify(a));for(const k in b)o[k]=[...(o[k]||[]),...b[k]];return o};
+const GAS={Gas:[G.gp,G.gv,G.ign,G.fs,G.burn,G.ind,G.ps,G.lim,G.roll,G.hx,G.vent]};
+
+const D={
+ 'Exhaust fan':{pre:'EF',every:3,filter:0,sym:['Won\'t turn on','Noisy','Vibration','Weak airflow','Tripping breaker','Belt squeal','Grease buildup','Backdraft','Runs nonstop'],read:['Volts','Amps','RPM','Belt deflection'],
+  sys:{Electrical:[E.disc,E.brk,E.con,E.wire,E.ol,E.vfd,'Speed control'],Mechanical:[A.belt,A.pul,'Motor','Motor bearings','Fan wheel','Shaft','Housing and curb'],Airflow:['Backdraft damper','Hinge kit','Grease cup or trap','Duct and roof curb seal'],Controls:[C.tstat,'Interlock with hood or MAU']},
+  pm:['Belt condition and tension','Bearings greased, no noise','Motor amps','Wheel and housing clean','Disconnect and wiring','Curb, hinge kit and grease trap']},
+ 'Heat pump':{pre:'HP',every:6,filter:3,sym:[...SYM_COOL,'No heat','Stuck in defrost','Not defrosting','Ice on outdoor coil'],read:[...RD_DX,'Defrost cycle check'],sys:merge(DX,HP_EXTRA),
+  pm:['Filters','Coils clean','Pressures, superheat and subcooling','Reversing valve and defrost','Contactor and capacitors','Condensate drain','Thermostat']},
+ 'Swamp cooler':{pre:'SC',every:6,filter:0,sym:['Not cooling','No water on pads','Water overflowing','Pump not running','Blower not running','Musty smell','Noisy','Weak airflow','Scale buildup','Water leaking'],read:['Supply air °F','Outdoor °F','Indoor humidity %','Amps','Water level'],
+  sys:{Water:['Pads','Water pump','Float valve','Distribution lines and spider','Bleed-off line','Water supply line','Pan and scale'],Mechanical:[A.belt,A.pul,'Blower bearings','Blower motor','Blower wheel'],Electrical:[E.disc,E.brk,'Two speed switch',E.relay,E.wire],Controls:[C.tstat,'Pump switch']},
+  pm:['Pads','Water pump','Float valve and water level','Belt and pulleys','Blower bearings and motor amps','Pan, scale and drain']},
+ 'Chiller':{pre:'CH',every:3,filter:0,sym:['High leaving water temp','Alarm or lockout','Low flow trip','High head pressure','Low suction or freeze trip','Compressor won\'t start','Short cycling','Noisy','Oil pressure fault','Refrigerant leak'],read:['Entering water °F','Leaving water °F','Evap pressure psi','Cond pressure psi','Oil pressure psi','Compressor amps','Flow GPM','Superheat °F','Subcooling °F'],
+  sys:{Electrical:[E.disc,E.brk,E.con,E.ol,E.vfd,E.board,E.wire],Refrigerant:[R.comp,R.oil,R.chg,R.leak,R.exv,R.drier,R.hps,R.lps,R.sol],'Water side':['Flow switch','Chilled water pump','Strainer','Evaporator barrel','Glycol mix','Isolation valves'],'Condenser side':['Condenser coil or tubes','Condenser fan motors','Condenser water pump'],Controls:['Controller and alarms',C.sens,C.bms]},
+  pm:['Entering and leaving water temps','Refrigerant pressures','Compressor amps and oil','Condenser coil or tubes','Flow, pumps and strainers','Alarms and fault history']},
+ 'Rooftop unit':{pre:'RTU',every:6,filter:3,sym:[...SYM_COOL,...SYM_HEAT.filter(s=>!SYM_COOL.includes(s))],read:[...RD_DX,...RD_GAS,'Economizer position %'],sys:merge(merge(DX,GAS),{Airflow:[A.belt,A.pul,A.damp]}),
+  pm:['Filters','Belt condition and tension','Coils and drain','Pressures and temperatures','Electrical and contactors','Thermostat and controls']},
+ 'Mini split':{pre:'MS',every:6,filter:3,sym:[...SYM_COOL,'No heat','Error code blinking','Indoor unit dripping','Remote not working','Louver stuck'],read:['Volts','Amps','Suction psi','Supply air °F','Return air °F','Outdoor °F','Error code'],
+  sys:{Electrical:[E.disc,E.brk,'Communication wire','Inverter board','Indoor board',E.wire],Refrigerant:[R.chg,'Flare connection leak',R.leak,R.exv,R.comp,R.rv],Airflow:['Indoor filters',A.evap,'Indoor blower wheel','Indoor fan motor',A.cond,A.cfm],'Water and drain':[W.drain,W.cpump],Controls:['Remote or wall controller','Indoor sensors','Outdoor sensors',C.code]},
+  pm:['Indoor filters','Coil and blower wheel cleaned','Drain clear','Flare joints checked','Outdoor coil','Error history']},
+ 'Split AC':{pre:'AC',every:6,filter:3,sym:SYM_COOL,read:RD_DX,sys:DX,pm:['Filters','Coils','Pressures, superheat and subcooling','Contactor and capacitor','Drain','Thermostat']},
+ 'Packaged unit':{pre:'PU',every:6,filter:3,sym:[...SYM_COOL,'No heat'],read:[...RD_DX,...RD_GAS],sys:merge(DX,GAS),pm:['Filters','Belt','Coils and drain','Pressures and temps','Gas heat check','Electrical']},
+ 'Condensing unit':{pre:'CU',every:6,filter:0,sym:['Won\'t turn on','Compressor won\'t start','Fan not spinning','Short cycling','High head pressure','Low suction','Noisy','Tripping breaker','Refrigerant leak'],read:RD_DX,
+  sys:{Electrical:DX.Electrical,Refrigerant:[R.chg,R.leak,R.comp,R.hps,R.lps,R.sv,R.crank,R.drier],Airflow:[A.cond,A.cfm,A.blade]},pm:['Condenser coil','Contactor and capacitor','Pressures','Fan motor','Electrical']},
+ 'Air handler':{pre:'AH',every:6,filter:3,sym:['No airflow','Weak airflow','Frozen coil','Water leaking','Noisy','Bad smell','Not heating','Won\'t turn on'],read:['Volts','Blower amps','Static pressure in WC','Supply air °F','Return air °F'],
+  sys:{Electrical:[E.disc,E.brk,E.relay,E.xfmr,E.board,E.vfd,E.wire],Airflow:[A.filt,A.evap,A.bm,A.bw,A.belt,A.pul,A.ecm,A.damp,A.duct],'Water and drain':[W.drain,W.cpump,W.float],'Heat':['Electric heat strips','Sequencers','Hot water coil and valve'],Controls:[C.tstat,C.sens,C.bms]},pm:['Filters','Belt','Coil','Drain','Blower','Controls']},
+ 'Furnace':{pre:'FU',every:12,filter:3,sym:SYM_HEAT,read:[...RD_GAS,'Volts','Blower amps'],sys:{...GAS,Electrical:[E.disc,E.board,E.xfmr,E.wire,'Door switch'],Airflow:[A.filt,A.bm,A.bw,A.duct],Controls:[C.tstat,C.code]},pm:['Filter','Igniter and flame sensor','Gas pressure','Heat exchanger','Venting','CO test']},
+ 'Make-up air unit':{pre:'MAU',every:3,filter:3,sym:['No heat','Won\'t light','Not enough airflow','Won\'t turn on','Interlock not working','Noisy','Tripping breaker','Fault code'],read:[...RD_GAS,'Discharge air °F','Volts','Blower amps'],
+  sys:{...GAS,Electrical:[E.disc,E.brk,E.con,E.vfd,E.board,E.wire],Airflow:[A.filt,A.belt,A.pul,A.bm,A.damp],Controls:['Discharge temp control','Interlock with exhaust fans','Airflow switch',C.code]},pm:['Filters','Belt','Burner and flame','Gas pressure','Dampers','Exhaust interlock']},
+ 'Boiler':{pre:'BLR',every:12,filter:0,sym:['No heat','Not enough heat','Won\'t light','Lockout','Low water','Leaking water','Steam leak','Relief valve popping','Banging or water hammer','Short cycling','High pressure','Noisy'],read:['Steam pressure psi','Water temp °F','Inlet gas pressure in WC','Manifold pressure in WC','Flame signal µA','Stack temp °F','Water level in sight glass','CO ppm'],
+  sys:{Gas:[G.gp,G.gv,G.ign,'Burner','Flame safeguard','Combustion air','Draft and venting'],Water:['Low water cutoff','Water feed valve','Sight glass','Blowdown valve','Feed pump','Condensate return tank','Expansion tank','Circulator pump','Backflow preventer','Chemical treatment'],Steam:['Pressuretrol','Steam traps','Relief valve','Steam lines and valves','Gaskets and packing'],Electrical:[E.disc,E.board,E.relay,E.wire],Controls:['Aquastat or operating control','Limit control',C.bms,C.code]},
+  pm:['Low water cutoff tested','Blowdown done','Flame and combustion','Relief valve','Sight glass and water level','Traps and condensate return']},
+ 'Humidifier':{pre:'HUM',every:6,filter:0,sym:['No steam','Low humidity','Overflow or leaking','Alarm','Cylinder full or worn','Drain fault','Fill fault','Noisy'],read:['Amps','Room humidity %','Setpoint humidity %','Water conductivity'],
+  sys:{Steam:['Steam cylinder or canister','Electrodes','Steam hose','Distribution manifold'],Water:['Fill valve','Drain valve','Water supply','Water quality'],Electrical:[E.disc,E.con,E.board,E.wire],Controls:['Humidistat','High limit humidistat','Airflow switch',C.code]},pm:['Cylinder','Fill and drain valves','Steam hose','Controls','Water quality']},
+ 'Cooling tower':{pre:'CT',every:1,filter:0,sym:['High water temp','Fan not running','Noisy','Vibration','Overflowing','Low water level','Scale or algae','Drift or spray'],read:['Entering water °F','Leaving water °F','Wet bulb °F','Fan amps','Basin water level'],
+  sys:{Mechanical:['Fan motor','Gearbox or belt','Fan blades','Bearings','Vibration switch'],Water:['Fill media','Spray nozzles','Makeup float valve','Basin and strainer','Bleed valve','Water treatment','Basin heater'],Electrical:[E.disc,E.con,E.vfd,E.wire]},pm:['Fill and nozzles','Basin cleaned','Makeup valve','Fan and belt','Water treatment']},
+ 'Walk-in cooler':{pre:'WIC',every:3,filter:0,sym:['Box too warm','Iced evaporator','Not defrosting','Water on floor','Door not sealing','Compressor won\'t run','Fans not running','Noisy','Alarm'],read:['Box temp °F','Suction psi','Head psi','Superheat °F','Subcooling °F','Compressor amps'],
+  sys:{Refrigerant:[R.chg,R.leak,R.comp,R.txv,R.sol,R.drier,R.hps,R.lps],Evaporator:['Evaporator coil','Evaporator fan motors','Defrost timer or control','Defrost heaters','Drain line heater','Drain line'],Condensing:[A.cond,A.cfm,E.con,E.rcap],Box:['Door gasket','Door heater','Door closer','Strip curtain','Thermometer'],Controls:['Box thermostat',C.sens]},pm:['Coils','Defrost','Drain','Door gasket','Pressures','Box temp']},
+ 'Walk-in freezer':{pre:'WIF',every:3,filter:0,sym:['Box too warm','Iced evaporator','Not defrosting','Ice on floor','Door frozen shut','Compressor won\'t run','Fans not running','Alarm'],read:['Box temp °F','Suction psi','Head psi','Superheat °F','Compressor amps'],
+  sys:{Refrigerant:[R.chg,R.leak,R.comp,R.txv,R.sol,R.drier,R.hps,R.lps],Evaporator:['Evaporator coil','Evaporator fan motors','Defrost timer or control','Defrost heaters','Defrost termination switch','Drain line heater'],Condensing:[A.cond,A.cfm,E.con],Box:['Door gasket','Door heater','Pressure relief port'],Controls:['Box thermostat',C.sens]},pm:['Coils','Defrost','Drain heater','Door heater and gasket','Pressures']},
+ 'Ice machine':{pre:'IM',every:6,filter:0,sym:['Not making ice','Slow production','Ice too thin or thick','Not harvesting','Water leaking','Bad taste or cloudy ice','Error light','Noisy'],read:['Head psi','Suction psi','Water inlet psi','Cycle time min','Bin temp °F'],
+  sys:{Water:['Water inlet valve','Water filter','Water pump','Distribution tube','Float or water level probe','Drain'],Refrigerant:[R.comp,R.chg,'Hot gas valve',R.txv],Harvest:['Ice thickness probe','Bin control','Evaporator plate'],Cleaning:['Scale and sanitize'],Electrical:[E.board,E.con,E.wire]},pm:['Descale and sanitize','Water filter','Condenser coil','Ice thickness','Bin control']},
+ 'Process chiller':{pre:'PCH',every:3,filter:0,sym:['Process too warm','High temp alarm','Low flow alarm','Low tank level','Pump not running','Compressor won\'t start','Freeze alarm','Leaking'],read:['Supply to process °F','Return from process °F','Flow GPM','Tank level','Pump pressure psi','Suction psi','Head psi','Compressor amps'],
+  sys:{'Process side':['Process pump','Reservoir tank','Glycol mix','Strainer or filter','Hoses and quick connects','Flow switch','Bypass valve'],Refrigerant:[R.comp,R.chg,R.leak,R.exv,R.hps,R.lps],Condenser:[A.cond,A.cfm,'Condenser water valve'],Electrical:[E.disc,E.con,E.ol,E.board,E.wire],Controls:['Temperature controller','Setpoint',C.code]},pm:['Glycol strength','Strainer','Pump','Condenser coil','Alarms','Setpoint check']},
+ 'VAV box':{pre:'VAV',every:12,filter:0,sym:['Room too hot','Room too cold','No airflow','Too much airflow','Damper stuck','Noisy','Reheat not working'],read:['Airflow CFM','Discharge air °F','Damper position %'],
+  sys:{Controls:['Damper actuator','Airflow sensor','VAV controller','Zone sensor',C.bms],Heat:['Reheat coil','Reheat valve or SCR','Electric heat'],Airflow:['Damper','Flex duct','Diffusers']},pm:['Actuator','Airflow reading','Reheat','Zone sensor']},
+ 'Unit heater':{pre:'UH',every:12,filter:0,sym:['No heat','Won\'t light','Fan not running','Noisy','Gas smell','Short cycling'],read:RD_GAS,sys:{...GAS,Electrical:[E.disc,E.relay,E.wire,'Fan motor'],Controls:[C.tstat]},pm:['Burner','Gas pressure','Venting','Fan motor','Heat exchanger']},
+ 'Water heater':{pre:'WH',every:12,filter:0,sym:['No hot water','Not enough hot water','Leaking','Relief valve dripping','Won\'t light','Noisy','Bad smell'],read:['Water temp °F','Inlet gas pressure in WC','Elements ohms'],sys:{Heat:['Burner or elements','Thermocouple or flame sensor',G.gv,'Thermostat',G.vent],Tank:['Anode rod','Relief valve','Drain valve','Expansion tank','Recirc pump']},pm:['Flush tank','Anode','Relief valve','Venting']},
+ 'Enclosure AC':{pre:'ENC',every:6,filter:3,sym:['Cabinet too hot','Machine overheat alarm','Not cooling','Fan not running','Compressor won\'t start','Water dripping in cabinet','Clogged filter','Noisy','Alarm light'],read:['Cabinet temp °F','Ambient °F','Volts','Amps','Setpoint °F'],
+  sys:{Electrical:[E.disc,'Fuse',E.con,E.rcap,E.relay,E.board,E.wire],Refrigerant:[R.comp,R.chg,R.leak,'Cap tube or metering'],Airflow:['Filter','Condenser coil','Evaporator coil','Condenser fan','Evaporator fan','Cabinet door seal'],'Water and drain':['Condensate drain','Condensate evaporator'],Controls:['Thermostat or controller','Door switch','Alarm contacts']},pm:['Filter cleaned','Condenser coil','Fans','Door seals','Drain','Cabinet temp vs setpoint']},
+ 'Spot cooler':{pre:'SPC',every:6,filter:3,sym:['Not cooling','Won\'t turn on','Tank full light','Noisy','Weak airflow','Fault code'],read:['Supply air °F','Ambient °F','Amps'],
+  sys:{Electrical:['Cord and plug',E.board,E.rcap,E.wire],Refrigerant:[R.comp,R.chg,R.leak],Airflow:['Filters','Evaporator coil','Condenser coil','Fans','Ducts and hoses'],'Water and drain':['Condensate tank','Pump or float']},pm:['Filters','Coils','Tank and float','Ducts']},
+ 'Other':{pre:'OT',every:6,filter:0,sym:['Not working','Not enough cooling','Not enough heat','Noisy','Leaking','Alarm or fault','Tripping breaker'],read:['Volts','Amps','Supply °F','Return °F','Pressure'],sys:{Electrical:DX.Electrical,Refrigerant:DX.Refrigerant,Airflow:DX.Airflow,'Water and drain':DX['Water and drain'],Controls:DX.Controls},pm:['Visual inspection','Electrical','Operation check']}
+};
+window.DIAG=D;
+window.DIAG_X={ // common part names used when something is bad
+ 'Run capacitor':'Run capacitor','Start capacitor':'Start capacitor','Contactor':'Contactor','Relay':'Relay','Transformer (24V)':'Transformer 24V','Igniter':'Igniter','Flame sensor':'Flame sensor','Belt':'Belt','Air filter':'Air filter','Indoor filters':'Filters','Pads':'Swamp cooler pad set'};
+})();
+
 const TYPES={
  'Exhaust fan':['EF',['Belt condition and tension','Bearings greased, no noise','Motor amps','Wheel and housing clean','Disconnect and wiring','Curb, hinge kit and grease trap']],
  'Heat pump':['HP',['Filters','Coils clean','Pressures, superheat and subcooling','Reversing valve and defrost','Contactor and capacitors','Condensate drain','Thermostat']],
@@ -207,6 +297,7 @@ const TYPES={
  'Chiller':['CH',['Entering and leaving water temps','Refrigerant pressures','Compressor amps and oil','Condenser coil or tubes','Flow, pumps and strainers','Alarms and fault history']],
  'Rooftop unit':['RTU',['Filters','Belt condition and tension','Coils and drain','Pressures and temperatures','Electrical and contactors','Thermostat and controls']]
 };
+Object.keys(DIAG).forEach(t=>{if(!TYPES[t])TYPES[t]=[DIAG[t].pre,DIAG[t].pm]});
 const TN=Object.keys(TYPES);
 const SW={Good:'Good',Needs:'Needs work',Down:'Down'};
 
@@ -233,8 +324,8 @@ function seed(){
 }
 const SB_URL='https://ewhfdyasrnvrcicnorcv.supabase.co',SB_KEY='sb_publishable_vx0Izu2julNawJcc4gj6Rg_YotZfk7y';
 const sb=supabase.createClient(SB_URL,SB_KEY);
-const TABLES=['locs','units','work','reports','bills','shifts','quotes'];
-let S={quotes:[],prefs:{perJobHours:false},shifts:[],billing:{},partnames:[],v:2,me:null,uid:null,dn:{},people:[],locs:[],units:[],work:[],reports:[],bills:[],price:{bill:150,cost:45,markup:35,trip:95,ot:1.5,refCost:30,refPrice:85},book:[]};
+const TABLES=['locs','units','work','reports','bills','shifts','quotes','purchases','partreq','stock'];
+let S={purchases:[],partreq:[],stock:[],quotes:[],prefs:{perJobHours:false},shifts:[],billing:{},partnames:[],v:2,me:null,uid:null,dn:{},people:[],locs:[],units:[],work:[],reports:[],bills:[],price:{bill:150,cost:45,markup:35,trip:95,ot:1.5,refCost:30,refPrice:85},book:[]};
 try{S.dn=JSON.parse(localStorage.getItem('dunham-field-notes'))||{}}catch(e){}
 const snap={settings:{}};TABLES.forEach(t=>snap[t]={});
 const docOf=o=>JSON.stringify(o);
@@ -297,10 +388,9 @@ const P=id=>S.people.find(p=>p.id===id),L=id=>S.locs.find(l=>l.id===id),U=id=>S.
 const me=()=>P(S.me),role=()=>{if(S.mode&&S.me===S.real&&me().it)return S.mode;const r=me().role;return r==='super'?'admin':r},boss=()=>role()==='admin'||role()==='foreman';
 const lanePeople=()=>role()==='admin'?S.people.filter(p=>p.role==='foreman'||p.role==='tech'||p.it):!S.people.some(p=>p.crew===S.me)?S.people.filter(p=>p.id===S.me||p.role==='tech'||p.it):S.people.filter(p=>p.id===S.me||p.crew===S.me);
 const roleName=r=>({super:'Owner',admin:'Admin',foreman:'Foreman',tech:'Tech',office:'Accounting'})[r]||'';
-const tabsFor=()=>role()==='office'?[['reports','Orders','bill'],['places','Locations','pin']]:role()==='admin'?[['board','Board','board'],['sched','Schedule','cal'],['places','Locations','pin'],['reports','Orders','bill']]
- :role()==='foreman'?[['board','Board','board'],['sched','Schedule','cal'],['places','Locations','pin'],['reports','Orders','bill']]
- :[['mine','My work','check'],['sched','Schedule','cal'],['places','Locations','pin'],['day','Orders','bill']];
-const NAMES={walk:'Walk-through',team:'Team',board:'Board',sched:'Schedule',places:'Locations',bills:'Invoices',mine:'My work',day:'Orders',reports:'Orders',quotes:'Quotes',quote:'Quote',work:'Job'};
+const tabsFor=()=>role()==='office'?[['reports','Orders','bill'],['parts','Parts','box'],['places','Locations','pin']]:role()==='admin'||role()==='foreman'?[['board','Board','board'],['sched','Schedule','cal'],['places','Locations','pin'],['parts','Parts','box'],['reports','Orders','bill']]
+ :[['mine','My work','check'],['sched','Schedule','cal'],['places','Locations','pin'],['parts','Parts','box'],['day','Orders','bill']];
+const NAMES={parts:'Parts',walk:'Walk-through',team:'Team',board:'Board',sched:'Schedule',places:'Locations',bills:'Invoices',mine:'My work',day:'Orders',reports:'Orders',quotes:'Quotes',quote:'Quote',work:'Job'};
 const unread=()=>S.reports.filter(r=>!r.read&&(role()==='admin'||role()==='office'||P(r.by).crew===S.me||r.by===S.me)).length;
 const home=()=>tabsFor()[0][0];
 let stack=[{v:'board'}],sheet=null,draft=null,msg='',anim=true,toastT;
@@ -337,7 +427,7 @@ function vBoard(){
  const ord=(a,b)=>(a.status==='done')-(b.status==='done')||b.urgent-a.urgent||a.date.localeCompare(b.date);
  const un=vis.filter(w=>!w.who&&w.status!=='done').length,urg=vis.filter(w=>w.urgent&&w.status!=='done').length,dn=S.work.filter(w=>w.doneOn===today()).length;
  return `${walkBanner()}${role()==='foreman'?clockCard():''}<div class="row between"><h1>Board</h1><span class="row">${B('walk',I.check+'Walk-through','icon')}${role()==='admin'?B('team','Team',''):''}${B('new',I.plus+'New work','primary icon')}</span></div>
- ${dueCard()}
+ ${dueCard()}${partsCard()}
  <div class="stat"><div><b>${un}</b>Unassigned</div><div><b>${urg}</b>Urgent</div><div><b>${dn}</b>Done today</div></div>
  <div class="row">${[['today','Today'],['week','This week'],['all','Everything']].map(([k,t])=>B('range',t,'chip'+(ui.range===k?' on':''),k)).join('')}</div>
  <div class="lanes">${lanes.map(l=>{const ws=vis.filter(w=>(w.who||null)===l.id).sort(ord);
@@ -373,6 +463,7 @@ function vPlaces(){
 const LV=['Roof','Inside','Outside'];
 const KINDS=['Maintenance','Repair','Filter change','Belt change','Cleaning','Inspection','Diagnosis'];
 const DEF_EVERY={'Exhaust fan':{pm:3,filter:0},'Heat pump':{pm:6,filter:3},'Swamp cooler':{pm:6,filter:0},'Chiller':{pm:3,filter:0},'Rooftop unit':{pm:6,filter:3}};
+Object.keys(DIAG).forEach(t=>{if(!DEF_EVERY[t])DEF_EVERY[t]={pm:DIAG[t].every,filter:DIAG[t].filter}});
 const every=(u,k)=>{const v=k==='pm'?u.pmEvery:u.filterEvery;return v!==undefined&&v!==''?+v:(DEF_EVERY[u.type]||{})[k]||0};
 const lastOf=(u,kinds)=>u.history.find(h=>kinds.includes(h.kind));
 const addM=(s,m)=>{const d=dObj(s);d.setMonth(d.getMonth()+m);return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
@@ -490,11 +581,13 @@ function unitCard(w,id,lock){
  ${u.history[0]?`<div class="meta">Last visit ${longDate(u.history[0].date)}${u.history[0].kind?' ('+esc(u.history[0].kind.toLowerCase())+')':''}: ${esc(u.history[0].note||SW[u.history[0].result])}</div>`:''}
  ${lock?(c.kind?`<div class="meta">Work done: ${esc(c.kind)}</div>`:''):`<label class="f">Work done on this unit<select id="kd-${id}" data-kind="${k}">${KINDS.map(x=>`<option${(c.kind||defKind(w))===x?' selected':''}>${x}</option>`).join('')}</select></label>`}
  ${lock?(c.note?`<div>${esc(c.note)}</div>`:'')+(c.lbs?`<div class="meta">Refrigerant added: ${c.lbs} lb ${esc(c.ref||u.ref)}</div>`:''):`<div class="seg">${['Good','Needs','Down'].map(r=>B('res',SW[r],r+(c.result===r?' on':''),k+'|'+r)).join('')}</div>`}
+ ${c.diag&&dgText(c)?`<div class="dgsum">${esc(dgText(c))}</div>`:''}
  ${c.photo?`<img class="ph" src="${c.photo}" alt="Photo of ${esc(u.tag)}">`:''}
  ${lock?'':show?`<textarea id="n-${id}" data-note="${k}" rows="2" placeholder="What did you find? Tap the mic on your keyboard to talk.">${esc(c.note||'')}</textarea>
   ${u.ref||u.type!=='Exhaust fan'?`<div class="row" style="flex-wrap:nowrap"><label class="f grow">Refrigerant added (lb)<input id="r-${id}" type="number" inputmode="decimal" step="0.1" min="0" data-lbs="${k}" value="${esc(c.lbs||'')}"></label><label class="f grow">Type<select id="rt-${id}" data-rtype="${k}">${REFS.map(x=>`<option${(c.ref||u.ref)===x?' selected':''}>${x}</option>`).join('')}</select></label></div>`:''}
   <label class="f">Add a photo<input id="p-${id}" type="file" accept="image/*" data-photo="${k}"></label>
-  ${list.map((t,i)=>`<label class="check"><input id="k-${id}-${i}" type="checkbox" data-item="${k}|${i}"${c.items?.[i]?' checked':''}>${t}</label>`).join('')}`:B('more','Checklist, notes and photo','ghost',k)}
+  ${list.length?`<details class="pmlist"><summary>Maintenance checklist</summary>${list.map((t,i)=>`<label class="check"><input id="k-${id}-${i}" type="checkbox" data-item="${k}|${i}"${c.items?.[i]?' checked':''}>${t}</label>`).join('')}</details>`:''}`:''}
+ ${lock?'':`<div class="row">${B('diag',c.diag?'Edit diagnosis':'Diagnose','grow'+(c.result==='Needs'||c.result==='Down'?' primary':''),k)}${show?'':B('more','Notes and photo','ghost grow',k)}</div>`}
  </div>`;
 }
 
@@ -543,6 +636,7 @@ function vWalk(id){
   h+=`<div id="wcard" class="card unit ${c.result||''}"><div class="wtop"><div><h2>${esc(u.tag)}${u.where?' · '+esc(u.where):''}</h2><div class="meta">${esc(u.type)}${u.size?' · '+esc(u.size):''}${u.belt?' · belt '+esc(u.belt):''}${u.filters?' · filters '+esc(u.filters):''}</div></div>${warr(u)?pill('p-todo','Warranty'):''}</div>
   ${last?`<div class="meta">Last: ${longDate(last.date)}${last.kind?' · '+esc(last.kind):''} · ${esc(last.note||SW[last.result])}</div>`:''}
   <div class="seg">${['Good','Needs','Down'].map(r=>B('wres',SW[r],r+(c.result===r?' on':''),k+'|'+r)).join('')}</div>
+  ${B('diag',c.diag?'Edit diagnosis':'Diagnose',bad?'primary':'',k)}${c.diag&&dgText(c)?`<div class="dgsum">${esc(dgText(c))}</div>`:''}
   ${c.result?`<textarea id="wn-${sel}" data-note="${k}" rows="2" placeholder="${bad?'What is wrong? Tap the mic to talk.':'Notes (optional)'}">${esc(c.note||'')}</textarea>
   <label class="f">Add a photo<input id="wp-${sel}" type="file" accept="image/*" data-photo="${k}"></label>${c.photo?`<img class="ph" src="${c.photo}" alt="Photo of ${esc(u.tag)}">`:''}`:''}
   ${bad?`<div class="f">What now?</div><div class="seg">${Object.entries(WPLAN).map(([p,t])=>B('wplan',t,(c.plan===p?'on Good':''),k+'|'+p)).join('')}</div>
@@ -608,12 +702,12 @@ function vMine(){
  const next=mine.filter(w=>w.status!=='done'&&w.date>today()).sort((a,b)=>a.date.localeCompare(b.date));
  const done=mine.filter(w=>w.doneOn===today()),hr=new Date().getHours();
  return `${walkBanner()}${clockCard()}<div class="row between" style="align-items:flex-start"><div><h1>Good ${hr<12?'morning':hr<17?'afternoon':'evening'}, ${esc(me().name.split(' ')[0])}</h1><div class="meta">${new Date().toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'})} · ${now.length} job${now.length===1?'':'s'} for today</div></div><span class="row" style="flex-wrap:nowrap">${B('task',I.plus+'New task','icon')}${B('walk',I.check+'Walk-through','icon')}</span></div>
- <h2>Today</h2>${now.map(w=>card(w,false)).join('')||'<div class="empty">Nothing assigned for today. Check with your foreman.</div>'}
+ ${myPartsCard()}<h2>Today</h2>${now.map(w=>card(w,false)).join('')||'<div class="empty">Nothing assigned for today. Check with your foreman.</div>'}
  ${next.length?'<h2>Coming up</h2>'+next.map(w=>card(w,false)).join(''):''}
  ${done.length?'<h2>Done today</h2>'+done.map(w=>card(w,false)).join(''):''}`;
 }
 
-const jobLine=w=>`${w.loc?L(w.loc).name+': ':''}${w.title}${w.hours?' ('+w.hours+' hr)':''}`+w.units.map(i=>`\n  ${U(i).tag}${w.checks[i].kind?' ('+w.checks[i].kind.toLowerCase()+')':''}: ${SW[w.checks[i].result]}${w.checks[i].note?' - '+w.checks[i].note:''}${w.checks[i].lbs?' · added '+w.checks[i].lbs+' lb '+(w.checks[i].ref||U(i).ref||'refrigerant'):''}`).join('')+(w.parts.length?'\n  Parts: '+w.parts.map(p=>p.name).join(', '):'')+(w.notes?'\n  '+w.notes:'');
+const jobLine=w=>`${w.loc?L(w.loc).name+': ':''}${w.title}${w.hours?' ('+w.hours+' hr)':''}`+w.units.map(i=>`\n  ${U(i).tag}${w.checks[i].kind?' ('+w.checks[i].kind.toLowerCase()+')':''}: ${SW[w.checks[i].result]}${w.checks[i].note?' - '+w.checks[i].note:''}${dgText(w.checks[i])?'\n    '+dgText(w.checks[i]):''}${w.checks[i].lbs?' · added '+w.checks[i].lbs+' lb '+(w.checks[i].ref||U(i).ref||'refrigerant'):''}`).join('')+(w.parts.length?'\n  Parts: '+w.parts.map(p=>p.name).join(', '):'')+(w.notes?'\n  '+w.notes:'');
 const repText=(title,ids,notes,by,date)=>`${title||'Order'}\n${P(by).name} · ${date}\n\n`+(ids.length?ids.map(i=>jobLine(WK(i))).join('\n\n'):'No jobs picked yet.')+(notes?'\n\nNotes: '+notes:'');
 const fuText=ids=>ids&&ids.length?'\n\nFollow-up tasks:'+ids.map(i=>WK(i)).filter(Boolean).map(w=>`\n  ${w.title}${w.loc?' ('+L(w.loc).name+(w.units.length?', '+w.units.map(i=>U(i).tag).join(', '):'')+')':''} · ${dayLabel(w.date)} · ${w.who?P(w.who).name:'foreman to assign'}`).join(''):'';
 const defHours=()=>{const known=ui.sel.map(WK).reduce((a,w)=>a+(+w.hours||0),0);if(known)return String(known);const sh=shiftOf(S.me,today());return sh?String(Math.round(workedMs(sh)/9e5)/4):''};
@@ -628,7 +722,7 @@ function vDay(){
  <div class="row between"><h2>Done, not in an order yet · ${free.length}</h2>${free.length?B('rall',ui.unsel.length?'Check all':'Uncheck all','ghost'):''}</div>
  ${free.map(w=>`<div class="card" style="gap:8px"><label style="display:flex;align-items:center;gap:12px"><input id="rs-${w.id}" type="checkbox" data-rsel="${w.id}"${ui.sel.includes(w.id)?' checked':''}><span><span class="wtitle">${esc(w.title)}</span><br><span class="meta">${w.loc?esc(L(w.loc).name)+' · ':''}${w.hours?w.hours+' hr · ':''}${dayLabel(w.doneOn,true)}</span></span></label>
   ${w.units.length?`<div class="row">${w.units.map(i=>`<span class="pill p-${w.checks[i]?.result||'todo'}">${esc(U(i).tag)}${w.checks[i]?.kind?' · '+esc(w.checks[i].kind.toLowerCase()):''}</span>`).join('')}</div>`:''}
-  ${w.loc?(ui.rjOpen===w.id?`<div class="f">Units you worked on</div>${w.units.map(i=>{const c=w.checks[i]||{};return `<div class="card" style="box-shadow:none;padding:10px;gap:6px"><b>${esc(U(i).tag)} <span class="meta">${esc(U(i).type)}</span></b><select id="rk-${w.id}-${i}" data-rjk="${w.id}|${i}" aria-label="Work done">${KINDS.map(x=>`<option${(c.kind||defKind(w))===x?' selected':''}>${x}</option>`).join('')}</select><div class="seg">${['Good','Needs','Down'].map(r=>B('rjr',SW[r],r+(c.result===r?' on':''),w.id+'|'+i+'|'+r)).join('')}</div></div>`}).join('')}<div class="f">Add a unit</div>${upick('rj-'+w.id,w.loc,w.units)}${B('rjOpen','Done with units','ghost','')}`:B('rjOpen',w.units.length?'Edit units':'+ Add the unit you worked on','ghost',w.id)):''}
+  ${w.loc?(ui.rjOpen===w.id?`<div class="f">Units you worked on</div>${w.units.map(i=>{const c=w.checks[i]||{};return `<div class="card" style="box-shadow:none;padding:10px;gap:6px"><b>${esc(U(i).tag)} <span class="meta">${esc(U(i).type)}</span></b><select id="rk-${w.id}-${i}" data-rjk="${w.id}|${i}" aria-label="Work done">${KINDS.map(x=>`<option${(c.kind||defKind(w))===x?' selected':''}>${x}</option>`).join('')}</select><div class="seg">${['Good','Needs','Down'].map(r=>B('rjr',SW[r],r+(c.result===r?' on':''),w.id+'|'+i+'|'+r)).join('')}</div>${c.diag&&dgText(c)?`<div class="dgsum">${esc(dgText(c))}</div>`:''}${B('diag',c.diag?'Edit diagnosis':'Diagnose','ghost',w.id+'|'+i)}</div>`}).join('')}<div class="f">Add a unit</div>${upick('rj-'+w.id,w.loc,w.units)}${B('rjOpen','Done with units','ghost','')}`:B('rjOpen',w.units.length?'Edit units':'+ Add the unit you worked on','ghost',w.id)):''}
  </div>`).join('')||'<div class="empty">Nothing waiting. Completed jobs show up here.</div>'}
  ${quickForm(free.length)}
  ${fuForm()}
@@ -645,6 +739,7 @@ function upick(scope,loc,exclude){
  return `<div class="row" style="flex-wrap:nowrap"><select id="upt-${scope}" data-upt="${scope}" aria-label="Unit type"><option value="">Type of unit</option>${TN.filter(x=>S.units.some(u=>u.loc===loc&&u.type===x)).map(x=>`<option${t===x?' selected':''}>${x}</option>`).join('')}</select><select id="upu-${scope}" data-upu="${scope}" aria-label="Unit number"${t?'':' disabled'}><option value="">Unit number</option>${us.filter(u=>u.type===t).sort((a,b)=>a.tag.localeCompare(b.tag,undefined,{numeric:true})).map(u=>`<option value="${u.id}">${esc(u.tag)}${u.where?' · '+esc(u.where):''}</option>`).join('')}</select></div>`;
 }
 function onPick(scope,id){
+ if(scope==='pr'){ui.pr.unit=id;return}
  if(scope==='task'){if(!draft.units.includes(id))draft.units.push(id);return}
  if(scope==='fu'){const f=ui.fu;if(!f.units.includes(id))f.units.push(id);return}
  if(scope.startsWith('q-')){const q=S.quotes.find(x=>x.id===scope.slice(2));if(q&&!q.units.includes(id))q.units.push(id);return}
@@ -794,7 +889,7 @@ function makeBill(loc,ws,r){
  ws.forEach(w=>{const h=+w.hours||0,ot=w.ot?PR().ot:1,tags=w.units.length?' ('+w.units.map(i=>U(i).tag).join(', ')+')':'';
   if(mode==='flat')lines.push({desc:'Flat rate visit: '+w.title+tags,qty:1,cost:+(h*PR().cost*ot).toFixed(2),price:+((bl.flat||0)*(w.ot?PR().ot:1)).toFixed(2)});
   else if(h)lines.push({desc:'Labor'+(w.ot?' (after hours)':'')+(mode==='contract'?' (covered)':'')+': '+w.title+tags,qty:h,cost:+(PR().cost*ot).toFixed(2),price:mode==='contract'?0:+(PR().bill*ot).toFixed(2)});
-  w.parts.forEach(p=>{const known=p.cost??p.price??bookCost(p.name);if(known==null)flags.push('Set a price for '+p.name+'. It is not in the parts list yet.');const c=+known||0;lines.push({desc:p.name,qty:p.qty||1,cost:c,price:+(c*(1+PR().markup/100)).toFixed(2)})});
+  w.parts.forEach(p=>{const known=p.cost??p.price??bookCost(p.name);if(known==null)flags.push('Set a price for '+p.name+'. It is not in the parts list yet.');const c=+known||0;lines.push({desc:p.name,qty:p.qty||1,cost:c,price:+(c*(1+PR().markup/100)).toFixed(2),purchase:p.purchase||undefined})});
   w.units.forEach(i=>{const c=w.checks[i]||{},u=U(i);if(+c.lbs>0)lines.push({desc:'Refrigerant '+(c.ref||u.ref||'')+' for '+u.tag,qty:+c.lbs,cost:PR().refCost,price:PR().refPrice});
    if(warr(u)&&(w.parts.length||+c.lbs>0))flags.push(u.tag+' is under warranty until '+u.warranty+'. Check if parts should go to the manufacturer.')});
   if(w.ot)flags.push(w.title+' was after hours. Overtime rate applied.');
@@ -811,6 +906,7 @@ const billCard=b=>{const ed=b=>b.status==='draft'&&acctAdmin(),dr=b=>b.status===
    <div class="row between"><span class="meta">Line total ${money(l.qty*l.price)} · cost ${money(l.qty*l.cost)}</span>${B('rmLine','Remove','ghost',b.id+'|'+i)}</div>`
    :`<div class="row between"><span>${esc(l.desc)}</span><span>${money(l.qty*l.price)}</span></div><div class="meta">${l.qty} × ${money(l.price)} · our cost ${money(l.qty*l.cost)}</div>`}</div>`).join('')}
   ${ed(b)?B('addLine',I.plus+'Add line','ghost icon',b.id):''}
+  ${billPurch(b)}
   <div class="totals"><div><span>Our cost</span><b>${money(c.cost)}</b></div><div><span>We charge</span><b>${money(c.charge)}</b></div><div><span>Profit</span><b class="${c.margin<20?'lowm':''}">${money(c.profit)} · ${c.margin}%</b></div></div>
   <div class="row">${B('copyBill','Copy','grow',b.id)}${dr(b)?B('verify','Looks right, verify','primary grow',b.id):acctAdmin()?B('unverify','Reopen','grow',b.id):''}</div></div>`})(b)};
 const pricingCard=()=>` <div class="hint">QuickBooks is not connected yet. Once it is, verified invoices can go over as QuickBooks drafts with one tap.</div>
@@ -834,6 +930,7 @@ function vBills(){
    <div class="row between"><span class="meta">Line total ${money(l.qty*l.price)} · cost ${money(l.qty*l.cost)}</span>${B('rmLine','Remove','ghost',b.id+'|'+i)}</div>`
    :`<div class="row between"><span>${esc(l.desc)}</span><span>${money(l.qty*l.price)}</span></div><div class="meta">${l.qty} × ${money(l.price)} · our cost ${money(l.qty*l.cost)}</div>`}</div>`).join('')}
   ${ed(b)?B('addLine',I.plus+'Add line','ghost icon',b.id):''}
+  ${billPurch(b)}
   <div class="totals"><div><span>Our cost</span><b>${money(c.cost)}</b></div><div><span>We charge</span><b>${money(c.charge)}</b></div><div><span>Profit</span><b class="${c.margin<20?'lowm':''}">${money(c.profit)} · ${c.margin}%</b></div></div>
   <div class="row">${B('copyBill','Copy','grow',b.id)}${dr(b)?B('verify','Looks right, verify','primary grow',b.id):acctAdmin()?B('unverify','Reopen','grow',b.id):''}</div></div>`}).join('')||`<div class="empty">${f==='draft'?'Nothing to verify. When a tech sends a report, the priced draft shows up here.':'No verified invoices yet.'}</div>`}</div>
  <div class="hint">QuickBooks is not connected yet. Once it is, verified invoices can go over as QuickBooks drafts with one tap.</div>
@@ -889,6 +986,7 @@ function demoSeed(){
  mk('rfp','Exhaust fan',2,'Inside','Production ceiling','1/2 HP, 120V','4L360','',i=>[60+i*16,50]);
  mk('cwh','Rooftop unit',4,'Roof','Warehouse roof','7.5 ton, 208V','A38','R-410A');mk('cwh','Exhaust fan',4,'Roof','Warehouse roof','3/4 HP','A38','');
  mk('osm','Heat pump',6,'Outside','Behind building','3 ton, 208V','','R-410A');
+ mk('rfp','Enclosure AC',3,'Inside','Packaging line control cabinets','4,000 BTU, 230V','','R-134a',i=>[50+i*12,20]);mk('rfp','Boiler',1,'Inside','Boiler room, low pressure steam','1.2 MMBTU','','',i=>[20,80]);mk('rfp','Make-up air unit',1,'Roof','Kitchen roof','5,000 CFM gas','BX52','',i=>[30,70]);mk('osm','Mini split',2,'Inside','Server room','1.5 ton, 230V','','R-410A',i=>[20+i*20,30]);
  const hist=(id,days,kind,by,note)=>{const u=units.find(x=>x.id===id);u.history.push({date:D(-days),by,kind,result:'Good',note:note||''});u.history.sort((a,b)=>b.date.localeCompare(a.date))};
  ['rfp-RTU1','rfp-RTU2','rfp-RTU3'].forEach(i=>hist(i,86,'Filter change','Chris McSkimming','Replaced 20x20x2 (4)'));['rfp-HP1','rfp-HP2'].forEach(i=>hist(i,176,'Maintenance','David Muro'));
  ['cwh-RTU3','cwh-RTU4'].forEach(i=>hist(i,97,'Filter change','Alex Rivera (sample)'));['osm-HP1','osm-HP2','osm-HP3'].forEach(i=>hist(i,170,'Maintenance','Jordan Lee (sample)'));
@@ -925,7 +1023,18 @@ function demoSeed(){
  S.shifts=[{id:'s1',who:'chris',date:now,start:at(now,7,5),end:null,breaks:[]},{id:'s2',who:'david',date:now,start:at(now,6,45),end:null,breaks:[{s:at(now,11,30),e:at(now,12,0)}]},
   {id:'s3',who:'alex',date:now,start:at(now,7,30),end:at(now,15,40),breaks:[{s:at(now,12,0),e:at(now,12,30)}]},{id:'s4',who:'jordan',date:D(-1),start:at(D(-1),7,0),end:at(D(-1),16,10),breaks:[{s:at(D(-1),12,0),e:at(D(-1),12,30)}]}];
  const ph=c=>'data:image/svg+xml;base64,'+btoa(`<svg xmlns="http://www.w3.org/2000/svg" width="320" height="240"><rect width="320" height="240" fill="#556270"/><rect x="40" y="50" width="240" height="140" rx="10" fill="#8a96a3"/><circle cx="160" cy="120" r="46" fill="#c9d1d9"/><text x="160" y="226" font-family="Arial" font-size="16" fill="#fff" text-anchor="middle">${c} (sample photo)</text></svg>`);
- WK('d11').checks['rfp-EF3'].photo=ph('EF-3 belt');WK('d10').checks['cwh-RTU2'].photo=ph('RTU-2 service valve');
+ WK('d11').checks['rfp-EF3'].photo=ph('EF-3 belt');
+ WK('d2').checks['rfp-CH2']={result:'Down',kind:'Diagnosis',note:'Fan seized, will not spin by hand.',diag:{sym:['High head pressure','Alarm or lockout'],read:{'Cond pressure psi':'265','Compressor amps':'61'},comp:{'Condenser side::Condenser fan motors':{st:'bad',part:'Condenser fan motor 1 HP 1140 RPM',act:'need',applied:1,req:'pr1'},'Electrical::Contactor':{st:'ok'}}}};WK('d2').status='doing';
+ S.partreq=[{id:'pr1',item:'Condenser fan motor 1 HP 1140 RPM',qty:1,loc:'rfp',unit:'rfp-CH2',job:'d2',by:'david',date:D(-1),status:'ordered',note:'High head pressure, alarm. Fan seized.',log:[]},
+  {id:'pr2',item:'A42 belt',qty:2,loc:'rfp',unit:'rfp-EF3',job:null,by:'chris',date:D(-3),status:'requested',note:'Belt glazed',log:[]},
+  {id:'pr3',item:'45/5 run capacitor',qty:1,loc:'cwh',unit:'cwh-RTU2',job:null,by:'alex',date:D(-2),status:'ready',place:'Truck: Alex',note:'Weak cap, 41 µF',log:[]},
+  {id:'pr4',item:'Shop vac filters',qty:3,loc:null,unit:null,job:null,by:'jordan',date:now,status:'requested',note:'',log:[]}];
+ S.stock=[{id:'st1',name:'A42 belt',qty:4,place:'Shop',min:3,cost:12},{id:'st2',name:'Run capacitor 45/5',qty:2,place:'Truck: Chris',min:1,cost:22},{id:'st3',name:'20x20x2 pleated filter',qty:24,place:'At Riverside Foods Plant',min:12,cost:6},{id:'st4',name:'Contactor 2-pole 40A',qty:1,place:'Shop',min:2,cost:28},{id:'st5',name:'Swamp cooler pad set',qty:3,place:'Shop',min:2,cost:60},{id:'st6',name:'R-410A 25 lb',qty:2,place:'Shop',min:1,cost:190}];
+ const rc=t=>'data:image/svg+xml;base64,'+btoa(`<svg xmlns="http://www.w3.org/2000/svg" width="240" height="320"><rect width="240" height="320" fill="#fdfdf8"/><text x="120" y="30" text-anchor="middle" font-family="monospace" font-size="16">${t}</text>${[60,85,110,135,160,185].map(y=>`<rect x="20" y="${y}" width="${120+(y%50)}" height="8" fill="#ccc"/><rect x="190" y="${y}" width="30" height="8" fill="#ccc"/>`).join('')}<text x="120" y="240" text-anchor="middle" font-family="monospace" font-size="13">SAMPLE RECEIPT</text></svg>`);
+ S.purchases=[{id:'pu1',by:'chris',date:D(-2),vendor:'Home Depot',lines:[{desc:'A42 belt',qty:1,amt:14.97,mine:false},{desc:'Milwaukee impact bits',qty:1,amt:24.97,mine:true},{desc:'Zip ties 100 pk',qty:1,amt:6.48,mine:false}],tax:3.61,pay:'me',reimb:'owed',for:'job',job:'d11',loc:'rfp',receipt:rc('HOME DEPOT'),status:'new'},
+  {id:'pu2',by:'alex',date:D(-3),vendor:'Johnstone Supply',lines:[{desc:'Run capacitor 45/5',qty:1,amt:21.5,mine:false}],tax:1.88,pay:'card',for:'job',job:'d10',loc:'cwh',receipt:rc('JOHNSTONE'),status:'reviewed'},
+  {id:'pu3',by:'jordan',date:D(-1),vendor:"Lowe's",lines:[{desc:'Item',qty:1,amt:42.1,mine:false}],tax:0,pay:'card',for:'unsure',receipt:rc("LOWE'S"),status:'new'}];
+ S.purchases.forEach(p=>{p.total=+(p.lines.reduce((a,l)=>a+l.amt,0)+p.tax).toFixed(2);p.company=purCompany(p)});WK('d10').checks['cwh-RTU2'].photo=ph('RTU-2 service valve');
 }
 function startDemo(){
  S.demo=true;demoSeed();S.me=S.real='daniel';
@@ -1003,22 +1112,311 @@ function complete(w,stay){
 const pageEl=document.getElementById('page'),sheetEl=document.getElementById('sheet'),toastEl=document.getElementById('toastbox'),navEl=document.getElementById('nav'),whoEl=document.getElementById('who');
 function toast(t){clearTimeout(toastT);toastEl.innerHTML=`<div class="toast" role="status">${esc(t)}</div>`;toastT=setTimeout(()=>toastEl.innerHTML='',2800)}
 function copy(t,b){navigator.clipboard.writeText(t).then(()=>{b.textContent='Copied'}).catch(()=>{b.textContent='Press and hold the text to copy'})}
-function render(){
+/* ===== Diagnose mode ===== */
+const DG_ST={ok:['OK','Good'],bad:['Bad','Down'],fixed:['Fixed','Fix']};
+const DG_ACT={need:'Need to get it',stock:'From stock',bought:'Bought it',truck:'Had it on the truck',none:'No part'};
+const dgInfo=t=>DIAG[t]||DIAG.Other;
+const dgSys=t=>{const s=dgInfo(t).sys;return Object.keys(s).map(k=>[k,[...new Set(s[k])]])};
+const DG_HINT=[[/heat|light|gas|flame|steam/i,['Gas','Heat','Steam','Water']],[/water|leak|drip|overflow|drain|pad|tank|ice on floor|floor/i,['Water and drain','Water','Evaporator']],[/airflow|smell|frozen|ice|iced/i,['Airflow','Evaporator']],[/breaker|turn on|start|won.t run|not running/i,['Electrical','Mechanical']],[/cool|warm|pressure|suction|head|leak|defrost|frost/i,['Refrigerant','Condensing','Condenser','Condenser side']],[/noisy|vibration|squeal|belt/i,['Mechanical','Airflow']],[/code|alarm|error|lockout|blink|fault/i,['Controls','Electrical']],[/flow|process|water temp/i,['Water side','Process side']]];
+const dgFirst=(t,sym)=>{const out=new Set();sym.forEach(s=>DG_HINT.forEach(([re,ks])=>{if(re.test(s))ks.forEach(k=>out.add(k))}));const have=dgSys(t).map(x=>x[0]);return have.filter(k=>out.has(k))};
+const dgPart=(u,n)=>/^belt$/i.test(n)&&u.belt?u.belt+' belt':/filter/i.test(n)&&u.filters?'Filter '+u.filters:/refrigerant charge/i.test(n)?(u.ref||'Refrigerant'):n;
+function dgText(c){const d=c&&c.diag;if(!d)return '';const out=[];
+ if(d.sym&&d.sym.length)out.push('Symptoms: '+d.sym.join(', '));
+ const comps=Object.entries(d.comp||{}).filter(([,x])=>x.st==='bad'||x.st==='fixed');
+ comps.forEach(([k,x])=>out.push((x.st==='fixed'?'Fixed: ':'Bad: ')+k.split('::')[1]+(x.part&&x.part!==k.split('::')[1]?' ('+x.part+')':'')+(x.act&&x.act!=='none'?' · '+DG_ACT[x.act].toLowerCase():'')));
+ const rd=Object.entries(d.read||{}).filter(([,v])=>v!=='');if(rd.length)out.push('Readings: '+rd.map(([k,v])=>k.replace(/ (°F|psi|in WC|µA|ppm|µF|%|GPM|CFM|min)$/,'')+' '+v+(k.match(/ (°F|psi|in WC|µA|ppm|µF|%|GPM|CFM|min)$/)?.[1]||'')).join(', '));
+ return out.join('. ')}
+function dgOpen(wid,unit){const w=WK(wid),c=ck(w,unit);ui.dg={w:wid,u:unit,sym:[],read:{},comp:{},...JSON.parse(JSON.stringify(c.diag||{})),note:c.note||''};ui.dgSys=null;ui.dgRead=false;sheet={k:'diag',fresh:1}}
+function shDiag(){
+ const d=ui.dg,u=U(d.u),info=dgInfo(u.type),first=dgFirst(u.type,d.sym),sys=dgSys(u.type).sort((a,b)=>(first.includes(b[0])-first.includes(a[0])));
+ const nb=Object.values(d.comp).filter(x=>x.st==='bad').length,nf=Object.values(d.comp).filter(x=>x.st==='fixed').length;
+ const stock=S.stock.filter(s=>s.qty>0);
+ const row=(sn,si,name,ci)=>{const key=sn+'::'+name,x=d.comp[key]||{},st=x.st||'';
+  return `<div class="dgc ${st}"><div class="dgn">${esc(name)}</div><div class="seg dgs">${Object.entries(DG_ST).map(([k,[t,cl]])=>B('dgSt',t,cl+(st===k?' on':''),si+'|'+ci+'|'+k)).join('')}</div>
+  ${st==='bad'||st==='fixed'?`<div class="dgx"><label class="f">Part${x.act==='none'?' (none)':''}<input id="dgp-${si}-${ci}" data-dgp="${si}|${ci}|part" value="${esc(x.part??dgPart(u,name))}" list="pb"></label>
+   <div class="row">${Object.entries(DG_ACT).filter(([k])=>st==='bad'||k!=='need').map(([k,t])=>B('dgAct',t,'chip'+(x.act===k?' on':''),si+'|'+ci+'|'+k)).join('')}</div>
+   ${x.act==='stock'?(stock.length?`<select id="dgs-${si}-${ci}" data-dgp="${si}|${ci}|stock" aria-label="Which stock item"><option value="">Pick from stock</option>${stock.map(s=>`<option value="${s.id}"${x.stock===s.id?' selected':''}>${esc(s.name)} · ${s.qty} at ${esc(s.place)}</option>`).join('')}</select>`:'<div class="meta">Nothing in stock yet. Add items in Parts, Inventory.</div>'):''}
+   ${x.act==='bought'?`<div class="grid2"><label class="f">What it cost${priceRead()?'':' (you paid)'}<input id="dgc-${si}-${ci}" type="number" inputmode="decimal" data-dgp="${si}|${ci}|cost" value="${esc(x.cost||'')}" placeholder="$"></label><label class="f">Where from<input id="dgv-${si}-${ci}" data-dgp="${si}|${ci}|vendor" value="${esc(x.vendor||'')}" placeholder="Like Johnstone"></label></div><div class="meta">Add the receipt photo later in Parts, Purchases. It is fine to do it at the end of the day.</div>`:''}
+   ${x.act==='need'?'<div class="meta">This starts a part request. The foreman gets reminded until it is ordered and here.</div>':''}
+   ${x.applied?'<div class="meta">Already saved.</div>':''}</div>`:''}</div>`};
+ return `<div class="wtop"><div><h1>Diagnose ${esc(u.tag)}</h1><div class="meta">${esc(u.type)}${u.size?' · '+esc(u.size):''}${u.where?' · '+esc(u.where):''}</div></div>${B('close','Close','ghost')}</div>
+ <datalist id="pb">${partNames().map(n=>`<option value="${esc(n)}">`).join('')}</datalist>
+ <h2>What is going on?</h2><div class="row">${info.sym.map(s=>B('dgSym',esc(s),'chip'+(d.sym.includes(s)?' on':''),s)).join('')}</div>
+ <h2>Check it</h2><div class="meta">Tap a group, then mark what you checked. Only mark what matters. ${first.length?'Groups marked Check first fit the symptoms.':''}</div>
+ ${sys.map(([sn,list])=>{const si=dgSys(u.type).findIndex(x=>x[0]===sn),open=ui.dgSys===sn,cnt=list.filter(n=>d.comp[sn+'::'+n]?.st).length,bad=list.filter(n=>['bad','fixed'].includes(d.comp[sn+'::'+n]?.st)).length;
+  return `<div class="dgsys${open?' open':''}"><button type="button" class="dgh" data-a="dgSys" data-v="${esc(sn)}"><span><b>${esc(sn)}</b>${first.includes(sn)?' '+pill('p-todo','Check first'):''}</span><span class="meta">${cnt?cnt+' checked':list.length+' parts'}${bad?' · '+bad+' found':''}</span></button>
+  ${open?list.map((n,ci)=>row(sn,si,n,dgSys(u.type)[si][1].indexOf(n))).join(''):''}</div>`}).join('')}
+ <div class="dgsys${ui.dgRead?' open':''}"><button type="button" class="dgh" data-a="dgRead"><span><b>Readings</b></span><span class="meta">${Object.values(d.read).filter(v=>v!=='').length||'Optional'}</span></button>
+ ${ui.dgRead?`<div class="grid2">${info.read.map((r,i)=>`<label class="f">${esc(r)}<input id="dgr-${i}" data-dgr="${i}" inputmode="decimal" value="${esc(d.read[r]||'')}"></label>`).join('')}</div>`:''}</div>
+ <label class="f">Notes<textarea id="dgn" data-dgn="1" rows="2" placeholder="Anything else. Tap the mic to talk.">${esc(d.note)}</textarea></label>
+ <div class="meta">${nb} bad · ${nf} fixed${nb||nf?'. Saving marks the unit '+(nb?'Needs work':'Good')+' unless you already picked.':''}</div>
+ ${msg?`<div class="err">${msg}</div>`:''}<div class="row">${B('close','Cancel','grow')}${B('dgSave','Save diagnosis','primary grow')}</div>`;
+}
+function dgSave(){
+ const d=ui.dg,w=WK(d.w),u=U(d.u),c=ck(w,d.u),done=w.status==='done';let made=[];
+ for(const [key,x] of Object.entries(d.comp)){if(x.applied||!(x.st==='bad'||x.st==='fixed')||!x.act||x.act==='none')continue;
+  const name=(x.part||dgPart(u,key.split('::')[1])).trim();notePart(name);
+  if(x.act==='need'){const r={id:uid(),item:name,qty:1,loc:w.loc,unit:u.id,job:w.id,by:S.me,date:today(),status:'requested',note:(d.sym.join(', ')||'')+(d.note?' · '+d.note:''),log:[{s:'requested',by:S.me,at:new Date().toISOString()}]};S.partreq.push(r);x.req=r.id;made.push('request for '+name)}
+  else if(x.act==='stock'){const s=S.stock.find(q=>q.id===x.stock);if(!s){msg='Pick which stock item you used for '+name+'.';return false}s.qty=Math.max(0,s.qty-1);(s.log=s.log||[]).push({d:-1,job:w.id,by:S.me,at:today()});w.parts.push({name:s.name,qty:1,cost:s.cost??undefined,stock:s.id,unit:u.id});x.part=s.name;made.push(s.name+' from stock')}
+  else if(x.act==='bought'){const cost=+x.cost||0,p={id:uid(),by:S.me,date:today(),vendor:x.vendor||'',lines:[{desc:name,amt:cost,qty:1,mine:false}],tax:0,total:cost,company:cost,pay:'unknown',for:'job',job:w.id,loc:w.loc,unit:u.id,receipt:null,status:'new'};S.purchases.push(p);w.parts.push({name,qty:1,cost:cost||undefined,purchase:p.id,unit:u.id});made.push(name+' bought')}
+  else if(x.act==='truck'){w.parts.push({name,qty:1,unit:u.id});made.push(name+' from truck')}
+  x.applied=1}
+ const {note,w:_w,u:_u,...keep}=d;c.diag=keep;c.note=note;
+ const nb=Object.values(d.comp).some(x=>x.st==='bad'),nf=Object.values(d.comp).some(x=>x.st==='fixed');
+ if(!c.result)c.result=nb?'Needs':'Good';if(!c.kind||(c.kind===defKind(w)&&!done))c.kind=nf?'Repair':nb?'Diagnosis':c.kind||defKind(w);
+ if(w.status==='todo')w.status='doing';
+ if(done){const h=u.history.find(x=>x.job===w.id);if(h){h.result=c.result;h.kind=c.kind;h.note=[note,dgText(c)].filter(Boolean).join(' · ');if(u.history[0]===h)u.status=c.result}}
+ if(w.walk&&!w.units.includes(u.id))w.units.push(u.id);
+ sheet=null;msg='';ui.dg=null;toast('Diagnosis saved'+(made.length?': '+made.join(', '):''));return true;
+}
+
+/* ===== Parts: requests, inventory, purchases ===== */
+const RQ={requested:'Requested',ordered:'Ordered',ready:'Ready',installed:'Installed',canceled:'Canceled'};
+const RQC={requested:'p-Needs',ordered:'p-doing',ready:'p-Good',installed:'p-done',canceled:'p-done'};
+const places=()=>[...new Set(['Shop',...S.people.filter(p=>p.role==='tech'||p.role==='foreman'||p.it).map(p=>'Truck: '+p.name.split(' ')[0]),...S.locs.filter(l=>!l.archived).map(l=>'At '+l.name),...S.stock.map(s=>s.place)])];
+const reqFor=r=>[r.loc&&L(r.loc)?L(r.loc).name:'',r.unit&&U(r.unit)?U(r.unit).tag:''].filter(Boolean).join(' ')||'General';
+const daysAgo=s=>Math.round((dObj(today())-dObj(s))/864e5);
+const openReqs=()=>S.partreq.filter(r=>r.status==='requested'||r.status==='ordered'||r.status==='ready');
+const myPur=()=>S.purchases.filter(p=>priceRead()||p.by===S.me);
+const purCompany=p=>{const co=(p.lines||[]).filter(l=>!l.mine).reduce((a,l)=>a+(+l.amt||0),0),all=(p.lines||[]).reduce((a,l)=>a+(+l.amt||0),0),tax=+p.tax||0;return +(co+(all?tax*co/all:0)).toFixed(2)};
+const purMine=p=>{const all=(p.lines||[]).reduce((a,l)=>a+(+l.amt||0),0),me_=(p.lines||[]).filter(l=>l.mine).reduce((a,l)=>a+(+l.amt||0),0),tax=+p.tax||0;return +(me_+(all?tax*me_/all:0)).toFixed(2)};
+const purFlags=p=>[!p.receipt&&'No receipt',p.for==='unsure'&&'Needs sorting',p.for==='job'&&!p.job&&!p.order&&'No job picked',p.pay==='me'&&p.reimb!=='paid'&&'Reimburse',p.status!=='reviewed'&&'Not reviewed'].filter(Boolean);
+const jobsForPick=()=>S.work.filter(w=>w.loc&&(boss()||w.who===S.me||w.doneBy===S.me)&&(w.status!=='done'||w.doneOn>=D(-14))).sort((a,b)=>(b.doneOn||b.date).localeCompare(a.doneOn||a.date)).slice(0,40);
+
+function partsCard(){ // board reminder for bosses
+ const rs=openReqs();if(!rs.length)return '';const waiting=rs.filter(r=>r.status==='requested'),ready=rs.filter(r=>r.status==='ready');
+ return `<div class="card"><div class="wtop"><h2>Parts needed · ${rs.length}</h2>${B('tab','Open Parts','ghost','parts')}</div>
+ ${rs.slice(0,4).map(r=>`<div class="row between" style="flex-wrap:nowrap;border-top:1px solid var(--line);padding-top:8px"><span><b>${esc(r.item)}</b>${r.qty>1?' × '+r.qty:''} · ${esc(reqFor(r))}<br><span class="meta">${esc(P(r.by)?.name||'')} · ${daysAgo(r.date)?daysAgo(r.date)+' day'+(daysAgo(r.date)>1?'s':'')+' ago':'today'}${r.place?' · at '+esc(r.place):''}</span></span>${pill(RQC[r.status],RQ[r.status])}</div>`).join('')}
+ ${waiting.some(r=>daysAgo(r.date)>=2)?`<div class="hint" style="background:var(--warn-soft);color:var(--warn)">${waiting.filter(r=>daysAgo(r.date)>=2).length} request${waiting.filter(r=>daysAgo(r.date)>=2).length>1?'s have':' has'} waited 2+ days without being ordered.</div>`:''}
+ ${ready.length?`<div class="meta">${ready.length} ready to install. Schedule the job.</div>`:''}</div>`;
+}
+function myPartsCard(){
+ const rs=S.partreq.filter(r=>(r.by===S.me||(r.job&&WK(r.job)?.who===S.me))&&['requested','ordered','ready'].includes(r.status));
+ const rcpt=S.purchases.filter(p=>p.by===S.me&&!p.receipt).length;
+ if(!rs.length&&!rcpt)return '';
+ return `<div class="card"><div class="wtop"><h2>My parts</h2>${B('tab','Parts','ghost','parts')}</div>
+ ${rs.map(r=>`<div class="row between" style="flex-wrap:nowrap"><span>${esc(r.item)} · <span class="meta">${esc(reqFor(r))}${r.place?' · at '+esc(r.place):''}</span></span>${pill(RQC[r.status],RQ[r.status])}</div>`).join('')}
+ ${rcpt?`<div class="hint">${rcpt} purchase${rcpt>1?'s need':' needs'} a receipt photo. ${B('psTab','Add receipts','primary','buy')}</div>`:''}</div>`;
+}
+function vParts(){
+ const t=ui.ps||(role()==='office'?'buy':'need');
+ const nOpen=openReqs().length,nLow=S.stock.filter(s=>s.min&&s.qty<=s.min).length,nPur=myPur().filter(p=>purFlags(p).length).length;
+ let h=`<div class="row between"><h1>Parts</h1><span class="row" style="flex-wrap:nowrap">${B('pqNew',I.plus+'Request','icon')}${B('puNew',I.plus+'Purchase','icon primary')}</span></div>
+ <div class="row">${B('psTab','Needed'+(nOpen?' '+nOpen:''),'chip'+(t==='need'?' on':''),'need')}${B('psTab','Inventory'+(nLow?' · '+nLow+' low':''),'chip'+(t==='stock'?' on':''),'stock')}${B('psTab','Purchases'+(nPur?' '+nPur:''),'chip'+(t==='buy'?' on':''),'buy')}</div>`;
+ if(t==='need'){const f=ui.pqf||'open',rs=S.partreq.filter(r=>f==='open'?['requested','ordered','ready'].includes(r.status):!['requested','ordered','ready'].includes(r.status)).sort((a,b)=>Object.keys(RQ).indexOf(a.status)-Object.keys(RQ).indexOf(b.status)||a.date.localeCompare(b.date));
+  h+=`<div class="meta">Anything someone needs. Start one from a diagnosis or tap Request. It stays here, and on the foreman's board, until it is installed.</div>
+  <div class="row">${B('pqf','Open','chip'+(f==='open'?' on':''),'open')}${B('pqf','Done and canceled','chip'+(f==='closed'?' on':''),'closed')}</div>
+  <div class="repgrid">${rs.map(r=>{const inStock=S.stock.filter(s=>s.qty>0&&s.name.toLowerCase()===r.item.toLowerCase());return `<div class="card"><div class="wtop"><div><span class="wtitle">${esc(r.item)}${r.qty>1?' × '+r.qty:''}</span><div class="meta">${esc(reqFor(r))} · ${esc(P(r.by)?.name||'')} · ${longDate(r.date)}${r.status==='requested'&&daysAgo(r.date)>=2?' · <b>waiting '+daysAgo(r.date)+' days</b>':''}</div></div>${pill(RQC[r.status],RQ[r.status])}</div>
+   ${r.note?`<div class="meta">${esc(r.note)}</div>`:''}${r.place?`<div>Where it is: <b>${esc(r.place)}</b></div>`:''}${r.job&&WK(r.job)?`<button type="button" class="ghost" data-a="work" data-v="${r.job}">Job: ${esc(WK(r.job).title)}</button>`:''}
+   ${inStock.length&&r.status==='requested'?`<div class="hint">${inStock.reduce((a,s)=>a+s.qty,0)} in stock at ${esc(inStock.map(s=>s.place).join(', '))}.</div>`:''}
+   ${['requested','ordered','ready'].includes(r.status)?`<div class="row">${r.status==='requested'?B('pqSt','Ordered','',r.id+'|ordered'):''}${r.status!=='ready'?B('pqReady','It is here','',r.id):''}${r.status==='ready'?B('pqSt','Installed','primary',r.id+'|installed'):''}${B('pqBuy','Bought it','',r.id)}${inStock.length&&r.status!=='ready'?B('pqStock','Take from stock','',r.id):''}${B('pqSt','Cancel','ghost',r.id+'|canceled')}</div>
+   ${ui.pqReady===r.id?`<div class="row" style="flex-wrap:nowrap"><select id="pqpl" aria-label="Where is it">${places().map(p=>`<option>${esc(p)}</option>`).join('')}</select>${B('pqReadyGo','Save','primary',r.id)}</div>`:''}`:''}
+   </div>`}).join('')||'<div class="empty">Nothing needed right now.</div>'}</div>`}
+ if(t==='stock'){const pl=ui.spl||'All',ps=[...new Set(S.stock.map(s=>s.place))].sort(),list=S.stock.filter(s=>pl==='All'||s.place===pl).sort((a,b)=>a.place.localeCompare(b.place)||a.name.localeCompare(b.name));
+  const val_=S.stock.reduce((a,s)=>a+(+s.cost||0)*s.qty,0);
+  h+=`<div class="meta">Everything we own, and where it is: the shop, a truck, or spares kept at a customer.</div>${priceRead()&&S.stock.length?`<div class="stat"><div><b>${S.stock.reduce((a,s)=>a+s.qty,0)}</b>Items</div><div><b>${ps.length}</b>Places</div><div><b>${money(val_)}</b>Value at cost</div></div>`:''}
+  <div class="row">${['All',...ps].map(p=>B('spl',esc(p),'chip'+(pl===p?' on':''),p)).join('')}</div>${B('stNew',I.plus+'Add to inventory','icon')}
+  ${ps.filter(p=>pl==='All'||p===pl).map(p=>`<h2>${esc(p)}</h2>`+list.filter(s=>s.place===p).map(s=>`<div class="card"><div class="row between" style="flex-wrap:nowrap"><span><b>${esc(s.name)}</b>${s.min&&s.qty<=s.min?' '+pill('p-Needs','Low'):''}<br><span class="meta">${s.min?'Reorder at '+s.min:''}${priceRead()&&s.cost?(s.min?' · ':'')+money(s.cost)+' each':''}${s.note?' · '+esc(s.note):''}</span></span>
+   <span class="row" style="flex-wrap:nowrap">${B('stQ','−','',s.id+'|-1')}<b style="min-width:28px;text-align:center">${s.qty}</b>${B('stQ','+','',s.id+'|1')}</span></div>
+   <div class="row">${B('stUse','Use on a job','',s.id)}${B('stMove','Move','',s.id)}${s.min&&s.qty<=s.min?B('stReq','Request more','',s.id):''}</div>
+   ${ui.stOpen===s.id&&ui.stMode==='use'?`<div class="row" style="flex-wrap:nowrap"><select id="stj" aria-label="Which job"><option value="">Pick the job</option>${jobsForPick().map(w=>`<option value="${w.id}">${esc(L(w.loc).name)}: ${esc(w.title)}</option>`).join('')}</select><input id="stjq" type="number" min="1" value="1" style="width:64px" aria-label="Qty">${B('stUseGo','Use','primary',s.id)}</div>`:''}
+   ${ui.stOpen===s.id&&ui.stMode==='move'?`<div class="row" style="flex-wrap:nowrap"><select id="stpl" aria-label="Move to">${places().filter(x=>x!==s.place).map(x=>`<option>${esc(x)}</option>`).join('')}</select><input id="stmq" type="number" min="1" max="${s.qty}" value="${s.qty}" style="width:64px" aria-label="How many">${B('stMoveGo','Move','primary',s.id)}</div>`:''}
+   </div>`).join('')).join('')||'<div class="empty">Nothing in inventory yet. Add spares at the shop, on trucks or at a customer.</div>'}`}
+ if(t==='buy'){const f=ui.puf||'all',all=myPur().sort((a,b)=>b.date.localeCompare(a.date));
+  const list=all.filter(p=>f==='all'||(f==='sort'&&(p.for==='unsure'||(p.for==='job'&&!p.job&&!p.order)))||(f==='rcpt'&&!p.receipt)||(f==='reimb'&&p.pay==='me'&&p.reimb!=='paid')||(f==='new'&&p.status!=='reviewed'));
+  const owed=all.filter(p=>p.pay==='me'&&p.reimb!=='paid').reduce((a,p)=>a+purCompany(p),0);
+  h+=`<div class="meta">${priceRead()?'Every purchase the team reported. Tie each one to an order so profit shows real cost.':'Snap the receipt, pick what was for work, and it goes to accounting. Anything you bought for yourself stays off.'}</div>
+  <div class="stat"><div><b>${money(all.reduce((a,p)=>a+purCompany(p),0))}</b>For the company</div><div><b>${money(owed)}</b>To reimburse</div><div><b>${all.filter(p=>!p.receipt).length}</b>No receipt</div></div>
+  <div class="row">${[['all','All'],['new','Not reviewed'],['sort','Needs sorting'],['rcpt','No receipt'],['reimb','To reimburse']].filter(x=>priceRead()||x[0]!=='new').map(([k,t])=>B('puf',t,'chip'+(f===k?' on':''),k)).join('')}</div>
+  <div class="repgrid">${list.map(purCard).join('')||'<div class="empty">No purchases here.</div>'}</div>`}
+ return h;
+}
+const PFOR={job:'A job',stock:'Inventory',shop:'Shop supplies or tools',unsure:'Not sure, accounting sorts it'};
+function purCard(p){
+ const co=purCompany(p),mine=purMine(p),fl=purFlags(p),j=p.job&&WK(p.job),rp=p.order&&S.reports.find(r=>r.id===p.order),open=ui.puOpen===p.id;
+ return `<div class="card${open?' open':''}"><button type="button" class="wmain" style="padding:0" data-a="puOpen" data-v="${p.id}"><span class="wtop"><span class="wtitle">${esc(p.vendor||'Purchase')} · ${money(co)}</span><span class="pills">${fl.slice(0,2).map(x=>pill(x==='Reimburse'?'p-doing':'p-Needs',x)).join('')||pill('p-done','Done')}</span></span>
+ <span class="meta">${esc(P(p.by)?.name||'')} · ${longDate(p.date)} · ${p.for==='job'?(j?esc(L(j.loc)?.name||'')+': '+esc(j.title):rp?'Order '+esc(rp.no):'Job not picked'):p.for==='stock'?'Inventory'+(p.place?' at '+esc(p.place):''):PFOR[p.for]||''}${mine?' · '+money(mine)+' personal, not paid back':''}</span></button>
+ ${open?`${p.receipt?`<img class="ph" src="${p.receipt}" alt="Receipt">`:`<label class="f">Add the receipt photo<input id="rc-${p.id}" type="file" accept="image/*" data-rcpt="${p.id}"></label>`}
+  ${(p.lines||[]).map(l=>`<div class="row between"><span${l.mine?' style="text-decoration:line-through;opacity:.6"':''}>${l.qty>1?l.qty+' × ':''}${esc(l.desc)}</span><span>${money(l.amt)}${l.mine?' · personal':''}</span></div>`).join('')}
+  ${+p.tax?`<div class="row between meta"><span>Tax</span><span>${money(p.tax)}</span></div>`:''}
+  <div class="totals"><div><span>Company</span><b>${money(co)}</b></div>${mine?`<div><span>Personal</span><b>${money(mine)}</b></div>`:''}<div><span>Paid with</span><b>${p.pay==='me'?'Own money':p.pay==='card'?'Company card':'Not said'}</b></div></div>
+  ${p.pay==='me'?`<div class="meta">${p.reimb==='paid'?'Paid back.':'Owed back to '+esc(P(p.by)?.name||'')+': '+money(co)}</div>`:''}
+  ${priceRead()?`<div class="grid2"><label class="f">Tie to an order<select data-pua="${p.id}|order"><option value="">No order</option>${S.reports.slice().sort((a,b)=>b.date.localeCompare(a.date)).slice(0,60).map(r=>`<option value="${r.id}"${p.order===r.id?' selected':''}>${esc(r.no||r.title)} · ${esc(r.locs||'')}</option>`).join('')}</select></label>
+   <label class="f">What it was for<select data-pua="${p.id}|for">${Object.entries(PFOR).map(([k,t])=>`<option value="${k}"${p.for===k?' selected':''}>${t}</option>`).join('')}</select></label></div>
+   <div class="row">${p.status!=='reviewed'?B('puRev','Mark reviewed','primary',p.id):B('puUnrev','Reopen','',p.id)}${p.pay==='me'&&p.reimb!=='paid'?B('puPaid','Mark paid back','',p.id):''}${acctAdmin()?B('puDel',ui.puDel===p.id?'Tap again to delete':'Delete','danger',p.id):''}</div>`:''}`:''}
+ </div>`;
+}
+/* purchase form, with receipt reading */
+function puBlank(o){return Object.assign({id:uid(),by:S.me,date:today(),vendor:'',lines:[],tax:0,pay:'card',for:'job',job:'',loc:'',place:'Shop',receipt:null,status:'new',req:null},o||{})}
+function shBuy(){
+ const p=ui.pu,co=purCompany(p),mine=purMine(p);
+ return `<div class="wtop"><h1>Report a purchase</h1>${B('close','Close','ghost')}</div>
+ <div class="meta">Take a picture of the receipt. The app reads the items so you only check what was for work. Personal stuff stays off and is not paid back.</div>
+ ${p.receipt?`<img class="ph" src="${p.receipt}" alt="Receipt">`:''}
+ <label class="f">${p.receipt?'Retake':'Receipt photo'}<input id="purc" type="file" accept="image/*" data-purc="1"></label>
+ ${ui.ocr?`<div class="hint">${esc(ui.ocr)}</div>`:''}
+ <div class="grid2"><label class="f">Store<input id="puv" data-pu="vendor" value="${esc(p.vendor)}" placeholder="Like Home Depot" list="vendors"></label><label class="f">Date<input id="pud" type="date" data-pu="date" value="${p.date}"></label></div>
+ <datalist id="vendors">${['Home Depot',"Lowe's",'Johnstone Supply','Ferguson','Grainger','Winsupply','Carrier Enterprise','Trane Supply','RSD','Amazon','Gas station'].map(v=>`<option value="${v}">`).join('')}</datalist>
+ <h2>Items</h2><div class="meta">Check the box on anything that was for work. Uncheck your own stuff.</div>
+ ${p.lines.map((l,i)=>`<div class="pul${l.mine?' mine':''}"><input type="checkbox" id="pul-${i}" data-pulc="${i}"${l.mine?'':' checked'} aria-label="For work"><input id="puld-${i}" data-pul="${i}|desc" value="${esc(l.desc)}" aria-label="Item"><input id="pulq-${i}" data-pul="${i}|qty" type="number" min="1" value="${l.qty||1}" aria-label="Qty" style="width:54px"><input id="pula-${i}" data-pul="${i}|amt" type="number" inputmode="decimal" step="0.01" value="${l.amt}" aria-label="Amount" style="width:90px">${B('pulRm','×','ghost',i)}</div>`).join('')}
+ ${B('pulAdd',I.plus+'Add an item','ghost icon')}
+ <div class="grid2"><label class="f">Tax<input id="put" data-pu="tax" type="number" inputmode="decimal" step="0.01" value="${p.tax||''}"></label><div class="totals" style="align-self:end"><div><span>For work</span><b>${money(co)}</b></div>${mine?`<div><span>Personal</span><b>${money(mine)}</b></div>`:''}</div></div>
+ <h2>How did you pay?</h2><div class="seg">${[['card','Company card'],['me','My own money'],['acct','Company account']].map(([k,t])=>B('puPay',t,(p.pay===k?'on Good':''),k)).join('')}</div>
+ ${p.pay==='me'?`<div class="meta">You get paid back ${money(co)}. Accounting marks it when it is paid.</div>`:''}
+ <h2>What was it for?</h2><div class="row">${Object.entries(PFOR).map(([k,t])=>B('puFor',t,'chip'+(p.for===k?' on':''),k)).join('')}</div>
+ ${p.for==='job'?`<select id="puj" data-pu="job" aria-label="Which job"><option value="">Pick the job</option>${jobsForPick().map(w=>`<option value="${w.id}"${p.job===w.id?' selected':''}>${esc(L(w.loc).name)}: ${esc(w.title)}${w.status==='done'?' (done '+short(w.doneOn)+')':''}</option>`).join('')}</select><div class="meta">The parts go on that job with their real cost, so the order shows true profit.</div>`:''}
+ ${p.for==='stock'?`<select id="pupl" data-pu="place" aria-label="Where it is kept">${places().map(x=>`<option${p.place===x?' selected':''}>${esc(x)}</option>`).join('')}</select><div class="meta">The items are added to inventory at that place.</div>`:''}
+ ${msg?`<div class="err">${msg}</div>`:''}<div class="row">${B('close','Cancel','grow')}${B('puSave','Send to accounting','primary grow')}</div>`;
+}
+function puSave(){
+ const p=ui.pu;p.lines=p.lines.filter(l=>l.desc.trim()||+l.amt);
+ if(!p.lines.length&&!p.receipt){msg='Add the receipt photo or at least one item.';return false}
+ if(p.for==='job'&&!p.job){msg='Pick the job, or choose Not sure.';return false}
+ p.lines.forEach(l=>{l.amt=+l.amt||0;l.qty=Math.max(1,parseInt(l.qty)||1)});p.tax=+p.tax||0;p.total=+(p.lines.reduce((a,l)=>a+l.amt,0)+p.tax).toFixed(2);p.company=purCompany(p);
+ if(p.pay==='me')p.reimb='owed';
+ const all=p.lines.reduce((a,l)=>a+l.amt,0),k=all?1+p.tax/all:1;
+ if(p.for==='job'){const w=WK(p.job);p.loc=w.loc;p.lines.filter(l=>!l.mine).forEach(l=>{notePart(l.desc);w.parts.push({name:l.desc,qty:l.qty,cost:+(l.amt*k/l.qty).toFixed(2),purchase:p.id})})}
+ if(p.for==='stock')p.lines.filter(l=>!l.mine).forEach(l=>{const s=S.stock.find(x=>x.place===p.place&&x.name.toLowerCase()===l.desc.toLowerCase());const cost=+(l.amt*k/l.qty).toFixed(2);if(s){s.qty+=l.qty;s.cost=cost}else S.stock.push({id:uid(),name:l.desc,qty:l.qty,place:p.place,min:0,cost})});
+ if(p.req){const r=S.partreq.find(x=>x.id===p.req);if(r){r.status='ready';r.place=p.for==='stock'?p.place:'Truck: '+me().name.split(' ')[0];(r.log=r.log||[]).push({s:'ready',by:S.me,at:new Date().toISOString()})}}
+ delete p.req;S.purchases.push(p);ui.pu=null;sheet=null;msg='';toast(p.pay==='me'?'Sent. '+money(p.company)+' to be paid back.':'Sent to accounting');return true;
+}
+const VENDORS=[[/HOME\s*DEPOT/i,'Home Depot'],[/LOWE'?S/i,"Lowe's"],[/JOHNSTONE/i,'Johnstone Supply'],[/FERGUSON/i,'Ferguson'],[/GRAINGER/i,'Grainger'],[/WINSUPPLY|WIN SUPPLY/i,'Winsupply'],[/CARRIER/i,'Carrier Enterprise'],[/AMAZON/i,'Amazon'],[/WALMART/i,'Walmart'],[/AUTOZONE/i,'AutoZone']];
+function parseReceipt(text){
+ const out={lines:[],tax:0,total:0,vendor:''};const V=VENDORS.find(([re])=>re.test(text));if(V)out.vendor=V[1];
+ const dm=text.match(/\b(\d{1,2})\/(\d{1,2})\/(\d{2,4})\b/);if(dm){let y=+dm[3];if(y<100)y+=2000;const iso=`${y}-${String(dm[1]).padStart(2,'0')}-${String(dm[2]).padStart(2,'0')}`;if(!isNaN(dObj(iso))&&iso<=today()&&iso>=D(-120))out.date=iso}
+ text.split(/\n/).map(l=>l.replace(/\s+/g,' ').trim()).filter(Boolean).forEach(l=>{
+  const m=l.match(/^(.*?)\s*(-?\$?\s?\d{1,5}[.,]\d{2})\s*-?\s*[A-Z]{0,2}$/);if(!m)return;
+  const amt=+m[2].replace(/[$\s]/g,'').replace(',','.');let d=m[1].trim();
+  if(/sub\s*total/i.test(d))return;if(/tax/i.test(d)){out.tax=amt;return}
+  if(/total|balance|amount due|^due/i.test(d)){out.total=Math.max(out.total,amt);return}
+  if(/change|cash|visa|master|amex|discover|debit|credit|tend|card|auth|payment|savings|you saved|points|rewards/i.test(d))return;
+  d=d.replace(/^\d{6,}\s*/,'').replace(/<[A-Z]>/g,'').replace(/^[^A-Za-z0-9]+/,'').trim();
+  let qty=1;const q=d.match(/^(\d{1,3})\s*@\s*/)||l.match(/(\d{1,3})\s*@\s*\d/);if(q)qty=+q[1];
+  if(d.length<2||!/[A-Za-z]{2}/.test(d))return;out.lines.push({desc:d.slice(0,60),qty,amt,mine:false})});
+ return out;
+}
+let tessP=null;
+function loadTess(){return tessP||(tessP=new Promise((ok,no)=>{if(window.Tesseract)return ok(window.Tesseract);const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';s.onload=()=>ok(window.Tesseract);s.onerror=()=>{tessP=null;no(new Error('load'))};document.head.appendChild(s)}))}
+function imgTo(file,max,q){return new Promise((ok,no)=>{const img=new Image(),url=URL.createObjectURL(file);img.onload=()=>{const k=Math.min(1,max/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(url);ok(c.toDataURL('image/jpeg',q))};img.onerror=no;img.src=url})}
+async function readReceipt(file){
+ const p=ui.pu;p.receipt=await imgTo(file,1100,.6);ui.ocr='Reading the receipt…';render();
+ try{const T=await loadTess(),big=await imgTo(file,2000,.9);const {data}=await T.recognize(big,'eng');if(ui.pu!==p)return;const r=parseReceipt(data.text||'');
+  if(r.lines.length){p.lines=r.lines;if(r.tax)p.tax=r.tax;if(r.vendor&&!p.vendor)p.vendor=r.vendor;if(r.date)p.date=r.date;
+   const sum=+(r.lines.reduce((a,l)=>a+l.amt,0)+(r.tax||0)).toFixed(2);ui.ocr=`Found ${r.lines.length} item${r.lines.length>1?'s':''}. Uncheck anything personal and fix any typos.`+(r.total&&Math.abs(r.total-sum)>.05?` The receipt total is ${money(r.total)} but the items add to ${money(sum)}, so something was missed or misread.`:'')}
+  else ui.ocr='Could not read the items. Type them in below, or just put the total and accounting will sort it.'}
+ catch(e){ui.ocr='Could not read the receipt here. Type the items below. The photo is saved.'}
+ render();
+}
+/* request sheet */
+function shReq(){const r=ui.pr;return `<div class="wtop"><h1>Request a part</h1>${B('close','Close','ghost')}</div>
+ <div class="meta">For a unit or just in general. It shows on the foreman's board until it is ordered and installed.</div>
+ <datalist id="pb">${partNames().map(n=>`<option value="${esc(n)}">`).join('')}</datalist>
+ <div class="row" style="flex-wrap:nowrap"><label class="f grow">What part or item<input id="prn" data-prq="item" list="pb" value="${esc(r.item)}" placeholder="Like 45/5 capacitor"></label><label class="f" style="width:76px">Qty<input id="prq" data-prq="qty" type="number" min="1" value="${r.qty}"></label></div>
+ <label class="f">Customer<select id="prl" data-prq="loc"><option value="">General, not for a customer</option>${S.locs.filter(l=>!l.archived).map(l=>`<option value="${l.id}"${r.loc===l.id?' selected':''}>${esc(l.name)}</option>`).join('')}</select></label>
+ ${r.loc?(r.unit?`<div class="row between"><span>For <b>${esc(U(r.unit).tag)}</b> · ${esc(U(r.unit).type)}</span>${B('prUnitX','Change','ghost')}</div>`:`<div class="f">Which unit (optional)</div>${upick('pr',r.loc,[])}`):''}
+ <label class="f">Note<input id="prnote" data-prq="note" value="${esc(r.note)}" placeholder="Model number, size, how soon"></label>
+ ${msg?`<div class="err">${msg}</div>`:''}<div class="row">${B('close','Cancel','grow')}${B('prSave','Send request','primary grow')}</div>`}
+function shStock(){const s=ui.st;return `<div class="wtop"><h1>Add to inventory</h1>${B('close','Close','ghost')}</div>
+ <datalist id="pb">${partNames().map(n=>`<option value="${esc(n)}">`).join('')}</datalist>
+ <div class="row" style="flex-wrap:nowrap"><label class="f grow">Item<input id="stn" data-stf="name" list="pb" value="${esc(s.name)}"></label><label class="f" style="width:76px">Qty<input id="stq" data-stf="qty" type="number" min="0" value="${s.qty}"></label></div>
+ <label class="f">Where is it kept<select id="stp" data-stf="place">${places().map(p=>`<option${s.place===p?' selected':''}>${esc(p)}</option>`).join('')}<option value="__new">Somewhere else…</option></select></label>
+ ${s.place==='__new'?`<label class="f">Place name<input id="stpn" data-stf="placeNew" value="${esc(s.placeNew||'')}" placeholder="Like Gavina storage room"></label>`:''}
+ <div class="grid2"><label class="f">Reorder when down to<input id="stm" data-stf="min" type="number" min="0" value="${s.min||''}"></label>${priceRead()?`<label class="f">Our cost each<input id="stc" data-stf="cost" type="number" inputmode="decimal" value="${s.cost||''}"></label>`:''}</div>
+ ${msg?`<div class="err">${msg}</div>`:''}<div class="row">${B('close','Cancel','grow')}${B('stSave','Add','primary grow')}</div>`}
+/* order-side: purchases tied to an order */
+function billPurch(b){
+ const ps=S.purchases.filter(p=>p.order===b.rep||(p.job&&(b.jobs||[]).includes(p.job)));if(!ps.length)return '';
+ const used=new Set(b.lines.map(l=>l.purchase).filter(Boolean)),loose=ps.filter(p=>!used.has(p.id)&&p.for!=='stock');
+ return `<div class="line"><b>Receipts on this order</b>${ps.map(p=>`<div class="row between"><span>${esc(p.vendor||'Purchase')} · ${esc(P(p.by)?.name||'')}${p.receipt?'':' · no receipt'}</span><span>${money(purCompany(p))}${used.has(p.id)?' · in lines':''}</span></div>`).join('')}
+ ${loose.length&&b.status==='draft'&&acctAdmin()?`<div class="hint">${loose.length} receipt${loose.length>1?'s are':' is'} not in the lines yet. ${B('puLines','Add as lines','primary',b.id)}</div>`:''}</div>`;
+}
+function partsClick(a,v,b,e){
+ const [x,y,z]=v.split('|');
+ switch(a){
+ case 'diag':{const[w,u]=v.split('|');dgOpen(w,u);return 1}
+ case 'dgSym':{const s=ui.dg.sym,i=s.indexOf(v);i>=0?s.splice(i,1):s.push(v);const f=dgFirst(U(ui.dg.u).type,s);if(f.length&&!ui.dgSys)ui.dgSys=f[0];return 1}
+ case 'dgSys':ui.dgSys=ui.dgSys===v?null:v;return 1;
+ case 'dgRead':ui.dgRead=!ui.dgRead;return 1;
+ case 'dgSt':{const[si,n]=dgSys(U(ui.dg.u).type)[+x],key=si+'::'+n[+y],c=ui.dg.comp[key]=ui.dg.comp[key]||{};if(c.applied&&z!==c.st){toast('That part is already logged. Change it in Parts.');return 1}c.st=c.st===z?'':z;if(c.st==='ok'||!c.st){delete c.act}else if(!c.act)c.act=c.st==='bad'?'need':'truck';return 1}
+ case 'dgAct':{const[si,n]=dgSys(U(ui.dg.u).type)[+x],c=ui.dg.comp[si+'::'+n[+y]];if(c.applied)return 1;c.act=z;return 1}
+ case 'dgSave':if(viewing())return 0;dgSave();return 1;
+ case 'psTab':if(cur().v!=='parts'){stack=[{v:'parts'}];anim=true;scrollTo(0,0)}ui.ps=v;return 1;
+ case 'pqf':ui.pqf=v;return 1;case 'spl':ui.spl=v;return 1;case 'puf':ui.puf=v;return 1;
+ case 'puOpen':ui.puOpen=ui.puOpen===v?null:v;return 1;
+ case 'pqNew':ui.pr={item:'',qty:1,loc:'',unit:'',note:''};msg='';sheet={k:'preq',fresh:1};return 1;
+ case 'prUnitX':ui.pr.unit='';return 1;
+ case 'prSave':{const r=ui.pr;if(!r.item.trim()){msg='Say what part you need.';return 1}notePart(r.item.trim());S.partreq.push({id:uid(),item:r.item.trim(),qty:Math.max(1,parseInt(r.qty)||1),loc:r.loc||null,unit:r.unit||null,job:null,by:S.me,date:today(),status:'requested',note:r.note,log:[{s:'requested',by:S.me,at:new Date().toISOString()}]});sheet=null;msg='';toast('Request sent');return 1}
+ case 'pqSt':{const r=S.partreq.find(q=>q.id===x);r.status=y;(r.log=r.log||[]).push({s:y,by:S.me,at:new Date().toISOString()});toast(RQ[y]);return 1}
+ case 'pqReady':ui.pqReady=ui.pqReady===v?null:v;return 1;
+ case 'pqReadyGo':{const r=S.partreq.find(q=>q.id===v);r.status='ready';r.place=val('pqpl');(r.log=r.log||[]).push({s:'ready',by:S.me,at:new Date().toISOString()});ui.pqReady=null;toast('Marked ready at '+r.place);return 1}
+ case 'pqStock':{const r=S.partreq.find(q=>q.id===v),s=S.stock.filter(q=>q.qty>0&&q.name.toLowerCase()===r.item.toLowerCase()).sort((a,b)=>(a.place==='Shop')-(b.place==='Shop'))[0];if(!s)return 1;const n=Math.min(s.qty,r.qty||1);s.qty-=n;(s.log=s.log||[]).push({d:-n,req:r.id,by:S.me,at:today()});
+  r.status='ready';r.place=s.place;r.stock=s.id;r.cost=s.cost;(r.log=r.log||[]).push({s:'ready',by:S.me,at:new Date().toISOString()});toast('Taken from '+s.place+'. Add it to the job when you install it.');return 1}
+ case 'pqBuy':{const r=S.partreq.find(q=>q.id===v);ui.pu=puBlank({lines:[{desc:r.item,qty:r.qty||1,amt:'',mine:false}],for:r.job?'job':'stock',job:r.job&&WK(r.job)&&WK(r.job).status!=='done'?r.job:'',req:r.id});ui.ocr='';msg='';sheet={k:'buy',fresh:1};return 1}
+ case 'puNew':ui.pu=puBlank();ui.ocr='';msg='';sheet={k:'buy',fresh:1};return 1;
+ case 'pulAdd':ui.pu.lines.push({desc:'',qty:1,amt:'',mine:false});return 1;
+ case 'pulRm':ui.pu.lines.splice(+v,1);return 1;
+ case 'puPay':ui.pu.pay=v;return 1;case 'puFor':ui.pu.for=v;return 1;
+ case 'puSave':puSave();return 1;
+ case 'puRev':S.purchases.find(p=>p.id===v).status='reviewed';toast('Reviewed');return 1;
+ case 'puUnrev':S.purchases.find(p=>p.id===v).status='new';return 1;
+ case 'puPaid':{const p=S.purchases.find(q=>q.id===v);p.reimb='paid';p.paidOn=today();toast('Marked paid back');return 1}
+ case 'puDel':if(ui.puDel!==v){ui.puDel=v;return 1}S.purchases=S.purchases.filter(p=>p.id!==v);ui.puDel=null;toast('Deleted');return 1;
+ case 'puLines':{const bl=S.bills.find(q=>q.id===v),used=new Set(bl.lines.map(l=>l.purchase).filter(Boolean));S.purchases.filter(p=>(p.order===bl.rep||(p.job&&(bl.jobs||[]).includes(p.job)))&&!used.has(p.id)&&p.for!=='stock').forEach(p=>{const all=p.lines.reduce((a,l)=>a+l.amt,0),k=all?1+(+p.tax||0)/all:1;p.lines.filter(l=>!l.mine).forEach(l=>{const c=+(l.amt*k/l.qty).toFixed(2);bl.lines.push({desc:l.desc,qty:l.qty,cost:c,price:+(c*(1+PR().markup/100)).toFixed(2),purchase:p.id})})});toast('Added');return 1}
+ case 'stNew':ui.st={name:'',qty:1,place:'Shop',min:'',cost:''};msg='';sheet={k:'stock',fresh:1};return 1;
+ case 'stSave':{const s=ui.st,place=s.place==='__new'?(s.placeNew||'').trim():s.place;if(!s.name.trim()||!place){msg='Add the item and where it is.';return 1}notePart(s.name.trim());
+  const ex=S.stock.find(q=>q.place===place&&q.name.toLowerCase()===s.name.trim().toLowerCase());if(ex){ex.qty+=Math.max(0,parseInt(s.qty)||0)}else S.stock.push({id:uid(),name:s.name.trim(),qty:Math.max(0,parseInt(s.qty)||0),place,min:+s.min||0,cost:priceRead()&&s.cost!==''?+s.cost:null});sheet=null;msg='';toast('Added to '+place);return 1}
+ case 'stQ':{const s=S.stock.find(q=>q.id===x);s.qty=Math.max(0,s.qty+(+y));(s.log=s.log||[]).push({d:+y,by:S.me,at:today()});return 1}
+ case 'stUse':ui.stOpen=ui.stOpen===v&&ui.stMode==='use'?null:v;ui.stMode='use';return 1;
+ case 'stMove':ui.stOpen=ui.stOpen===v&&ui.stMode==='move'?null:v;ui.stMode='move';return 1;
+ case 'stUseGo':{const s=S.stock.find(q=>q.id===v),j=WK(val('stj')),n=Math.min(s.qty,Math.max(1,parseInt(val('stjq'))||1));if(!j){toast('Pick the job');return 1}s.qty-=n;(s.log=s.log||[]).push({d:-n,job:j.id,by:S.me,at:today()});j.parts.push({name:s.name,qty:n,cost:s.cost??undefined,stock:s.id});ui.stOpen=null;toast(n+' × '+s.name+' added to '+j.title);return 1}
+ case 'stMoveGo':{const s=S.stock.find(q=>q.id===v),to=val('stpl'),n=Math.min(s.qty,Math.max(1,parseInt(val('stmq'))||1));const t=S.stock.find(q=>q.place===to&&q.name.toLowerCase()===s.name.toLowerCase());
+  if(t)t.qty+=n;else S.stock.push({id:uid(),name:s.name,qty:n,place:to,min:0,cost:s.cost});s.qty-=n;if(!s.qty&&!s.min)S.stock=S.stock.filter(q=>q!==s);ui.stOpen=null;toast('Moved to '+to);return 1}
+ case 'stReq':{const s=S.stock.find(q=>q.id===v);S.partreq.push({id:uid(),item:s.name,qty:Math.max(1,s.min*2-s.qty),loc:null,unit:null,job:null,by:S.me,date:today(),status:'requested',note:'Restock '+s.place,log:[{s:'requested',by:S.me,at:new Date().toISOString()}]});toast('Request sent');return 1}
+ }
+ return 0;
+}
+const PARTS_MUT=/^(dgSave|prSave|pqSt|pqReadyGo|pqStock|puSave|puRev|puUnrev|puPaid|puDel|puLines|stSave|stQ|stUseGo|stMoveGo|stReq)$/;
+function partsInput(t){
+ if(t.dataset.dgp&&ui.dg){const[si,ci,k]=t.dataset.dgp.split('|'),[sn,list]=dgSys(U(ui.dg.u).type)[+si],c=ui.dg.comp[sn+'::'+list[+ci]];if(c)c[k]=t.value;return 1}
+ if(t.dataset.dgr&&ui.dg){ui.dg.read[dgInfo(U(ui.dg.u).type).read[+t.dataset.dgr]]=t.value;return 1}
+ if(t.dataset.dgn&&ui.dg){ui.dg.note=t.value;return 1}
+ if(t.dataset.pu&&ui.pu&&t.tagName!=='SELECT'){ui.pu[t.dataset.pu]=t.value;if(t.dataset.pu==='tax')updPuTot();return 1}
+ if(t.dataset.pul&&ui.pu){const[i,k]=t.dataset.pul.split('|');ui.pu.lines[+i][k]=t.value;updPuTot();return 1}
+ if(t.dataset.prq&&ui.pr&&t.tagName!=='SELECT'){ui.pr[t.dataset.prq]=t.value;return 1}
+ if(t.dataset.stf&&ui.st&&t.tagName!=='SELECT'){ui.st[t.dataset.stf]=t.value;return 1}
+ return 0;
+}
+function updPuTot(){const el=sheetEl.querySelector('.sheet .totals');if(!el)return;const p=ui.pu,co=purCompany(p),mine=purMine(p);el.innerHTML=`<div><span>For work</span><b>${money(co)}</b></div>${mine?`<div><span>Personal</span><b>${money(mine)}</b></div>`:''}`}
+function partsChange(t){
+ if(t.dataset.dgp&&ui.dg){partsInput(t);render();return 1}
+ if(t.dataset.pu&&ui.pu){ui.pu[t.dataset.pu]=t.value;render();return 1}
+ if(t.dataset.pulc&&ui.pu){ui.pu.lines[+t.dataset.pulc].mine=!t.checked;render();return 1}
+ if(t.dataset.purc&&t.files[0]&&ui.pu){readReceipt(t.files[0]);return 1}
+ if(t.dataset.rcpt&&t.files[0]){const p=S.purchases.find(q=>q.id===t.dataset.rcpt);imgTo(t.files[0],1100,.6).then(d=>{p.receipt=d;save();render();toast('Receipt added')});return 1}
+ if(t.dataset.prq&&ui.pr){ui.pr[t.dataset.prq]=t.value;if(t.dataset.prq==='loc')ui.pr.unit='';render();return 1}
+ if(t.dataset.stf&&ui.st){ui.st[t.dataset.stf]=t.value;render();return 1}
+ if(t.dataset.pua){const[id,k]=t.dataset.pua.split('|'),p=S.purchases.find(q=>q.id===id);p[k]=t.value||null;if(k==='order'&&t.value&&p.for==='unsure')p.for='job';save();render();return 1}
+ return 0;
+}
+
+let rendering=false;
+function render(){if(rendering){setTimeout(render,0);return}rendering=true;try{render_()}finally{rendering=false}}
+function render_(){
  if(!S.me||!me())return;
  const tabs=tabsFor();
- if(![...tabs.map(t=>t[0]),'work','place','team','day','walk','quotes','quote'].includes(cur().v)||!tabs.some(t=>t[0]===stack[0].v))stack=[{v:home()}];
+ if(![...tabs.map(t=>t[0]),'work','place','team','day','walk','quotes','quote','parts'].includes(cur().v)||!tabs.some(t=>t[0]===stack[0].v))stack=[{v:home()}];
  const c=cur();
  const real=P(S.real);
  whoEl.innerHTML=real&&real.it?`${B('viewpick',I.board+(S.me!==S.real?(S.demo?'As ':'Viewing ')+esc(me().name.split(' ')[0]):'Mode: '+roleLabel()),'chip icon'+(S.me!==S.real?' on':''))}${S.demo?B('exitdemo','Exit demo','ghost'):viewing()?'':B('signout','Sign out','ghost')}`:`<span>${esc(me().name.split(' ')[0])} · ${roleName(me().role)}</span>${B('signout','Sign out','ghost')}`;
  const sy=document.getElementById('sync');if(S.demo)sy.innerHTML=`<div class="hint" style="margin-top:6px;background:var(--warn-soft);color:var(--warn)">Demo mode: a sample operation for testing and showing people. Nothing here is real or saved. ${S.me!==S.real?'You are acting as '+esc(me().name)+'. ':''}<button type="button" class="ghost" data-a="exitdemo">Exit demo</button></div>`;else if(viewing())sy.innerHTML=`<div class="hint" style="margin-top:6px">Viewing as ${esc(me().name)} (${roleName(me().role)}). View only: nothing you tap is saved. <button type="button" class="ghost" data-a="backme">Back to me</button></div>`;else if(sy.querySelector('[data-a=backme]'))sy.innerHTML='';
  navEl.innerHTML='<div class="tabsin">'+tabs.map(([k,t,i])=>`<button type="button" class="tab${stack[0].v===k?' on':''}" data-a="tab" data-v="${k}"${stack[0].v===k?' aria-current="page"':''}>${I[i]}${t}${k==='reports'&&unread()?' ('+unread()+')':''}</button>`).join('')+'</div>';
  const prev=stack[stack.length-2];
- const body={quotes:vQuotes,quote:()=>vQuote(c.a),walk:()=>vWalk(c.a),team:vTeam,reports:vReports,board:vBoard,sched:vSched,places:vPlaces,bills:vBills,mine:vMine,day:vDay,work:()=>vWork(c.a),place:()=>vPlace(c.a)}[c.v]();
+ const body={parts:vParts,quotes:vQuotes,quote:()=>vQuote(c.a),walk:()=>vWalk(c.a),team:vTeam,reports:vReports,board:vBoard,sched:vSched,places:vPlaces,bills:vBills,mine:vMine,day:vDay,work:()=>vWork(c.a),place:()=>vPlace(c.a)}[c.v]();
  pageEl.innerHTML=(prev?`<button type="button" class="backbtn" data-a="back">${I.back}${prev.v==='place'?esc(L(prev.a).name):NAMES[prev.v]}</button>`:'')+body;
  mountMap();
  if(anim){pageEl.classList.remove('enter');void pageEl.offsetWidth;pageEl.classList.add('enter');anim=false}
  const st=sheetEl.querySelector('.sheet')?.scrollTop||0;
- sheetEl.innerHTML=sheet?`<div class="sheetwrap${sheet.fresh?' anim':''}" data-a="close"><div class="sheet" role="dialog" aria-modal="true"><div class="grab"></div>${sheet.k==='task'?shTask():sheet.k==='walk'?shWalk():sheet.k==='viewas'?shViewAs():sheet.k==='new'?shNew():sheet.k==='assign'?shAssign(sheet.id):shUnit(sheet.id)}</div></div>`:'';
+ sheetEl.innerHTML=sheet?`<div class="sheetwrap${sheet.fresh?' anim':''}" data-a="close"><div class="sheet" role="dialog" aria-modal="true"><div class="grab"></div>${sheet.k==='diag'?shDiag():sheet.k==='buy'?shBuy():sheet.k==='preq'?shReq():sheet.k==='stock'?shStock():sheet.k==='task'?shTask():sheet.k==='walk'?shWalk():sheet.k==='viewas'?shViewAs():sheet.k==='new'?shNew():sheet.k==='assign'?shAssign(sheet.id):shUnit(sheet.id)}</div></div>`:'';
  if(sheet){if(!sheet.fresh)sheetEl.querySelector('.sheet').scrollTop=st;sheet.fresh=0}
  document.body.style.overflow=sheet?'hidden':'';
  save();
@@ -1042,6 +1440,8 @@ document.addEventListener('click',e=>{
  if(a==='viewpick'){sheet={k:'viewas',fresh:1};render();return}
  if(a==='viewas'){if(v===S.real&&!S.demo){location.reload();return}S.me=v;sheet=null;stack=[{v:home()}];anim=true;msg='';scrollTo(0,0);render();return}
  if(viewing()&&/^(res|more|allGood|addPart|rmPart|complete|start|setWho|del|saveNew|addLoc|addUnits|verify|unverify|addLine|rmLine|sendRep|addExtra|qxadd|dueNew|qnew|mkquote|qurm|qauto|qlrm|qadd|qpadd|qst|qjob|clockIn|clockOut|breakStart|breakEnd|saveTask|rjr|fuAdd|walkStart|wres|wplan|wfinish|wcancel|bpdrop|design|addArea|rmArea|mapFind|mapToggle|archLoc|retire|addPerson|rmPerson|move|rall|tpl|pick|pickAll|who)$/.test(a)){toast('View only. Tap Back to me to make changes.');return}
+ if(viewing()&&PARTS_MUT.test(a)){toast('View only. Tap Back to me to make changes.');return}
+ if(a!=='close'&&partsClick(a,v,b,e)){render();return}
  if(a==='addPerson'){const n=val('tn'),em=val('te').toLowerCase();if(!n||!/^\S+@\S+\.\S+$/.test(em)){msg='Add a name and a full email.';render();return}
   sb.from('people').insert({id:n.toLowerCase().replace(/[^a-z]+/g,'-').replace(/^-|-$/g,'')+'-'+uid().slice(0,3),name:n,email:em,phone:val('tp'),role:val('tr').replace('-admin',''),acct_admin:val('tr')==='office-admin',crew:val('tc')||null}).then(({error})=>{msg=error?(error.code==='23505'?'That email is already on the team.':'Could not add: '+error.message):'';if(!error)toast(n+' added. They can sign in now.');reloadPeople().then(render)});return}
  if(a==='rmPerson'){sb.from('people').update({active:false}).eq('id',v).then(({error})=>{toast(error?'Could not remove.':'Access removed');reloadPeople()});return}
@@ -1168,6 +1568,7 @@ document.addEventListener('keydown',e=>{if(e.key!=='Enter')return;if(e.target.id
 document.addEventListener('input',e=>{
  const t=e.target;
  if(viewing()&&t.id!=='q')return;
+ if(partsInput(t))return;
  if(t.id==='oq'){ui.oq=t.value;render();const o=document.getElementById('oq');o.focus();try{o.setSelectionRange(ui.oq.length,ui.oq.length)}catch(err){}return}
  if(t.id==='q'){ui.q=t.value;render();const q=document.getElementById('q');q.focus();try{q.setSelectionRange(ui.q.length,ui.q.length)}catch(err){}return}
  if(t.dataset.d==='title'){draft.title=t.value;return}
@@ -1196,6 +1597,7 @@ document.addEventListener('change',e=>{
  const t=e.target;
  if(t.id==='va'){if(t.value===S.real){location.reload();return}S.me=t.value;sheet=null;stack=[{v:home()}];anim=true;msg='';scrollTo(0,0);render();return}
  if(viewing()){toast('View only. Tap Back to me to make changes.');render();return}
+ if(partsChange(t))return;
  if(t.dataset.d==='repeat'){draft.repeat=+t.value;return}
  if(t.dataset.d==='loc'){draft.loc=t.value;draft.units=[];render();return}
  if(t.dataset.d==='urgent'||t.dataset.d==='ot'){draft[t.dataset.d]=t.checked;return}
