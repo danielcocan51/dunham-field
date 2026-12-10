@@ -119,6 +119,8 @@ img.ph{max-width:160px;border-radius:10px}
 .hint{background:var(--blue-soft);color:var(--navy);border-radius:12px;padding:10px 12px;font-size:14px;font-weight:600}
 .line{display:flex;flex-direction:column;gap:6px;padding:10px 0;border-top:1px solid var(--line)}.lgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
 .totals{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;background:var(--bg);border-radius:12px;padding:10px}.totals div{display:flex;flex-direction:column;font-size:12px;color:var(--muted)}.totals b{font-size:16px;color:var(--navy);font-variant-numeric:tabular-nums}.totals b.lowm{color:var(--red)}
+svg.bp.designing{touch-action:none;cursor:grab;outline:2px dashed var(--blue);outline-offset:-2px}svg.bp.designing .mk,svg.bp.designing .area{cursor:move}
+.designbar{border-color:var(--blue)}
 .hist{font-size:14px;padding:8px 0;border-top:1px solid var(--line)}
 </style>
 <main id="page"></main>
@@ -150,8 +152,15 @@ nav.tabs{position:fixed;bottom:0;left:0;right:0;z-index:6;background:color-mix(i
  .lane{flex-basis:300px}
  .people{grid-template-columns:repeat(3,1fr)}
 }
-/* Big tablets and computers: side rail navigation like a desktop app */
+ /* Big tablets and computers: side rail navigation like a desktop app */
 @media (min-width:1024px){
+ .billgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(620px,1fr));gap:14px;align-items:start}
+ .line{display:grid;grid-template-columns:minmax(160px,1fr) 260px 130px;align-items:end;gap:10px}
+ .line .lgrid{gap:6px}
+ .line>.row{flex-direction:column;align-items:flex-end;gap:0}
+ .repgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(420px,1fr));gap:12px;align-items:start}
+ .bpwrap{max-width:1040px}
+
  nav.tabs{top:calc(61px + env(safe-area-inset-top));bottom:0;right:auto;width:104px;border-top:0;border-right:1px solid var(--line);padding:14px 10px}
  .tabsin{flex-direction:column;gap:6px}
  .tab{flex:none;min-height:66px}
@@ -241,11 +250,11 @@ async function load(){
 const acctAdmin=()=>role()==='admin'||(role()==='office'&&(me().acct_admin||me().it));
 const canPrice=()=>acctAdmin();
 const roleLabel=()=>role()==='office'&&(me().acct_admin||me().it)?'Accounting admin':roleName(role());
-const viewing=()=>S.real&&S.me!==S.real;
-const save=()=>{if(viewing())return;try{localStorage.setItem('dunham-field-notes',JSON.stringify(S.dn))}catch(e){}clearTimeout(saveT);saveT=setTimeout(sync,500)};
+const viewing=()=>!S.demo&&S.real&&S.me!==S.real;
+const save=()=>{if(S.demo||viewing())return;try{localStorage.setItem('dunham-field-notes',JSON.stringify(S.dn))}catch(e){}clearTimeout(saveT);saveT=setTimeout(sync,500)};
 function setSync(t){const el=document.getElementById('sync');if(el)el.textContent=t}
 async function sync(){
- if(!S.me)return;if(syncing){again=true;return}syncing=true;let bad=false;
+ if(!S.me||S.demo)return;if(syncing){again=true;return}syncing=true;let bad=false;
  try{
   for(const t of TABLES){
    const cur={};S[t].forEach(o=>cur[o.id]=o);
@@ -301,6 +310,14 @@ function card(w,assign){
  return `<article class="wcard ${w.status}${w.urgent?' urgent':''}"><button type="button" class="wmain" data-a="work" data-v="${w.id}"><span class="wtop"><span class="wtitle">${esc(w.title)}</span><span class="pills">${stPill(w)}</span></span><span class="meta">${bits}</span></button>${assign&&w.status!=='done'?`<button type="button" class="assignbtn" data-a="assign" data-v="${w.id}">${w.who?'Move or change day':'+ Assign someone'}</button>`:''}</article>`;
 }
 
+function dueCard(){
+ const open=new Set(S.work.filter(w=>w.status!=='done').flatMap(w=>w.units));
+ const items=S.units.filter(u=>!open.has(u.id)).flatMap(u=>dueList(u).filter(d=>d.next<=D(21)).map(d=>({u,...d}))).sort((a,b)=>a.next.localeCompare(b.next));
+ if(!items.length)return '';
+ return `<div class="card"><div class="wtop"><h2>Coming due · ${items.length}</h2><span class="meta">Next 3 weeks</span></div>
+ ${items.slice(0,ui.dueAll?99:5).map(it=>`<div class="row between" style="flex-wrap:nowrap;border-top:1px solid var(--line);padding-top:8px"><span><b>${esc(L(it.u.loc).name)} ${esc(it.u.tag)}</b> · ${esc(it.kind)}<br><span class="meta">Due ${longDate(it.next)} · last done ${longDate(it.last)}</span></span><span class="row" style="flex-wrap:nowrap">${pill(it.next<today()?'p-Down':'p-Needs',it.next<today()?'Overdue':'Due')}${B('dueNew','Schedule','',it.u.id+'|'+it.kind+'|'+(it.next<today()?today():it.next))}</span></div>`).join('')}
+ ${items.length>5?B('dueAll',ui.dueAll?'Show less':'Show all '+items.length,'ghost'):''}</div>`;
+}
 function vBoard(){
  const end=ui.range==='today'?today():ui.range==='week'?D(6):'9999';
  const vis=S.work.filter(w=>(w.status!=='done'||w.doneOn===today())&&w.date<=end);
@@ -308,6 +325,7 @@ function vBoard(){
  const ord=(a,b)=>(a.status==='done')-(b.status==='done')||b.urgent-a.urgent||a.date.localeCompare(b.date);
  const un=vis.filter(w=>!w.who&&w.status!=='done').length,urg=vis.filter(w=>w.urgent&&w.status!=='done').length,dn=S.work.filter(w=>w.doneOn===today()).length;
  return `<div class="row between"><h1>Board</h1><span class="row">${role()==='admin'?B('team','Team',''):''}${B('new',I.plus+'New work','primary icon')}</span></div>
+ ${dueCard()}
  <div class="stat"><div><b>${un}</b>Unassigned</div><div><b>${urg}</b>Urgent</div><div><b>${dn}</b>Done today</div></div>
  <div class="row">${[['today','Today'],['week','This week'],['all','Everything']].map(([k,t])=>B('range',t,'chip'+(ui.range===k?' on':''),k)).join('')}</div>
  <div class="lanes">${lanes.map(l=>{const ws=vis.filter(w=>(w.who||null)===l.id).sort(ord);
@@ -337,6 +355,14 @@ function vPlaces(){
 }
 
 const LV=['Roof','Inside','Outside'];
+const KINDS=['Maintenance','Repair','Filter change','Belt change','Cleaning','Inspection','Diagnosis'];
+const DEF_EVERY={'Exhaust fan':{pm:3,filter:0},'Heat pump':{pm:6,filter:3},'Swamp cooler':{pm:6,filter:0},'Chiller':{pm:3,filter:0},'Rooftop unit':{pm:6,filter:3}};
+const every=(u,k)=>{const v=k==='pm'?u.pmEvery:u.filterEvery;return v!==undefined&&v!==''?+v:(DEF_EVERY[u.type]||{})[k]||0};
+const lastOf=(u,kinds)=>u.history.find(h=>kinds.includes(h.kind));
+const addM=(s,m)=>{const d=dObj(s);d.setMonth(d.getMonth()+m);return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
+const longDate=s=>dObj(s).toLocaleDateString('en-US',{month:'short',day:'numeric',year:dObj(s).getFullYear()===new Date().getFullYear()?undefined:'numeric'});
+function dueList(u){const out=[];[['pm','Maintenance',['Maintenance']],['filter','Filter change',['Filter change','Maintenance']]].forEach(([k,name,kinds])=>{const m=every(u,k);if(!m)return;const h=lastOf(u,kinds);if(!h)return;out.push({kind:name,last:h.date,next:addM(h.date,m)})});return out}
+const defKind=w=>/pm|maint|inspect/i.test(w.title)||w.repeat?'Maintenance':/filter/i.test(w.title)?'Filter change':/belt/i.test(w.title)?'Belt change':/clean/i.test(w.title)?'Cleaning':'Repair';
 const REFS=['R-410A','R-454B','R-32','R-22','R-134a','R-407C','R-404A'];
 const warr=u=>u.warranty&&u.warranty>=today();
 const BILLN={hourly:'Hourly plus parts',flat:'Flat rate per visit',contract:'Service agreement (labor covered)'};
@@ -347,16 +373,20 @@ function spots(us,lv){
  const m={};auto.forEach((u,i)=>{if(lv==='Outside'){m[u.id]=[8+(i%9)*10.5,80+Math.floor(i/9)*9]}else{m[u.id]=[20+(i%6)*12,24+Math.floor(i/6)*17]}});
  return u=>u.x!=null?[u.x,u.y]:m[u.id];
 }
-function drawing(lv,k){
+function drawing(lv,k,lid){
  const L1='stroke="#cfe8ff" fill="none"',T=(x,y,t,sz=7)=>`<text x="${x}" y="${y}" fill="#9cc9f0" font-size="${sz}" font-family="ui-monospace,Menlo,monospace" letter-spacing="1.2" text-anchor="middle">${t}</text>`;
  let d=`<defs><pattern id="g${k}" width="10" height="10" patternUnits="userSpaceOnUse"><path d="M10 0H0V10" fill="none" stroke="#7fc4ff" stroke-opacity=".13" stroke-width=".5"/></pattern><pattern id="G${k}" width="50" height="50" patternUnits="userSpaceOnUse"><path d="M50 0H0V50" fill="none" stroke="#7fc4ff" stroke-opacity=".25" stroke-width=".7"/></pattern></defs>
  <rect width="400" height="260" fill="#0c2747"/><rect width="400" height="260" fill="url(#g${k})"/><rect width="400" height="260" fill="url(#G${k})"/>`;
+ const plan=lid&&L(lid)&&L(lid).plan&&L(lid).plan[lv];
+ if(plan&&plan.length){d+=plan.map(a=>{const sel=ui.design&&ui.selArea===a.id;return `<g class="area" data-area="${a.id}"><rect x="${a.x*4}" y="${a.y*2.6}" width="${a.w*4}" height="${a.h*2.6}" fill="#cfe8ff" fill-opacity="${sel?.14:.05}" stroke="${sel?'#ffffff':'#cfe8ff'}" stroke-width="${sel?2.2:1.5}" ${a.dash?'stroke-dasharray="6 4"':''}/>${T(a.x*4+a.w*2,a.y*2.6+12,esc(a.label||'').toUpperCase(),7)}${sel?`<rect data-handle="${a.id}" x="${(a.x+a.w)*4-9}" y="${(a.y+a.h)*2.6-9}" width="14" height="14" rx="3" fill="#ffffff"/>`:''}</g>`}).join('')}
+ else{
  if(lv==='Roof')d+=`<rect x="40" y="30" width="320" height="200" ${L1} stroke-width="1.6"/><rect x="46" y="36" width="308" height="188" ${L1} stroke-opacity=".45" stroke-dasharray="4 3"/>
   <rect x="312" y="196" width="22" height="18" ${L1} stroke-opacity=".7"/><path d="M312 196l22 18M334 196l-22 18" stroke="#cfe8ff" stroke-opacity=".5"/>${T(323,222,'HATCH',5)}${T(200,246,'ROOF PLAN · PARAPET',7)}`;
  if(lv==='Inside')d+=`<path d="M40 30H360V230H40Z" ${L1} stroke-width="3"/><path d="M160 30V95M160 115V230M40 130H95M115 130H160" ${L1} stroke-width="2"/>
   <path d="M95 130a20 20 0 0 1 20-20M160 95a20 20 0 0 1 20 20" ${L1} stroke-opacity=".45"/>${T(100,82,'OFFICE')}${T(100,185,'BREAK ROOM')}${T(262,135,'PRODUCTION')}${T(200,246,'FLOOR PLAN',7)}`;
  if(lv==='Outside')d+=`<rect x="10" y="10" width="380" height="240" ${L1} stroke-opacity=".5" stroke-dasharray="10 4 2 4"/><rect x="70" y="40" width="260" height="140" fill="#cfe8ff" fill-opacity=".07" ${L1} stroke-width="1.6"/>${T(200,114,'BUILDING')}
   ${[0,1,2,3,4,5,6].map(i=>`<path d="M${40+i*22} 250V232" stroke="#cfe8ff" stroke-opacity=".35"/>`).join('')}${T(200,30,'SITE PLAN · PROPERTY LINE',7)}`;
+ }
  d+=`<g transform="translate(378 26)"><circle r="10" ${L1} stroke-opacity=".6"/><path d="M0 -8L4 4L0 1L-4 4Z" fill="#cfe8ff"/>${T(0,-13,'N',6)}</g>`;
  return d;
 }
@@ -365,14 +395,48 @@ function marks(us,lv){
  return us.map(u=>{const[x,y]=at(u),w=u.tag.length*6.8+12,sel=ui.mv===u.id;
   return `<g class="mk" data-a="mk" data-v="${u.id}" transform="translate(${x*4} ${y*2.6})" role="button" aria-label="${esc(u.tag)}, ${SW[u.status]}"><rect x="${-w/2}" y="-10" width="${w}" height="20" rx="5" fill="${sel?'#3f70a8':'#0c2747'}" stroke="${ST[u.status]}" stroke-width="${sel?2.6:1.6}"/><text y="3.6" fill="#fff" font-size="10" font-weight="700" font-family="Plus Jakarta Sans,system-ui,sans-serif" text-anchor="middle">${esc(u.tag)}</text></g>`}).join('');
 }
+function designBar(id){
+ if(!ui.design)return B('design',I.board+'Design layout','icon');
+ const l=L(id),plan=(l.plan||{})[ui.lv]||[],a=plan.find(x=>x.id===ui.selArea);
+ return `<div class="card designbar"><div class="wtop"><h2>Designing the ${ui.lv.toLowerCase()}</h2>${B('design','Done','primary')}</div>
+ <div class="meta">Drag units and areas to where they really are. Drag an area's white corner to resize it. Tap an area to rename it. Changes save as you go.</div>
+ <div class="row">${B('addArea',I.plus+'Add area','icon','box')}${plan.length?'':B('addArea','Start with building outline','','outline')}${B('addArea','Add dashed zone','','dash')}</div>
+ ${a?`<div class="row" style="flex-wrap:nowrap"><input id="arl" data-arl="${id}|${a.id}" value="${esc(a.label||'')}" placeholder="Name, like Production roof" aria-label="Area name">${B('rmArea','Delete area','danger',a.id)}</div>`:''}
+ <div class="meta">Rooms, roof sections, equipment yards, parking: add an area for each. Units you have not placed yet line up on their own.</div></div>`;
+}
+function svgPt(svg,e){const pt=svg.createSVGPoint();pt.x=e.clientX;pt.y=e.clientY;return pt.matrixTransform(svg.getScreenCTM().inverse())}
+let drag=null;
+document.addEventListener('pointerdown',e=>{
+ if(!ui.design||cur().v!=='place')return;
+ const svg=e.target.closest('svg.bp');if(!svg)return;
+ const lid=cur().a,l=L(lid),plan=((l.plan||{})[ui.lv])||[],p=svgPt(svg,e);
+ const mk=e.target.closest('.mk'),hd=e.target.closest('[data-handle]'),ar=e.target.closest('[data-area]');
+ if(mk){const m=mk.transform.baseVal.consolidate().matrix;drag={k:'unit',id:mk.dataset.v,el:mk,ox:p.x-m.e,oy:p.y-m.f,x:m.e,y:m.f}}
+ else if(hd){const a=plan.find(x=>x.id===hd.dataset.handle);drag={k:'size',a,rect:hd.parentNode.querySelector('rect'),hd}}
+ else if(ar){const a=plan.find(x=>x.id===ar.dataset.area);ui.selArea=a.id;drag={k:'area',a,el:ar,ox:p.x-a.x*4,oy:p.y-a.y*2.6,x0:a.x,y0:a.y}}
+ else{if(ui.selArea){ui.selArea=null;render()}return}
+ drag.svg=svg;drag.moved=false;drag.sx=e.clientX;drag.sy=e.clientY;try{svg.setPointerCapture(e.pointerId)}catch(err){}e.preventDefault();
+});
+document.addEventListener('pointermove',e=>{
+ if(!drag)return;if(Math.abs(e.clientX-drag.sx)+Math.abs(e.clientY-drag.sy)>4)drag.moved=true;if(!drag.moved)return;
+ const p=svgPt(drag.svg,e),cl=(v,a,b)=>Math.max(a,Math.min(b,v));
+ if(drag.k==='unit'){drag.x=cl(p.x-drag.ox,10,390);drag.y=cl(p.y-drag.oy,10,250);drag.el.setAttribute('transform',`translate(${drag.x} ${drag.y})`)}
+ if(drag.k==='area'){const a=drag.a;a.x=cl((p.x-drag.ox)/4,0,100-a.w);a.y=cl((p.y-drag.oy)/2.6,0,100-a.h);drag.el.setAttribute('transform',`translate(${(a.x-drag.x0)*4} ${(a.y-drag.y0)*2.6})`)}
+ if(drag.k==='size'){const a=drag.a;a.w=cl(p.x/4-a.x,5,100-a.x);a.h=cl(p.y/2.6-a.y,5,100-a.y);drag.rect.setAttribute('width',a.w*4);drag.rect.setAttribute('height',a.h*2.6);drag.hd.setAttribute('x',(a.x+a.w)*4-9);drag.hd.setAttribute('y',(a.y+a.h)*2.6-9)}
+});
+document.addEventListener('pointerup',e=>{
+ if(!drag)return;const d=drag;drag=null;
+ if(d.k==='unit'){if(!d.moved){sheet={k:'unit',id:d.id,fresh:1};render();return}const u=U(d.id);u.x=d.x/4;u.y=d.y/2.6;u.lv=ui.lv}
+ save();render();
+});
 function blueprint(id){
  const all=S.units.filter(u=>u.loc===id),on=lv=>all.filter(u=>lvOf(u)===lv),cur=on(ui.lv);
  const lvChips=`<div class="row">${LV.map(l=>B('lv',l+' '+on(l).length,'chip'+(ui.lv===l?' on':''),l)).join('')}<span class="grow"></span>${B('d3',ui.d3?'Flat plan':'3D view','chip'+(ui.d3?' on':''))}</div>`;
- const view=ui.d3?`<div class="bp3"><div class="stack">${['Outside','Inside','Roof'].map((l,i)=>`<div class="plane${l===ui.lv?'':' off'}" style="transform:translateZ(${i*58}px)"><svg viewBox="0 0 400 260" aria-label="${l} level">${drawing(l,'3'+i)}${marks(on(l),l)}</svg></div>`).join('')}</div></div>`
-  :`<div class="bpwrap"><svg class="bp" viewBox="0 0 400 260" data-a="bpdrop" aria-label="${ui.lv} blueprint">${drawing(ui.lv,'f')}${marks(cur,ui.lv)}</svg></div>`;
+ const view=ui.d3?`<div class="bp3"><div class="stack">${['Outside','Inside','Roof'].map((l,i)=>`<div class="plane${l===ui.lv?'':' off'}" style="transform:translateZ(${i*58}px)"><svg viewBox="0 0 400 260" aria-label="${l} level">${drawing(l,'3'+i,id)}${marks(on(l),l)}</svg></div>`).join('')}</div></div>`
+  :`<div class="bpwrap"><svg class="bp${ui.design?' designing':''}" viewBox="0 0 400 260" data-a="bpdrop" aria-label="${ui.lv} blueprint">${drawing(ui.lv,'f',id)}${marks(cur,ui.lv)}</svg></div>`;
  return lvChips+view+`<div class="bplegend"><span><i style="background:${ST.Good}"></i>Good</span><span><i style="background:${ST.Needs}"></i>Needs work</span><span><i style="background:${ST.Down}"></i>Down</span></div>`+
   (cur.length?'':`<div class="empty">No units on the ${ui.lv.toLowerCase()} yet.${boss()?' Open a unit and change its level to put it here.':''}</div>`)+
-  (boss()&&!ui.d3?(ui.move?`<div class="hint">${ui.mv?'Now tap where '+esc(U(ui.mv).tag)+' sits on the plan.':'Tap a unit to pick it up.'}</div>${B('move','Done moving','primary')}`:B('move','Move units on the plan','')):'')+
+  (boss()&&!ui.d3?designBar(id):'')+
   (ui.d3?'<div class="meta">Levels are stacked: outside on the bottom, roof on top. Tap a level above to bring it forward.</div>':'');
 }
 function vPlace(id){
@@ -391,7 +455,8 @@ function vPlace(id){
 function unitCard(w,id,lock){
  const u=U(id),c=w.checks[id]||{},list=TYPES[u.type][1],show=c.open||c.result==='Needs'||c.result==='Down',k=w.id+'|'+id;
  return `<div id="u-${id}" class="card unit ${c.result||''}"><div class="wtop"><div><h2>${esc(u.tag)}${u.where?' · '+esc(u.where):''}</h2><div class="meta">${esc(u.type)}${u.size?' · '+esc(u.size):''}${u.belt?' · belt '+esc(u.belt):''}${u.filters?' · filters '+esc(u.filters):''}${u.ref?' · '+esc(u.ref):''}</div></div><span class="pills">${warr(u)?pill('p-todo','Warranty'):''}${c.result?pill('p-'+c.result,SW[c.result]):''}</span></div>
- ${u.history[0]?`<div class="meta">Last visit ${dayLabel(u.history[0].date,true)}: ${esc(u.history[0].note||SW[u.history[0].result])}</div>`:''}
+ ${u.history[0]?`<div class="meta">Last visit ${longDate(u.history[0].date)}${u.history[0].kind?' ('+esc(u.history[0].kind.toLowerCase())+')':''}: ${esc(u.history[0].note||SW[u.history[0].result])}</div>`:''}
+ ${lock?(c.kind?`<div class="meta">Work done: ${esc(c.kind)}</div>`:''):`<label class="f">Work done on this unit<select id="kd-${id}" data-kind="${k}">${KINDS.map(x=>`<option${(c.kind||defKind(w))===x?' selected':''}>${x}</option>`).join('')}</select></label>`}
  ${lock?(c.note?`<div>${esc(c.note)}</div>`:'')+(c.lbs?`<div class="meta">Refrigerant added: ${c.lbs} lb ${esc(c.ref||u.ref)}</div>`:''):`<div class="seg">${['Good','Needs','Down'].map(r=>B('res',SW[r],r+(c.result===r?' on':''),k+'|'+r)).join('')}</div>`}
  ${c.photo?`<img class="ph" src="${c.photo}" alt="Photo of ${esc(u.tag)}">`:''}
  ${lock?'':show?`<textarea id="n-${id}" data-note="${k}" rows="2" placeholder="What did you find? Tap the mic on your keyboard to talk.">${esc(c.note||'')}</textarea>
@@ -437,7 +502,7 @@ function vMine(){
  ${done.length?'<h2>Done today</h2>'+done.map(w=>card(w,false)).join(''):''}`;
 }
 
-const jobLine=w=>`${w.loc?L(w.loc).name+': ':''}${w.title}${w.hours?' ('+w.hours+' hr)':''}`+w.units.map(i=>`\n  ${U(i).tag}: ${SW[w.checks[i].result]}${w.checks[i].note?' - '+w.checks[i].note:''}${w.checks[i].lbs?' · added '+w.checks[i].lbs+' lb '+(w.checks[i].ref||U(i).ref||'refrigerant'):''}`).join('')+(w.parts.length?'\n  Parts: '+w.parts.map(p=>p.name).join(', '):'')+(w.notes?'\n  '+w.notes:'');
+const jobLine=w=>`${w.loc?L(w.loc).name+': ':''}${w.title}${w.hours?' ('+w.hours+' hr)':''}`+w.units.map(i=>`\n  ${U(i).tag}${w.checks[i].kind?' ('+w.checks[i].kind.toLowerCase()+')':''}: ${SW[w.checks[i].result]}${w.checks[i].note?' - '+w.checks[i].note:''}${w.checks[i].lbs?' · added '+w.checks[i].lbs+' lb '+(w.checks[i].ref||U(i).ref||'refrigerant'):''}`).join('')+(w.parts.length?'\n  Parts: '+w.parts.map(p=>p.name).join(', '):'')+(w.notes?'\n  '+w.notes:'');
 const repText=(title,ids,notes,by,date)=>`${title||'Report'}\n${P(by).name} · ${date}\n\n`+(ids.length?ids.map(i=>jobLine(WK(i))).join('\n\n'):'No jobs picked yet.')+(notes?'\n\nNotes: '+notes:'');
 const reportText=()=>repText(ui.rt,ui.sel,S.dn[S.me]||'',S.me,today());
 function vDay(){
@@ -459,8 +524,8 @@ function quickForm(has){
  const q=ui.qx||(ui.qx={loc:'',units:{},title:'',hours:'',note:'',parts:[]}),us=q.loc?S.units.filter(u=>u.loc===q.loc):[],picked=Object.keys(q.units);
  return `<div class="card"><h2>${has?'Did something that was not on your list?':'Quick report'}</h2><div class="meta">${has?'Add it here and it goes in the same report.':'No job on your list? Fill this in and send it. It takes a minute.'}</div>
  <select id="qx-loc" aria-label="Customer"><option value="">Pick the customer</option>${S.locs.map(l=>`<option value="${l.id}"${q.loc===l.id?' selected':''}>${esc(l.name)}</option>`).join('')}</select>
- ${q.loc?(us.length?`<div class="f">Tap the units you worked on</div>${groupT(us).map(([t,g])=>`<div class="tiles">${g.map(u=>`<button type="button" class="tile ${u.status}${q.units[u.id]?' on':''}" data-a="qxu" data-v="${u.id}" aria-pressed="${!!q.units[u.id]}">${esc(u.tag)}<small>${t}</small></button>`).join('')}</div>`).join('')}
-  ${picked.map(id=>`<div class="row between" style="flex-wrap:nowrap"><b style="min-width:52px">${esc(U(id).tag)}</b><div class="seg grow">${['Good','Needs','Down'].map(r=>B('qxr',SW[r],r+(q.units[id]===r?' on':''),id+'|'+r)).join('')}</div></div>`).join('')}`:'<div class="meta">No units listed for this customer yet. Just describe the work.</div>'):''}
+ ${q.loc?(us.length?`<div class="f">Unit you worked on</div><div class="row" style="flex-wrap:nowrap"><select id="qx-type" aria-label="Unit type"><option value="">Type of unit</option>${TN.filter(t=>us.some(u=>u.type===t)).map(t=>`<option${q.type===t?' selected':''}>${t}</option>`).join('')}</select><select id="qx-unit" aria-label="Unit number"${q.type?'':' disabled'}><option value="">Unit number</option>${us.filter(u=>u.type===q.type&&!q.units[u.id]).sort((a,b)=>a.tag.localeCompare(b.tag,undefined,{numeric:true})).map(u=>`<option value="${u.id}">${esc(u.tag)}${u.where?' · '+esc(u.where):''}</option>`).join('')}</select></div>
+  ${picked.map(id=>{const e=q.units[id],u=U(id),h=u.history[0];return `<div class="card" style="box-shadow:none;padding:10px;gap:6px"><div class="wtop"><b>${esc(u.tag)} <span class="meta">${esc(u.type)}</span></b>${B('qxu','Remove','ghost',id)}</div>${h?`<div class="meta">Last: ${longDate(h.date)}${h.kind?' · '+esc(h.kind):''} · ${esc(h.by)}</div>`:''}<select id="qk-${id}" data-qk="${id}" aria-label="Work done on ${esc(u.tag)}">${KINDS.map(x=>`<option${e.kind===x?' selected':''}>${x}</option>`).join('')}</select><div class="seg">${['Good','Needs','Down'].map(r=>B('qxr',SW[r],r+(e.result===r?' on':''),id+'|'+r)).join('')}</div></div>`}).join('')}`:'<div class="meta">No units listed for this customer yet. Just describe the work.</div>'):''}
  <input id="qx-title" value="${esc(q.title)}" placeholder="What did you do? Like: Replaced belt, no cooling call" aria-label="What you did">
  <div class="row" style="flex-wrap:nowrap"><label class="f grow">Hours<input id="qx-hours" type="number" inputmode="decimal" step="0.25" min="0" value="${esc(q.hours)}"></label><label class="f grow" style="flex:2">Part used (optional)<input id="qx-part" list="pb" placeholder="Like A42 belt" autocomplete="off"></label><span style="align-self:flex-end">${B('qxpart','Add')}</span></div>
  <datalist id="pb">${S.book.map(b=>`<option value="${esc(b.name)}">`).join('')}</datalist>
@@ -475,8 +540,8 @@ function vReports(){
  const myFree=S.work.filter(w=>w.status==='done'&&w.doneBy===S.me&&!w.rep).length;
  return `<h1>Reports</h1><div class="meta">Reports techs sent in. Tap one to read it.</div>
  ${myFree?`<div class="hint">You finished ${myFree} job${myFree>1?'s':''} yourself that ${myFree>1?'are':'is'} not in a report yet. ${B('myrep','Send my report','primary')}</div>`:boss()?B('myrep',I.plus+'Make a report','icon'):''}
- ${days.map(d=>`<h2>${dayLabel(d,true)}</h2>`+rs.filter(r=>r.date===d).map(r=>`<div class="card"><button type="button" class="wmain" style="padding:0" data-a="rOpen" data-v="${r.id}"><span class="wtop"><span class="wtitle">${esc(r.title)}</span>${r.read?pill('p-done','Read'):pill('p-doing','New')}</span><span class="meta">${esc(P(r.by).name)} · ${r.time} · ${r.jobs.length} job${r.jobs.length>1?'s':''}${r.locs?' · '+esc(r.locs):''}</span></button>
-  ${ui.open===r.id?`<pre>${esc(r.text)}</pre><div class="row">${B('copyRep','Copy','grow',r.id)}</div>`:''}</div>`).join('')).join('')||'<div class="empty">No reports yet. When a tech sends one, it shows up here.</div>'}`;
+ ${days.map(d=>`<h2>${dayLabel(d,true)}</h2><div class="repgrid">`+rs.filter(r=>r.date===d).map(r=>`<div class="card"><button type="button" class="wmain" style="padding:0" data-a="rOpen" data-v="${r.id}"><span class="wtop"><span class="wtitle">${esc(r.title)}</span>${r.read?pill('p-done','Read'):pill('p-doing','New')}</span><span class="meta">${esc(P(r.by).name)} · ${r.time} · ${r.jobs.length} job${r.jobs.length>1?'s':''}${r.locs?' · '+esc(r.locs):''}</span></button>
+  ${ui.open===r.id?`<pre>${esc(r.text)}</pre><div class="row">${B('copyRep','Copy','grow',r.id)}</div>`:''}</div>`).join('')+'</div>').join('')||'<div class="empty">No reports yet. When a tech sends one, it shows up here.</div>'}`;
 }
 const PR=()=>S.price;
 function makeBill(loc,ws,r){
@@ -499,8 +564,9 @@ function vBills(){
  const f=ui.bf||'draft',bs=S.bills.filter(b=>b.status===f),nd=S.bills.filter(b=>b.status==='draft').length;
  const ed=b=>b.status==='draft'&&acctAdmin(),dr=b=>b.status==='draft';
  return `<h1>Invoices</h1><div class="meta">Drafts are built from tech reports and priced for you. Check them, fix anything, then mark them verified.</div>
+ ${(()=>{const dt=S.bills.filter(b=>b.status==='draft').reduce((a,b)=>a+calc(b).charge,0),vt=S.bills.filter(b=>b.status!=='draft').reduce((a,b)=>a+calc(b).charge,0),pf=S.bills.reduce((a,b)=>a+calc(b).profit,0);return `<div class="stat"><div><b>${money(dt)}</b>Waiting to verify</div><div><b>${money(vt)}</b>Verified</div><div><b>${money(pf)}</b>Profit on all</div></div>`})()}
  <div class="row">${B('bf','To verify '+nd,'chip'+(f==='draft'?' on':''),'draft')}${B('bf','Verified '+(S.bills.length-nd),'chip'+(f==='verified'?' on':''),'verified')}</div>
- ${bs.map(b=>{const c=calc(b),rp=S.reports.find(r=>r.id===b.rep);return `<div class="card"><div class="wtop"><div><h2>${esc(L(b.loc).name)}</h2><div class="meta">${dayLabel(b.date,true)}${rp?' · '+esc(P(rp.by).name)+' · report "'+esc(rp.title)+'"':''}</div></div>${dr(b)?pill('p-Needs','To verify'):pill('p-done','Verified')}</div>
+ <div class="billgrid">${bs.map(b=>{const c=calc(b),rp=S.reports.find(r=>r.id===b.rep);return `<div class="card"><div class="wtop"><div><h2>${esc(L(b.loc).name)}</h2><div class="meta">${dayLabel(b.date,true)}${rp?' · '+esc(P(rp.by).name)+' · report "'+esc(rp.title)+'"':''}</div></div>${dr(b)?pill('p-Needs','To verify'):pill('p-done','Verified')}</div>
   <div class="meta">Billing: ${BILLN[L(b.loc).bill||'hourly']}</div>${(b.flags||[]).map(f=>`<div class="hint" style="background:var(--warn-soft);color:var(--warn)">${esc(f)}</div>`).join('')}
   ${b.lines.map((l,i)=>`<div class="line">${ed(b)?`<input id="bl-${b.id}-${i}-d" data-bl="${b.id}|${i}|desc" value="${esc(l.desc)}" aria-label="Line description">
    <div class="lgrid"><label class="f">Qty<input id="bl-${b.id}-${i}-q" type="number" inputmode="decimal" step="0.25" data-bl="${b.id}|${i}|qty" value="${l.qty}"></label><label class="f">Our cost<input id="bl-${b.id}-${i}-c" type="number" inputmode="decimal" data-bl="${b.id}|${i}|cost" value="${l.cost}"></label><label class="f">We charge<input id="bl-${b.id}-${i}-p" type="number" inputmode="decimal" data-bl="${b.id}|${i}|price" value="${l.price}"></label></div>
@@ -508,7 +574,7 @@ function vBills(){
    :`<div class="row between"><span>${esc(l.desc)}</span><span>${money(l.qty*l.price)}</span></div><div class="meta">${l.qty} × ${money(l.price)} · our cost ${money(l.qty*l.cost)}</div>`}</div>`).join('')}
   ${ed(b)?B('addLine',I.plus+'Add line','ghost icon',b.id):''}
   <div class="totals"><div><span>Our cost</span><b>${money(c.cost)}</b></div><div><span>We charge</span><b>${money(c.charge)}</b></div><div><span>Profit</span><b class="${c.margin<20?'lowm':''}">${money(c.profit)} · ${c.margin}%</b></div></div>
-  <div class="row">${B('copyBill','Copy','grow',b.id)}${dr(b)?B('verify','Looks right, verify','primary grow',b.id):acctAdmin()?B('unverify','Reopen','grow',b.id):''}</div></div>`}).join('')||`<div class="empty">${f==='draft'?'Nothing to verify. When a tech sends a report, the priced draft shows up here.':'No verified invoices yet.'}</div>`}
+  <div class="row">${B('copyBill','Copy','grow',b.id)}${dr(b)?B('verify','Looks right, verify','primary grow',b.id):acctAdmin()?B('unverify','Reopen','grow',b.id):''}</div></div>`}).join('')||`<div class="empty">${f==='draft'?'Nothing to verify. When a tech sends a report, the priced draft shows up here.':'No verified invoices yet.'}</div>`}</div>
  <div class="hint">QuickBooks is not connected yet. Once it is, verified invoices can go over as QuickBooks drafts with one tap.</div>
  ${acctAdmin()?'':'<div class="hint">You can review and verify invoices. Changing prices or amounts needs an accounting admin.</div>'}
  <div class="card"><h2>Pricing used for drafts</h2><div class="meta">Sample numbers. Changes apply to new drafts.${acctAdmin()?'':' Only an accounting admin can change these.'}</div>
@@ -531,7 +597,7 @@ function showLogin(note){
  booting=false;
  whoEl.innerHTML='';navEl.innerHTML='';sheetEl.innerHTML='';
  pageEl.innerHTML=`<div class="card" style="margin-top:24px"><h1>Sign in</h1><div class="meta">Enter your work email and we will send you a sign-in code.</div>
- <input id="le" type="email" autocomplete="email" inputmode="email" placeholder="you@dunhamhvac.com" aria-label="Email" value="${esc(loginEmail)}">${note?`<div class="err">${esc(note)}</div>`:''}<button type="button" class="primary" data-a="login">Send me a code</button></div>`;
+ <input id="le" type="email" autocomplete="email" inputmode="email" placeholder="you@dunhamhvac.com" aria-label="Email" value="${esc(loginEmail)}">${note?`<div class="err">${esc(note)}</div>`:''}<button type="button" class="primary" data-a="login">Send me a code</button></div><div class="card"><h2>See it in action</h2><div class="meta">Try a sample company with jobs, reports and invoices. No sign-in needed and nothing is saved.</div>${B('demo','Open the demo','')}</div>`;
 }
 function showCode(note){
  pageEl.innerHTML=`<div class="card" style="margin-top:24px"><h1>Enter your code</h1><div class="meta">We emailed a code to <b>${esc(loginEmail)}</b>. It may take a minute. If the email has a link instead of a code, just tap the link on this phone.</div>
@@ -539,9 +605,66 @@ function showCode(note){
  <button type="button" class="primary" data-a="verify6">Sign in</button><button type="button" class="ghost" data-a="relogin">Use a different email or resend</button></div>`;
  setTimeout(()=>document.getElementById('lc6')?.focus(),50);
 }
+function demoSeed(){
+ const now=today(),ppl=[
+  {id:'mark',name:'Mark Dunham',role:'super',email:'mark@dunhamhvac.com'},{id:'daniel',name:'Daniel Cocan',role:'admin',it:true,email:'danielcocan51@gmail.com'},
+  {id:'david',name:'David Muro',role:'foreman',email:'davidm@dunhamhvac.com'},{id:'chris',name:'Chris McSkimming',role:'tech',crew:'david',email:'chrism@dunhamhvac.com'},
+  {id:'alex',name:'Alex Rivera (sample)',role:'tech',crew:'david',email:'alex@example.com'},{id:'jordan',name:'Jordan Lee (sample)',role:'tech',crew:'david',email:'jordan@example.com'},
+  {id:'sarah',name:'Sarah Cocan',role:'office',acct_admin:true,email:'sarahc@dunhamhvac.com'},{id:'pat',name:'Pat Morgan (sample)',role:'office',email:'pat@example.com'}];
+ const locs=[
+  {id:'rfp',name:'Riverside Foods Plant',site:'Main plant',addr:'1200 Sample Way, Riverside, CA',bill:'hourly',access:'Sign in at the guard shack. Roof ladder at the north dock door. Hairnets past the yellow line.',contact:'Plant engineer (sample)',billto:'Accounts payable, ap@example.com',
+   plan:{Roof:[{id:'a1',x:6,y:8,w:88,h:84,label:'Main roof'},{id:'a2',x:10,y:14,w:30,h:34,label:'Office roof'},{id:'a3',x:44,y:14,w:46,h:72,label:'Production roof'}],
+         Inside:[{id:'b1',x:6,y:8,w:34,h:40,label:'Office'},{id:'b2',x:6,y:52,w:34,h:40,label:'Break room'},{id:'b3',x:44,y:8,w:50,h:84,label:'Production'}],
+         Outside:[{id:'c1',x:20,y:10,w:60,h:52,label:'Building'},{id:'c2',x:64,y:68,w:32,h:26,label:'Equipment yard',dash:true},{id:'c3',x:4,y:70,w:52,h:24,label:'Parking',dash:true}]}},
+  {id:'cwh',name:'Canyon Warehouse (sample)',site:'Building B',addr:'88 Sample Blvd, Corona, CA',bill:'contract',access:'Gate code from the foreman. Roof hatch above the break room.',contact:'Warehouse manager (sample)',billto:'ops@example.com'},
+  {id:'osm',name:'Oak Street Medical (sample)',site:'Suite 100-300',addr:'400 Oak St, Orange, CA',bill:'flat',flat:225,access:'After 6pm use the side door. Units are behind the building.',contact:'Office manager (sample)',billto:'billing@example.com'}];
+ const units=[];const mk=(loc,type,n,lv,where,size,belt,ref,pos)=>{const pre=TYPES[type][0];for(let i=1;i<=n;i++){const u={id:loc+'-'+pre+i,loc,tag:pre+'-'+i,type,lv,where,size,belt,ref,filters:['Heat pump','Rooftop unit'].includes(type)?'20x20x2 (4)':'',make:'',model:'',serial:'',installed:'',warranty:'',status:'Good',history:[]};if(pos){const[x,y]=pos(i-1);u.x=x;u.y=y}units.push(u)}};
+ mk('rfp','Exhaust fan',10,'Roof','Production roof','1 HP, 208V','A42','',i=>[52+(i%4)*10,24+Math.floor(i/4)*20]);
+ mk('rfp','Rooftop unit',3,'Roof','Office roof','10 ton, 480V','BX48','R-410A',i=>[18+i*9,30]);
+ mk('rfp','Heat pump',2,'Roof','Office roof','5 ton, 208V','','R-410A',i=>[22+i*10,40]);
+ mk('rfp','Chiller',2,'Outside','Equipment yard','40 ton, 480V','','R-134a',i=>[72+i*12,80]);
+ mk('rfp','Swamp cooler',3,'Outside','Production wall','1 HP, 208V','A46','',i=>[30+i*14,66]);
+ mk('rfp','Exhaust fan',2,'Inside','Production ceiling','1/2 HP, 120V','4L360','',i=>[60+i*16,50]);
+ mk('cwh','Rooftop unit',4,'Roof','Warehouse roof','7.5 ton, 208V','A38','R-410A');mk('cwh','Exhaust fan',4,'Roof','Warehouse roof','3/4 HP','A38','');
+ mk('osm','Heat pump',6,'Outside','Behind building','3 ton, 208V','','R-410A');
+ const hist=(id,days,kind,by,note)=>{const u=units.find(x=>x.id===id);u.history.push({date:D(-days),by,kind,result:'Good',note:note||''});u.history.sort((a,b)=>b.date.localeCompare(a.date))};
+ ['rfp-RTU1','rfp-RTU2','rfp-RTU3'].forEach(i=>hist(i,86,'Filter change','Chris McSkimming','Replaced 20x20x2 (4)'));['rfp-HP1','rfp-HP2'].forEach(i=>hist(i,176,'Maintenance','David Muro'));
+ ['cwh-RTU3','cwh-RTU4'].forEach(i=>hist(i,97,'Filter change','Alex Rivera (sample)'));['osm-HP1','osm-HP2','osm-HP3'].forEach(i=>hist(i,170,'Maintenance','Jordan Lee (sample)'));
+ ['rfp-CH1'].forEach(i=>hist(i,80,'Maintenance','David Muro','Checked approach temps and oil'));for(let i=1;i<=10;i++)hist('rfp-EF'+i,30,'Maintenance','Chris McSkimming');
+ const set=(id,st,by,days,note,lbs,kind)=>{const u=units.find(x=>x.id===id);u.status=st;u.history.unshift({date:D(-days),by,kind:kind||'Repair',result:st,note,lbs:lbs||0,ref:lbs?u.ref:''})};
+ set('rfp-EF3','Needs','Chris McSkimming',2,'Belt glazed, replace next visit');set('rfp-CH2','Down','David Muro',1,'High head pressure, condenser fan motor seized');set('cwh-RTU2','Needs','Alex Rivera (sample)',3,'Low charge, added refrigerant, watch for leak',2.5);
+ const h=units.find(x=>x.id==='osm-HP4');h.installed=D(-300);h.warranty=D(430);
+ const W=(id,title,loc,us,date,who,o={})=>Object.assign({id,title,loc,units:us,date,who,urgent:false,status:'todo',checks:{},hours:'',parts:[],notes:''},o);
+ const work=[
+  W('d1','Monthly fan PM','rfp',[1,2,3,4,5,6,7,8,9,10].map(i=>'rfp-EF'+i),now,'chris',{repeat:1,status:'doing',checks:{'rfp-EF1':{result:'Good'},'rfp-EF2':{result:'Good'},'rfp-EF3':{result:'Needs',note:'Belt glazed'}}}),
+  W('d2','Chiller CH-2 down, condenser fan','rfp',['rfp-CH2'],now,'david',{urgent:true,ot:true}),
+  W('d3','No cooling, front office','osm',['osm-HP2'],now,null,{urgent:true}),
+  W('d4','Quarterly RTU PM','cwh',['cwh-RTU1','cwh-RTU2','cwh-RTU3','cwh-RTU4'],now,'alex',{repeat:3}),
+  W('d5','Pick up A42 belts and filters at the supply house',null,[],now,'jordan'),
+  W('d6','Swamp cooler pad change','rfp',['rfp-SC1','rfp-SC2','rfp-SC3'],D(1),'jordan'),
+  W('d7','Heat pump PM','osm',[1,2,3,4,5,6].map(i=>'osm-HP'+i),D(2),'chris',{repeat:6}),
+  W('d8','Quote: replace EF-3 motor and belt','rfp',['rfp-EF3'],D(3),'david'),
+  W('d9','Exhaust fan inspection','cwh',['cwh-EF1','cwh-EF2','cwh-EF3','cwh-EF4'],D(4),null)];
+ const done=(o)=>Object.assign(o,{status:'done'});
+ const dA=done(W('d10','RTU-2 not cooling','cwh',['cwh-RTU2'],D(-3),'alex',{doneOn:D(-3),doneBy:'alex',hours:'2.5',checks:{'cwh-RTU2':{result:'Needs',note:'Low charge, added refrigerant',lbs:'2.5',ref:'R-410A'}},parts:[{name:'Run capacitor 45/5',qty:1,cost:22}]}));
+ const dB=done(W('d11','Production roof fan check','rfp',['rfp-EF3','rfp-EF4'],D(-2),'chris',{doneOn:D(-2),doneBy:'chris',hours:'1.5',checks:{'rfp-EF3':{result:'Needs',note:'Belt glazed'},'rfp-EF4':{result:'Good'}},parts:[{name:'A42 belt',qty:1,cost:12}]}));
+ const dC=done(W('d12','Heat pump HP-4 noisy','osm',['osm-HP4'],D(-1),'jordan',{doneOn:D(-1),doneBy:'jordan',hours:'1',checks:{'osm-HP4':{result:'Good',note:'Tightened fan blade, under warranty'}},parts:[{name:'Fan motor bearing kit',qty:1,cost:35}]}));
+ const dD=done(W('d13','Reset tripped breaker on RTU-1','rfp',['rfp-RTU1'],now,'chris',{doneOn:now,doneBy:'chris',hours:'0.5',checks:{'rfp-RTU1':{result:'Good'}},quick:true}));
+ work.push(dA,dB,dC,dD);
+ const R=(id,by,date,title,jobs,read)=>({id,by,date,time:'4:15 PM',title,jobs,locs:L(WK(jobs[0]).loc).name,read});
+ S.people=ppl;S.locs=locs;S.units=units;S.work=work;S.book=[{name:'A42 belt',cost:12},{name:'BX48 belt',cost:17},{name:'20x20x2 pleated filter',cost:6},{name:'Run capacitor 45/5',cost:22},{name:'Contactor 2-pole 40A',cost:28},{name:'Swamp cooler pad set',cost:60},{name:'Fan motor bearing kit',cost:35}];
+ const reps=[R('r1','alex',D(-3),'Canyon Warehouse: RTU-2 not cooling',['d10'],true),R('r2','chris',D(-2),'Riverside Foods: Production roof fan check',['d11'],true),R('r3','jordan',D(-1),'Oak Street Medical: HP-4 noisy',['d12'],false)];
+ S.reports=reps;reps.forEach(r=>{r.text=repText(r.title,r.jobs,'',r.by,r.date);r.jobs.forEach(j=>WK(j).rep=r.id)});
+ S.bills=reps.map(r=>{const b=makeBill(WK(r.jobs[0]).loc,r.jobs.map(WK),r);b.date=r.date;return b});S.bills[0].status='verified';
+ S.price={bill:150,cost:45,markup:35,trip:95,ot:1.5,refCost:30,refPrice:85};S.dn={};
+}
+function startDemo(){
+ S.demo=true;demoSeed();S.me=S.real='daniel';S.mode=null;sheet=null;stack=[{v:home()}];anim=true;
+ try{history.replaceState(null,'','#demo')}catch(e){}render();toast('Demo mode: sample company, nothing is saved.');
+}
 let booting=false;
 async function boot(){
- if(booting||S.me)return;booting=true;
+ if(booting||S.me)return;if(location.hash==='#demo'){startDemo();return}booting=true;
  const {data:{session}}=await sb.auth.getSession();
  if(!session)return showLogin();
  let st;try{st=await load()}catch(e){return showLogin('Could not load the job board. Check your signal and try again.')}
@@ -555,8 +678,9 @@ function shViewAs(){
  const groups=[['super','Owner'],['admin','Admin'],['foreman','Foreman'],['tech','Tech'],['office','Accounting']];
  return `<h1>My mode</h1><div class="meta">Work as any role. Everything you do here is real and saved as you.</div>
  <div class="people">${modes.map(([m,t,d])=>`<button type="button" class="person${curMode===m?' on':''}" data-a="mymode" data-v="${m}"><b>${t}</b><span class="meta">${d}</span></button>`).join('')}</div>
- <h1 style="margin-top:8px">View as someone</h1><div class="meta">See exactly what another person sees. View only, nothing changes for them.</div>
+ <h1 style="margin-top:8px">${S.demo?'Act as someone':'View as someone'}</h1><div class="meta">${S.demo?'In the demo you can act as anyone, tech up to owner.':'See exactly what another person sees. View only, nothing changes for them.'}</div>
  ${groups.map(([r,t])=>{const ps=S.people.filter(p=>p.role===r&&p.id!==S.real);return ps.length?`<h3>${t}</h3><div class="people">${ps.map(p=>`<button type="button" class="person${p.id===S.me?' on':''}" data-a="viewas" data-v="${p.id}"><b>${esc(p.name)}</b><span class="meta">${p.role==='office'&&p.acct_admin?'Accounting admin':t} view</span></button>`).join('')}</div>`:''}).join('')}
+ ${S.demo?'':`<h1 style="margin-top:8px">Demo</h1><div class="meta">A busy sample company for testing and showing people. Nothing touches real data.</div>${B('demo','Open demo mode','')}`}
  ${B('close','Close','')}`;
 }
 function shNew(){
@@ -587,7 +711,9 @@ function shUnit(id){
  const open=S.work.filter(w=>w.status!=='done'&&w.units.includes(id));
  return `<div class="wtop"><div><h1>${esc(u.tag)}</h1><div class="meta">${esc(u.type)} · ${esc(l.name)}</div></div><span class="pills">${warr(u)?pill('p-todo','Under warranty'):''}${pill('p-'+u.status,SW[u.status])}</span></div>
  ${boss()?`<label class="f">Level<select id="uf-lv" data-uf="${id}|lv">${LV.map(x=>`<option${lvOf(u)===x?' selected':''}>${x}</option>`).join('')}</select></label>`:`<div class="meta">Level: ${lvOf(u)}</div>`}${role()!=='office'?`${boss()?'':'<div class="meta">Fill in anything missing from the nameplate.</div>'}<div class="grid2">${F.map(([k,t])=>`<label class="f">${t}<input id="uf-${k}" data-uf="${id}|${k}" value="${esc(u[k])}"></label>`).join('')}</div>`:`<dl>${F.map(([k,t])=>`<dt>${t}</dt><dd>${esc(u[k])||'Not recorded'}</dd>`).join('')}</dl>`}
- <h2>History</h2>${u.history.length?u.history.map(h=>`<div class="hist"><b>${dayLabel(h.date,true)}</b> · ${esc(h.by)} · ${SW[h.result]}${h.lbs?'<br>Refrigerant added: '+h.lbs+' lb '+esc(h.ref||''):''}${h.note?'<br>'+esc(h.note):''}</div>`).join(''):'<div class="meta">No visits logged yet.</div>'}
+ <h2>Service</h2><dl>${[['Last maintenance',['Maintenance']],['Last repair',['Repair','Diagnosis']],['Last filter change',['Filter change','Maintenance']],['Last belt change',['Belt change']]].map(([t,ks])=>{const h=lastOf(u,ks);return `<dt>${t}</dt><dd>${h?longDate(h.date)+' · '+esc(h.by):'Not recorded'}</dd>`}).join('')}${dueList(u).map(d=>`<dt>Next ${d.kind.toLowerCase()}</dt><dd>${longDate(d.next)}${d.next<=D(14)?' '+pill(d.next<today()?'p-Down':'p-Needs',d.next<today()?'Overdue':'Due soon'):''}</dd>`).join('')}</dl>
+ ${boss()?`<div class="grid2"><label class="f">Maintenance every (months)<input id="uf-pm" type="number" min="0" inputmode="numeric" data-uf="${id}|pmEvery" value="${every(u,'pm')}"></label><label class="f">Filters every (months)<input id="uf-fi" type="number" min="0" inputmode="numeric" data-uf="${id}|filterEvery" value="${every(u,'filter')}"></label></div><div class="meta">0 means no reminder. The foreman sees units coming due on the board.</div>`:''}
+ <h2>History</h2>${u.history.length?u.history.map(h=>`<div class="hist"><b>${longDate(h.date)}</b> · ${esc(h.by)}${h.kind?' · '+esc(h.kind):''} · ${SW[h.result]}${h.lbs?'<br>Refrigerant added: '+h.lbs+' lb '+esc(h.ref||''):''}${h.note?'<br>'+esc(h.note):''}</div>`).join(''):'<div class="meta">No visits logged yet.</div>'}
  ${open.length?'<h2>Open work</h2>'+open.map(w=>card(w,false)).join(''):''}
  <div class="row">${B('close','Close','grow')}${boss()?B('new','New work for '+esc(u.tag),'primary grow','u:'+id):''}</div>`;
 }
@@ -597,7 +723,7 @@ function complete(w,stay){
  if(w.loc&&!(+w.hours>0))return 'Enter the hours on site.';
  w.status='done';w.doneOn=today();w.doneBy=S.me;let fu=0;
  if(w.repeat){const d=dObj(w.date>today()?w.date:today());d.setMonth(d.getMonth()+w.repeat);const nd=new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10);S.work.push({id:uid(),title:w.title,loc:w.loc,units:w.units.slice(),date:nd,who:w.who,urgent:false,ot:false,repeat:w.repeat,status:'todo',checks:{},hours:'',parts:[],notes:''})}
- w.units.forEach(id=>{const u=U(id),c=w.checks[id];u.status=c.result;u.history.unshift({date:today(),by:me().name,result:c.result,note:c.note||'',lbs:+c.lbs||0,ref:c.lbs?(c.ref||u.ref):''});
+ w.units.forEach(id=>{const u=U(id),c=w.checks[id];u.status=c.result;u.history.unshift({date:today(),by:me().name,kind:c.kind||defKind(w),result:c.result,note:c.note||'',lbs:+c.lbs||0,ref:c.lbs?(c.ref||u.ref):''});
   if(c.result!=='Good'){fu++;S.work.push({id:uid(),title:'Repair '+u.tag+(c.note?': '+c.note:''),loc:w.loc,units:[id],date:today(),who:null,urgent:c.result==='Down',status:'todo',checks:{},hours:'',parts:[],notes:''})}});
  if(stay)return '';back();toast(w.loc?'Job done'+(fu?', '+fu+' repair'+(fu>1?'s':'')+' sent to the board':'')+'. Add it to a report when you are ready.':'Marked done.');
  return '';
@@ -612,8 +738,8 @@ function render(){
  if(![...tabs.map(t=>t[0]),'work','place','team','day'].includes(cur().v)||!tabs.some(t=>t[0]===stack[0].v))stack=[{v:home()}];
  const c=cur();
  const real=P(S.real);
- whoEl.innerHTML=real&&real.it?`${B('viewpick',I.board+(viewing()?'Viewing '+esc(me().name.split(' ')[0]):'Mode: '+roleLabel()),'chip icon'+(viewing()?' on':''))}${viewing()?'':B('signout','Sign out','ghost')}`:`<span>${esc(me().name.split(' ')[0])} · ${roleName(me().role)}</span>${B('signout','Sign out','ghost')}`;
- const sy=document.getElementById('sync');if(viewing())sy.innerHTML=`<div class="hint" style="margin-top:6px">Viewing as ${esc(me().name)} (${roleName(me().role)}). View only: nothing you tap is saved. <button type="button" class="ghost" data-a="backme">Back to me</button></div>`;else if(sy.querySelector('[data-a=backme]'))sy.innerHTML='';
+ whoEl.innerHTML=real&&real.it?`${B('viewpick',I.board+(S.me!==S.real?(S.demo?'As ':'Viewing ')+esc(me().name.split(' ')[0]):'Mode: '+roleLabel()),'chip icon'+(S.me!==S.real?' on':''))}${S.demo?B('exitdemo','Exit demo','ghost'):viewing()?'':B('signout','Sign out','ghost')}`:`<span>${esc(me().name.split(' ')[0])} · ${roleName(me().role)}</span>${B('signout','Sign out','ghost')}`;
+ const sy=document.getElementById('sync');if(S.demo)sy.innerHTML=`<div class="hint" style="margin-top:6px;background:var(--warn-soft);color:var(--warn)">Demo mode: a sample operation for testing and showing people. Nothing here is real or saved. ${S.me!==S.real?'You are acting as '+esc(me().name)+'. ':''}<button type="button" class="ghost" data-a="exitdemo">Exit demo</button></div>`;else if(viewing())sy.innerHTML=`<div class="hint" style="margin-top:6px">Viewing as ${esc(me().name)} (${roleName(me().role)}). View only: nothing you tap is saved. <button type="button" class="ghost" data-a="backme">Back to me</button></div>`;else if(sy.querySelector('[data-a=backme]'))sy.innerHTML='';
  navEl.innerHTML='<div class="tabsin">'+tabs.map(([k,t,i])=>`<button type="button" class="tab${stack[0].v===k?' on':''}" data-a="tab" data-v="${k}"${stack[0].v===k?' aria-current="page"':''}>${I[i]}${t}${k==='reports'&&unread()?' ('+unread()+')':''}</button>`).join('')+'</div>';
  const prev=stack[stack.length-2];
  const body={team:vTeam,reports:vReports,board:vBoard,sched:vSched,places:vPlaces,bills:vBills,mine:vMine,day:vDay,work:()=>vWork(c.a),place:()=>vPlace(c.a)}[c.v]();
@@ -638,10 +764,12 @@ document.addEventListener('click',e=>{
  if(a==='team'){go('team');render();return}
  if(a==='myrep'){go('day');render();return}
  if(a==='backme'){location.reload();return}
- if(a==='mymode'){const was=viewing();S.mode=v==='admin'?null:v;try{v==='admin'?localStorage.removeItem('dunham-mode'):localStorage.setItem('dunham-mode',v)}catch(e){}if(was){location.reload();return}S.me=S.real;sheet=null;stack=[{v:home()}];anim=true;msg='';scrollTo(0,0);toast('Mode: '+roleLabel());render();return}
+ if(a==='demo'){startDemo();return}
+ if(a==='exitdemo'){try{history.replaceState(null,'',location.pathname)}catch(e){}location.reload();return}
+ if(a==='mymode'){if(S.demo){S.me=S.real;S.mode=v==='admin'?null:v;sheet=null;stack=[{v:home()}];anim=true;scrollTo(0,0);toast('Mode: '+roleLabel());render();return}const was=viewing();S.mode=v==='admin'?null:v;try{v==='admin'?localStorage.removeItem('dunham-mode'):localStorage.setItem('dunham-mode',v)}catch(e){}if(was){location.reload();return}S.me=S.real;sheet=null;stack=[{v:home()}];anim=true;msg='';scrollTo(0,0);toast('Mode: '+roleLabel());render();return}
  if(a==='viewpick'){sheet={k:'viewas',fresh:1};render();return}
- if(a==='viewas'){if(v===S.real){location.reload();return}S.me=v;sheet=null;stack=[{v:home()}];anim=true;msg='';scrollTo(0,0);render();return}
- if(viewing()&&/^(res|more|allGood|addPart|rmPart|complete|start|setWho|del|saveNew|addLoc|addUnits|verify|unverify|addLine|rmLine|sendRep|addExtra|qxadd|bpdrop|addPerson|rmPerson|move|rall|tpl|pick|pickAll|who)$/.test(a)){toast('View only. Tap Back to me to make changes.');return}
+ if(a==='viewas'){if(v===S.real&&!S.demo){location.reload();return}S.me=v;sheet=null;stack=[{v:home()}];anim=true;msg='';scrollTo(0,0);render();return}
+ if(viewing()&&/^(res|more|allGood|addPart|rmPart|complete|start|setWho|del|saveNew|addLoc|addUnits|verify|unverify|addLine|rmLine|sendRep|addExtra|qxadd|dueNew|bpdrop|design|addArea|rmArea|addPerson|rmPerson|move|rall|tpl|pick|pickAll|who)$/.test(a)){toast('View only. Tap Back to me to make changes.');return}
  if(a==='addPerson'){const n=val('tn'),em=val('te').toLowerCase();if(!n||!/^\S+@\S+\.\S+$/.test(em)){msg='Add a name and a full email.';render();return}
   sb.from('people').insert({id:n.toLowerCase().replace(/[^a-z]+/g,'-').replace(/^-|-$/g,'')+'-'+uid().slice(0,3),name:n,email:em,phone:val('tp'),role:val('tr').replace('-admin',''),acct_admin:val('tr')==='office-admin',crew:val('tc')||null}).then(({error})=>{msg=error?(error.code==='23505'?'That email is already on the team.':'Could not add: '+error.message):'';if(!error)toast(n+' added. They can sign in now.');reloadPeople().then(render)});return}
  if(a==='rmPerson'){sb.from('people').update({active:false}).eq('id',v).then(({error})=>{toast(error?'Could not remove.':'Access removed');reloadPeople()});return}
@@ -652,14 +780,17 @@ document.addEventListener('click',e=>{
   case 'close':sheet=null;msg='';break;
   case 'range':ui.range=v;break;
   case 'day':ui.day=v;break;
-  case 'place':ui.typeF='All';ui.move=false;ui.mv=null;go('place',v);break;
+  case 'place':ui.typeF='All';ui.move=false;ui.mv=null;ui.design=false;go('place',v);break;
   case 'typeF':ui.typeF=v;break;
   case 'pv':ui.pv=v;ui.move=false;ui.mv=null;break;
   case 'lv':ui.lv=v;ui.mv=null;break;
   case 'd3':ui.d3=!ui.d3;ui.move=false;ui.mv=null;break;
   case 'move':ui.move=!ui.move;ui.mv=null;break;
-  case 'mk':if(ui.move&&!ui.d3){ui.mv=ui.mv===v?null:v;break}sheet={k:'unit',id:v,fresh:1};break;
-  case 'bpdrop':{if(!ui.move||!ui.mv)return;const sv=b,pt=sv.createSVGPoint();pt.x=e.clientX;pt.y=e.clientY;const q=pt.matrixTransform(sv.getScreenCTM().inverse()),u=U(ui.mv);
+  case 'design':ui.design=!ui.design;ui.selArea=null;break;
+  case 'addArea':{const l=L(cur().a);l.plan=l.plan||{};const pl=l.plan[ui.lv]=l.plan[ui.lv]||[];const a=v==='outline'?{id:uid(),x:8,y:10,w:84,h:80,label:ui.lv==='Outside'?'Building':ui.lv==='Roof'?'Main roof':'Building'}:{id:uid(),x:35,y:35,w:30,h:25,label:v==='dash'?'Zone':'Area',dash:v==='dash'};pl.push(a);ui.selArea=a.id;break}
+  case 'rmArea':{const l=L(cur().a);l.plan[ui.lv]=l.plan[ui.lv].filter(a=>a.id!==v);ui.selArea=null;break}
+  case 'mk':if(ui.design)return;if(ui.move&&!ui.d3){ui.mv=ui.mv===v?null:v;break}sheet={k:'unit',id:v,fresh:1};break;
+  case 'bpdrop':{if(ui.design||!ui.move||!ui.mv)return;const sv=b,pt=sv.createSVGPoint();pt.x=e.clientX;pt.y=e.clientY;const q=pt.matrixTransform(sv.getScreenCTM().inverse()),u=U(ui.mv);
    u.x=Math.max(4,Math.min(96,q.x/4));u.y=Math.max(4,Math.min(96,q.y/2.6));u.lv=ui.lv;toast(u.tag+' placed');ui.mv=null;break}
   case 'unit':sheet={k:'unit',id:v,fresh:1};break;
   case 'work':sheet=null;go('work',v);break;
@@ -671,6 +802,8 @@ document.addEventListener('click',e=>{
    if(v.startsWith('@'))d.loc=v.slice(1);else if(v.startsWith('u:')){const u=U(v.slice(2));d.loc=u.loc;d.units=[u.id]}else if(/^\d{4}-/.test(v))d.date=v;
    draft=d;msg='';sheet={k:'new',fresh:1};break}
   case 'tpl':draft.title=v;break;
+  case 'dueAll':ui.dueAll=!ui.dueAll;break;
+  case 'dueNew':{const u=U(x);draft={title:y+' '+u.tag,loc:u.loc,units:[u.id],date:z,who:null,urgent:false};msg='';sheet={k:'new',fresh:1};break}
   case 'pick':draft.units=draft.units.includes(v)?draft.units.filter(i=>i!==v):[...draft.units,v];break;
   case 'pickAll':{const ids=S.units.filter(u=>u.loc===draft.loc&&u.type===v).map(u=>u.id),all=ids.every(i=>draft.units.includes(i));draft.units=all?draft.units.filter(i=>!ids.includes(i)):[...new Set([...draft.units,...ids])];break}
   case 'who':draft.who=v||null;break;
@@ -705,13 +838,13 @@ document.addEventListener('click',e=>{
    const byLoc={};js.filter(w=>w.loc).forEach(w=>(byLoc[w.loc]=byLoc[w.loc]||[]).push(w));
    const nb=Object.entries(byLoc).map(([loc,ws])=>makeBill(loc,ws,r));
    S.bills.unshift(...nb);r.bills=nb.length;S.dn[S.me]='';ui.sel=[];ui.unsel=[];ui.rt='';msg='';toast('Report sent'+(r.bills?'. Invoice draft is ready for accounting.':'.'));break}
-  case 'qxu':{const q=ui.qx;if(q.units[v])delete q.units[v];else q.units[v]='Good';break}
-  case 'qxr':ui.qx.units[x]=y;break;
+  case 'qxu':{const q=ui.qx;if(q.units[v])delete q.units[v];else q.units[v]={result:'Good',kind:'Maintenance'};break}
+  case 'qxr':ui.qx.units[x].result=y;break;
   case 'qxpart':{const n=val('qx-part');if(n){const bk=S.book.find(q=>q.name.toLowerCase()===n.toLowerCase());ui.qx.parts.push({name:n,qty:1,cost:bk?bk.cost:0})}break}
   case 'qxrm':ui.qx.parts.splice(+v,1);break;
   case 'qxadd':{const q=ui.qx;ui.qmsg='';if(!q.loc){ui.qmsg='Pick the customer.';break}if(!q.title.trim()){ui.qmsg='Say what you did.';break}if(!(+q.hours>0)){ui.qmsg='Enter your hours.';break}
    const ids=Object.keys(q.units),w={id:uid(),title:q.title.trim(),loc:q.loc,units:ids,date:today(),who:S.me,urgent:false,status:'doing',checks:{},hours:q.hours,parts:q.parts,notes:q.note,quick:true};
-   ids.forEach(i=>w.checks[i]={result:q.units[i],note:q.units[i]!=='Good'?q.note:''});S.work.push(w);ui.qx=null;complete(w,true);toast('Added. It is checked in your report below.');break}
+   ids.forEach(i=>w.checks[i]={result:q.units[i].result,kind:q.units[i].kind,note:q.units[i].result!=='Good'?q.note:''});S.work.push(w);ui.qx=null;complete(w,true);toast('Added. It is checked in your report below.');break}
   case 'addExtra':{const l=val('xl'),t=val('xt');if(!l||!t){toast('Pick the customer and say what you did.');return}
    S.work.push({id:uid(),title:t,loc:l,units:[],date:today(),who:S.me,urgent:false,status:'done',doneOn:today(),doneBy:S.me,checks:{},hours:val('xh')||'',parts:[],notes:''});toast('Added and checked');break}
   case 'rOpen':{ui.open=ui.open===v?null:v;const r=S.reports.find(q=>q.id===v);if(ui.open)r.read=true;break}
@@ -727,6 +860,7 @@ document.addEventListener('input',e=>{
  if(t.id==='q'){ui.q=t.value;render();const q=document.getElementById('q');q.focus();try{q.setSelectionRange(ui.q.length,ui.q.length)}catch(err){}return}
  if(t.dataset.d==='title'){draft.title=t.value;return}
  if(t.dataset.d==='date'){draft.date=t.value;return}
+ if(t.dataset.arl){const[l,a]=t.dataset.arl.split('|');const ar=(L(l).plan[ui.lv]||[]).find(x=>x.id===a);if(ar){ar.label=t.value;const g=document.querySelector(`[data-area="${a}"] text`);if(g)g.textContent=t.value.toUpperCase()}save();return}
  if(t.dataset.lbs){const[w,u]=t.dataset.lbs.split('|'),c=ck(WK(w),u);c.lbs=t.value;if(!c.ref)c.ref=U(u).ref||REFS[0]}
  else if(t.dataset.lf){const[l,k]=t.dataset.lf.split('|');L(l)[k]=k==='flat'?+t.value||0:t.value}
  else if(t.dataset.note){const[w,u]=t.dataset.note.split('|');ck(WK(w),u).note=t.value}
@@ -749,11 +883,15 @@ document.addEventListener('change',e=>{
  if(t.dataset.d==='repeat'){draft.repeat=+t.value;return}
  if(t.dataset.d==='loc'){draft.loc=t.value;draft.units=[];render();return}
  if(t.dataset.d==='urgent'||t.dataset.d==='ot'){draft[t.dataset.d]=t.checked;return}
+ if(t.dataset.kind){const[w,u]=t.dataset.kind.split('|');ck(WK(w),u).kind=t.value;save();return}
  if(t.dataset.rtype){const[w,u]=t.dataset.rtype.split('|');ck(WK(w),u).ref=t.value;save();return}
  if(t.dataset.lbill){const l=L(t.dataset.lbill);l.bill=t.value;save();render();return}
  if(t.dataset.aw){const[w,k]=t.dataset.aw.split('|');if(k==='urgent')WK(w).urgent=t.checked;else if(t.value)WK(w).date=t.value;render();return}
  if(t.dataset.bl){render();return}
- if(t.id==='qx-loc'){ui.qx.loc=t.value;ui.qx.units={};render();return}
+ if(t.id==='qx-loc'){ui.qx.loc=t.value;ui.qx.units={};ui.qx.type='';render();return}
+ if(t.id==='qx-type'){ui.qx.type=t.value;render();return}
+ if(t.id==='qx-unit'){if(t.value)ui.qx.units[t.value]={result:'Good',kind:'Maintenance'};render();return}
+ if(t.dataset.qk){ui.qx.units[t.dataset.qk].kind=t.value;return}
  if(t.dataset.rsel){const i=t.dataset.rsel;ui.unsel=t.checked?ui.unsel.filter(x=>x!==i):[...ui.unsel,i];msg='';render();return}
  if(t.dataset.item){const[w,u,i]=t.dataset.item.split('|');ck(WK(w),u).items[i]=t.checked;save();return}
  if(t.dataset.photo&&t.files[0]){const[w,u]=t.dataset.photo.split('|'),img=new Image(),url=URL.createObjectURL(t.files[0]);
