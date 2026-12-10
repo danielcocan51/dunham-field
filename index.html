@@ -180,6 +180,11 @@ nav.tabs{position:fixed;bottom:0;left:0;right:0;z-index:6;background:color-mix(i
 .dgx{display:grid;gap:8px}.dgsum{font-size:14px;background:var(--blue-soft);border-radius:10px;padding:8px 10px}
 @media(min-width:560px){.dgc{grid-template-columns:1fr 210px;align-items:center}.dgx{grid-column:1/-1}}
 .pmlist summary{cursor:pointer;color:var(--blue);font-weight:600;min-height:40px;display:flex;align-items:center}
+.pqrow{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;text-align:left;border:0;border-top:1px solid var(--line);border-radius:0;background:none;padding:10px 2px;min-height:52px}
+.pqhead{width:100%;border:0;background:none;padding:0;text-align:left;min-height:0}.linkish{border:0;background:none;padding:0;min-height:0;color:inherit;text-align:left;font:inherit}
+.steps{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}.step{font-size:13px;font-weight:600;text-align:center;padding:8px 2px;border-radius:8px;background:var(--bg);color:var(--muted)}.step small{display:block;font-weight:400;font-size:11px;min-height:14px}.step.on{background:var(--blue-soft);color:var(--blue)}.step.cur{background:var(--blue);color:var(--surface)}
+.ucard{flex:none;border:1px solid var(--line);border-left:5px solid var(--line2);border-radius:12px;padding:10px 12px;display:grid;gap:6px}.ucard.Down{border-left-color:var(--red)}.ucard.Needs{border-left-color:var(--warn)}.ucard.Good{border-left-color:var(--good)}
+.tl{display:grid;gap:8px}.tli{border-left:2px solid var(--line2);padding-left:10px;font-size:14px}.tli small{display:block;color:var(--muted)}
 .pul{display:flex;gap:6px;align-items:center}.pul input[type=checkbox]{width:24px;height:24px;flex:none}.pul input:not([type=checkbox]){min-width:0}.pul>input:nth-child(2){flex:1}.pul.mine input:not([type=checkbox]){opacity:.55;text-decoration:line-through}
 </style>
 <div id="sheet"></div><div id="toastbox"></div><div id="printq"></div>
@@ -288,6 +293,46 @@ const D={
 window.DIAG=D;
 window.DIAG_X={ // common part names used when something is bad
  'Run capacitor':'Run capacitor','Start capacitor':'Start capacitor','Contactor':'Contactor','Relay':'Relay','Transformer (24V)':'Transformer 24V','Igniter':'Igniter','Flame sensor':'Flame sensor','Belt':'Belt','Air filter':'Air filter','Indoor filters':'Filters','Pads':'Swamp cooler pad set'};
+})();
+
+/* Deeper diagnostic knowledge: more unit types and more parts on the common ones. */
+(function(){
+const D=window.DIAG;
+const REFR_SEALED=['Compressor','Start relay or PTC','Overload protector','Start or run capacitor','Refrigerant leak','Cap tube or metering restriction','Filter drier','Condenser coil','Condenser fan motor'];
+const REFR_EVAP=['Evaporator coil','Evaporator fan motor','Defrost heater','Defrost timer or board','Defrost termination thermostat','Drain line and pan','Drain line heater'];
+const CAB=['Door gasket','Door hinges and alignment','Door closer or cam','Door switch','Anti-sweat or mullion heater','Interior light','Shelving and airflow blocked','Leveling'];
+const REFR_SYM=['Not cold','Too cold, food freezing','Runs nonstop','Not running at all','Clicks but will not start','Frost or ice buildup','Water inside or on floor','Door not sealing','Noisy','Hot on the outside','Bad smell','Display or alarm'];
+const REFR_RD=['Box temp °F','Freezer temp °F','Ambient °F','Volts','Compressor amps','Start winding ohms','Run winding ohms','Thermistor ohms','Suction psi','Head psi'];
+const ctl=['Thermostat or temp control','Control board','Temp sensor (thermistor)','Display or keypad'];
+const el=['Cord, plug and outlet','Wiring and connectors'];
+const fridge=(pre,extraSym=[],extra={})=>({pre,every:6,filter:0,sym:[...REFR_SYM,...extraSym],read:REFR_RD,sys:{'Sealed system':REFR_SEALED,Evaporator:REFR_EVAP,'Cabinet and door':CAB,Controls:ctl,Electrical:el,...extra},pm:['Condenser coil cleaned','Door gaskets','Drain and pan','Box temperature','Fans','Defrost check']});
+Object.assign(D,{
+ 'Refrigerator':fridge('RF',['Freezer side cold, fridge side warm','Ice maker not working','Water dispenser not working'],{'Ice and water':['Ice maker','Water inlet valve','Water filter','Water line']}),
+ 'Reach-in cooler':fridge('RIC'),
+ 'Reach-in freezer':fridge('RIF',['Ice on floor','Door frozen shut']),
+ 'Prep table cooler':fridge('PT',['Top rail warm','Pans not cold'],{'Top rail':['Rail lid and gasket','Rail fan','Rail evaporator']}),
+ 'Display case':fridge('DSC',['Product warm','Glass fogging','Lights out'],{'Case':['Glass door heaters','Air curtain and honeycomb','LED lights and driver','Night curtain']}),
+ 'Water cooler':{pre:'WC',every:12,filter:0,sym:['Water not cold','Not running','Leaking','Low flow','Bad taste','Bottle filler not working','Noisy'],read:['Water temp °F','Volts','Amps'],sys:{'Sealed system':['Compressor','Start relay or PTC','Overload protector','Refrigerant leak','Condenser coil','Condenser fan motor'],Water:['Bubbler valve','Solenoid valve','Water filter','Supply line','Drain','Pressure regulator'],Controls:['Cold control','Sensor for bottle filler'],Electrical:el},pm:['Filter','Condenser coil','Water temp','Leaks']},
+ 'Dehumidifier':{pre:'DH',every:6,filter:3,sym:['Not removing moisture','Not running','Frozen coil','Water leaking','Pump not draining','Noisy','Alarm'],read:['Room humidity %','Room temp °F','Amps','Suction psi'],sys:{'Sealed system':['Compressor','Refrigerant leak','Run capacitor','Evaporator coil','Condenser coil'],Airflow:['Filter','Fan motor','Fan blade or wheel'],'Water and drain':['Drain hose','Condensate pump','Float switch','Bucket or tank'],Controls:['Humidistat','Defrost sensor','Control board']},pm:['Filter','Coils','Drain and pump','Humidity check']},
+ 'PTAC':{pre:'PTAC',every:6,filter:3,sym:['No cooling','No heat','Won\'t turn on','Water leaking inside','Noisy','Bad smell','Error code'],read:['Volts','Amps','Supply air °F','Return air °F','Outdoor °F'],sys:{Electrical:['Power cord and LCDI plug','Receptacle',E_('Contactor'),'Run capacitor','Control board','Wiring'],Refrigerant:['Compressor','Refrigerant leak','Reversing valve','Cap tube restriction'],Airflow:['Filter','Indoor coil','Outdoor coil','Fan motor','Blower wheel','Condenser fan blade','Wall sleeve and grille'],'Water and drain':['Base pan drain','Slinger ring'],Heat:['Heat strip','Heat limit'],Controls:['Thermostat or remote','Room sensor']},pm:['Filter','Coils','Base pan clean','Wall sleeve seal']},
+ 'Window unit':{pre:'WU',every:6,filter:3,sym:['No cooling','Won\'t turn on','Water dripping inside','Noisy','Freezes up'],read:['Volts','Amps','Supply air °F'],sys:{Electrical:['Cord and plug','Selector switch','Run capacitor'],Refrigerant:['Compressor','Refrigerant leak'],Airflow:['Filter','Coils','Fan motor','Blower wheel'],Controls:['Thermostat']},pm:['Filter','Coils','Drain']},
+ 'VRF system':{pre:'VRF',every:6,filter:3,sym:['Zone not cooling','Zone not heating','Error code','Outdoor unit off','Communication error','Indoor unit leaking','Noisy','Short cycling'],read:['Volts','Amps','High pressure psi','Low pressure psi','Discharge temp °F','Error code','Indoor coil temp °F'],sys:{Outdoor:['Inverter compressor','Inverter board','Outdoor fan motor','Outdoor coil','EEV','4-way valve','Pressure sensors','Thermistors'],Indoor:['Indoor EEV','Indoor fan motor','Indoor coil','Filters','Drain pump','Float switch'],'Branch and piping':['Branch selector box','Refrigerant leak','Refnet joints','Line set'],Controls:['Communication wiring','Central controller','Wall controller','Addressing'],Electrical:['Disconnect and breaker','Wiring and terminals']},pm:['Filters','Coils','Drain pumps','Error history','Communication check']},
+ 'Fan coil':{pre:'FC',every:6,filter:3,sym:['No cooling','No heat','No airflow','Water leaking','Noisy','Bad smell'],read:['Entering water °F','Leaving water °F','Supply air °F','Fan amps'],sys:{Water:['Chilled water valve','Hot water valve','Valve actuator','Coil','Air vent','Strainer'],Airflow:['Filter','Fan motor','Blower wheel'],'Water and drain':['Drain pan','Condensate line','Condensate pump'],Controls:['Thermostat','Fan speed switch','Controller'],Electrical:['Disconnect','Wiring','Relay']},pm:['Filter','Coil','Drain pan','Valves','Fan']},
+ 'Pump':{pre:'PMP',every:6,filter:0,sym:['Not running','No flow','Low pressure','Noisy','Vibration','Leaking at seal','Tripping','Overheating'],read:['Suction psi','Discharge psi','Amps','Volts','Flow GPM'],sys:{Motor:['Motor','Motor bearings','Coupling','Capacitor','VFD or starter'],Pump:['Impeller','Mechanical seal','Pump bearings','Volute and gaskets'],Piping:['Strainer','Check valve','Isolation valves','Air in system','Expansion tank'],Electrical:['Disconnect','Contactor or starter','Overload','Wiring'],Controls:['Lead lag control','Flow switch','Pressure switch']},pm:['Bearings and noise','Seal leaks','Amps','Strainer','Coupling alignment']},
+ 'Kitchen hood':{pre:'HOOD',every:3,filter:0,sym:['Smoke not pulling','Fan not running','Grease dripping','Fire system tagged','Lights out','Noisy'],read:['Exhaust fan amps','Make-up air amps'],sys:{Hood:['Baffle filters','Grease trough and cup','Hood lights','Hood switch panel'],Fans:['Exhaust fan','Make-up air unit','Belt','Interlock'],Duct:['Grease duct cleanliness','Access panels','Roof curb and hinge kit'],Controls:['Fire system interlock','Gas shutoff interlock','Temperature sensor']},pm:['Filters','Grease cup','Fan belt','Interlock test']},
+ 'Electric heater':{pre:'EH',every:12,filter:0,sym:['No heat','Not enough heat','Tripping breaker','Burning smell','Fan not running'],read:['Volts','Amps','Element ohms'],sys:{Heat:['Heating element','High limit','Thermal fuse','Sequencer or relay'],Fan:['Fan motor','Fan blade'],Controls:['Thermostat'],Electrical:['Breaker','Wiring and terminals']},pm:['Elements','Limit','Fan','Wiring']},
+ 'Infrared heater':{pre:'IR',every:12,filter:0,sym:['Won\'t light','Lights then shuts off','Not enough heat','Gas smell','Noisy'],read:['Inlet gas pressure in WC','Manifold pressure in WC','Flame signal µA'],sys:{Gas:['Igniter','Flame sensor','Gas valve','Burner','Gas pressure'],Venting:['Vacuum or vent fan','Pressure switch','Flue'],Tube:['Radiant tube','Reflector','Hangers'],Controls:['Thermostat','Control board']},pm:['Burner','Tubes and reflectors','Venting','Gas pressure']},
+ 'Evaporative condenser':{pre:'EVC',every:1,filter:0,sym:['High head pressure','Fan not running','Pump not running','Scale','Overflowing','Low water'],read:['Head psi','Fan amps','Pump amps','Water level'],sys:{Water:['Spray pump','Spray nozzles','Makeup float valve','Basin and strainer','Bleed valve','Water treatment'],Coil:['Condensing coil','Eliminators'],Mechanical:['Fan motor','Belt','Bearings']},pm:['Basin','Nozzles','Coil scale','Fan and belt']},
+ 'Computer room AC':{pre:'CRAC',every:3,filter:3,sym:['High temp alarm','High humidity alarm','Low humidity alarm','High head pressure','Low suction','Water under floor alarm','Not cooling','Fan failure'],read:['Return air °F','Supply air °F','Room humidity %','Suction psi','Head psi','Compressor amps'],sys:{Refrigerant:['Compressor','Refrigerant leak','TXV','Filter drier','High pressure switch','Low pressure switch'],Airflow:['Filters','EC fans','Belt'],Humidifier:['Humidifier canister','Fill valve','Drain valve'],Reheat:['Reheat elements'],Condenser:['Drycooler or condenser','Condenser fans','Glycol pump'],Controls:['Controller alarms','Leak detection','Sensors']},pm:['Filters','Humidifier','Alarms history','Coils','Condenser']},
+ 'Air compressor':{pre:'AIR',every:6,filter:3,sym:['Not building pressure','Runs nonstop','Won\'t start','Leaking air','Oil in air','Overheating','Noisy'],read:['Tank pressure psi','Cut in psi','Cut out psi','Amps'],sys:{Compressor:['Pump','Valves and gaskets','Belt','Oil level'],Air:['Pressure switch','Unloader valve','Check valve','Air dryer','Drain valve','Intake filter','Leaks in lines'],Electrical:['Motor','Starter','Capacitor','Overload']},pm:['Drain tank','Oil','Belt','Intake filter','Leak check']}
+});
+function E_(n){return n}
+// More parts on the common systems so nothing is missed.
+const ADD={Electrical:['Phase or voltage monitor','Time delay relay','Low voltage fuse','Compressor windings','Insulation (megohm)'],Refrigerant:['Accumulator','Sight glass or moisture','Schrader cores','Line set','Discharge temp too high'],Airflow:['Static pressure','Blower capacitor','Coil fins damaged'],'Water and drain':['Trap','Secondary pan','Drain line insulation'],Controls:['Smoke detector shutdown','Float switch tripped','Economizer controller','Wiring to thermostat'],Gas:['Gas shutoff valve','Gas line leak','Hot surface igniter cracked','Condensate trap (high efficiency)']};
+const RD=['Low voltage (24V)','Compressor ohms C-S','Compressor ohms C-R','Compressor ohms S-R','Static pressure in WC','Megohm reading'];
+for(const t in D){const s=D[t].sys;for(const k in ADD)if(s[k]&&!['Refrigerator','Reach-in cooler','Reach-in freezer','Prep table cooler','Display case','Water cooler','Window unit'].includes(t))s[k]=[...new Set([...s[k],...ADD[k]])];
+ if(s.Refrigerant&&D[t].read.some(r=>/Suction/.test(r)))D[t].read=[...new Set([...D[t].read,...RD])];
+ D[t].sym=[...new Set([...D[t].sym,'Customer complaint only'])]}
 })();
 
 const TYPES={
@@ -567,7 +612,7 @@ function vPlace(id){
  return `<div class="row between"><div><h1>${esc(l.name)}</h1><div class="meta">${esc(l.site)} · ${all.length} units</div></div>${boss()?B('new',I.plus+'New work here','primary icon','@'+id):''}</div>
  <div class="row">${B('pv','Unit list','chip'+(ui.pv==='list'?' on':''),'list')}${B('pv','Blueprint','chip'+(ui.pv==='plan'?' on':''),'plan')}</div>
  ${ui.pv==='plan'?blueprint(id):`<div class="row">${['All',...TN.filter(t=>all.some(u=>u.type===t))].map(t=>B('typeF',t==='All'?'All '+all.length:t+'s '+all.filter(u=>u.type===t).length,'chip'+(ui.typeF===t?' on':''),t)).join('')}</div>
- ${groupT(us).map(([t,g])=>`<h2>${t}s</h2><div class="tiles">${g.map(u=>`<button type="button" class="tile ${u.status}" data-a="unit" data-v="${u.id}">${esc(u.tag)}<small>${SW[u.status]}</small></button>`).join('')}</div>`).join('')||'<div class="empty">No units here yet.</div>'}`}
+ ${groupT(us).map(([t,g])=>`<h2>${t}s</h2><div class="tiles">${g.map(u=>`<button type="button" class="tile ${u.status}" data-a="unit" data-v="${u.id}">${esc(u.tag)}<small>${SW[u.status]}${S.partreq.some(r=>r.unit===u.id&&['requested','ordered','ready'].includes(r.status))?' · part '+(S.partreq.some(r=>r.unit===u.id&&r.status==='ready')?'here':'waiting'):''}</small></button>`).join('')}</div>`).join('')||'<div class="empty">No units here yet.</div>'}`}
  ${open.length?'<h2>Open work here</h2>'+open.map(w=>card(w,false)).join(''):''}
  ${role()==='admin'?`<div class="card"><h2>Customer details</h2><div class="grid2"><label class="f">Name<input id="lnm" data-lf="${id}|name" value="${esc(l.name)}"></label><label class="f">Site<input id="lst" data-lf="${id}|site" value="${esc(l.site||'')}"></label></div>${B('archLoc',ui.arch===id?'Tap again to remove this customer':'Remove customer','danger',id)}<div class="meta">Removing hides the customer and their units from lists. Past reports and invoices stay.</div></div>`:''}
  <div class="card"><h2>Site notes</h2>${boss()?`<label class="f">Address<input id="lad" data-lf="${id}|addr" value="${esc(l.addr||'')}" placeholder="Street, city" autocomplete="off"></label><label class="f">Access, keys, ladders, safety<textarea id="la" rows="2" data-lf="${id}|access">${esc(l.access)}</textarea></label><label class="f">On-site contact<input id="lc" data-lf="${id}|contact" value="${esc(l.contact)}"></label>`:`${l.addr?`<a href="https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(l.addr)}" target="_blank" rel="noopener">${esc(l.addr)} · Directions</a>`:''}<div>${esc(l.access)||'No notes yet.'}</div>${l.contact?`<div class="meta">Contact: ${esc(l.contact)}</div>`:''}`}<div class="meta">Techs see these notes at the top of every job here.</div></div>
@@ -1094,6 +1139,7 @@ function shUnit(id){
  ${boss()?`<div class="grid2"><label class="f">Maintenance every (months)<input id="uf-pm" type="number" min="0" inputmode="numeric" data-uf="${id}|pmEvery" value="${every(u,'pm')}"></label><label class="f">Filters every (months)<input id="uf-fi" type="number" min="0" inputmode="numeric" data-uf="${id}|filterEvery" value="${every(u,'filter')}"></label></div><div class="meta">0 means no reminder. The foreman sees units coming due on the board.</div>`:''}
  <h2>History</h2>${u.history.length?u.history.map(h=>`<div class="hist"><b>${longDate(h.date)}</b> · ${esc(h.by)}${h.kind?' · '+esc(h.kind):''} · ${SW[h.result]}${h.lbs?'<br>Refrigerant added: '+h.lbs+' lb '+esc(h.ref||''):''}${h.note?'<br>'+esc(h.note):''}</div>`).join(''):'<div class="meta">No visits logged yet.</div>'}
  ${open.length?'<h2>Open work</h2>'+open.map(w=>card(w,false)).join(''):''}
+ ${unitParts(id)}
  ${boss()?`<div class="row"><label class="f grow">Unit number<input id="uf-tag" data-uf="${id}|tag" value="${esc(u.tag)}"></label>${B('retire',ui.ret===id?'Tap again to retire':'Retire unit','danger',id)}</div><div class="meta">Retire a unit that was removed or replaced. Its history stays.</div>`:''}
  ${priceRead()?B('mkquote','Make a quote for '+esc(u.tag),'','u:'+id):''}<div class="row">${B('close','Close','grow')}${boss()?B('new','New work for '+esc(u.tag),'primary grow','u:'+id):''}</div>`;
 }
@@ -1101,7 +1147,7 @@ function shUnit(id){
 function complete(w,stay){
  if(w.units.some(id=>!w.checks[id]?.result))return 'Mark every unit Good, Needs work or Down first.';
  if(perJob()&&w.loc&&!(+w.hours>0))return 'Enter the hours on site.';
- w.status='done';w.doneOn=today();w.doneBy=S.me;let fu=0;
+ w.status='done';w.doneOn=today();w.doneBy=S.me;S.partreq.forEach(r=>{if((r.install===w.id||w.parts.some(p=>p.req===r.id))&&['requested','ordered','ready'].includes(r.status)){r.status='installed';rqLog(r,'installed')}});let fu=0;
  if(w.repeat){const d=dObj(w.date>today()?w.date:today());d.setMonth(d.getMonth()+w.repeat);const nd=new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10);S.work.push({id:uid(),title:w.title,loc:w.loc,units:w.units.slice(),date:nd,who:w.who,urgent:false,ot:false,repeat:w.repeat,status:'todo',checks:{},hours:'',parts:[],notes:''})}
  w.units.forEach(id=>{const u=U(id),c=w.checks[id];u.status=c.result;u.history.unshift({job:w.id,date:today(),by:me().name,kind:c.kind||defKind(w),result:c.result,note:c.note||'',lbs:+c.lbs||0,ref:c.lbs?(c.ref||u.ref):''});
   if(c.result!=='Good'&&!w.walk){fu++;S.work.push({id:uid(),title:'Repair '+u.tag+(c.note?': '+c.note:''),loc:w.loc,units:[id],date:today(),who:null,urgent:c.result==='Down',status:'todo',checks:{},hours:'',parts:[],notes:''})}});
@@ -1117,18 +1163,18 @@ const DG_ST={ok:['OK','Good'],bad:['Bad','Down'],fixed:['Fixed','Fix']};
 const DG_ACT={need:'Need to get it',stock:'From stock',bought:'Bought it',truck:'Had it on the truck',none:'No part'};
 const dgInfo=t=>DIAG[t]||DIAG.Other;
 const dgSys=t=>{const s=dgInfo(t).sys;return Object.keys(s).map(k=>[k,[...new Set(s[k])]])};
-const DG_HINT=[[/heat|light|gas|flame|steam/i,['Gas','Heat','Steam','Water']],[/water|leak|drip|overflow|drain|pad|tank|ice on floor|floor/i,['Water and drain','Water','Evaporator']],[/airflow|smell|frozen|ice|iced/i,['Airflow','Evaporator']],[/breaker|turn on|start|won.t run|not running/i,['Electrical','Mechanical']],[/cool|warm|pressure|suction|head|leak|defrost|frost/i,['Refrigerant','Condensing','Condenser','Condenser side']],[/noisy|vibration|squeal|belt/i,['Mechanical','Airflow']],[/code|alarm|error|lockout|blink|fault/i,['Controls','Electrical']],[/flow|process|water temp/i,['Water side','Process side']]];
+const DG_HINT=[[/click|start|hot on the outside|not cold|runs nonstop|not running|too cold/i,['Sealed system','Outdoor','Compressor']],[/frost|ice|not cold|fridge side warm|product warm|top rail/i,['Evaporator','Top rail','Case']],[/door|seal|water inside|fogging|light/i,['Cabinet and door','Case']],[/ice maker|dispenser|bottle|flow|taste/i,['Ice and water','Water']],[/display|zone|communication/i,['Controls','Indoor','Branch and piping']],[/pressure|smoke|pull/i,['Hood','Fans','Pump','Piping']],[/heat|light|gas|flame|steam/i,['Gas','Heat','Steam','Water']],[/water|leak|drip|overflow|drain|pad|tank|ice on floor|floor/i,['Water and drain','Water','Evaporator']],[/airflow|smell|frozen|ice|iced/i,['Airflow','Evaporator']],[/breaker|turn on|start|won.t run|not running/i,['Electrical','Mechanical']],[/cool|warm|pressure|suction|head|leak|defrost|frost/i,['Refrigerant','Condensing','Condenser','Condenser side']],[/noisy|vibration|squeal|belt/i,['Mechanical','Airflow']],[/code|alarm|error|lockout|blink|fault/i,['Controls','Electrical']],[/flow|process|water temp/i,['Water side','Process side']]];
 const dgFirst=(t,sym)=>{const out=new Set();sym.forEach(s=>DG_HINT.forEach(([re,ks])=>{if(re.test(s))ks.forEach(k=>out.add(k))}));const have=dgSys(t).map(x=>x[0]);return have.filter(k=>out.has(k))};
 const dgPart=(u,n)=>/^belt$/i.test(n)&&u.belt?u.belt+' belt':/filter/i.test(n)&&u.filters?'Filter '+u.filters:/refrigerant charge/i.test(n)?(u.ref||'Refrigerant'):n;
 function dgText(c){const d=c&&c.diag;if(!d)return '';const out=[];
  if(d.sym&&d.sym.length)out.push('Symptoms: '+d.sym.join(', '));
  const comps=Object.entries(d.comp||{}).filter(([,x])=>x.st==='bad'||x.st==='fixed');
  comps.forEach(([k,x])=>out.push((x.st==='fixed'?'Fixed: ':'Bad: ')+k.split('::')[1]+(x.part&&x.part!==k.split('::')[1]?' ('+x.part+')':'')+(x.act&&x.act!=='none'?' · '+DG_ACT[x.act].toLowerCase():'')));
- const rd=Object.entries(d.read||{}).filter(([,v])=>v!=='');if(rd.length)out.push('Readings: '+rd.map(([k,v])=>k.replace(/ (°F|psi|in WC|µA|ppm|µF|%|GPM|CFM|min)$/,'')+' '+v+(k.match(/ (°F|psi|in WC|µA|ppm|µF|%|GPM|CFM|min)$/)?.[1]||'')).join(', '));
+ const rd=Object.entries(d.read||{}).filter(([,v])=>v!=='');if(rd.length)out.push('Readings: '+rd.map(([k,v])=>k.replace(/ (°F|psi|in WC|µA|ppm|µF|%|GPM|CFM|min)$/,'')+' '+v+((m=>m?(m[1]==='°F'||m[1]==='%'?'':' ')+m[1]:'')(k.match(/ (°F|psi|in WC|µA|ppm|µF|%|GPM|CFM|min)$/)))).join(', '));
  return out.join('. ')}
-function dgOpen(wid,unit){const w=WK(wid),c=ck(w,unit);ui.dg={w:wid,u:unit,sym:[],read:{},comp:{},...JSON.parse(JSON.stringify(c.diag||{})),note:c.note||''};ui.dgSys=null;ui.dgRead=false;sheet={k:'diag',fresh:1}}
+function dgOpen(wid,unit){const w=WK(wid),c=ck(w,unit);ui.dg={w:wid,u:unit,sym:[],read:{},comp:{},extra:[],...JSON.parse(JSON.stringify(c.diag||{})),note:c.note||''};ui.dgSys=null;ui.dgRead=false;sheet={k:'diag',fresh:1}}
 function shDiag(){
- const d=ui.dg,u=U(d.u),info=dgInfo(u.type),first=dgFirst(u.type,d.sym),sys=dgSys(u.type).sort((a,b)=>(first.includes(b[0])-first.includes(a[0])));
+ const d=ui.dg,u=U(d.u),info=dgInfo(u.type),first=dgFirst(u.type,d.sym),sys=dgSysD().sort((a,b)=>(first.includes(b[0])-first.includes(a[0])));
  const nb=Object.values(d.comp).filter(x=>x.st==='bad').length,nf=Object.values(d.comp).filter(x=>x.st==='fixed').length;
  const stock=S.stock.filter(s=>s.qty>0);
  const row=(sn,si,name,ci)=>{const key=sn+'::'+name,x=d.comp[key]||{},st=x.st||'';
@@ -1141,11 +1187,13 @@ function shDiag(){
    ${x.applied?'<div class="meta">Already saved.</div>':''}</div>`:''}</div>`};
  return `<div class="wtop"><div><h1>Diagnose ${esc(u.tag)}</h1><div class="meta">${esc(u.type)}${u.size?' · '+esc(u.size):''}${u.where?' · '+esc(u.where):''}</div></div>${B('close','Close','ghost')}</div>
  <datalist id="pb">${partNames().map(n=>`<option value="${esc(n)}">`).join('')}</datalist>
- <h2>What is going on?</h2><div class="row">${info.sym.map(s=>B('dgSym',esc(s),'chip'+(d.sym.includes(s)?' on':''),s)).join('')}</div>
+ <h2>What is going on?</h2><div class="row">${[...info.sym,...d.sym.filter(s=>!info.sym.includes(s))].map(s=>B('dgSym',esc(s),'chip'+(d.sym.includes(s)?' on':''),s)).join('')}</div>
+ <div class="row" style="flex-wrap:nowrap"><input id="dgsymx" class="grow" placeholder="Something else? Type it" aria-label="Other symptom">${B('dgSymAdd','Add','')}</div>
  <h2>Check it</h2><div class="meta">Tap a group, then mark what you checked. Only mark what matters. ${first.length?'Groups marked Check first fit the symptoms.':''}</div>
- ${sys.map(([sn,list])=>{const si=dgSys(u.type).findIndex(x=>x[0]===sn),open=ui.dgSys===sn,cnt=list.filter(n=>d.comp[sn+'::'+n]?.st).length,bad=list.filter(n=>['bad','fixed'].includes(d.comp[sn+'::'+n]?.st)).length;
+ ${sys.map(([sn,list])=>{const si=dgSysD().findIndex(x=>x[0]===sn),open=ui.dgSys===sn,cnt=list.filter(n=>d.comp[sn+'::'+n]?.st).length,bad=list.filter(n=>['bad','fixed'].includes(d.comp[sn+'::'+n]?.st)).length;
   return `<div class="dgsys${open?' open':''}"><button type="button" class="dgh" data-a="dgSys" data-v="${esc(sn)}"><span><b>${esc(sn)}</b>${first.includes(sn)?' '+pill('p-todo','Check first'):''}</span><span class="meta">${cnt?cnt+' checked':list.length+' parts'}${bad?' · '+bad+' found':''}</span></button>
-  ${open?list.map((n,ci)=>row(sn,si,n,dgSys(u.type)[si][1].indexOf(n))).join(''):''}</div>`}).join('')}
+  ${open?list.map((n,ci)=>row(sn,si,n,dgSysD()[si][1].indexOf(n))).join(''):''}</div>`}).join('')}
+ <div class="row" style="flex-wrap:nowrap"><input id="dgaddx" class="grow" placeholder="A part not listed? Type it" aria-label="Part not listed" list="pb">${B('dgAdd','Add','')}</div>
  <div class="dgsys${ui.dgRead?' open':''}"><button type="button" class="dgh" data-a="dgRead"><span><b>Readings</b></span><span class="meta">${Object.values(d.read).filter(v=>v!=='').length||'Optional'}</span></button>
  ${ui.dgRead?`<div class="grid2">${info.read.map((r,i)=>`<label class="f">${esc(r)}<input id="dgr-${i}" data-dgr="${i}" inputmode="decimal" value="${esc(d.read[r]||'')}"></label>`).join('')}</div>`:''}</div>
  <label class="f">Notes<textarea id="dgn" data-dgn="1" rows="2" placeholder="Anything else. Tap the mic to talk.">${esc(d.note)}</textarea></label>
@@ -1186,7 +1234,7 @@ const jobsForPick=()=>S.work.filter(w=>w.loc&&(boss()||w.who===S.me||w.doneBy===
 function partsCard(){ // board reminder for bosses
  const rs=openReqs();if(!rs.length)return '';const waiting=rs.filter(r=>r.status==='requested'),ready=rs.filter(r=>r.status==='ready');
  return `<div class="card"><div class="wtop"><h2>Parts needed · ${rs.length}</h2>${B('tab','Open Parts','ghost','parts')}</div>
- ${rs.slice(0,4).map(r=>`<div class="row between" style="flex-wrap:nowrap;border-top:1px solid var(--line);padding-top:8px"><span><b>${esc(r.item)}</b>${r.qty>1?' × '+r.qty:''} · ${esc(reqFor(r))}<br><span class="meta">${esc(P(r.by)?.name||'')} · ${daysAgo(r.date)?daysAgo(r.date)+' day'+(daysAgo(r.date)>1?'s':'')+' ago':'today'}${r.place?' · at '+esc(r.place):''}</span></span>${pill(RQC[r.status],RQ[r.status])}</div>`).join('')}
+ ${rs.sort((a,b)=>(U(b.unit)?.status==='Down')-(U(a.unit)?.status==='Down')||a.date.localeCompare(b.date)).slice(0,5).map(r=>`<button type="button" class="pqrow" data-a="pqOpen" data-v="${r.id}"><span><b>${esc(r.item)}</b>${r.qty>1?' × '+r.qty:''} · ${esc(reqFor(r))}${U(r.unit)?.status==='Down'?' · <b style="color:var(--red)">unit down</b>':''}<br><span class="meta">${esc(P(r.by)?.name||'')} · ${daysAgo(r.date)?daysAgo(r.date)+' day'+(daysAgo(r.date)>1?'s':'')+' ago':'today'}${r.place?' · at '+esc(r.place):''}${r.eta&&r.status==='ordered'?' · due '+short(r.eta):''}</span></span>${pill(RQC[r.status],RQ[r.status])}</button>`).join('')}${rs.length>5?`<div class="meta">and ${rs.length-5} more</div>`:''}
  ${waiting.some(r=>daysAgo(r.date)>=2)?`<div class="hint" style="background:var(--warn-soft);color:var(--warn)">${waiting.filter(r=>daysAgo(r.date)>=2).length} request${waiting.filter(r=>daysAgo(r.date)>=2).length>1?'s have':' has'} waited 2+ days without being ordered.</div>`:''}
  ${ready.length?`<div class="meta">${ready.length} ready to install. Schedule the job.</div>`:''}</div>`;
 }
@@ -1195,7 +1243,7 @@ function myPartsCard(){
  const rcpt=S.purchases.filter(p=>p.by===S.me&&!p.receipt).length;
  if(!rs.length&&!rcpt)return '';
  return `<div class="card"><div class="wtop"><h2>My parts</h2>${B('tab','Parts','ghost','parts')}</div>
- ${rs.map(r=>`<div class="row between" style="flex-wrap:nowrap"><span>${esc(r.item)} · <span class="meta">${esc(reqFor(r))}${r.place?' · at '+esc(r.place):''}</span></span>${pill(RQC[r.status],RQ[r.status])}</div>`).join('')}
+ ${rs.map(r=>`<button type="button" class="pqrow" data-a="pqOpen" data-v="${r.id}"><span>${esc(r.item)} · <span class="meta">${esc(reqFor(r))}${r.place?' · at '+esc(r.place):''}</span></span>${pill(RQC[r.status],RQ[r.status])}</button>`).join('')}
  ${rcpt?`<div class="hint">${rcpt} purchase${rcpt>1?'s need':' needs'} a receipt photo. ${B('psTab','Add receipts','primary','buy')}</div>`:''}</div>`;
 }
 function vParts(){
@@ -1206,7 +1254,7 @@ function vParts(){
  if(t==='need'){const f=ui.pqf||'open',rs=S.partreq.filter(r=>f==='open'?['requested','ordered','ready'].includes(r.status):!['requested','ordered','ready'].includes(r.status)).sort((a,b)=>Object.keys(RQ).indexOf(a.status)-Object.keys(RQ).indexOf(b.status)||a.date.localeCompare(b.date));
   h+=`<div class="meta">Anything someone needs. Start one from a diagnosis or tap Request. It stays here, and on the foreman's board, until it is installed.</div>
   <div class="row">${B('pqf','Open','chip'+(f==='open'?' on':''),'open')}${B('pqf','Done and canceled','chip'+(f==='closed'?' on':''),'closed')}</div>
-  <div class="repgrid">${rs.map(r=>{const inStock=S.stock.filter(s=>s.qty>0&&s.name.toLowerCase()===r.item.toLowerCase());return `<div class="card"><div class="wtop"><div><span class="wtitle">${esc(r.item)}${r.qty>1?' × '+r.qty:''}</span><div class="meta">${esc(reqFor(r))} · ${esc(P(r.by)?.name||'')} · ${longDate(r.date)}${r.status==='requested'&&daysAgo(r.date)>=2?' · <b>waiting '+daysAgo(r.date)+' days</b>':''}</div></div>${pill(RQC[r.status],RQ[r.status])}</div>
+  <div class="repgrid">${rs.map(r=>{const inStock=S.stock.filter(s=>s.qty>0&&s.name.toLowerCase()===r.item.toLowerCase());return `<div class="card"><button type="button" class="wtop pqhead" data-a="pqOpen" data-v="${r.id}"><span><span class="wtitle">${esc(r.item)}${r.qty>1?' × '+r.qty:''}</span><span class="meta" style="display:block">${esc(reqFor(r))}${U(r.unit)?' · unit '+SW[U(r.unit).status].toLowerCase():''} · ${esc(P(r.by)?.name||'')} · ${longDate(r.date)}${r.status==='requested'&&daysAgo(r.date)>=2?' · <b>waiting '+daysAgo(r.date)+' days</b>':''}${r.eta&&r.status==='ordered'?' · due '+short(r.eta):''}</span></span><span class="pills">${U(r.unit)?.status==='Down'?pill('p-Down','Unit down'):''}${pill(RQC[r.status],RQ[r.status])}</span></button>
    ${r.note?`<div class="meta">${esc(r.note)}</div>`:''}${r.place?`<div>Where it is: <b>${esc(r.place)}</b></div>`:''}${r.job&&WK(r.job)?`<button type="button" class="ghost" data-a="work" data-v="${r.job}">Job: ${esc(WK(r.job).title)}</button>`:''}
    ${inStock.length&&r.status==='requested'?`<div class="hint">${inStock.reduce((a,s)=>a+s.qty,0)} in stock at ${esc(inStock.map(s=>s.place).join(', '))}.</div>`:''}
    ${['requested','ordered','ready'].includes(r.status)?`<div class="row">${r.status==='requested'?B('pqSt','Ordered','',r.id+'|ordered'):''}${r.status!=='ready'?B('pqReady','It is here','',r.id):''}${r.status==='ready'?B('pqSt','Installed','primary',r.id+'|installed'):''}${B('pqBuy','Bought it','',r.id)}${inStock.length&&r.status!=='ready'?B('pqStock','Take from stock','',r.id):''}${B('pqSt','Cancel','ghost',r.id+'|canceled')}</div>
@@ -1216,7 +1264,7 @@ function vParts(){
   const val_=S.stock.reduce((a,s)=>a+(+s.cost||0)*s.qty,0);
   h+=`<div class="meta">Everything we own, and where it is: the shop, a truck, or spares kept at a customer.</div>${priceRead()&&S.stock.length?`<div class="stat"><div><b>${S.stock.reduce((a,s)=>a+s.qty,0)}</b>Items</div><div><b>${ps.length}</b>Places</div><div><b>${money(val_)}</b>Value at cost</div></div>`:''}
   <div class="row">${['All',...ps].map(p=>B('spl',esc(p),'chip'+(pl===p?' on':''),p)).join('')}</div>${B('stNew',I.plus+'Add to inventory','icon')}
-  ${ps.filter(p=>pl==='All'||p===pl).map(p=>`<h2>${esc(p)}</h2>`+list.filter(s=>s.place===p).map(s=>`<div class="card"><div class="row between" style="flex-wrap:nowrap"><span><b>${esc(s.name)}</b>${s.min&&s.qty<=s.min?' '+pill('p-Needs','Low'):''}<br><span class="meta">${s.min?'Reorder at '+s.min:''}${priceRead()&&s.cost?(s.min?' · ':'')+money(s.cost)+' each':''}${s.note?' · '+esc(s.note):''}</span></span>
+  ${ps.filter(p=>pl==='All'||p===pl).map(p=>`<h2>${esc(p)}</h2>`+list.filter(s=>s.place===p).map(s=>`<div class="card"><div class="row between" style="flex-wrap:nowrap"><span><button type="button" class="linkish" data-a="stOpenD" data-v="${s.id}"><b>${esc(s.name)}</b></button>${s.min&&s.qty<=s.min?' '+pill('p-Needs','Low'):''}<br><span class="meta">${s.min?'Reorder at '+s.min:''}${priceRead()&&s.cost?(s.min?' · ':'')+money(s.cost)+' each':''}${s.note?' · '+esc(s.note):''}</span></span>
    <span class="row" style="flex-wrap:nowrap">${B('stQ','−','',s.id+'|-1')}<b style="min-width:28px;text-align:center">${s.qty}</b>${B('stQ','+','',s.id+'|1')}</span></div>
    <div class="row">${B('stUse','Use on a job','',s.id)}${B('stMove','Move','',s.id)}${s.min&&s.qty<=s.min?B('stReq','Request more','',s.id):''}</div>
    ${ui.stOpen===s.id&&ui.stMode==='use'?`<div class="row" style="flex-wrap:nowrap"><select id="stj" aria-label="Which job"><option value="">Pick the job</option>${jobsForPick().map(w=>`<option value="${w.id}">${esc(L(w.loc).name)}: ${esc(w.title)}</option>`).join('')}</select><input id="stjq" type="number" min="1" value="1" style="width:64px" aria-label="Qty">${B('stUseGo','Use','primary',s.id)}</div>`:''}
@@ -1330,25 +1378,101 @@ function billPurch(b){
  return `<div class="line"><b>Receipts on this order</b>${ps.map(p=>`<div class="row between"><span>${esc(p.vendor||'Purchase')} · ${esc(P(p.by)?.name||'')}${p.receipt?'':' · no receipt'}</span><span>${money(purCompany(p))}${used.has(p.id)?' · in lines':''}</span></div>`).join('')}
  ${loose.length&&b.status==='draft'&&acctAdmin()?`<div class="hint">${loose.length} receipt${loose.length>1?'s are':' is'} not in the lines yet. ${B('puLines','Add as lines','primary',b.id)}</div>`:''}</div>`;
 }
+/* ===== Part request detail, stock detail, unit parts ===== */
+const dgSysD=()=>{const s=dgSys(U(ui.dg.u).type);return ui.dg.extra&&ui.dg.extra.length?[...s,['Not listed',ui.dg.extra]]:s};
+const STEPS=['requested','ordered','ready','installed'];
+const when=iso=>{if(!iso)return '';const d=new Date(iso);return isNaN(d)?longDate(iso):d.toLocaleDateString('en-US',{month:'short',day:'numeric'})+' '+d.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'})};
+const rqLog=(r,s,extra)=>{(r.log=r.log||[]).push({s,by:S.me,at:new Date().toISOString(),...(extra||{})})};
+function unitParts(id){const rs=S.partreq.filter(r=>r.unit===id).sort((a,b)=>(a.status==='installed'||a.status==='canceled')-(b.status==='installed'||b.status==='canceled')||b.date.localeCompare(a.date));
+ return `<h2>Parts</h2>${rs.map(r=>`<button type="button" class="pqrow" data-a="pqOpen" data-v="${r.id}"><span><b>${esc(r.item)}</b>${r.qty>1?' × '+r.qty:''}<br><span class="meta">${longDate(r.date)} · ${esc(P(r.by)?.name||'')}${r.place?' · at '+esc(r.place):''}${r.eta&&r.status==='ordered'?' · due '+short(r.eta):''}</span></span>${pill(RQC[r.status],RQ[r.status])}</button>`).join('')||'<div class="meta">No parts requested for this unit.</div>'}
+ ${role()!=='office'?B('pqNew',I.plus+'Request a part for '+esc(U(id).tag),'ghost icon','u:'+id):''}`}
+function shPq(id){
+ const r=S.partreq.find(q=>q.id===id);if(!r)return `<div class="empty">That request was removed.</div>${B('close','Close')}`;
+ const u=r.unit&&U(r.unit),l=r.loc&&L(r.loc),j=r.job&&WK(r.job),ins=r.install&&WK(r.install),c=j&&u&&j.checks[u.id],live=['requested','ordered','ready'].includes(r.status);
+ const stepAt=s=>(r.log||[]).filter(x=>x.s===s).slice(-1)[0];
+ const h0=u&&u.history[0],openW=u?S.work.filter(w=>w.status!=='done'&&w.units.includes(u.id)):[],others=u?S.partreq.filter(q=>q.unit===u.id&&q.id!==r.id&&['requested','ordered','ready'].includes(q.status)):[];
+ const inStock=S.stock.filter(s=>s.qty>0&&s.name.toLowerCase()===r.item.toLowerCase());
+ const ppl=S.people.filter(p=>p.role==='tech'||p.role==='foreman'||p.it);
+ const ed=role()!=='office'||acctAdmin();
+ return `<div class="wtop"><div><h1>${esc(r.item)}${r.qty>1?' × '+r.qty:''}</h1><div class="meta">${esc(reqFor(r))} · asked by ${esc(P(r.by)?.name||'')} ${longDate(r.date)}</div></div>${B('close','Close','ghost')}</div>
+ <div class="steps">${r.status==='canceled'?`<div class="step on">Canceled<small>${when(stepAt('canceled')?.at)}</small></div>`:STEPS.map((s,i)=>{const done=STEPS.indexOf(r.status)>=i,at=stepAt(s);return `<div class="step${done?' on':''}${r.status===s?' cur':''}">${RQ[s]}<small>${at?when(at.at):s==='requested'?longDate(r.date):s==='ordered'&&r.eta?'due '+short(r.eta):''}</small></div>`}).join('')}</div>
+ ${r.status==='requested'&&daysAgo(r.date)>=2?`<div class="hint" style="background:var(--warn-soft);color:var(--warn)">Waiting ${daysAgo(r.date)} days and not ordered yet.</div>`:''}
+ ${r.status==='ordered'&&r.eta&&r.eta<today()?`<div class="hint" style="background:var(--warn-soft);color:var(--warn)">It was due ${longDate(r.eta)}. Check with ${esc(r.vendor||'the supplier')}.</div>`:''}
+ ${r.place&&live?`<div class="hint">It is at <b>${esc(r.place)}</b>${r.pick?'. '+esc(P(r.pick)?.name||'')+' is picking it up':''}.</div>`:''}
+ ${u?`<div class="ucard ${u.status}"><div class="row between" style="flex-wrap:nowrap"><button type="button" class="linkish" data-a="unit" data-v="${u.id}"><b>${esc(u.tag)}</b> · ${esc(u.type)}</button>${pill('p-'+u.status,SW[u.status])}</div>
+  <div class="meta">${esc(l?.name||'')}${u.where?' · '+esc(u.where):''}${u.size?' · '+esc(u.size):''}${u.model?' · model '+esc(u.model):''}</div>
+  ${h0?`<div class="meta">Last visit ${longDate(h0.date)} · ${esc(h0.by)} · ${esc(h0.kind||'')}: ${SW[h0.result]}${h0.note?' · '+esc(h0.note):''}</div>`:''}
+  ${u.status==='Down'?`<div class="meta" style="color:var(--red)"><b>Unit is down${h0?' since '+longDate(h0.date):''}.</b></div>`:''}
+  ${c&&dgText(c)?`<div class="dgsum">${esc(dgText(c))}</div>`:''}${c&&c.photo?`<img class="ph" src="${c.photo}" alt="Photo of ${esc(u.tag)}">`:''}
+  ${openW.length?`<div class="meta">Open work on this unit:</div>${openW.map(w=>`<button type="button" class="pqrow" data-a="work" data-v="${w.id}"><span>${esc(w.title)}<br><span class="meta">${w.who?esc(P(w.who)?.name||''):'Not assigned'} · ${dayLabel(w.date)}</span></span>${pill('p-'+w.status,w.status==='doing'?'In progress':'To do')}</button>`).join('')}`:''}
+  ${others.length?`<div class="meta">Also waiting on: ${others.map(q=>esc(q.item)+' ('+RQ[q.status].toLowerCase()+')').join(', ')}</div>`:''}
+  </div>`:l?`<div class="meta">For ${esc(l.name)}, no unit picked.</div>`:''}
+ ${j&&!u?`<button type="button" class="pqrow" data-a="work" data-v="${j.id}"><span>Job: ${esc(j.title)}</span></button>`:''}
+ ${ins?`<button type="button" class="pqrow" data-a="work" data-v="${ins.id}"><span>Install job: ${esc(ins.title)}<br><span class="meta">${ins.who?esc(P(ins.who)?.name||''):'Not assigned'} · ${dayLabel(ins.date)}</span></span>${pill('p-'+ins.status,ins.status==='done'?'Done':ins.status==='doing'?'In progress':'To do')}</button>`:''}
+ ${inStock.length&&r.status==='requested'?`<div class="hint">${inStock.reduce((a,s)=>a+s.qty,0)} in stock: ${inStock.map(s=>esc(s.place)+' ('+s.qty+')').join(', ')}. ${B('pqStock','Take it from stock','primary',r.id)}</div>`:''}
+ ${live&&ed?`<h2>Move it along</h2><div class="row">${r.status==='requested'?B('pqSt','Mark ordered','primary',r.id+'|ordered'):''}${r.status!=='ready'?B('pqReady','It is here','',r.id):''}${r.status==='ready'?B('pqSt','Installed','primary',r.id+'|installed'):''}${B('pqBuy','I bought it','',r.id)}${boss()&&u&&!ins?B('pqInstall','Schedule the install','',r.id):''}${B('pqSt','Cancel','ghost',r.id+'|canceled')}</div>
+  ${ui.pqReady===r.id?`<div class="row" style="flex-wrap:nowrap"><select id="pqpl" aria-label="Where is it">${places().map(p=>`<option${r.place===p?' selected':''}>${esc(p)}</option>`).join('')}</select>${B('pqReadyGo','Save','primary',r.id)}</div>`:''}`:''}
+ ${!live&&ed?B('pqSt','Reopen','ghost',r.id+'|requested'):''}
+ <h2>Details</h2><div class="grid2">
+  <label class="f">Qty<input id="pqe-qty" type="number" min="1" data-pqe="${r.id}|qty" value="${r.qty||1}"${ed?'':' disabled'}></label>
+  <label class="f">Supplier<input id="pqe-v" data-pqe="${r.id}|vendor" value="${esc(r.vendor||'')}" list="vendors" placeholder="Like Johnstone"${ed?'':' disabled'}></label>
+  <label class="f">PO or order number<input id="pqe-po" data-pqe="${r.id}|po" value="${esc(r.po||'')}"${ed?'':' disabled'}></label>
+  <label class="f">Expected<input id="pqe-eta" type="date" data-pqe="${r.id}|eta" value="${r.eta||''}"${ed?'':' disabled'}></label>
+  <label class="f">Who picks it up<select id="pqe-pick" data-pqe="${r.id}|pick"${ed?'':' disabled'}><option value="">Nobody yet</option>${ppl.map(p=>`<option value="${p.id}"${r.pick===p.id?' selected':''}>${esc(p.name)}</option>`).join('')}</select></label>
+  <label class="f">Part or model number<input id="pqe-pn" data-pqe="${r.id}|pn" value="${esc(r.pn||'')}" placeholder="From the nameplate or old part"${ed?'':' disabled'}></label>
+  ${priceRead()?`<label class="f">Our cost each<input id="pqe-c" type="number" inputmode="decimal" data-pqe="${r.id}|cost" value="${r.cost??''}"></label>`:''}
+  <label class="f">Urgency<select id="pqe-u" data-pqe="${r.id}|urgency"${ed?'':' disabled'}>${['Normal','Soon','Unit is down, ASAP'].map(x=>`<option${(r.urgency||'Normal')===x?' selected':''}>${x}</option>`).join('')}</select></label></div>
+ <datalist id="vendors">${['Home Depot',"Lowe's",'Johnstone Supply','Ferguson','Grainger','Winsupply','Carrier Enterprise','Trane Supply','RSD','Amazon'].map(v=>`<option value="${v}">`).join('')}</datalist>
+ ${r.note?`<div class="meta">${esc(r.note)}</div>`:''}
+ <h2>Activity</h2><div class="tl">${(r.log||[]).slice().reverse().map(x=>`<div class="tli"><b>${esc(P(x.by)?.name||'')}</b> ${x.s==='note'?'': x.s==='edit'?'changed '+esc(x.f)+' to '+esc(x.v):'marked it '+RQ[x.s].toLowerCase()}${x.place?' at '+esc(x.place):''}${x.text?'<div>'+esc(x.text)+'</div>':''}<small>${when(x.at)}</small></div>`).join('')}<div class="tli"><b>${esc(P(r.by)?.name||'')}</b> asked for it<small>${longDate(r.date)}</small></div></div>
+ <div class="row" style="flex-wrap:nowrap"><input id="pqnote" placeholder="Add an update, like called supplier" aria-label="Update" class="grow">${B('pqNote','Post','',r.id)}</div>
+ ${boss()?B('pqDel',ui.pqDel===r.id?'Tap again to delete':'Delete request','danger',r.id):''}`;
+}
+function shStd(id){
+ const s=S.stock.find(q=>q.id===id);if(!s)return `<div class="empty">That item was removed.</div>${B('close','Close')}`;
+ const same=S.stock.filter(q=>q.name.toLowerCase()===s.name.toLowerCase()),tot=same.reduce((a,q)=>a+q.qty,0);
+ const reqs=S.partreq.filter(r=>['requested','ordered'].includes(r.status)&&r.item.toLowerCase()===s.name.toLowerCase());
+ return `<div class="wtop"><div><h1>${esc(s.name)}</h1><div class="meta">${tot} total across ${same.length} place${same.length>1?'s':''}</div></div>${B('close','Close','ghost')}</div>
+ ${same.map(q=>`<div class="row between"><span>${esc(q.place)}${q.min&&q.qty<=q.min?' '+pill('p-Needs','Low'):''}</span><b>${q.qty}</b></div>`).join('')}
+ ${reqs.length?`<div class="hint">${reqs.length} open request${reqs.length>1?'s':''} for this: ${reqs.map(r=>esc(reqFor(r))).join(', ')}.</div>`:''}
+ <h2>Details for ${esc(s.place)}</h2><div class="grid2"><label class="f">Reorder when down to<input id="ste-min" type="number" min="0" data-ste="${s.id}|min" value="${s.min||0}"></label>
+ ${priceRead()?`<label class="f">Our cost each<input id="ste-c" type="number" inputmode="decimal" data-ste="${s.id}|cost" value="${s.cost??''}"></label>`:''}<label class="f">Part or model number<input id="ste-pn" data-ste="${s.id}|pn" value="${esc(s.pn||'')}"></label><label class="f">Note<input id="ste-n" data-ste="${s.id}|note" value="${esc(s.note||'')}" placeholder="Shelf, bin, which van"></label></div>
+ <h2>History</h2><div class="tl">${(s.log||[]).slice().reverse().map(x=>{const w=x.job&&WK(x.job);return `<div class="tli"><b>${x.d>0?'+':''}${x.d}</b> · ${esc(P(x.by)?.name||'')}${w?' · used on '+esc(L(w.loc)?.name||'')+': '+esc(w.title):''}${x.to?' · moved to '+esc(x.to):''}<small>${longDate(x.at)}</small></div>`}).join('')||'<div class="meta">No changes yet.</div>'}</div>
+ ${boss()?B('stDel',ui.stDel===s.id?'Tap again to remove':'Remove from inventory','danger',s.id):''}`;
+}
+function parts2Click(a,v){
+ switch(a){
+ case 'pqOpen':ui.pqReady=null;sheet={k:'pqd',id:v,fresh:sheet?0:1};return 1;
+ case 'stOpenD':sheet={k:'std',id:v,fresh:1};return 1;
+ case 'pqNote':{const r=S.partreq.find(q=>q.id===v),t=val('pqnote').trim();if(!t)return 1;rqLog(r,'note',{text:t});return 1}
+ case 'pqDel':if(ui.pqDel!==v){ui.pqDel=v;return 1}S.partreq=S.partreq.filter(q=>q.id!==v);ui.pqDel=null;sheet=null;toast('Request deleted');return 1;
+ case 'stDel':if(ui.stDel!==v){ui.stDel=v;return 1}S.stock=S.stock.filter(q=>q.id!==v);ui.stDel=null;sheet=null;toast('Removed');return 1;
+ case 'pqInstall':{const r=S.partreq.find(q=>q.id===v),u=U(r.unit),w={id:uid(),title:'Install '+r.item+' on '+u.tag,loc:r.loc,units:[r.unit],date:r.eta&&r.eta>today()?r.eta:today(),who:r.pick||null,urgent:u.status==='Down',ot:false,status:'todo',checks:{},hours:'',parts:[{name:r.item,qty:r.qty||1,cost:r.cost??undefined,stock:r.stock||undefined,req:r.id}],notes:'Part: '+r.item+(r.pn?' ('+r.pn+')':'')+(r.place?' · it is at '+r.place:'')};S.work.push(w);r.install=w.id;rqLog(r,'note',{text:'Scheduled the install for '+dayLabel(w.date)});toast('Install job made'+(w.who?' for '+P(w.who).name:', assign it on the board'));return 1}
+ }
+ return 0;
+}
+
 function partsClick(a,v,b,e){
  const [x,y,z]=v.split('|');
  switch(a){
  case 'diag':{const[w,u]=v.split('|');dgOpen(w,u);return 1}
  case 'dgSym':{const s=ui.dg.sym,i=s.indexOf(v);i>=0?s.splice(i,1):s.push(v);const f=dgFirst(U(ui.dg.u).type,s);if(f.length&&!ui.dgSys)ui.dgSys=f[0];return 1}
+ case 'dgSymAdd':{const t=val('dgsymx').trim();if(t&&!ui.dg.sym.includes(t))ui.dg.sym.push(t);return 1}
+ case 'dgAdd':{const t=val('dgaddx').trim();if(!t)return 1;ui.dg.extra=ui.dg.extra||[];if(!ui.dg.extra.includes(t))ui.dg.extra.push(t);ui.dg.comp['Not listed::'+t]={st:'bad',act:'need'};ui.dgSys='Not listed';return 1}
  case 'dgSys':ui.dgSys=ui.dgSys===v?null:v;return 1;
  case 'dgRead':ui.dgRead=!ui.dgRead;return 1;
- case 'dgSt':{const[si,n]=dgSys(U(ui.dg.u).type)[+x],key=si+'::'+n[+y],c=ui.dg.comp[key]=ui.dg.comp[key]||{};if(c.applied&&z!==c.st){toast('That part is already logged. Change it in Parts.');return 1}c.st=c.st===z?'':z;if(c.st==='ok'||!c.st){delete c.act}else if(!c.act)c.act=c.st==='bad'?'need':'truck';return 1}
- case 'dgAct':{const[si,n]=dgSys(U(ui.dg.u).type)[+x],c=ui.dg.comp[si+'::'+n[+y]];if(c.applied)return 1;c.act=z;return 1}
+ case 'dgSt':{const[si,n]=dgSysD()[+x],key=si+'::'+n[+y],c=ui.dg.comp[key]=ui.dg.comp[key]||{};if(c.applied&&z!==c.st){toast('That part is already logged. Change it in Parts.');return 1}c.st=c.st===z?'':z;if(c.st==='ok'||!c.st){delete c.act}else if(!c.act)c.act=c.st==='bad'?'need':'truck';return 1}
+ case 'dgAct':{const[si,n]=dgSysD()[+x],c=ui.dg.comp[si+'::'+n[+y]];if(c.applied)return 1;c.act=z;return 1}
  case 'dgSave':if(viewing())return 0;dgSave();return 1;
  case 'psTab':if(cur().v!=='parts'){stack=[{v:'parts'}];anim=true;scrollTo(0,0)}ui.ps=v;return 1;
  case 'pqf':ui.pqf=v;return 1;case 'spl':ui.spl=v;return 1;case 'puf':ui.puf=v;return 1;
  case 'puOpen':ui.puOpen=ui.puOpen===v?null:v;return 1;
- case 'pqNew':ui.pr={item:'',qty:1,loc:'',unit:'',note:''};msg='';sheet={k:'preq',fresh:1};return 1;
+ case 'pqNew':ui.pr={item:'',qty:1,loc:v.startsWith('u:')?U(v.slice(2)).loc:'',unit:v.startsWith('u:')?v.slice(2):'',note:''};msg='';sheet={k:'preq',fresh:1};return 1;
  case 'prUnitX':ui.pr.unit='';return 1;
  case 'prSave':{const r=ui.pr;if(!r.item.trim()){msg='Say what part you need.';return 1}notePart(r.item.trim());S.partreq.push({id:uid(),item:r.item.trim(),qty:Math.max(1,parseInt(r.qty)||1),loc:r.loc||null,unit:r.unit||null,job:null,by:S.me,date:today(),status:'requested',note:r.note,log:[{s:'requested',by:S.me,at:new Date().toISOString()}]});sheet=null;msg='';toast('Request sent');return 1}
- case 'pqSt':{const r=S.partreq.find(q=>q.id===x);r.status=y;(r.log=r.log||[]).push({s:y,by:S.me,at:new Date().toISOString()});toast(RQ[y]);return 1}
+ case 'pqSt':{const r=S.partreq.find(q=>q.id===x);r.status=y;rqLog(r,y);if(y==='installed'&&!r.install&&r.job){const j=WK(r.job);if(j&&j.status!=='done'&&!j.parts.some(p=>p.req===r.id))j.parts.push({name:r.item,qty:r.qty||1,cost:r.cost??undefined,stock:r.stock||undefined,req:r.id,unit:r.unit||undefined})}if(y==='ordered'&&!r.eta)ui.pqReady=null;toast(RQ[y]);return 1}
  case 'pqReady':ui.pqReady=ui.pqReady===v?null:v;return 1;
- case 'pqReadyGo':{const r=S.partreq.find(q=>q.id===v);r.status='ready';r.place=val('pqpl');(r.log=r.log||[]).push({s:'ready',by:S.me,at:new Date().toISOString()});ui.pqReady=null;toast('Marked ready at '+r.place);return 1}
+ case 'pqReadyGo':{const r=S.partreq.find(q=>q.id===v);r.status='ready';r.place=val('pqpl');rqLog(r,'ready',{place:r.place});ui.pqReady=null;toast('Marked ready at '+r.place);return 1}
  case 'pqStock':{const r=S.partreq.find(q=>q.id===v),s=S.stock.filter(q=>q.qty>0&&q.name.toLowerCase()===r.item.toLowerCase()).sort((a,b)=>(a.place==='Shop')-(b.place==='Shop'))[0];if(!s)return 1;const n=Math.min(s.qty,r.qty||1);s.qty-=n;(s.log=s.log||[]).push({d:-n,req:r.id,by:S.me,at:today()});
   r.status='ready';r.place=s.place;r.stock=s.id;r.cost=s.cost;(r.log=r.log||[]).push({s:'ready',by:S.me,at:new Date().toISOString()});toast('Taken from '+s.place+'. Add it to the job when you install it.');return 1}
  case 'pqBuy':{const r=S.partreq.find(q=>q.id===v);ui.pu=puBlank({lines:[{desc:r.item,qty:r.qty||1,amt:'',mine:false}],for:r.job?'job':'stock',job:r.job&&WK(r.job)&&WK(r.job).status!=='done'?r.job:'',req:r.id});ui.ocr='';msg='';sheet={k:'buy',fresh:1};return 1}
@@ -1370,14 +1494,14 @@ function partsClick(a,v,b,e){
  case 'stMove':ui.stOpen=ui.stOpen===v&&ui.stMode==='move'?null:v;ui.stMode='move';return 1;
  case 'stUseGo':{const s=S.stock.find(q=>q.id===v),j=WK(val('stj')),n=Math.min(s.qty,Math.max(1,parseInt(val('stjq'))||1));if(!j){toast('Pick the job');return 1}s.qty-=n;(s.log=s.log||[]).push({d:-n,job:j.id,by:S.me,at:today()});j.parts.push({name:s.name,qty:n,cost:s.cost??undefined,stock:s.id});ui.stOpen=null;toast(n+' × '+s.name+' added to '+j.title);return 1}
  case 'stMoveGo':{const s=S.stock.find(q=>q.id===v),to=val('stpl'),n=Math.min(s.qty,Math.max(1,parseInt(val('stmq'))||1));const t=S.stock.find(q=>q.place===to&&q.name.toLowerCase()===s.name.toLowerCase());
-  if(t)t.qty+=n;else S.stock.push({id:uid(),name:s.name,qty:n,place:to,min:0,cost:s.cost});s.qty-=n;if(!s.qty&&!s.min)S.stock=S.stock.filter(q=>q!==s);ui.stOpen=null;toast('Moved to '+to);return 1}
+  if(t){t.qty+=n;(t.log=t.log||[]).push({d:n,by:S.me,at:today(),from:s.place})}else S.stock.push({id:uid(),name:s.name,qty:n,place:to,min:0,cost:s.cost,log:[{d:n,by:S.me,at:today(),from:s.place}]});s.qty-=n;(s.log=s.log||[]).push({d:-n,by:S.me,at:today(),to});if(!s.qty&&!s.min)S.stock=S.stock.filter(q=>q!==s);ui.stOpen=null;toast('Moved to '+to);return 1}
  case 'stReq':{const s=S.stock.find(q=>q.id===v);S.partreq.push({id:uid(),item:s.name,qty:Math.max(1,s.min*2-s.qty),loc:null,unit:null,job:null,by:S.me,date:today(),status:'requested',note:'Restock '+s.place,log:[{s:'requested',by:S.me,at:new Date().toISOString()}]});toast('Request sent');return 1}
  }
  return 0;
 }
-const PARTS_MUT=/^(dgSave|prSave|pqSt|pqReadyGo|pqStock|puSave|puRev|puUnrev|puPaid|puDel|puLines|stSave|stQ|stUseGo|stMoveGo|stReq)$/;
+const PARTS_MUT=/^(pqNote|pqDel|stDel|pqInstall|dgSave|prSave|pqSt|pqReadyGo|pqStock|puSave|puRev|puUnrev|puPaid|puDel|puLines|stSave|stQ|stUseGo|stMoveGo|stReq)$/;
 function partsInput(t){
- if(t.dataset.dgp&&ui.dg){const[si,ci,k]=t.dataset.dgp.split('|'),[sn,list]=dgSys(U(ui.dg.u).type)[+si],c=ui.dg.comp[sn+'::'+list[+ci]];if(c)c[k]=t.value;return 1}
+ if(t.dataset.dgp&&ui.dg){const[si,ci,k]=t.dataset.dgp.split('|'),[sn,list]=dgSysD()[+si],c=ui.dg.comp[sn+'::'+list[+ci]];if(c)c[k]=t.value;return 1}
  if(t.dataset.dgr&&ui.dg){ui.dg.read[dgInfo(U(ui.dg.u).type).read[+t.dataset.dgr]]=t.value;return 1}
  if(t.dataset.dgn&&ui.dg){ui.dg.note=t.value;return 1}
  if(t.dataset.pu&&ui.pu&&t.tagName!=='SELECT'){ui.pu[t.dataset.pu]=t.value;if(t.dataset.pu==='tax')updPuTot();return 1}
@@ -1395,6 +1519,8 @@ function partsChange(t){
  if(t.dataset.rcpt&&t.files[0]){const p=S.purchases.find(q=>q.id===t.dataset.rcpt);imgTo(t.files[0],1100,.6).then(d=>{p.receipt=d;save();render();toast('Receipt added')});return 1}
  if(t.dataset.prq&&ui.pr){ui.pr[t.dataset.prq]=t.value;if(t.dataset.prq==='loc')ui.pr.unit='';render();return 1}
  if(t.dataset.stf&&ui.st){ui.st[t.dataset.stf]=t.value;render();return 1}
+ if(t.dataset.pqe){const[id,k]=t.dataset.pqe.split('|'),r=S.partreq.find(q=>q.id===id);let v=t.value;if(k==='qty')v=Math.max(1,parseInt(v)||1);if(k==='cost')v=v===''?null:+v;if(r[k]!==v){r[k]=v;if(['vendor','po','eta','pick'].includes(k))rqLog(r,'edit',{f:{vendor:'supplier',po:'PO',eta:'expected date',pick:'pick up'}[k],v:k==='pick'?(P(v)?.name||'nobody'):k==='eta'?longDate(v):v})}if(k==='eta'&&v&&r.status==='requested'){r.status='ordered';rqLog(r,'ordered')}save();render();return 1}
+ if(t.dataset.ste){const[id,k]=t.dataset.ste.split('|'),q=S.stock.find(x=>x.id===id);q[k]=['min','cost'].includes(k)?(t.value===''?null:+t.value):t.value;save();render();return 1}
  if(t.dataset.pua){const[id,k]=t.dataset.pua.split('|'),p=S.purchases.find(q=>q.id===id);p[k]=t.value||null;if(k==='order'&&t.value&&p.for==='unsure')p.for='job';save();render();return 1}
  return 0;
 }
@@ -1416,7 +1542,7 @@ function render_(){
  mountMap();
  if(anim){pageEl.classList.remove('enter');void pageEl.offsetWidth;pageEl.classList.add('enter');anim=false}
  const st=sheetEl.querySelector('.sheet')?.scrollTop||0;
- sheetEl.innerHTML=sheet?`<div class="sheetwrap${sheet.fresh?' anim':''}" data-a="close"><div class="sheet" role="dialog" aria-modal="true"><div class="grab"></div>${sheet.k==='diag'?shDiag():sheet.k==='buy'?shBuy():sheet.k==='preq'?shReq():sheet.k==='stock'?shStock():sheet.k==='task'?shTask():sheet.k==='walk'?shWalk():sheet.k==='viewas'?shViewAs():sheet.k==='new'?shNew():sheet.k==='assign'?shAssign(sheet.id):shUnit(sheet.id)}</div></div>`:'';
+ sheetEl.innerHTML=sheet?`<div class="sheetwrap${sheet.fresh?' anim':''}" data-a="close"><div class="sheet" role="dialog" aria-modal="true"><div class="grab"></div>${sheet.k==='pqd'?shPq(sheet.id):sheet.k==='std'?shStd(sheet.id):sheet.k==='diag'?shDiag():sheet.k==='buy'?shBuy():sheet.k==='preq'?shReq():sheet.k==='stock'?shStock():sheet.k==='task'?shTask():sheet.k==='walk'?shWalk():sheet.k==='viewas'?shViewAs():sheet.k==='new'?shNew():sheet.k==='assign'?shAssign(sheet.id):shUnit(sheet.id)}</div></div>`:'';
  if(sheet){if(!sheet.fresh)sheetEl.querySelector('.sheet').scrollTop=st;sheet.fresh=0}
  document.body.style.overflow=sheet?'hidden':'';
  save();
@@ -1441,7 +1567,7 @@ document.addEventListener('click',e=>{
  if(a==='viewas'){if(v===S.real&&!S.demo){location.reload();return}S.me=v;sheet=null;stack=[{v:home()}];anim=true;msg='';scrollTo(0,0);render();return}
  if(viewing()&&/^(res|more|allGood|addPart|rmPart|complete|start|setWho|del|saveNew|addLoc|addUnits|verify|unverify|addLine|rmLine|sendRep|addExtra|qxadd|dueNew|qnew|mkquote|qurm|qauto|qlrm|qadd|qpadd|qst|qjob|clockIn|clockOut|breakStart|breakEnd|saveTask|rjr|fuAdd|walkStart|wres|wplan|wfinish|wcancel|bpdrop|design|addArea|rmArea|mapFind|mapToggle|archLoc|retire|addPerson|rmPerson|move|rall|tpl|pick|pickAll|who)$/.test(a)){toast('View only. Tap Back to me to make changes.');return}
  if(viewing()&&PARTS_MUT.test(a)){toast('View only. Tap Back to me to make changes.');return}
- if(a!=='close'&&partsClick(a,v,b,e)){render();return}
+ if(a!=='close'&&(parts2Click(a,v)||partsClick(a,v,b,e))){render();return}
  if(a==='addPerson'){const n=val('tn'),em=val('te').toLowerCase();if(!n||!/^\S+@\S+\.\S+$/.test(em)){msg='Add a name and a full email.';render();return}
   sb.from('people').insert({id:n.toLowerCase().replace(/[^a-z]+/g,'-').replace(/^-|-$/g,'')+'-'+uid().slice(0,3),name:n,email:em,phone:val('tp'),role:val('tr').replace('-admin',''),acct_admin:val('tr')==='office-admin',crew:val('tc')||null}).then(({error})=>{msg=error?(error.code==='23505'?'That email is already on the team.':'Could not add: '+error.message):'';if(!error)toast(n+' added. They can sign in now.');reloadPeople().then(render)});return}
  if(a==='rmPerson'){sb.from('people').update({active:false}).eq('id',v).then(({error})=>{toast(error?'Could not remove.':'Access removed');reloadPeople()});return}
