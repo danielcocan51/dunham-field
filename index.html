@@ -252,11 +252,19 @@ a{color:var(--blue)}dd a{text-decoration:none;font-weight:600}
 .qanum{width:46px;min-height:36px;padding:4px;text-align:center;font-weight:700}
 button.sm{min-height:34px;padding:4px 12px;font-size:13px}
 svg.bp text,.bp3 text,.mapsvg text{stroke:none}svg.bp{stroke:none}
-.tile.picked{outline:3px solid var(--blue);outline-offset:1px;background:var(--blue-soft)}.tile,[data-lp]{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}.tile.pressing{transform:scale(.94);transition:transform .45s ease-in}
+.tile.picked{outline:3px solid var(--blue);outline-offset:1px;background:var(--blue-soft)}.tile,[data-lp]{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}.tile.pressing{transform:scale(.95);transition:transform .45s cubic-bezier(.4,0,.6,1)}
 .ubar{flex-direction:column;align-items:stretch;gap:8px;border-radius:18px;width:calc(100% - 20px);max-width:560px;padding:8px 8px 8px 14px}.ubrow{display:flex;align-items:center;gap:4px;min-width:0}.ubn{flex:1;min-width:0;display:grid;line-height:1.2}.ubn small{font-weight:400;opacity:.75;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ubar .x{font-size:20px;padding:4px 10px}.ubar .ghost{color:#fff}.ubar button{min-height:38px;padding:4px 12px}.ubarst{display:flex;gap:6px;width:100%;justify-content:center}.ubarst button{flex:1;background:#fff}
 .unav{display:flex;justify-content:space-between;align-items:center;margin-top:-4px}
 .ptr{position:fixed;top:calc(64px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:40;background:var(--navy);color:#fff;font-size:13px;font-weight:600;padding:6px 14px;border-radius:999px;box-shadow:var(--shadow);pointer-events:none}
-.peek{position:fixed;inset:0;z-index:70;background:rgba(5,10,18,.45);display:grid;align-items:end;justify-items:center;padding:10px;animation:up .18s}.peekcard{width:min(520px,100%);background:var(--surface);border-radius:18px;padding:14px 16px calc(14px + env(safe-area-inset-bottom));display:grid;gap:8px;box-shadow:var(--shadow);max-height:80vh;overflow:auto}@media(min-width:720px){.peek{align-items:center}}
+.peek{position:fixed;inset:0;z-index:70;background:rgba(5,10,18,.42);display:grid;align-items:end;justify-items:center;padding:10px;animation:pkbg .2s ease-out both;-webkit-user-select:none;user-select:none}
+.peek .peekcard{animation:pkin .26s cubic-bezier(.2,.9,.25,1) both;will-change:transform,opacity}
+.peek.out{animation:pkbgout .18s ease-in forwards;pointer-events:none}.peek.out .peekcard{animation:pkout .18s ease-in forwards}
+@keyframes pkbg{from{background:rgba(5,10,18,0)}}@keyframes pkbgout{to{background:rgba(5,10,18,0)}}
+@keyframes pkin{from{opacity:0;transform:translateY(18px) scale(.96)}}@keyframes pkout{to{opacity:0;transform:translateY(10px) scale(.97)}}
+[data-lp],.tiles,.tile{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+body.lp-on{-webkit-user-select:none;user-select:none}
+.tile{transition:transform .22s cubic-bezier(.2,.9,.25,1),background .15s,border-color .15s}
+@media (prefers-reduced-motion:reduce){.peek,.peek .peekcard,.peek.out,.peek.out .peekcard{animation-duration:.01s}}.peekcard{width:min(520px,100%);background:var(--surface);border-radius:18px;padding:14px 16px calc(14px + env(safe-area-inset-bottom));display:grid;gap:8px;box-shadow:var(--shadow);max-height:80vh;overflow:auto}@media(min-width:720px){.peek{align-items:center}}
 .invrow{display:flex;align-items:center;gap:8px;border-top:1px solid var(--line);padding:6px 0;min-width:0}.invrow.low .invmain b{color:var(--warn)}.invmain{flex:1;min-width:0;display:grid;gap:1px;border:0;background:none;padding:4px 0;text-align:left;min-height:44px}.invmain .meta{overflow:hidden;text-overflow:ellipsis}.invq{font-size:18px;min-width:34px;text-align:right}
 .invgroup{border:1px solid var(--line);border-radius:14px;padding:4px 12px;background:var(--surface)}.qtyctl{display:flex;align-items:center;gap:6px;flex:none}.qtyctl button{width:38px;height:38px;min-height:0;padding:0;border-radius:50%;font-size:18px}.qtyctl b{min-width:24px;text-align:center}
 .cnt{width:72px;text-align:center;font-weight:700}.seg.places{overflow-x:auto}.seg.places button{display:grid;flex:none;min-width:84px}.seg.places small{font-size:11px;opacity:.8}.invact{display:grid;gap:8px;border:1px solid var(--line);border-radius:14px;padding:12px}
@@ -2043,6 +2051,7 @@ let histD=0,skipPop=0;try{history.replaceState({d:0},'')}catch(e){}
 const hDepth=()=>(stack.length-1)+(stack[0]&&stack[0].v!==home()?1:0)+(sheet?1:0);
 function syncHist(){if(!S.me)return;const t=hDepth();try{if(t>histD){while(histD<t){histD++;history.pushState({d:histD},'')}}else if(t<histD){const n=histD-t;histD=t;skipPop++;history.go(-n)}}catch(e){}}
 addEventListener('popstate',e=>{if(skipPop){skipPop--;return}if(!S.me)return;histD=(e.state&&e.state.d)||0;const t=hDepth();if(t<=histD)return;
+ {const pk=document.querySelector('.peek:not(.out)');if(pk){closePeek(pk);histD++;try{history.pushState({d:histD},'')}catch(_){}return}}
  if(document.querySelector('.lightbox')){document.querySelector('.lightbox').remove();histD++;try{history.pushState({d:histD},'')}catch(_){}return}
  if(sheet){sheet=ui.catBack&&sheet.k==='cat'?ui.catBack:null;if(sheet)sheet.fresh=0;ui.catBack=null;msg=''}else if(stack.length>1){stack.pop();anim=true;msg='';ui.restoreY=stack[stack.length-1].y||0}else if(stack[0].v!==home()){stack=[{v:home()}];anim=true;msg=''}render()});
 document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;const lb=document.querySelector('.lightbox');if(lb){lb.remove();return}if(sheet&&!e.defaultPrevented){sheet=ui.catBack&&sheet.k==='cat'?ui.catBack:null;if(sheet)sheet.fresh=0;ui.catBack=null;msg='';render()}});
@@ -2053,13 +2062,13 @@ function setupCard(){let hid=false;try{hid=localStorage.getItem('dunham-setup-do
  return `<div class="card setup"><div class="wtop"><h2>Getting set up · ${done} of ${steps.length}</h2>${B('setupHide','Hide','ghost sm')}</div>${steps.map(([ok,t,d,a,v],i)=>`<div class="sstep${ok?' ok':''}"><span class="sdot">${ok?'✓':i+1}</span><span><b>${t}</b><span class="meta" style="display:block">${d}</span></span>${ok?'':B(a,'Go','sm',v)}</div>`).join('')}</div>`}
 
 /* ===== Units: tap to pick, hold to open ===== */
-(()=>{let t=null,x0=0,y0=0,el=null;const clear=()=>{clearTimeout(t);t=null;if(el)el.classList.remove('pressing');el=null};
- document.addEventListener('pointerdown',e=>{const b=e.target.closest('[data-lp]');if(!b||e.button>0)return;el=b;x0=e.clientX;y0=e.clientY;b.classList.add('pressing');
-  t=setTimeout(()=>{const v=b.dataset.v,a=b.dataset.lp;clear();ui.lpAt=Date.now();try{navigator.vibrate&&navigator.vibrate(15)}catch(_){}if(a==='unit'){ui.utab='over';ui.uedit=false;ui.uopen={};sheet={k:'unit',id:v,fresh:1};render()}else if(a==='peek')peekUnit(v,b)},450)},{passive:true});
+(()=>{let t=null,x0=0,y0=0,el=null;const clear=()=>{clearTimeout(t);t=null;if(el)el.classList.remove('pressing');el=null;document.body.classList.remove('lp-on')};
+ document.addEventListener('pointerdown',e=>{const b=e.target.closest('[data-lp]');ui.lpType=e.pointerType;if(!b||e.button>0)return;el=b;x0=e.clientX;y0=e.clientY;b.classList.add('pressing');document.body.classList.add('lp-on');
+  t=setTimeout(()=>{const v=b.dataset.v,a=b.dataset.lp;clear();ui.lpAt=Date.now();try{getSelection().removeAllRanges()}catch(_){}try{navigator.vibrate&&navigator.vibrate(15)}catch(_){}if(a==='unit'){ui.utab='over';ui.uedit=false;ui.uopen={};sheet={k:'unit',id:v,fresh:1};render()}else if(a==='peek')peekUnit(v,b)},450)},{passive:true});
  document.addEventListener('pointermove',e=>{if(t&&Math.hypot(e.clientX-x0,e.clientY-y0)>10)clear()},{passive:true});
  ['pointerup','pointercancel','scroll'].forEach(k=>document.addEventListener(k,()=>{if(t)clear()},{passive:true,capture:true}));
  document.addEventListener('click',e=>{if(ui.lpAt&&Date.now()-ui.lpAt<700&&e.target.closest('[data-lp]')){e.stopPropagation();e.preventDefault();ui.lpAt=0}},true);
- document.addEventListener('contextmenu',e=>{const b=e.target.closest('[data-lp]');if(!b)return;e.preventDefault();if(b.dataset.lp==='unit'){ui.utab='over';sheet={k:'unit',id:b.dataset.v,fresh:1};render()}else peekUnit(b.dataset.v,b)})})();
+ document.addEventListener('contextmenu',e=>{const b=e.target.closest('[data-lp]');if(!b)return;e.preventDefault();if(ui.lpType!=='mouse'&&Date.now()-(ui.lpAt||0)<900)return;if(document.querySelector('.peek:not(.out)'))return;if(b.dataset.lp==='unit'){ui.utab='over';sheet={k:'unit',id:b.dataset.v,fresh:1};render()}else peekUnit(b.dataset.v,b)})})();
 function uselBar(lid){const sel=(ui.usel||[]).filter(id=>{const u=ix('u',S.units,id);return u&&u.loc===lid});ui.usel=sel;if(!sel.length)return '';const one=sel.length===1&&U(sel[0]);
  return `<div class="selbar ubar"><div class="ubrow"><b class="ubn">${sel.length===1?esc(one.tag):sel.length+' units'}<small>${sel.length>1?esc(sel.slice(0,4).map(i=>U(i).tag).join(', ')+(sel.length>4?'…':'')):esc(one.type)}</small></b>
  ${one?B('unit','Open','ghost',one.id):''}${role()!=='office'&&one?B('dgUnit','Diagnose','ghost',one.id):''}
@@ -2091,10 +2100,12 @@ function unitNav(id){const u=U(id),list=S.units.filter(x=>!x.retired&&x.loc===u.
  document.addEventListener('touchend',()=>{if(y0==null)return;y0=null;if(ind){ind.remove();ind=null}if(pulled>90){busy('Refreshing…');refreshAll('pull').then(()=>toast('Up to date'))}},{passive:true})})();
 
 /* ===== Unit peek: hold any unit to see it without leaving what you are doing ===== */
-function peekUnit(id,fromEl){const u=ix('u',S.units,id);if(!u)return;document.querySelector('.peek')?.remove();
+document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;const pk=document.querySelector('.peek:not(.out)');if(pk){e.stopImmediatePropagation();e.preventDefault();closePeek(pk)}},true);
+function closePeek(o){if(!o||o.classList.contains('out'))return;o.classList.add('out');let done=false;const fin=()=>{if(!done){done=true;o.remove()}};o.addEventListener('animationend',e=>{if(e.target===o)fin()});setTimeout(fin,240)}
+function peekUnit(id,fromEl){const u=ix('u',S.units,id);if(!u)return;const old=document.querySelector('.peek');if(old){if(old.dataset.id===id)return;old.remove()}
  const l=L(u.loc),h=u.history.slice(0,3),open=S.work.filter(w=>w.status!=='done'&&w.units.includes(id)),reqs=S.partreq.filter(r=>r.unit===id&&['requested','ordered','ready'].includes(r.status)),due=dueList(u),spec=[u.make,u.model,u.size,u.belt&&'belt '+u.belt,u.filters&&'filters '+u.filters,u.ref].filter(Boolean);
  const canPick=fromEl&&fromEl.dataset.a&&fromEl.dataset.a!=='unit',picked=fromEl&&(fromEl.classList.contains('on')||fromEl.getAttribute('aria-pressed')==='true');
- const o=document.createElement('div');o.className='peek';o.setAttribute('role','dialog');o.setAttribute('aria-label',u.tag+' details');
+ const o=document.createElement('div');o.className='peek';o.dataset.id=id;const opened=Date.now();if(fromEl){const r=fromEl.getBoundingClientRect();o.style.setProperty('--ox',Math.round(r.left+r.width/2)+'px');o.style.setProperty('--oy',Math.round(r.top+r.height/2)+'px')}o.setAttribute('role','dialog');o.setAttribute('aria-label',u.tag+' details');
  o.innerHTML=`<div class="peekcard"><div class="wtop"><div><h2 style="margin:0">${esc(u.tag)} <span class="meta">${esc(u.type)}</span></h2><div class="meta">${esc(l.name)}${u.where?' · '+esc(u.where):''}</div></div>${pill('p-'+u.status,SW[u.status])}</div>
  ${spec.length?`<div class="meta">${esc(spec.join(' · '))}</div>`:''}
  ${u.lastDiag?`<div class="dgsum">Last diagnosis ${short(u.lastDiag.date)}: ${esc(dgText({diag:u.lastDiag})||'nothing found')}</div>`:''}
@@ -2103,7 +2114,7 @@ function peekUnit(id,fromEl){const u=ix('u',S.units,id);if(!u)return;document.qu
  ${due.length?`<div class="meta">${due.map(d=>d.kind+' '+(d.next<today()?'overdue':'due '+short(d.next))).join(' · ')}</div>`:''}
  <div><b>Last visits</b>${h.map(x=>`<div class="meta">${short(x.date)} · ${esc(x.by)} · ${esc(x.kind||'')}: ${SW[x.result]}${x.note?' · '+esc(x.note.slice(0,80)):''}</div>`).join('')||'<div class="meta">No visits logged yet.</div>'}</div>
  <div class="row">${canPick?`<button type="button" class="${picked?'':'primary '}grow" data-peek="pick">${picked?'Unpick':'Pick'} ${esc(u.tag)}</button>`:''}<button type="button" class="grow" data-peek="full">Full details</button><button type="button" class="ghost" data-peek="close">Close</button></div></div>`;
- o.addEventListener('click',e=>{const b=e.target.closest('[data-peek]');if(e.target===o||b&&b.dataset.peek==='close'){o.remove();return}if(!b)return;o.remove();
+ o.addEventListener('click',e=>{const b=e.target.closest('[data-peek]');if(e.target===o&&Date.now()-opened<500)return;if(e.target===o||b&&b.dataset.peek==='close'){closePeek(o);return}if(!b)return;o.remove();
   if(b.dataset.peek==='pick'){ui.lpAt=0;const t=(document.querySelector('.sheet')||document).querySelector(`[data-lp][data-v="${id}"]`);t&&t.click()}
   if(b.dataset.peek==='full'){if(sheet&&sheet.k!=='unit')ui.sheetBack=sheet;ui.utab='over';ui.uedit=false;ui.uopen={};sheet={k:'unit',id,fresh:1};render()}});
  document.body.appendChild(o);try{navigator.vibrate&&navigator.vibrate(12)}catch(_){}}
