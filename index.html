@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta name="build" content="20261210224707">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <script>try{var t=localStorage.getItem("dunham-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
@@ -302,6 +303,37 @@ body.sheet-open .selbar{display:none}
 @media (max-width:400px){.as .chip.icon svg{display:none}.as .chip.icon{padding-left:10px;padding-right:10px}.as>button.ghost:not(.icon){padding-left:6px;padding-right:6px}}
 @media (max-width:344px){.as{gap:0}.as .hcontacts,.thbtn{width:32px!important;min-width:32px!important}.as>button{font-size:13px}.as .chip.icon{padding-left:8px;padding-right:8px}}
 @media (min-width:720px){.sheetwrap.sk-search{align-items:flex-start;padding-top:12vh}}
+
+/* ===== polish pass: list view, checkboxes, contrast, keyboard ===== */
+.segsm{align-self:flex-start}
+.wlfilters{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.wlfilters input{grid-column:1/-1}
+@media (min-width:720px){.wlfilters{grid-template-columns:2fr 1fr 1fr}.wlfilters input{grid-column:auto}}
+.wlhead{gap:8px;padding:8px 12px}
+.wlhn{display:flex;flex-direction:column;min-width:0}.wlhn b{overflow-wrap:anywhere}
+.wlrow{gap:4px;padding:4px 12px 4px 6px;border-top:1px solid var(--line)}
+.wlhead+.wlrow{border-top:0}
+.selhit{display:grid;place-items:center;width:44px;min-height:48px;flex:none;cursor:pointer}
+input[type=checkbox]{-webkit-appearance:none;appearance:none;width:24px;height:24px;min-height:0;padding:0;margin:0;flex:none;border:2px solid var(--line2);border-radius:7px;background:var(--surface);display:inline-grid;place-content:center;cursor:pointer;transition:background .12s,border-color .12s}
+input[type=checkbox]::before{content:"";width:12px;height:7px;border:solid #fff;border-width:0 0 2.6px 2.6px;transform:translate(0,-1px) rotate(-45deg) scale(0);transition:transform .12s}
+input[type=checkbox]:checked{background:var(--btn);border-color:var(--btn)}
+input[type=checkbox]:checked::before{transform:translate(0,-1px) rotate(-45deg) scale(1)}
+input[type=checkbox]:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+input[type=checkbox]:disabled{opacity:.45}
+.nb{background:#c8414a;color:#fff}
+.avatar.alt{background:var(--btn)}
+.pills{flex-wrap:wrap}
+.card .wtop .pills{justify-content:flex-end;max-width:55%}.card .wtop>div:first-child{min-width:0}
+.selbar{max-width:calc(100% - 20px)}
+/* Phone keyboard open: hide the bottom bar and floating bars so nothing hangs mid-screen */
+body.kb nav.tabs,body.kb .selbar,body.kb .ptr{display:none!important}
+@media (min-width:1024px){body.kb nav.tabs{display:block!important}}
+.upd{position:fixed;left:50%;transform:translateX(-50%);top:calc(70px + env(safe-area-inset-top));z-index:90;display:flex;gap:12px;align-items:center;background:var(--bar);color:#fff;padding:8px 8px 8px 16px;border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.3);font-weight:600;font-size:14px;white-space:nowrap}
+.selbar.lsel{width:max-content;max-width:calc(100% - 20px);padding:6px 6px 6px 16px}.selbar.lsel b{flex:1}
+input[type=file]{color:transparent;max-width:100%}
+input[type=file]::file-selector-button{min-height:44px}
+.stat b{overflow-wrap:normal;white-space:nowrap;font-size:clamp(15px,4.4vw,26px)}
+@media (min-width:720px){.stat b{font-size:24px}}
 </style>
 <div id="sheet"></div><div id="toastbox"></div><div id="printq"></div>
 <nav class="tabs" id="nav"></nav>
@@ -314,7 +346,7 @@ const D=n=>{const d=new Date();d.setDate(d.getDate()+n);return new Date(d-d.getT
 const today=()=>D(0);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Math.random().toString(36).slice(2,9);
-const money=n=>'$'+(+n||0).toFixed(2);
+const money=n=>'$'+(+n||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});const moneyK=n=>{n=+n||0;const a=Math.abs(n);return (n<0?'-$':'$')+(a>=1e5?Math.round(a/1e3)+'k':a>=1e4?(a/1e3).toFixed(1).replace(/\.0$/,'')+'k':Math.round(a).toLocaleString('en-US'))};
 const WD=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
 const dObj=s=>new Date(s+'T12:00');
 const short=s=>{const d=dObj(s);return WD[d.getDay()]+' '+(d.getMonth()+1)+'/'+d.getDate()};
@@ -1082,7 +1114,7 @@ const qTotal=q=>calc({lines:q.lines});
 function quoteText(q){const l=q.loc&&L(q.loc),t=qTotal(q);return `Dunham HVAC · (951) 312-5767 · License #993612\nQuote ${q.no}\n${l?'For: '+l.name+(l.site?', '+l.site:'')+(l.addr?'\n'+l.addr:''):''}\nDate: ${mdY(q.date)} · Good until: ${mdY(q.valid)}\n\n${q.title?q.title+'\n\n':''}${q.scope?'Scope of work:\n'+q.scope+'\n\n':''}`+q.lines.map(x=>`${x.desc}  ${x.qty} x ${money(x.price)} = ${money(x.qty*x.price)}`).join('\n')+`\n\nTotal ${money(t.charge)}${q.notes?'\n\n'+q.notes:''}`}
 function vQuotes(){
  const f=ui.qf||'open',qs=S.quotes.filter(q=>f==='all'||(f==='open'?q.status==='draft'||q.status==='sent':q.status===f));
- return `<div class="row between"><h1>Quotes</h1>${B('tab',I.back+'Orders','icon','reports')}</div>
+ return `<h1>Quotes</h1>
  <div class="meta">Quotes never create an order. When a customer says yes, turn the quote into a job.</div>
  ${B('qnew',I.plus+'New quote','primary icon')}
  <div class="row">${[['open','Open'],['accepted','Accepted'],['declined','Declined'],['all','All']].map(([k,t])=>B('qf',t,'chip'+(f===k?' on':''),k)).join('')}</div>
@@ -1123,7 +1155,7 @@ function vReports(){
  const tot=st=>S.bills.filter(b=>st==='draft'?b.status==='draft':b.status!=='draft').reduce((a,b)=>a+calc(b).charge,0);
  return `<div class="row between"><h1>Orders</h1>${priceRead()?B('quotes',I.clip+'Quotes','icon'):''}</div>
  ${myFree?`<div class="hint">You finished ${myFree} job${myFree>1?'s':''} yourself that ${myFree>1?'are':'is'} not in an order yet. ${B('myrep','Submit my order','primary')}</div>`:boss()?B('myrep',I.plus+'Make an order','icon'):''}
- ${showPrice?`<div class="stat"><div><b>${money(tot('draft'))}</b>Waiting to verify</div><div><b>${money(tot('ok'))}</b>Verified</div><div><b>${money(S.bills.reduce((a,b)=>a+calc(b).profit,0))}</b>Profit on all</div></div>
+ ${showPrice?`<div class="stat"><div><b>${moneyK(tot('draft'))}</b>Waiting to verify</div><div><b>${moneyK(tot('ok'))}</b>Verified</div><div><b>${moneyK(S.bills.reduce((a,b)=>a+calc(b).profit,0))}</b>Profit on all</div></div>
  <div class="row">${B('of','All','chip'+(f==='all'?' on':''),'all')}${B('of','To verify '+nd,'chip'+(f==='draft'?' on':''),'draft')}${B('of','Verified','chip'+(f==='ok'?' on':''),'ok')}</div>`:''}
  <input id="oq" type="search" placeholder="Search by order number, customer or tech" value="${esc(ui.oq||'')}" aria-label="Search orders">
  ${days.map(d=>`<h2>${dayLabel(d,true)}</h2><div class="repgrid">`+rs.filter(r=>r.date===d).map(r=>{const b=billOf(r);return `<div class="card${ui.open===r.id?' open':''}"><button type="button" class="wmain" style="padding:0" data-a="rOpen" data-v="${r.id}"><span class="wtop"><span class="wtitle">Order ${esc(r.no||'(number coming)')}</span>${showPrice&&b?(b.status==='draft'?pill('p-Needs','To verify'):pill('p-done','Verified')):r.read?pill('p-done','Read'):pill('p-doing','New')}</span><span class="meta">${esc(r.locs||'No customer')} · ${esc(P(r.by)?.name||'')} · ${r.time}${showPrice&&b&&b.priced!==false?' · '+money(calc(b).charge):''}</span><span>${esc(r.title)}</span></button>
@@ -1334,6 +1366,51 @@ function startDemo(){
  try{history.replaceState(null,'','#demo')}catch(e){}render();
 }
 
+
+
+
+/* ===== Update the screen in place: only what changed is touched, so taps don't flash,
+   scroll spots stay put and the keyboard stays up while typing ===== */
+const SAME=(a,b)=>a.nodeType===b.nodeType&&(a.nodeType!==1||(a.tagName===b.tagName&&a.id===b.id&&(a.tagName!=='INPUT'||a.type===b.type)));
+function morphNode(a,b){
+ if(a.nodeType!==1){if(a.data!==b.data)a.data=b.data;return}
+ if(a.id==='bpmap'||b.hasAttribute('data-fresh')){a.replaceWith(b);return}
+ for(const at of [...b.attributes])if(a.getAttribute(at.name)!==at.value)a.setAttribute(at.name,at.value);
+ for(const at of [...a.attributes])if(!b.hasAttribute(at.name)&&!(a.tagName==='DETAILS'&&at.name==='open'))a.removeAttribute(at.name);
+ const t=a.tagName;
+ if(t==='TEXTAREA'){const v=b.value;if(a.value!==v)a.value=v;return}
+ if(t==='INPUT'){if(a.type==='checkbox'||a.type==='radio'){if(a.checked!==b.hasAttribute('checked'))a.checked=b.hasAttribute('checked')}else if(a.type!=='file'){const v=b.getAttribute('value')||'';if(a.value!==v)a.value=v}return}
+ morphKids(a,b);
+ if(t==='SELECT'){const o=[...b.querySelectorAll('option')].find(o=>o.hasAttribute('selected'))||b.querySelector('option');const v=o?o.value:'';if(a.value!==v)a.value=v}
+}
+function morphKids(from,to){
+ const ids=new Map();for(const n of from.childNodes)if(n.nodeType===1&&n.id)ids.set(n.id,n);
+ let cur=from.firstChild;
+ for(const nn of [...to.childNodes]){let m=null;
+  if(nn.nodeType===1&&nn.id&&ids.has(nn.id)){m=ids.get(nn.id);ids.delete(nn.id)}
+  else if(cur&&SAME(cur,nn)&&!(cur.nodeType===1&&cur.id)){m=cur}
+  if(m){if(m===cur)cur=cur.nextSibling;else from.insertBefore(m,cur);morphNode(m,nn)}
+  else from.insertBefore(nn,cur);
+ }
+ while(cur){const nx=cur.nextSibling;from.removeChild(cur);cur=nx}
+ for(const n of ids.values())if(n.parentNode===from&&!n.isConnected)n.remove();
+}
+const TPL=document.createElement('template');
+function patch(el,html){TPL.innerHTML=html;morphKids(el,TPL.content);TPL.innerHTML=''}
+/* ===== Stay up to date: check for a new version when the app comes back to the front ===== */
+(()=>{if(location.protocol!=='https:')return;const mine=document.querySelector('meta[name=build]')?.content;let last=0,shown=false;
+ const busyNow=()=>sheet||document.querySelector('.peek')||/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName||'');
+ const check=async()=>{if(Date.now()-last<60000)return;last=Date.now();try{const t=await (await fetch('index.html?b='+Date.now(),{cache:'no-store'})).text();const m=t.match(/<meta name="build" content="([^"]+)"/);if(!m||m[1]===mine)return;
+   if(!busyNow()){location.reload();return}
+   if(!shown){shown=true;const d=document.createElement('div');d.className='upd';d.innerHTML='<span>A newer version is ready.</span><button type="button" class="primary sm">Update</button>';d.querySelector('button').onclick=()=>location.reload();document.body.appendChild(d)}}catch(_){}};
+ document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')check()});addEventListener('focus',check);setInterval(check,10*60000);setTimeout(check,4000)})();
+/* ===== Phone keyboard: hide fixed bars while typing ===== */
+(()=>{const typing=t=>t&&(t.tagName==='TEXTAREA'||t.tagName==='SELECT'||(t.tagName==='INPUT'&&!/^(checkbox|radio|button|submit|file|range|color)$/.test(t.type))||t.isContentEditable);
+ const touch=matchMedia('(pointer:coarse)').matches;if(!touch)return;
+ document.addEventListener('focusin',e=>{if(typing(e.target))document.body.classList.add('kb')});
+ document.addEventListener('focusout',()=>setTimeout(()=>{if(!typing(document.activeElement))document.body.classList.remove('kb')},120));
+ window.visualViewport&&visualViewport.addEventListener('resize',()=>{if(visualViewport.height>innerHeight*0.85&&!typing(document.activeElement))document.body.classList.remove('kb')});
+})();
 /* ===== Theme: Auto, Light, Dark ===== */
 (()=>{const TB=document.getElementById('thbtn'),W=document.getElementById('who');const dock=()=>{if(W&&W.childElementCount&&TB.parentNode!==W)W.appendChild(TB);else if(!TB.isConnected)W.after(TB)};new MutationObserver(dock).observe(W,{childList:true});dock();const ICON={auto:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17a8.5 8.5 0 0 0 0-17z" fill="currentColor" stroke="none"/></svg>',light:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M4.6 4.6l1.6 1.6M17.8 17.8l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.6 19.4l1.6-1.6M17.8 6.2l1.6-1.6"/></svg>',dark:'<svg viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg>'},NAME={auto:'Auto (match device)',light:'Light',dark:'Dark'};
  const get=()=>{try{const t=localStorage.getItem('dunham-theme');return t==='light'||t==='dark'?t:'auto'}catch(_){return 'auto'}};
@@ -1817,37 +1894,28 @@ function parts2Click(a,v){
 ui.wsel=ui.wsel||[];
 const isSel=id=>ui.wsel.includes(id);
 const selBox=(id,lab)=>`<input type="checkbox" class="selbox" id="sel-${id}" data-sel="${id}"${isSel(id)?' checked':''} aria-label="Select ${esc(lab)}">`;
-function wlRow(w){const u=w.units.length===1&&U(w.units[0]),who=w.who&&P(w.who);
- return `<div class="wlrow${isSel(w.id)?' on':''}${w.urgent?' urgent':''}">${selBox(w.id,w.title)}<button type="button" class="wlmain" data-a="work" data-v="${w.id}"><span class="wtitle">${esc(w.title)}</span><span class="meta">${who?esc(who.name.split(' ')[0]):'<b style="color:var(--warn)">Unassigned</b>'} · ${dayLabel(w.date)}${w.units.length>1?' · '+w.units.length+' units':''}${w.parts.length?' · '+w.parts.length+' part'+(w.parts.length>1?'s':''):''}</span>${w.urgent||w.status==='doing'||w.tasks?`<span class="pills">${w.urgent?pill('p-Down','Urgent'):''}${w.status==='doing'?pill('p-doing','In progress'):''}${w.tasks?pill('p-todo',w.tasks.filter(x=>x.done).length+' of '+w.tasks.length+' tasks'):''}</span>`:''}</button></div>`}
+function wlRow(w){const who=w.who&&P(w.who),us=w.units.map(id=>ix('u',S.units,id)).filter(Boolean),down=us.some(u=>u.status==='Down'),pw=us.some(u=>S.partreq.some(r=>r.unit===u.id&&['requested','ordered'].includes(r.status))),ph=us.some(u=>S.partreq.some(r=>r.unit===u.id&&r.status==='ready'));
+ const ut=us.length===0?'':us.length<=3?us.map(u=>u.tag).join(', '):us.length+' units';
+ return `<div class="wlrow${isSel(w.id)?' on':''}${w.urgent?' urgent':''}"><label class="selhit" aria-label="Select ${esc(w.title)}">${selBox(w.id,w.title)}</label><button type="button" class="wlmain" data-a="work" data-v="${w.id}"><span class="wtitle">${esc(w.title)}</span><span class="meta">${who?esc(who.name.split(' ')[0]):'<b style="color:var(--warn)">Unassigned</b>'} · ${dayLabel(w.date)}${ut?' · '+esc(ut):''}</span>${w.urgent||w.status==='doing'||w.tasks?.length||down||pw||ph?`<span class="pills">${w.urgent?pill('p-Down','Urgent'):''}${down&&!w.urgent?pill('p-Down','Unit down'):''}${w.status==='doing'?pill('p-doing','In progress'):''}${ph?pill('p-Good','Part is here'):pw?pill('p-Needs','Waiting on a part'):''}${w.tasks?.length?pill('p-todo',w.tasks.filter(x=>x.done).length+' of '+w.tasks.length+' tasks'):''}</span>`:''}</button></div>`}
 function vList(){
- const f=ui.lf||(ui.lf={loc:'',who:'all',q:'',type:''});
+ const f=ui.lf||(ui.lf={loc:'',who:'all',q:''});
  let ws=S.work.filter(w=>w.status!=='done');
  if(f.loc)ws=ws.filter(w=>w.loc===f.loc);if(f.who==='none')ws=ws.filter(w=>!w.who);else if(f.who!=='all')ws=ws.filter(w=>w.who===f.who);
- if(f.type)ws=ws.filter(w=>w.units.some(id=>U(id)?.type===f.type));
- if(f.q){const q=f.q.toLowerCase();ws=ws.filter(w=>(w.title+' '+w.units.map(id=>U(id)?.tag).join(' ')+' '+(L(w.loc)?.name||'')).toLowerCase().includes(q))}
+ if(f.q){const q=f.q.toLowerCase();ws=ws.filter(w=>(w.title+' '+w.units.map(id=>{const u=U(id);return u?u.tag+' '+u.type:''}).join(' ')+' '+(L(w.loc)?.name||'')+' '+(P(w.who)?.name||'')).toLowerCase().includes(q))}
  ws.sort((a,b)=>b.urgent-a.urgent||a.date.localeCompare(b.date));const total=ws.length,lim=ui.wlLim||150;if(ws.length>lim)ws=ws.slice(0,lim);
  const byLoc=new Map();ws.forEach(w=>{const k=w.loc||'';if(!byLoc.has(k))byLoc.set(k,[]);byLoc.get(k).push(w)});
- const types=[...new Set(S.work.filter(w=>w.status!=='done').flatMap(w=>w.units.map(id=>U(id)?.type)).filter(Boolean))];
- let h=`<div class="wlfilters"><input id="wlq" type="search" placeholder="Search jobs, units, customers" value="${esc(f.q)}" data-wlf="q" aria-label="Search">
+ let h=`<div class="wlfilters"><input id="wlq" type="search" placeholder="Search jobs, units, people" value="${esc(f.q)}" data-wlf="q" aria-label="Search" enterkeyhint="search">
  <select id="wll" data-wlf="loc" aria-label="Customer"><option value="">All customers</option>${S.locs.filter(l=>!l.archived).map(l=>`<option value="${l.id}"${f.loc===l.id?' selected':''}>${esc(l.name)}</option>`).join('')}</select>
- <select id="wlw" data-wlf="who" aria-label="Person"><option value="all">Everyone</option><option value="none"${f.who==='none'?' selected':''}>Unassigned</option>${lanePeople().map(p=>`<option value="${p.id}"${f.who===p.id?' selected':''}>${esc(p.name)}</option>`).join('')}</select>
- <select id="wlt" data-wlf="type" aria-label="Unit type"><option value="">All unit types</option>${types.map(t=>`<option${f.type===t?' selected':''}>${t}</option>`).join('')}</select></div>
- <div class="meta">${ws.length} open job${ws.length===1?'':'s'}. Check the ones you want, then assign them all at once.</div>`;
- for(const [lk,lw] of byLoc){const l=L(lk);
-  const byU=new Map();lw.forEach(w=>{const k=w.units.length===1?w.units[0]:w.units.length?'multi':'none';if(!byU.has(k))byU.set(k,[]);byU.get(k).push(w)});
-  const ids=lw.map(w=>w.id),all=ids.every(isSel);
-  h+=`<section class="wlgroup"><div class="wlhead"><label class="check"><input type="checkbox" data-selg="${ids.join(',')}"${all?' checked':''}><b>${l?esc(l.name):'To-dos, no customer'}</b></label><span class="meta">${lw.length}</span></div>`;
-  const RU=k=>k!=='multi'&&k!=='none'?ix('u',S.units,k):null;for(const [uk,uw] of [...byU].sort((a,b)=>(RU(a[0])?.tag||'~').localeCompare(RU(b[0])?.tag||'~',undefined,{numeric:true}))){const u=RU(uk),uids=uw.map(w=>w.id);
-   h+=`<div class="wlunit"><div class="wluhead"><label class="check"><input type="checkbox" data-selg="${uids.join(',')}"${uids.every(isSel)?' checked':''}>${u?`<b>${esc(u.tag)}</b>&nbsp;<span class="meta">${esc(u.type)}${u.where?' · '+esc(u.where):''}</span>`:uk==='multi'?'<b>Several units</b>':'<b>General</b>'}</label>${u?`<span class="pills">${S.partreq.some(r=>r.unit===u.id&&['requested','ordered','ready'].includes(r.status))?pill('p-Needs','Part '+(S.partreq.some(r=>r.unit===u.id&&r.status==='ready')?'here':'waiting')):''}${pill('p-'+u.status,SW[u.status])}${ui.wlAdd===u.id?'':`<button type="button" class="addt" data-a="wlAdd" data-v="${u.id}" aria-label="Add a task for ${esc(u.tag)}">+ task</button>`}</span>`:''}</div>
-   ${uw.map(wlRow).join('')}
-   ${u&&ui.wlAdd===u.id?`<div class="wladd"><input id="qt-${u.id}" placeholder="Add a task for ${esc(u.tag)}, like wipe down" aria-label="New task for ${esc(u.tag)}">${B('qtAdd','Add','',u.id)}</div>`:''}</div>`}
-  h+=`</section>`}
- if(!ws.length)h+='<div class="empty">Nothing open matches.</div>';
+ <select id="wlw" data-wlf="who" aria-label="Person"><option value="all">Everyone</option><option value="none"${f.who==='none'?' selected':''}>Unassigned</option>${lanePeople().map(p=>`<option value="${p.id}"${f.who===p.id?' selected':''}>${esc(p.name)}</option>`).join('')}</select></div>
+ <div class="meta">${ws.length} open job${ws.length===1?'':'s'}. Tap a job to open it. Check the box on several to give them to someone in one step.</div>`;
+ for(const [lk,lw] of byLoc){const l=L(lk),ids=lw.map(w=>w.id),n=ids.filter(isSel).length,all=n===ids.length;
+  h+=`<section class="wlgroup"><div class="wlhead"><div class="wlhn"><b>${l?esc(l.name):'To-dos, no customer'}</b><span class="meta">${lw.length} job${lw.length===1?'':'s'}</span></div>${boss()&&lw.length>1?`<button type="button" class="ghost sm" data-a="selAll" data-v="${ids.join(',')}">${all?'Unselect all':'Select all '+lw.length}</button>`:''}</div>${lw.map(wlRow).join('')}</section>`}
+ if(!ws.length)h+=`<div class="empty">${S.work.some(w=>w.status!=='done')?'No open jobs match. Try clearing the search or picking Everyone.':'No open jobs. Tap New work to add one.'}</div>`;
  if(total>ws.length)h+=B('wlMore','Show more · '+(total-ws.length)+' left','grow');
  return h+selBar();
 }
 function selBar(){ui.wsel=ui.wsel.filter(id=>WK(id)&&WK(id).status!=='done');if(!ui.wsel.length||!boss())return '';
- return `<div class="selbar"><b>${ui.wsel.length} selected</b>${B('selClear','Clear','ghost')}${B('bulk','Assign '+ui.wsel.length,'primary')}</div>`}
+ return `<div class="selbar lsel"><b>${ui.wsel.length} job${ui.wsel.length>1?'s':''}</b>${B('selClear','Uncheck','ghost')}${B('bulk','Give to someone','primary')}</div>`}
 function shBulk(){const b=ui.bk,ws=ui.wsel.map(WK).filter(Boolean),locs=[...new Set(ws.map(w=>w.loc))],canMerge=ws.length>1&&locs.length===1&&locs[0];
  return `<div class="wtop"><h1>Assign ${ws.length} job${ws.length>1?'s':''}</h1>${B('close','Close','ghost')}</div>
  <div class="wlpick">${ws.map(w=>`<div class="row between" style="flex-wrap:nowrap"><span>${esc(w.title)}<br><span class="meta">${esc(L(w.loc)?.name||'To-do')}${w.who?' · now '+esc(P(w.who)?.name||''):''}</span></span>${B('selRm','×','ghost',w.id)}</div>`).join('')}</div>
@@ -2386,15 +2454,15 @@ function render_(){
  const real=P(S.real);
  whoEl.innerHTML=B('search',I.search||'Search','icon ghost hcontacts')+B('contacts',I.phone,'icon ghost hcontacts')+(real&&real.it?`${B('viewpick',I.board+(S.me!==S.real?(S.demo?'As ':'Viewing ')+esc(me().name.split(' ')[0]):'Mode: '+roleLabel()),'chip icon'+(S.me!==S.real?' on':''))}${S.demo?B('exitdemo','Exit demo','ghost'):viewing()?'':B('signout','Sign out','ghost')}`:`<span>${esc(me().name.split(' ')[0])} · ${roleName(me().role)}</span>${B('signout','Sign out','ghost')}`);
  const sy=document.getElementById('sync');if(S.demo)sy.innerHTML=`<div class="hint" style="margin-top:6px;background:var(--warn-soft);color:var(--warn)"><b>Demo</b> · sample data, nothing is saved${S.me!==S.real?' · acting as '+esc(me().name.split(' ')[0]):''}</div>`;else if(viewing())sy.innerHTML=`<div class="hint" style="margin-top:6px">Viewing as ${esc(me().name)} (${roleName(me().role)}). View only: nothing you tap is saved. <button type="button" class="ghost" data-a="backme">Back to me</button></div>`;else if(sy.querySelector('[data-a=backme]'))sy.innerHTML='';
- navEl.innerHTML='<div class="tabsin">'+tabs.map(([k,t,i])=>`<button type="button" class="tab${stack[0].v===k?' on':''}" data-a="tab" data-v="${k}"${stack[0].v===k?' aria-current="page"':''}>${I[i]}${t}${k==='reports'&&unread()?' ('+unread()+')':''}${navBadge(k)}</button>`).join('')+'</div>';
+ patch(navEl,'<div class="tabsin">'+tabs.map(([k,t,i])=>`<button type="button" class="tab${stack[0].v===k?' on':''}" data-a="tab" data-v="${k}"${stack[0].v===k?' aria-current="page"':''}>${I[i]}${t}${k==='reports'&&unread()?' ('+unread()+')':''}${navBadge(k)}</button>`).join('')+'</div>');
  const prev=stack[stack.length-2];
  const body={parts:vParts,quotes:vQuotes,quote:()=>vQuote(c.a),walk:()=>vWalk(c.a),team:vTeam,reports:vReports,board:vBoard,sched:vSched,places:vPlaces,bills:vBills,mine:vMine,day:vDay,work:()=>vWork(c.a),place:()=>vPlace(c.a)}[c.v]();
- pageEl.innerHTML=(prev?`<button type="button" class="backbtn" data-a="back">${I.back}${prev.v==='place'?esc(L(prev.a).name):NAMES[prev.v]}</button>`:'')+body;
+ patch(pageEl,(prev?`<button type="button" class="backbtn" data-a="back">${I.back}${prev.v==='place'?esc(L(prev.a).name):NAMES[prev.v]}</button>`:'')+body);
  mountMap();
  if(anim){pageEl.classList.remove('enter');void pageEl.offsetWidth;pageEl.classList.add('enter');anim=false}
  const st=sheetEl.querySelector('.sheet')?.scrollTop||0;
- sheetEl.innerHTML=sheet?`<div class="sheetwrap${sheet.fresh?' anim':''} sk-${sheet.k}" data-a="close"><div class="sheet" role="dialog" aria-modal="true"><div class="grab"></div>${sheet.k==='recv'?shRecv():sheet.k==='search'?shSearch():sheet.k==='person'?shPerson(sheet.id):sheet.k==='contacts'?shContacts():sheet.k==='cat'?shCat():sheet.k==='rev'?shRev():sheet.k==='bulk'?shBulk():sheet.k==='pqd'?shPq(sheet.id):sheet.k==='std'?shStd(sheet.id):sheet.k==='diag'?shDiag():sheet.k==='buy'?shBuy():sheet.k==='preq'?shReq():sheet.k==='stock'?shStock():sheet.k==='task'?shTask():sheet.k==='walk'?shWalk():sheet.k==='viewas'?shViewAs():sheet.k==='new'?shNew():sheet.k==='assign'?shAssign(sheet.id):shUnit(sheet.id)}</div></div>`:'';
- if(sheet){if(!sheet.fresh)sheetEl.querySelector('.sheet').scrollTop=st;sheet.fresh=0}
+ patch(sheetEl,sheet?`<div class="sheetwrap${sheet.fresh?' anim':''} sk-${sheet.k}" data-a="close"><div class="sheet" role="dialog" aria-modal="true"><div class="grab"></div>${sheet.k==='recv'?shRecv():sheet.k==='search'?shSearch():sheet.k==='person'?shPerson(sheet.id):sheet.k==='contacts'?shContacts():sheet.k==='cat'?shCat():sheet.k==='rev'?shRev():sheet.k==='bulk'?shBulk():sheet.k==='pqd'?shPq(sheet.id):sheet.k==='std'?shStd(sheet.id):sheet.k==='diag'?shDiag():sheet.k==='buy'?shBuy():sheet.k==='preq'?shReq():sheet.k==='stock'?shStock():sheet.k==='task'?shTask():sheet.k==='walk'?shWalk():sheet.k==='viewas'?shViewAs():sheet.k==='new'?shNew():sheet.k==='assign'?shAssign(sheet.id):shUnit(sheet.id)}</div></div>`:'');
+ if(sheet){const se=sheetEl.querySelector('.sheet');if(!sheet.fresh)se.scrollTop=st;else se.scrollTop=0;sheet.fresh=0}
  if(ui.restoreY!=null){const y=ui.restoreY;ui.restoreY=null;requestAnimationFrame(()=>scrollTo(0,y))}
  document.body.style.overflow=sheet?'hidden':'';document.body.classList.toggle('sheet-open',!!sheet);document.body.classList.toggle('has-bar',!!document.querySelector('main .selbar, #page .selbar'));
  save();
@@ -2457,6 +2525,7 @@ document.addEventListener('click',e=>{
    u.x=Math.max(4,Math.min(96,q.x/4));u.y=Math.max(4,Math.min(96,q.y/2.6));u.lv=ui.lv;toast(u.tag+' placed');ui.mv=null;break}
   case 'unit':ui.utab='over';ui.uopen={};ui.uedit=false;ui.uhf='All';sheet={k:'unit',id:v,fresh:1};break;
   case 'work':sheet=null;go('work',v);break;
+  case 'selAll':{const ids=v.split(',');ui.wsel=ids.every(isSel)?ui.wsel.filter(x=>!ids.includes(x)):[...new Set([...ui.wsel,...ids])];break}
   case 'chAll':ui.chAll=ui.chAll===v?null:v;break;
   case 'assign':sheet={k:'assign',id:v,fresh:1};break;
   case 'setWho':{WK(sheet.id).who=v||null;sheet=null;toast(v?'Assigned to '+P(v).name:'Moved to Unassigned');break}
