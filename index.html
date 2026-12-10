@@ -183,7 +183,7 @@ nav.tabs{position:fixed;bottom:0;left:0;right:0;z-index:6;background:color-mix(i
 .dgc{display:grid;gap:6px;padding:10px 12px;border-top:1px solid var(--line)}.dgc.bad{background:var(--red-soft)}.dgc.fixed{background:var(--blue-soft)}
 .dgn{font-weight:600}.dgs button{min-height:36px;padding:4px 6px;font-size:16px}.seg .Fix{color:var(--blue)}.seg .on.Fix{background:var(--blue);border-color:var(--blue);color:var(--surface)}
 .dgx{display:grid;gap:8px}.dgsum{font-size:16px;background:var(--blue-soft);border-radius:10px;padding:8px 10px}
-@media(min-width:560px){.dgc{grid-template-columns:1fr 210px;align-items:center}.dgx{grid-column:1/-1}}
+.dgc{grid-template-columns:1fr auto;align-items:center;column-gap:10px}.dgx{grid-column:1/-1}
 .pmlist summary{cursor:pointer;color:var(--blue);font-weight:600;min-height:40px;display:flex;align-items:center}
 .pqrow{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;text-align:left;border:0;border-top:1px solid var(--line);border-radius:0;background:none;padding:10px 2px;min-height:52px}
 .pqhead{width:100%;border:0;background:none;padding:0;text-align:left;min-height:0}.linkish{border:0;background:none;padding:0;min-height:0;color:inherit;text-align:left;font:inherit}
@@ -340,6 +340,12 @@ input[type=file]::file-selector-button{min-height:44px}
 </style>
 <div id="sheet"></div><div id="toastbox"></div><div id="printq"></div>
 <style id="easy">
+.dgs{display:flex;gap:8px}.dgs .dgbox{min-height:46px;padding:6px 12px;gap:8px;font-size:16px;font-weight:600;background:var(--surface);border:1px solid var(--line2);border-radius:10px;color:var(--ink);display:inline-flex;align-items:center;width:auto}
+.dgbox .box{width:22px;height:22px;flex:none;border:2px solid var(--line2);border-radius:5px;display:inline-grid;place-items:center;background:var(--surface)}
+.dgbox.on.bad{border-color:var(--red);color:var(--red);background:var(--red-soft)}.dgbox.on.bad .box{background:var(--red);border-color:var(--red)}
+.dgbox.on.fixed{border-color:var(--blue);color:var(--blue);background:var(--blue-soft)}.dgbox.on.fixed .box{background:var(--blue);border-color:var(--blue)}
+.dgbox.on .box::after{content:"";width:6px;height:11px;border:solid var(--surface);border-width:0 3px 3px 0;transform:translateY(-1px) rotate(45deg)}
+
 /* Easy to read: bigger words, stronger contrast, bigger buttons, one clear next step. Loaded last so it wins. */
 :root{--ink:#222e3d;--muted:#4f5b6b;--line2:#b9c5d4}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--ink:#e3e9f2;--muted:#b3c0d1;--line2:#46607f}}
@@ -1637,7 +1643,7 @@ function shDiag(){
  const nb=Object.values(d.comp).filter(x=>x.st==='bad').length,nf=Object.values(d.comp).filter(x=>x.st==='fixed').length;
  const stock=S.stock.filter(s=>s.qty>0);
  const row=(sn,si,name,ci)=>{const key=sn+'::'+name,x=d.comp[key]||{},st=x.st||'';
-  return `<div class="dgc ${st}${ui.dgHi===key?' hi':''}" id="dgc-${si}-${ci}"><div class="dgn">${esc(name)}${TIPS[name]?` <button type="button" class="tipbtn" data-a="dgTip" data-v="${esc(key)}" aria-label="How to check ${esc(name)}">?</button>`:''}${TIPS[name]&&(st==='bad'||(ui.dgTips||{})[key]||ui.dgHi===key)?`<div class="tip">${esc(TIPS[name])}</div>`:''}</div><div class="seg dgs">${Object.entries(DG_ST).map(([k,[t,cl]])=>B('dgSt',t,cl+(st===k?' on':''),si+'|'+ci+'|'+k)).join('')}</div>
+  return `<div class="dgc ${st}${ui.dgHi===key?' hi':''}" id="dgc-${si}-${ci}"><div class="dgn">${esc(name)}${TIPS[name]?` <button type="button" class="tipbtn" data-a="dgTip" data-v="${esc(key)}" aria-label="How to check ${esc(name)}">?</button>`:''}${TIPS[name]&&(st==='bad'||(ui.dgTips||{})[key]||ui.dgHi===key)?`<div class="tip">${esc(TIPS[name])}</div>`:''}</div><div class="dgs">${[['bad','Bad'],['fixed','Fixed']].map(([k,t])=>`<button type="button" class="dgbox ${k}${st===k?' on':''}" data-a="dgSt" data-v="${si}|${ci}|${k}" aria-pressed="${st===k}"><span class="box" aria-hidden="true"></span>${t}</button>`).join('')}</div>
   ${st==='bad'||st==='fixed'?`<div class="dgx"><div class="row" style="flex-wrap:nowrap"><label class="f grow">Part${x.act==='none'?' (none)':''}<input id="dgp-${si}-${ci}" data-dgp="${si}|${ci}|part" value="${esc(x.part??dgPart(u,name))}" list="pb"></label><span style="align-self:flex-end">${B('catOpen','Pick','','diag|'+si+'|'+ci)}</span></div>
    <div class="row">${Object.entries(DG_ACT).filter(([k])=>(st==='bad'||k!=='need')&&(ui.dg.w||st==='fixed'||k==='need'||k==='none')).map(([k,t])=>B('dgAct',t,'chip'+(x.act===k?' on':''),si+'|'+ci+'|'+k)).join('')}</div>
    ${x.act==='stock'?(stock.length?`<select id="dgs-${si}-${ci}" data-dgp="${si}|${ci}|stock" aria-label="Which stock item"><option value="">Pick from stock</option>${stock.map(s=>`<option value="${s.id}"${x.stock===s.id?' selected':''}>${esc(s.name)} · ${s.qty} at ${esc(s.place)}</option>`).join('')}</select>`:'<div class="meta">Nothing in stock yet. Add items in Parts, Inventory.</div>'):''}
@@ -1649,9 +1655,9 @@ function shDiag(){
  <h2>What is going on?</h2><div class="row">${[...info.sym,...d.sym.filter(s=>!info.sym.includes(s))].map(s=>B('dgSym',esc(s),'chip'+(d.sym.includes(s)?' on':''),s)).join('')}</div>
  <div class="row" style="flex-wrap:nowrap"><input id="dgsymx" class="grow" placeholder="Something else? Type it" aria-label="Other symptom">${B('dgSymAdd','Add','')}</div>
  ${(()=>{const cs=dgCauses(u.type,d.sym);return cs.length?`<div class="causes"><h2>Most likely</h2><div class="meta">Start with these for what you picked. Tap one to jump to it.</div><div class="row">${cs.map(([n,si,ci,sn])=>{const x=d.comp[sn+'::'+n];return B('dgGo',esc(n)+(x?.st?' · '+DG_ST[x.st][0]:''),'chip'+(x?.st?' on':''),si+'|'+ci)}).join('')}</div></div>`:''})()}
- <h2>Check it</h2><div class="meta">Tap a group, then mark what you checked. Only mark what matters. ${first.length?'Groups marked Check first fit the symptoms.':''}</div>
+ <h2>Check it</h2><div class="meta">Everything counts as OK. Open a group and only tick what was bad or what you fixed. ${first.length?'Groups marked Check first fit the symptoms.':''}</div>
  ${sys.map(([sn,list])=>{const si=dgSysD().findIndex(x=>x[0]===sn),open=ui.dgSys===sn,cnt=list.filter(n=>d.comp[sn+'::'+n]?.st).length,bad=list.filter(n=>['bad','fixed'].includes(d.comp[sn+'::'+n]?.st)).length;
-  return `<div class="dgsys${open?' open':''}"><button type="button" class="dgh" data-a="dgSys" data-v="${esc(sn)}"><span><b>${esc(sn)}</b>${first.includes(sn)?' '+pill('p-todo','Check first'):''}</span><span class="meta">${cnt?cnt+' checked':list.length+' parts'}${bad?' · '+bad+' found':''}</span></button>
+  return `<div class="dgsys${open?' open':''}"><button type="button" class="dgh" data-a="dgSys" data-v="${esc(sn)}"><span><b>${esc(sn)}</b>${first.includes(sn)?' '+pill('p-todo','Check first'):''}</span><span class="meta">${bad?bad+' ticked':list.length+' parts'}</span></button>
   ${open?list.map((n,ci)=>row(sn,si,n,dgSysD()[si][1].indexOf(n))).join(''):''}</div>`}).join('')}
  <div class="row" style="flex-wrap:nowrap"><input id="dgaddx" class="grow" placeholder="A part not listed? Type it" aria-label="Part not listed" list="pb">${B('dgAdd','Add','')}</div>
  <div class="dgsys${ui.dgRead?' open':''}"><button type="button" class="dgh" data-a="dgRead"><span><b>Readings</b></span><span class="meta">${Object.values(d.read).filter(v=>v!=='').length||'Optional'}</span></button>
