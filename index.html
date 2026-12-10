@@ -245,6 +245,8 @@ a{color:var(--blue)}dd a{text-decoration:none;font-weight:600}
 .seg button{min-width:0}.stat>div{min-width:0}.stat b{font-size:clamp(17px,5.6vw,28px);overflow-wrap:anywhere}
 .boot{display:grid;gap:12px;padding-top:8px}.sk{border-radius:14px;background:linear-gradient(90deg,var(--line) 0%,var(--surface) 50%,var(--line) 100%);background-size:200% 100%;animation:shim 1.2s linear infinite}.sk-t{height:28px;width:45%}.sk-s{height:14px;width:65%}.sk-c{height:84px}.sk-c.short{width:70%}@keyframes shim{to{background-position:-200% 0}}
 .boardtop{display:grid;gap:12px}.boardtop:empty{display:none}@media(min-width:1024px){.boardtop{grid-template-columns:1fr 1fr;align-items:start}}
+.segsm{display:inline-flex;border:1px solid var(--line2);border-radius:999px;padding:2px;background:var(--surface)}.segsm button{border:0;background:none;border-radius:999px;min-height:34px;padding:4px 14px;font-size:14px;font-weight:600;color:var(--muted)}.segsm button.on{background:var(--navy);color:#fff}
+.setup{gap:10px}.sstep{display:grid;grid-template-columns:30px minmax(0,1fr) auto;gap:10px;align-items:center}.sdot{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-weight:700;background:var(--blue-soft);color:var(--blue)}.sstep.ok .sdot{background:var(--good);color:#fff}.sstep.ok b{color:var(--muted);text-decoration:line-through}
 .pul{display:flex;gap:6px;align-items:center}.pul input[type=checkbox]{width:24px;height:24px;flex:none}.pul input:not([type=checkbox]){min-width:0}.pul>input:nth-child(2){flex:1}.pul.mine input:not([type=checkbox]){opacity:.55;text-decoration:line-through}
 </style>
 <div id="sheet"></div><div id="toastbox"></div><div id="printq"></div>
@@ -571,10 +573,10 @@ function vBoard(){
  const lanes=[{id:null,name:'Unassigned',sub:'Needs a person'},...lanePeople().map(p=>({id:p.id,name:p.name,sub:roleName(p.role)}))];
  const ord=(a,b)=>(a.status==='done')-(b.status==='done')||b.urgent-a.urgent||a.date.localeCompare(b.date);
  const un=vis.filter(w=>!w.who&&w.status!=='done').length,urg=vis.filter(w=>w.urgent&&w.status!=='done').length,dn=S.work.filter(w=>w.doneOn===today()).length;
- const tog=`<div class="row">${B('bmode','Lanes','chip'+(ui.bmode!=='list'?' on':''),'lanes')}${B('bmode','Work list','chip'+(ui.bmode==='list'?' on':''),'list')}</div>`;
+ const tog=`<div class="segsm" role="tablist">${B('bmode','Lanes',ui.bmode!=='list'?'on':'','lanes')}${B('bmode','List',ui.bmode==='list'?'on':'','list')}</div>`;
  if(ui.bmode==='list')return `<div class="row between"><h1>Board</h1><span class="row">${B('new',I.plus+'New work','primary icon')}</span></div>${tog}${vList()}`;
- return `${walkBanner()}${role()==='foreman'?clockCard():''}<div class="row between"><h1>Board</h1>${B('new',I.plus+'New work','primary icon')}</div><div class="row between">${tog}<span class="row">${B('walk',I.check+'Walk-through','chip icon')}${role()==='admin'?B('team','Team','chip'):''}</span></div>
- <div class="boardtop">${dueCard()}${partsCard()}</div>
+ return `${walkBanner()}${role()==='foreman'?clockCard():''}<div class="row between"><h1>Board</h1>${B('new',I.plus+'New work','primary icon')}</div><div class="row between">${tog}<span class="row" style="gap:6px">${B('walk','Walk-through','chip')}${role()==='admin'?B('team','Team','chip'):''}</span></div>
+ ${setupCard()}<div class="boardtop">${dueCard()}${partsCard()}</div>
  <div class="stat"><div><b>${un}</b>Unassigned</div><div><b>${urg}</b>Urgent</div><div><b>${dn}</b>Done today</div></div>
  <div class="row">${[['today','Today'],['week','This week'],['all','Everything']].map(([k,t])=>B('range',t,'chip'+(ui.range===k?' on':''),k)).join('')}</div>
  <div class="lanes">${lanes.map(l=>{const ws=vis.filter(w=>(w.who||null)===l.id).sort(ord);
@@ -1930,6 +1932,7 @@ function dayClick(a,v){switch(a){
  case 'ocust':ui.ocust=v;ui.unsel=[];ui.rjOpen=null;if(ui.qx&&!ui.qx.title)ui.qx.loc=v;return 1;
  case 'oreview':if(!ui.sel.length){msg='Check at least one job for this order.';return 1}msg='';sheet={k:'rev',fresh:1};return 1;
  case 'revCust':sheet=null;setTimeout(()=>{scrollTo({top:0,behavior:'smooth'});document.getElementById('ocs')?.focus()},60);toast('Pick the right customer at the top');return 1;
+ case 'setupHide':try{localStorage.setItem('dunham-setup-done','1')}catch(e){}return 1;
  case 'prOpen':ui.prOpen=!ui.prOpen;return 1;
  case 'oAllGood':{const w=WK(v);w.units.forEach(i=>{const c=ck(w,i);if(!c.result)c.result='Good'});if(w.status==='todo')w.status='doing';return 1}
  case 'odone':{const w=WK(v),m=complete(w,true);ui.omsg=m?[v,m]:null;if(!m){ui.unsel=ui.unsel.filter(x=>x!==v);toast('Done. It is on this order now.')}return 1}
@@ -1993,6 +1996,11 @@ addEventListener('popstate',e=>{if(skipPop){skipPop--;return}if(!S.me)return;his
  if(document.querySelector('.lightbox')){document.querySelector('.lightbox').remove();histD++;try{history.pushState({d:histD},'')}catch(_){}return}
  if(sheet){sheet=ui.catBack&&sheet.k==='cat'?ui.catBack:null;if(sheet)sheet.fresh=0;ui.catBack=null;msg=''}else if(stack.length>1){stack.pop();anim=true;msg='';ui.restoreY=stack[stack.length-1].y||0}else if(stack[0].v!==home()){stack=[{v:home()}];anim=true;msg=''}render()});
 document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;const lb=document.querySelector('.lightbox');if(lb){lb.remove();return}if(sheet&&!e.defaultPrevented){sheet=ui.catBack&&sheet.k==='cat'?ui.catBack:null;if(sheet)sheet.fresh=0;ui.catBack=null;msg='';render()}});
+
+function setupCard(){let hid=false;try{hid=localStorage.getItem('dunham-setup-done')==='1'}catch(e){}if(hid||S.demo)return '';
+ const steps=[[S.locs.length>0,'Add your customers','Each building or site you service.','tab','places'],[S.units.length>0,'Add the units at each location','Open a location, add exhaust fans, RTUs, chillers and so on. Numbers are made for you.','tab','places'],[S.work.length>0,'Put the first job on the board','Pick a customer, the units, and who goes.','new',''],[S.work.some(w=>w.status==='done'),'Have a tech finish a job and send an order','It shows up in Orders for accounting to check.','tab','reports']];
+ const done=steps.filter(x=>x[0]).length;if(done===steps.length)return '';
+ return `<div class="card setup"><div class="wtop"><h2>Getting set up · ${done} of ${steps.length}</h2>${B('setupHide','Hide','ghost sm')}</div>${steps.map(([ok,t,d,a,v],i)=>`<div class="sstep${ok?' ok':''}"><span class="sdot">${ok?'✓':i+1}</span><span><b>${t}</b><span class="meta" style="display:block">${d}</span></span>${ok?'':B(a,'Go','sm',v)}</div>`).join('')}</div>`}
 
 function partsClick(a,v,b,e){
  const [x,y,z]=v.split('|');
