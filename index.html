@@ -474,7 +474,7 @@ function showLogin(note){
  <input id="le" type="email" autocomplete="email" inputmode="email" placeholder="you@dunhamhvac.com" aria-label="Email" value="${esc(loginEmail)}">${note?`<div class="err">${esc(note)}</div>`:''}<button type="button" class="primary" data-a="login">Send me a code</button></div>`;
 }
 function showCode(note){
- pageEl.innerHTML=`<div class="card" style="margin-top:24px"><h1>Enter your code</h1><div class="meta">We emailed a code to <b>${esc(loginEmail)}</b>. It may take a minute.</div>
+ pageEl.innerHTML=`<div class="card" style="margin-top:24px"><h1>Enter your code</h1><div class="meta">We emailed a code to <b>${esc(loginEmail)}</b>. It may take a minute. If the email has a link instead of a code, just tap the link on this phone.</div>
  <input id="lc6" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="123456" aria-label="Sign-in code" style="font-size:24px;letter-spacing:.3em;text-align:center">${note?`<div class="err">${esc(note)}</div>`:''}
  <button type="button" class="primary" data-a="verify6">Sign in</button><button type="button" class="ghost" data-a="relogin">Use a different email or resend</button></div>`;
  setTimeout(()=>document.getElementById('lc6')?.focus(),50);
