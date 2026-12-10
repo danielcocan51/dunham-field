@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="20261210224707">
+<meta name="build" content="20261210225410">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <script>try{var t=localStorage.getItem("dunham-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
@@ -334,6 +334,7 @@ input[type=file]{color:transparent;max-width:100%}
 input[type=file]::file-selector-button{min-height:44px}
 .stat b{overflow-wrap:normal;white-space:nowrap;font-size:clamp(15px,4.4vw,26px)}
 @media (min-width:720px){.stat b{font-size:24px}}
+.selbar.ubar{max-width:min(560px,calc(100% - 20px))}
 </style>
 <div id="sheet"></div><div id="toastbox"></div><div id="printq"></div>
 <nav class="tabs" id="nav"></nav>
@@ -2444,7 +2445,7 @@ function partsChange(t){
 }
 
 let rendering=false;
-function render(){if(rendering){setTimeout(render,0);return}rendering=true;try{render_();syncHist();if(ui.scrollNext){ui.scrollNext=0;const nx=[...document.querySelectorAll('main .card.unit')].find(e=>!/\b(Good|Needs|Down)\b/.test(e.className));if(nx){const r=nx.getBoundingClientRect();if(r.top>innerHeight*0.55||r.top<60)nx.scrollIntoView({behavior:'smooth',block:'center'})}}}catch(e){console.error(e);try{sheet=null;sheetEl.innerHTML='';document.body.style.overflow='';pageEl.innerHTML=`<div class="card" style="margin-top:20px"><h2>This screen hit a problem</h2><div class="meta">Your work is saved. Go back and try again. If it keeps happening, tell Daniel: ${esc(String(e&&e.message||e))}</div><button type="button" class="primary" data-a="home">Back to home</button></div>`}catch(_){}}finally{rendering=false}}
+function render(){if(rendering){setTimeout(render,0);return}rendering=true;try{render_();syncHist();if(ui.scrollNext){ui.scrollNext=0;const nx=[...document.querySelectorAll('main .card.unit')].find(e=>!/\b(Good|Needs|Down)\b/.test(e.className));if(nx){const r=nx.getBoundingClientRect();if(r.top>innerHeight-120)nx.scrollIntoView({behavior:'smooth',block:'center'})}}}catch(e){console.error(e);try{sheet=null;sheetEl.innerHTML='';document.body.style.overflow='';pageEl.innerHTML=`<div class="card" style="margin-top:20px"><h2>This screen hit a problem</h2><div class="meta">Your work is saved. Go back and try again. If it keeps happening, tell Daniel: ${esc(String(e&&e.message||e))}</div><button type="button" class="primary" data-a="home">Back to home</button></div>`}catch(_){}}finally{rendering=false}}
 function render_(){
  IXV++;
  if(!S.me||!me())return;
