@@ -228,12 +228,12 @@ function seed(){
 const SB_URL='https://ewhfdyasrnvrcicnorcv.supabase.co',SB_KEY='sb_publishable_vx0Izu2julNawJcc4gj6Rg_YotZfk7y';
 const sb=supabase.createClient(SB_URL,SB_KEY);
 const TABLES=['locs','units','work','reports','bills'];
-let S={v:2,me:null,uid:null,dn:{},people:[],locs:[],units:[],work:[],reports:[],bills:[],price:{bill:150,cost:45,markup:35,trip:95,ot:1.5,refCost:30,refPrice:85},book:[]};
+let S={billing:{},partnames:[],v:2,me:null,uid:null,dn:{},people:[],locs:[],units:[],work:[],reports:[],bills:[],price:{bill:150,cost:45,markup:35,trip:95,ot:1.5,refCost:30,refPrice:85},book:[]};
 try{S.dn=JSON.parse(localStorage.getItem('dunham-field-notes'))||{}}catch(e){}
 const snap={settings:{}};TABLES.forEach(t=>snap[t]={});
 const docOf=o=>JSON.stringify(o);
 let saveT=null,syncing=false,again=false;
-const mapPerson=p=>({id:p.id,name:p.name,role:p.role,crew:p.crew,email:p.email,phone:p.phone,user_id:p.user_id,it:!!p.it,acct_admin:!!p.acct_admin});
+const mapPerson=p=>({id:p.id,name:p.name,role:p.role,crew:p.crew,email:p.email,phone:p.phone,user_id:p.user_id,it:!!p.it,acct_admin:!!p.acct_admin,can_price:!!p.can_price});
 async function reloadPeople(){const {data}=await sb.from('people').select('*').eq('active',true);if(data)S.people=data.map(mapPerson);later()}
 async function load(){
  const {data:{user}}=await sb.auth.getUser();if(!user)return 'nouser';
@@ -242,13 +242,19 @@ async function load(){
  S.people=ppl.map(mapPerson);S.me=mine.id;S.real=mine.id;try{S.mode=mine.it?localStorage.getItem('dunham-mode')||null:null}catch(e){}S.uid=user.id;
  await Promise.all(TABLES.map(async t=>{const {data,error}=await sb.from(t).select('id,data');if(error)throw error;S[t]=(data||[]).map(r=>({...r.data,id:r.id}));snap[t]={};S[t].forEach(o=>snap[t][o.id]=docOf(o))}));
  const {data:st}=await sb.from('settings').select('id,data');
- (st||[]).forEach(r=>{if(r.id==='price')S.price=Object.assign(S.price,r.data);if(r.id==='book')S.book=Array.isArray(r.data)?r.data:[]});
- snap.settings={price:docOf(S.price),book:docOf(S.book)};
- S.locs.forEach(l=>{l.bill=l.bill||'hourly';l.access=l.access||'';l.contact=l.contact||'';l.site=l.site||''});
+ (st||[]).forEach(r=>{if(r.id==='price')S.price=Object.assign(S.price,r.data);if(r.id==='book')S.book=Array.isArray(r.data)?r.data:[];if(r.id==='billing')S.billing=r.data||{};if(r.id==='partnames')S.partnames=Array.isArray(r.data)?r.data:[]});
+ snap.settings={price:docOf(S.price),book:docOf(S.book),billing:docOf(S.billing),partnames:docOf(S.partnames)};
+ S.locs.forEach(l=>{l.access=l.access||'';l.contact=l.contact||'';l.site=l.site||''});
  return 'ok';
 }
 const acctAdmin=()=>role()==='admin'||(role()==='office'&&(me().acct_admin||me().it));
 const canPrice=()=>acctAdmin();
+const priceRead=()=>role()==='admin'||role()==='office'||(role()==='foreman'&&me().can_price);
+const canWriteSet=k=>k==='partnames'?true:k==='book'?priceRead():acctAdmin();
+const BL=lid=>S.billing[lid]||(S.billing[lid]={bill:'hourly',flat:0,billto:''});
+const partNames=()=>[...new Set([...S.partnames,...S.book.map(b=>b.name)])].sort();
+const bookCost=n=>{const b=S.book.find(q=>q.name.toLowerCase()===String(n).toLowerCase());return b?b.cost:null};
+const notePart=n=>{if(!S.partnames.some(x=>x.toLowerCase()===n.toLowerCase()))S.partnames.push(n)};
 const roleLabel=()=>role()==='office'&&(me().acct_admin||me().it)?'Accounting admin':roleName(role());
 const viewing=()=>!S.demo&&S.real&&S.me!==S.real;
 const save=()=>{if(S.demo||viewing())return;try{localStorage.setItem('dunham-field-notes',JSON.stringify(S.dn))}catch(e){}clearTimeout(saveT);saveT=setTimeout(sync,500)};
@@ -264,7 +270,7 @@ async function sync(){
     if(r.error){bad=true;console.warn(t,r.error.message)}else snap[t][id]=d}
    for(const id of Object.keys(snap[t]))if(!(id in cur)){const r=await sb.from(t).delete().eq('id',id);if(r.error)bad=true;else delete snap[t][id]}
   }
-  if(canPrice())for(const k of ['price','book']){const d=docOf(S[k]);if(snap.settings[k]!==d){const r=await sb.from('settings').upsert({id:k,data:S[k]});if(r.error)bad=true;else snap.settings[k]=d}}
+  for(const k of ['price','book','billing','partnames']){if(!canWriteSet(k))continue;const d=docOf(S[k]);if(snap.settings[k]!==d){const r=await sb.from('settings').upsert({id:k,data:S[k]});if(r.error)bad=true;else snap.settings[k]=d}}
  }catch(e){bad=true}
  syncing=false;setSync(bad?'Some changes are not saved yet. They will retry when you have signal.':'');
  if(bad){clearTimeout(saveT);saveT=setTimeout(sync,15000)}
@@ -274,7 +280,7 @@ addEventListener('online',()=>sync());
 let laterT;function later(){clearTimeout(laterT);laterT=setTimeout(()=>{const a=document.activeElement;if(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)&&a.id!=='q'){a.addEventListener('blur',later,{once:true});return}render()},250)}
 function onChange(t,p){
  if(t==='people'){reloadPeople();return}
- if(t==='settings'){const r=p.new;if(r&&r.id==='price'){S.price=Object.assign(S.price,r.data);snap.settings.price=docOf(S.price)}if(r&&r.id==='book'){S.book=r.data||[];snap.settings.book=docOf(S.book)}later();return}
+ if(t==='settings'){const r=p.new;if(r&&['price','book','billing','partnames'].includes(r.id)){S[r.id]=r.id==='price'?Object.assign(S.price,r.data):r.data;snap.settings[r.id]=docOf(S[r.id])}later();return}
  if(p.eventType==='DELETE'){const id=p.old&&p.old.id;if(!id)return;S[t]=S[t].filter(o=>o.id!==id);delete snap[t][id]}
  else{const o={...p.new.data,id:p.new.id},d=docOf(o);if(snap[t][o.id]===d)return;const i=S[t].findIndex(x=>x.id===o.id);if(i>=0)S[t][i]=o;else S[t].push(o);snap[t][o.id]=d}
  later();
@@ -452,7 +458,7 @@ function vPlace(id){
  ${groupT(us).map(([t,g])=>`<h2>${t}s</h2><div class="tiles">${g.map(u=>`<button type="button" class="tile ${u.status}" data-a="unit" data-v="${u.id}">${esc(u.tag)}<small>${SW[u.status]}</small></button>`).join('')}</div>`).join('')||'<div class="empty">No units here yet.</div>'}`}
  ${open.length?'<h2>Open work here</h2>'+open.map(w=>card(w,false)).join(''):''}
  <div class="card"><h2>Site notes</h2>${boss()?`<label class="f">Address<input id="lad" data-lf="${id}|addr" value="${esc(l.addr||'')}" placeholder="Street, city" autocomplete="off"></label><label class="f">Access, keys, ladders, safety<textarea id="la" rows="2" data-lf="${id}|access">${esc(l.access)}</textarea></label><label class="f">On-site contact<input id="lc" data-lf="${id}|contact" value="${esc(l.contact)}"></label>`:`${l.addr?`<a href="https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(l.addr)}" target="_blank" rel="noopener">${esc(l.addr)} · Directions</a>`:''}<div>${esc(l.access)||'No notes yet.'}</div>${l.contact?`<div class="meta">Contact: ${esc(l.contact)}</div>`:''}`}<div class="meta">Techs see these notes at the top of every job here.</div></div>
- ${acctAdmin()?`<div class="card"><h2>Billing for this customer</h2><label class="f">Bill to (name and email for invoices)<input id="lbt" data-lf="${id}|billto" value="${esc(l.billto||'')}" placeholder="Accounts payable, ap@customer.com"></label><select id="lb" data-lbill="${id}" aria-label="Billing type">${Object.entries(BILLN).map(([k,t])=>`<option value="${k}"${l.bill===k?' selected':''}>${t}</option>`).join('')}</select>${l.bill==='flat'?`<label class="f">Flat rate per visit<input id="lfl" type="number" inputmode="decimal" data-lf="${id}|flat" value="${l.flat||0}"></label>`:''}<div class="meta">${l.bill==='contract'?'Labor and trip charge show as covered. Parts and refrigerant are still billed.':l.bill==='flat'?'One flat line per visit. Parts and refrigerant are billed on top.':'Trip charge, hours times the labor rate, then parts and refrigerant.'}</div></div>`:''}
+ ${acctAdmin()?`<div class="card"><h2>Billing for this customer</h2><label class="f">Bill to (name and email for invoices)<input id="lbt" data-blf="${id}|billto" value="${esc(BL(id).billto||'')}" placeholder="Accounts payable, ap@customer.com"></label><select id="lb" data-lbill="${id}" aria-label="Billing type">${Object.entries(BILLN).map(([k,t])=>`<option value="${k}"${BL(id).bill===k?' selected':''}>${t}</option>`).join('')}</select>${BL(id).bill==='flat'?`<label class="f">Flat rate per visit<input id="lfl" type="number" inputmode="decimal" data-blf="${id}|flat" value="${BL(id).flat||0}"></label>`:''}<div class="meta">${BL(id).bill==='contract'?'Labor and trip charge show as covered. Parts and refrigerant are still billed.':BL(id).bill==='flat'?'One flat line per visit. Parts and refrigerant are billed on top.':'Trip charge, hours times the labor rate, then parts and refrigerant.'}</div></div>`:''}
  ${boss()?`<div class="card"><h3>Add numbered units</h3><div class="row" style="flex-wrap:nowrap"><select id="at" aria-label="Unit type">${TN.map(t=>`<option${t===ui.typeF?' selected':''}>${t}</option>`).join('')}</select><input id="an" type="number" inputmode="numeric" min="1" max="50" value="1" style="width:84px" aria-label="How many"></div><div class="meta">Numbers continue from the last one, like EF-9, EF-10.</div>${B('addUnits','Add units','',id)}</div>`:''}`;
 }
 
@@ -486,10 +492,10 @@ function vWork(id){
  if(lock)return h+`<div class="card"><h2>Completed</h2><div class="meta">${w.hours?w.hours+' hr on site':''}${w.parts.length?' · '+w.parts.map(p=>esc(p.name)).join(', '):''}</div>${w.notes?`<div>${esc(w.notes)}</div>`:''}</div>`;
  return h+`<div class="card"><h2>${w.loc?'Finish job':'Finish to-do'}</h2>
  ${w.loc?`<label class="f">Hours on site<input id="hrs" type="number" inputmode="decimal" step="0.25" min="0" data-w="${id}|hours" value="${esc(w.hours)}"></label>
- ${w.parts.map((p,i)=>`<div class="row between"><span>${p.qty||1} × ${esc(p.name)}</span><span class="row">${money((p.cost??p.price)*(p.qty||1))}${B('rmPart','Remove','ghost',id+'|'+i)}</span></div>`).join('')}
- <datalist id="pb">${S.book.map(b=>`<option value="${esc(b.name)}">`).join('')}</datalist>
+ ${w.parts.map((p,i)=>`<div class="row between"><span>${p.qty||1} × ${esc(p.name)}</span><span class="row">${priceRead()&&(p.cost??bookCost(p.name))!=null?money((p.cost??bookCost(p.name))*(p.qty||1)):''}${B('rmPart','Remove','ghost',id+'|'+i)}</span></div>`).join('')}
+ <datalist id="pb">${partNames().map(n=>`<option value="${esc(n)}">`).join('')}</datalist>
  <label class="f">Part used<input id="pn" list="pb" placeholder="Start typing, like A42 belt" autocomplete="off"></label>
- <div class="row" style="flex-wrap:nowrap"><label class="f grow">Qty<input id="pq" type="number" inputmode="numeric" min="1" value="1"></label><label class="f grow">Our cost each<input id="pp" type="number" inputmode="decimal" placeholder="$"></label><span style="align-self:flex-end">${B('addPart','Add','',id)}</span></div>`:''}
+ <div class="row" style="flex-wrap:nowrap"><label class="f grow">Qty<input id="pq" type="number" inputmode="numeric" min="1" value="1"></label>${priceRead()?'<label class="f grow">Our cost each<input id="pp" type="number" inputmode="decimal" placeholder="$"></label>':''}<span style="align-self:flex-end">${B('addPart','Add','',id)}</span></div>`:''}
  <textarea id="wn" data-w="${id}|notes" rows="2" placeholder="${w.loc?'Summary for the customer':'Notes'}">${esc(w.notes)}</textarea>
  ${msg?`<div class="err">${msg}</div>`:''}${B('complete',w.loc?'Complete job':'Mark done','primary',id)}
  ${w.loc?'<div class="meta">Completing saves unit history and puts any repairs on the board. When you send it in a report, accounting gets a priced invoice draft.</div>':''}</div>`;
@@ -526,8 +532,8 @@ function vWalk(id){
  h+=`<div class="card"><h2>Finish walk-through</h2><div class="meta">${w.units.length} checked · ${fixed} fixed on the spot · ${later} for later${undecided?` · <b>${undecided} need a decision</b>`:''}</div>
  <label class="f">Hours on site<input id="whrs" type="number" inputmode="decimal" step="0.25" min="0" data-w="${w.id}|hours" value="${esc(w.hours)}"></label>
  ${w.parts.map((p,i)=>`<div class="row between"><span>${p.qty||1} × ${esc(p.name)}</span>${B('rmPart','Remove','ghost',w.id+'|'+i)}</div>`).join('')}
- <datalist id="pb">${S.book.map(b=>`<option value="${esc(b.name)}">`).join('')}</datalist>
- <div class="row" style="flex-wrap:nowrap"><input id="pn" list="pb" placeholder="Part used (optional)" aria-label="Part used" autocomplete="off"><input id="pq" type="number" value="1" min="1" style="width:64px" aria-label="Qty"><input id="pp" type="number" inputmode="decimal" placeholder="$" style="width:76px" aria-label="Our cost each">${B('addPart','Add','',w.id)}</div>
+ <datalist id="pb">${partNames().map(n=>`<option value="${esc(n)}">`).join('')}</datalist>
+ <div class="row" style="flex-wrap:nowrap"><input id="pn" list="pb" placeholder="Part used (optional)" aria-label="Part used" autocomplete="off"><input id="pq" type="number" value="1" min="1" style="width:64px" aria-label="Qty">${priceRead()?'<input id="pp" type="number" inputmode="decimal" placeholder="$" style="width:76px" aria-label="Our cost each">':''}${B('addPart','Add','',w.id)}</div>
  <textarea id="wnotes" data-w="${w.id}|notes" rows="2" placeholder="Summary for the customer (optional)">${esc(w.notes)}</textarea>
  ${msg?`<div class="err">${msg}</div>`:''}<div class="row">${B('wcancel','Discard walk','grow danger',w.id)}${B('wfinish','Finish and make report','primary grow',w.id)}</div></div>`;
  return h;
@@ -624,7 +630,7 @@ function quickForm(has){
   ${picked.map(id=>{const e=q.units[id],u=U(id),h=u.history[0];return `<div class="card" style="box-shadow:none;padding:10px;gap:6px"><div class="wtop"><b>${esc(u.tag)} <span class="meta">${esc(u.type)}</span></b>${B('qxu','Remove','ghost',id)}</div>${h?`<div class="meta">Last: ${longDate(h.date)}${h.kind?' · '+esc(h.kind):''} · ${esc(h.by)}</div>`:''}<select id="qk-${id}" data-qk="${id}" aria-label="Work done on ${esc(u.tag)}">${KINDS.map(x=>`<option${e.kind===x?' selected':''}>${x}</option>`).join('')}</select><div class="seg">${['Good','Needs','Down'].map(r=>B('qxr',SW[r],r+(e.result===r?' on':''),id+'|'+r)).join('')}</div></div>`}).join('')}`:'<div class="meta">No units listed for this customer yet. Just describe the work.</div>'):''}
  <input id="qx-title" value="${esc(q.title)}" placeholder="What did you do? Like: Replaced belt, no cooling call" aria-label="What you did">
  <div class="row" style="flex-wrap:nowrap"><label class="f grow">Hours<input id="qx-hours" type="number" inputmode="decimal" step="0.25" min="0" value="${esc(q.hours)}"></label><label class="f grow" style="flex:2">Part used (optional)<input id="qx-part" list="pb" placeholder="Like A42 belt" autocomplete="off"></label><span style="align-self:flex-end">${B('qxpart','Add')}</span></div>
- <datalist id="pb">${S.book.map(b=>`<option value="${esc(b.name)}">`).join('')}</datalist>
+ <datalist id="pb">${partNames().map(n=>`<option value="${esc(n)}">`).join('')}</datalist>
  ${q.parts.map((p,i)=>`<div class="row between"><span>${esc(p.name)}</span>${B('qxrm','Remove','ghost',String(i))}</div>`).join('')}
  <textarea id="qx-note" rows="2" placeholder="Notes for the office or customer (optional)">${esc(q.note)}</textarea>
  ${ui.qmsg?`<div class="err">${esc(ui.qmsg)}</div>`:''}${B('qxadd',has?'Add to my report':'Add to my report','primary')}</div>`;
@@ -641,29 +647,31 @@ function vReports(){
 }
 const PR=()=>S.price;
 function makeBill(loc,ws,r){
- const lines=[],l=L(loc),mode=l.bill||'hourly',flags=[];
+ const lines=[],bl=BL(loc),mode=bl.bill||'hourly',flags=[];
  if(mode==='hourly')lines.push({desc:'Trip charge',qty:1,cost:0,price:PR().trip});
  if(mode==='contract')lines.push({desc:'Trip charge (covered by service agreement)',qty:1,cost:0,price:0});
  ws.forEach(w=>{const h=+w.hours||0,ot=w.ot?PR().ot:1,tags=w.units.length?' ('+w.units.map(i=>U(i).tag).join(', ')+')':'';
-  if(mode==='flat')lines.push({desc:'Flat rate visit: '+w.title+tags,qty:1,cost:+(h*PR().cost*ot).toFixed(2),price:+(l.flat*(w.ot?PR().ot:1)).toFixed(2)});
+  if(mode==='flat')lines.push({desc:'Flat rate visit: '+w.title+tags,qty:1,cost:+(h*PR().cost*ot).toFixed(2),price:+((bl.flat||0)*(w.ot?PR().ot:1)).toFixed(2)});
   else if(h)lines.push({desc:'Labor'+(w.ot?' (after hours)':'')+(mode==='contract'?' (covered)':'')+': '+w.title+tags,qty:h,cost:+(PR().cost*ot).toFixed(2),price:mode==='contract'?0:+(PR().bill*ot).toFixed(2)});
-  w.parts.forEach(p=>{const c=+(p.cost??p.price)||0;lines.push({desc:p.name,qty:p.qty||1,cost:c,price:+(c*(1+PR().markup/100)).toFixed(2)})});
+  w.parts.forEach(p=>{const known=p.cost??p.price??bookCost(p.name);if(known==null)flags.push('Set a price for '+p.name+'. It is not in the parts list yet.');const c=+known||0;lines.push({desc:p.name,qty:p.qty||1,cost:c,price:+(c*(1+PR().markup/100)).toFixed(2)})});
   w.units.forEach(i=>{const c=w.checks[i]||{},u=U(i);if(+c.lbs>0)lines.push({desc:'Refrigerant '+(c.ref||u.ref||'')+' for '+u.tag,qty:+c.lbs,cost:PR().refCost,price:PR().refPrice});
    if(warr(u)&&(w.parts.length||+c.lbs>0))flags.push(u.tag+' is under warranty until '+u.warranty+'. Check if parts should go to the manufacturer.')});
   if(w.ot)flags.push(w.title+' was after hours. Overtime rate applied.');
   if(!h&&mode!=='flat')flags.push(w.title+' has no hours entered.')});
- return {id:uid(),loc,rep:r.id,by:r.by,date:today(),title:ws.map(w=>w.title).join('; '),lines,flags,status:'draft'};
+ return {id:uid(),loc,rep:r.id,by:r.by,date:today(),title:ws.map(w=>w.title).join('; '),jobs:ws.map(w=>w.id),lines,flags,status:'draft',priced:true};
 }
 const calc=b=>{const cost=b.lines.reduce((a,l)=>a+l.qty*l.cost,0),charge=b.lines.reduce((a,l)=>a+l.qty*l.price,0);return {cost,charge,profit:charge-cost,margin:charge?Math.round((charge-cost)/charge*100):0}};
 const billText=b=>{const c=calc(b);return `Dunham HVAC · (951) 312-5767 · Lic. #993612\nInvoice for ${L(b.loc).name}, ${b.date}\n${b.title}\n\n`+b.lines.map(l=>`${l.desc}  ${l.qty} x ${money(l.price)} = ${money(l.qty*l.price)}`).join('\n')+`\n\nTotal ${money(c.charge)}`};
+function priceBills(){let n=0;S.bills.forEach(b=>{if(b.priced===false&&b.jobs&&b.jobs.every(WK)){const nb=makeBill(b.loc,b.jobs.map(WK),{id:b.rep,by:b.by});b.lines=nb.lines;b.flags=nb.flags;b.priced=true;n++}});if(n)save()}
 function vBills(){
+ if(priceRead())priceBills();
  const f=ui.bf||'draft',bs=S.bills.filter(b=>b.status===f),nd=S.bills.filter(b=>b.status==='draft').length;
  const ed=b=>b.status==='draft'&&acctAdmin(),dr=b=>b.status==='draft';
  return `<h1>Invoices</h1><div class="meta">Drafts are built from tech reports and priced for you. Check them, fix anything, then mark them verified.</div>
  ${(()=>{const dt=S.bills.filter(b=>b.status==='draft').reduce((a,b)=>a+calc(b).charge,0),vt=S.bills.filter(b=>b.status!=='draft').reduce((a,b)=>a+calc(b).charge,0),pf=S.bills.reduce((a,b)=>a+calc(b).profit,0);return `<div class="stat"><div><b>${money(dt)}</b>Waiting to verify</div><div><b>${money(vt)}</b>Verified</div><div><b>${money(pf)}</b>Profit on all</div></div>`})()}
  <div class="row">${B('bf','To verify '+nd,'chip'+(f==='draft'?' on':''),'draft')}${B('bf','Verified '+(S.bills.length-nd),'chip'+(f==='verified'?' on':''),'verified')}</div>
  <div class="billgrid">${bs.map(b=>{const c=calc(b),rp=S.reports.find(r=>r.id===b.rep);return `<div class="card"><div class="wtop"><div><h2>${esc(L(b.loc).name)}</h2><div class="meta">${dayLabel(b.date,true)}${rp?' · '+esc(P(rp.by).name)+' · report "'+esc(rp.title)+'"':''}</div></div>${dr(b)?pill('p-Needs','To verify'):pill('p-done','Verified')}</div>
-  <div class="meta">Billing: ${BILLN[L(b.loc).bill||'hourly']}</div>${(b.flags||[]).map(f=>`<div class="hint" style="background:var(--warn-soft);color:var(--warn)">${esc(f)}</div>`).join('')}
+  <div class="meta">Billing: ${BILLN[BL(b.loc).bill||'hourly']}</div>${(b.flags||[]).map(f=>`<div class="hint" style="background:var(--warn-soft);color:var(--warn)">${esc(f)}</div>`).join('')}
   ${b.lines.map((l,i)=>`<div class="line">${ed(b)?`<input id="bl-${b.id}-${i}-d" data-bl="${b.id}|${i}|desc" value="${esc(l.desc)}" aria-label="Line description">
    <div class="lgrid"><label class="f">Qty<input id="bl-${b.id}-${i}-q" type="number" inputmode="decimal" step="0.25" data-bl="${b.id}|${i}|qty" value="${l.qty}"></label><label class="f">Our cost<input id="bl-${b.id}-${i}-c" type="number" inputmode="decimal" data-bl="${b.id}|${i}|cost" value="${l.cost}"></label><label class="f">We charge<input id="bl-${b.id}-${i}-p" type="number" inputmode="decimal" data-bl="${b.id}|${i}|price" value="${l.price}"></label></div>
    <div class="row between"><span class="meta">Line total ${money(l.qty*l.price)} · cost ${money(l.qty*l.cost)}</span>${B('rmLine','Remove','ghost',b.id+'|'+i)}</div>`
@@ -683,7 +691,7 @@ function vBills(){
 function vTeam(){
  const foremen=S.people.filter(p=>p.role==='foreman');
  return `<h1>Team</h1><div class="meta">People who can sign in. Each one signs in with the email listed here.</div>
- ${S.people.map(p=>`<div class="card"><div class="wtop"><div><h2>${esc(p.name)}</h2><div class="meta">${esc(p.email)}${p.phone?' · '+esc(p.phone):''}${p.crew&&P(p.crew)?' · crew of '+esc(P(p.crew).name):''}</div></div><span class="pills">${pill(p.user_id?'p-done':'p-todo',p.user_id?'Signed in':'Not yet')}${pill('p-todo',p.role==='office'&&p.acct_admin?'Accounting admin':roleName(p.role))}</span></div>${p.role!=='super'&&p.id!==S.me?B('rmPerson','Remove access','ghost',p.id):''}</div>`).join('')}
+ ${S.people.map(p=>`<div class="card"><div class="wtop"><div><h2>${esc(p.name)}</h2><div class="meta">${esc(p.email)}${p.phone?' · '+esc(p.phone):''}${p.crew&&P(p.crew)?' · crew of '+esc(P(p.crew).name):''}</div></div><span class="pills">${pill(p.user_id?'p-done':'p-todo',p.user_id?'Signed in':'Not yet')}${pill('p-todo',p.role==='office'&&p.acct_admin?'Accounting admin':roleName(p.role))}</span></div>${p.role==='foreman'?`<label class="check"><input id="cp-${p.id}" type="checkbox" data-perm="${p.id}|can_price"${p.can_price?' checked':''}>Can see and set prices on parts</label>`:''}${p.role==='office'?`<label class="check"><input id="aa-${p.id}" type="checkbox" data-perm="${p.id}|acct_admin"${p.acct_admin?' checked':''}>Accounting admin: can change prices and invoice amounts</label>`:''}${p.role!=='super'&&p.id!==S.me?B('rmPerson','Remove access','ghost',p.id):''}</div>`).join('')}
  <div class="card"><h2>Add someone</h2><input id="tn" placeholder="Full name" aria-label="Full name"><input id="te" type="email" placeholder="Email" aria-label="Email"><input id="tp" type="tel" placeholder="Phone" aria-label="Phone">
  <div class="row" style="flex-wrap:nowrap"><select id="tr" aria-label="Role"><option value="tech">Tech</option><option value="foreman">Foreman</option><option value="office">Accounting</option><option value="office-admin">Accounting admin</option><option value="admin">Admin</option></select><select id="tc" aria-label="Crew"><option value="">No crew</option>${foremen.map(f=>`<option value="${f.id}">Crew of ${esc(f.name)}</option>`).join('')}</select></div>
  ${msg?`<div class="err">${msg}</div>`:''}${B('addPerson','Add to team','primary')}</div>`;
@@ -748,7 +756,8 @@ function demoSeed(){
  const dD=done(W('d13','Reset tripped breaker on RTU-1','rfp',['rfp-RTU1'],now,'chris',{doneOn:now,doneBy:'chris',hours:'0.5',checks:{'rfp-RTU1':{result:'Good'}},quick:true}));
  work.push(dA,dB,dC,dD);
  const R=(id,by,date,title,jobs,read)=>({id,by,date,time:'4:15 PM',title,jobs,locs:L(WK(jobs[0]).loc).name,read});
- S.people=ppl;S.locs=locs;S.units=units;S.work=work;S.book=[{name:'A42 belt',cost:12},{name:'BX48 belt',cost:17},{name:'20x20x2 pleated filter',cost:6},{name:'Run capacitor 45/5',cost:22},{name:'Contactor 2-pole 40A',cost:28},{name:'Swamp cooler pad set',cost:60},{name:'Fan motor bearing kit',cost:35}];
+ S.billing={};locs.forEach(l=>{S.billing[l.id]={bill:l.bill,flat:l.flat||0,billto:l.billto||''};delete l.bill;delete l.flat;delete l.billto});ppl.find(p=>p.id==='david').can_price=true;
+ S.people=ppl;S.locs=locs;S.units=units;S.work=work;S.book=[{name:'A42 belt',cost:12},{name:'BX48 belt',cost:17},{name:'20x20x2 pleated filter',cost:6},{name:'Run capacitor 45/5',cost:22},{name:'Contactor 2-pole 40A',cost:28},{name:'Swamp cooler pad set',cost:60},{name:'Fan motor bearing kit',cost:35}];S.partnames=S.book.map(b=>b.name);
  const reps=[R('r1','alex',D(-3),'Canyon Warehouse: RTU-2 not cooling',['d10'],true),R('r2','chris',D(-2),'Riverside Foods: Production roof fan check',['d11'],true),R('r3','jordan',D(-1),'Oak Street Medical: HP-4 noisy',['d12'],false)];
  S.reports=reps;reps.forEach(r=>{r.text=repText(r.title,r.jobs,'',r.by,r.date);r.jobs.forEach(j=>WK(j).rep=r.id)});
  S.bills=reps.map(r=>{const b=makeBill(WK(r.jobs[0]).loc,r.jobs.map(WK),r);b.date=r.date;return b});S.bills[0].status='verified';
@@ -930,8 +939,8 @@ document.addEventListener('click',e=>{
   case 'res':{const w=WK(x);ck(w,y).result=z;if(w.status==='todo')w.status='doing';break}
   case 'more':ck(WK(x),y).open=1;break;
   case 'allGood':{const w=WK(v);w.units.forEach(i=>{const c=ck(w,i);c.result=c.result||'Good'});if(w.status==='todo')w.status='doing';break}
-  case 'addPart':{const n=val('pn');if(!n)break;const bk=S.book.find(q=>q.name.toLowerCase()===n.toLowerCase());const cost=val('pp')!==''?Math.max(0,+val('pp')||0):bk?bk.cost:0;
-   WK(v).parts.push({name:n,qty:Math.max(1,parseInt(val('pq'))||1),cost});if(!bk&&cost)S.book.push({name:n,cost});break}
+  case 'addPart':{const n=val('pn');if(!n)break;const part={name:n,qty:Math.max(1,parseInt(val('pq'))||1)};notePart(n);
+   if(priceRead()&&val('pp')!==''){part.cost=Math.max(0,+val('pp')||0);if(bookCost(n)==null)S.book.push({name:n,cost:part.cost})}WK(v).parts.push(part);break}
   case 'rmPart':WK(x).parts.splice(+y,1);break;
   case 'complete':msg=complete(WK(v));break;
   case 'addLoc':{const n=val('ln');if(!n){msg='Type a location name.';break}S.locs.push({id:uid(),name:n,site:val('ls')});msg='';toast('Location added');break}
@@ -951,11 +960,11 @@ document.addEventListener('click',e=>{
    const r={id:uid(),by:S.me,date:today(),time:new Date().toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}),title,jobs:ui.sel.slice(),locs,read:false,by_user:S.uid};
    r.followups=(ui.fuIds||[]).slice();r.text=repText(title,r.jobs,S.dn[S.me]||'',S.me,today())+fuText(r.followups);ui.fuIds=[];js.forEach(w=>w.rep=r.id);S.reports.unshift(r);
    const byLoc={};js.filter(w=>w.loc).forEach(w=>(byLoc[w.loc]=byLoc[w.loc]||[]).push(w));
-   const nb=Object.entries(byLoc).map(([loc,ws])=>makeBill(loc,ws,r));
+   const nb=Object.entries(byLoc).map(([loc,ws])=>priceRead()?makeBill(loc,ws,r):{id:uid(),loc,rep:r.id,by:r.by,date:today(),title:ws.map(w=>w.title).join('; '),jobs:ws.map(w=>w.id),lines:[],flags:[],status:'draft',priced:false});
    S.bills.unshift(...nb);r.bills=nb.length;S.dn[S.me]='';ui.sel=[];ui.unsel=[];ui.rt='';msg='';toast('Report sent'+(r.bills?'. Invoice draft is ready for accounting.':'.'));break}
   case 'qxu':{const q=ui.qx;if(q.units[v])delete q.units[v];else q.units[v]={result:'Good',kind:'Maintenance'};break}
   case 'qxr':ui.qx.units[x].result=y;break;
-  case 'qxpart':{const n=val('qx-part');if(n){const bk=S.book.find(q=>q.name.toLowerCase()===n.toLowerCase());ui.qx.parts.push({name:n,qty:1,cost:bk?bk.cost:0})}break}
+  case 'qxpart':{const n=val('qx-part');if(n){notePart(n);ui.qx.parts.push({name:n,qty:1})}break}
   case 'qxrm':ui.qx.parts.splice(+v,1);break;
   case 'qxadd':{const q=ui.qx;ui.qmsg='';if(!q.loc){ui.qmsg='Pick the customer.';break}if(!q.title.trim()){ui.qmsg='Say what you did.';break}if(!(+q.hours>0)){ui.qmsg='Enter your hours.';break}
    const ids=Object.keys(q.units),w={id:uid(),title:q.title.trim(),loc:q.loc,units:ids,date:today(),who:S.me,urgent:false,status:'doing',checks:{},hours:q.hours,parts:q.parts,notes:q.note,quick:true};
@@ -977,6 +986,7 @@ document.addEventListener('input',e=>{
  if(t.dataset.d==='date'){draft.date=t.value;return}
  if(t.dataset.arl){const[l,a]=t.dataset.arl.split('|');const ar=(L(l).plan[ui.lv]||[]).find(x=>x.id===a);if(ar){ar.label=t.value;const g=document.querySelector(`[data-area="${a}"] text`);if(g)g.textContent=t.value.toUpperCase()}save();return}
  if(t.dataset.lbs){const[w,u]=t.dataset.lbs.split('|'),c=ck(WK(w),u);c.lbs=t.value;if(!c.ref)c.ref=U(u).ref||REFS[0]}
+ else if(t.dataset.blf){const[l,k]=t.dataset.blf.split('|');BL(l)[k]=k==='flat'?+t.value||0:t.value}
  else if(t.dataset.lf){const[l,k]=t.dataset.lf.split('|');L(l)[k]=k==='flat'?+t.value||0:t.value}
  else if(t.dataset.note){const[w,u]=t.dataset.note.split('|');ck(WK(w),u).note=t.value}
  else if(t.dataset.w){const[w,k]=t.dataset.w.split('|');WK(w)[k]=t.value}
@@ -987,7 +997,7 @@ document.addEventListener('input',e=>{
  else if(t.id==='qx-note'){ui.qx.note=t.value;return}
  else if(t.dataset.pr)S.price[t.dataset.pr]=+t.value||0;
  else if(t.dataset.bl){const[bid,i,k]=t.dataset.bl.split('|');S.bills.find(q=>q.id===bid).lines[i][k]=k==='desc'?t.value:+t.value||0}
- else if(t.id==='pn'){const bk=S.book.find(q=>q.name.toLowerCase()===t.value.trim().toLowerCase()),pp=document.getElementById('pp');if(bk&&pp)pp.value=bk.cost;return}
+ else if(t.id==='pn'){const c=bookCost(t.value.trim()),pp=document.getElementById('pp');if(c!=null&&pp)pp.value=c;return}
  else if(t.id==='dn'||t.id==='rt'){if(t.id==='dn')S.dn[S.me]=t.value;else ui.rt=t.value;document.getElementById('report').textContent=reportText()}
  else return;
  save();
@@ -1008,13 +1018,14 @@ document.addEventListener('change',e=>{
  if(t.dataset.wset){const[w,u,k]=t.dataset.wset.split('|');ck(WK(w),u)[k]=t.value||null;save();return}
  if(t.dataset.kind){const[w,u]=t.dataset.kind.split('|');ck(WK(w),u).kind=t.value;save();return}
  if(t.dataset.rtype){const[w,u]=t.dataset.rtype.split('|');ck(WK(w),u).ref=t.value;save();return}
- if(t.dataset.lbill){const l=L(t.dataset.lbill);l.bill=t.value;save();render();return}
+ if(t.dataset.lbill){BL(t.dataset.lbill).bill=t.value;save();render();return}
  if(t.dataset.aw){const[w,k]=t.dataset.aw.split('|');if(k==='urgent')WK(w).urgent=t.checked;else if(t.value)WK(w).date=t.value;render();return}
  if(t.dataset.bl){render();return}
  if(t.id==='qx-loc'){ui.qx.loc=t.value;ui.qx.units={};ui.qx.type='';render();return}
  if(t.id==='qx-type'){ui.qx.type=t.value;render();return}
  if(t.id==='qx-unit'){if(t.value)ui.qx.units[t.value]={result:'Good',kind:'Maintenance'};render();return}
  if(t.dataset.qk){ui.qx.units[t.dataset.qk].kind=t.value;return}
+ if(t.dataset.perm){const[id,k]=t.dataset.perm.split('|');if(S.demo){P(id)[k]=t.checked;render();return}sb.from('people').update({[k]:t.checked}).eq('id',id).then(({error})=>{toast(error?'Could not change that.':'Saved');reloadPeople()});return}
  if(t.dataset.rsel){const i=t.dataset.rsel;ui.unsel=t.checked?ui.unsel.filter(x=>x!==i):[...ui.unsel,i];msg='';render();return}
  if(t.dataset.item){const[w,u,i]=t.dataset.item.split('|');ck(WK(w),u).items[i]=t.checked;save();return}
  if(t.dataset.photo&&t.files[0]){const[w,u]=t.dataset.photo.split('|'),img=new Image(),url=URL.createObjectURL(t.files[0]);
