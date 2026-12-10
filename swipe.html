@@ -1,0 +1,51 @@
+<!doctype html><meta name="viewport" content="width=device-width"><title>swipe check</title>
+<body style="margin:0;font:13px monospace">
+<iframe id="f" style="width:390px;height:760px;border:1px solid #888;float:left"></iframe>
+<pre id="log" style="margin-left:400px;white-space:pre-wrap">running…</pre>
+<script>
+const P=new URLSearchParams(location.search),f=document.getElementById('f'),logEl=document.getElementById('log');let out=[];
+const log=s=>{out.push(s);logEl.textContent=out.join('\n')};
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+f.src=P.get('src')+'#demo';
+f.onload=async()=>{await wait(1500);const w=f.contentWindow,d=w.document,ev=x=>w.eval(x);
+ const touch=(type,el,x,y)=>{const t=new w.Touch({identifier:1,target:el,clientX:x,clientY:y});const e=new w.TouchEvent(type,{touches:type==='touchend'?[]:[t],targetTouches:type==='touchend'?[]:[t],changedTouches:[t],bubbles:true,cancelable:true});return el.dispatchEvent(e)};
+ async function drag(el,dy,steps,gap,startY){const r=el.getBoundingClientRect(),x=r.left+r.width/2,y=startY??(r.top+Math.min(r.height/2,300));touch('touchstart',el,x,y);let prevented=0;
+  for(let i=1;i<=steps;i++){if(gap)await wait(gap);if(!touch('touchmove',el,x,y+dy*i/steps))prevented++}
+  await wait(gap||0);touch('touchend',el,x,y+dy);await wait(350);return prevented}
+ const open=k=>{ev(k);return wait(400)};
+ const unitId=ev('S.units.find(u=>!u.retired).id');
+ const shOpen=()=>ev('sheet?sheet.k:null');
+ const sheetEl=()=>d.querySelector('.sheet');
+ const pick=()=>{const s=sheetEl();const c=[...s.querySelectorAll('.meta,h2,.tiles,.stat,div')].find(e=>{const r=e.getBoundingClientRect();return r.top>s.getBoundingClientRect().top+150&&r.height>10&&!e.closest('input,textarea,select')});return c||s};
+ // 1 slow long drag from the middle
+ await open(`sheet={k:'unit',id:'${unitId}',fresh:1};render()`);
+ let p=await drag(pick(),260,26,16);log('1 slow 260px from middle: open after='+shOpen()+' prevented moves='+p);
+ // 2 short slow drag springs back
+ await open(`sheet={k:'unit',id:'${unitId}',fresh:1};render()`);
+ p=await drag(pick(),70,14,20);log('2 slow 70px: open after='+shOpen()+' transform="'+(sheetEl()&&sheetEl().style.transform)+'"');
+ // 3 quick flick
+ p=await drag(pick(),60,3,0);log('3 flick 60px: open after='+shOpen());
+ // 4 scrolled down then drag down
+ await open(`sheet={k:'unit',id:'${unitId}',fresh:1};render()`);
+ sheetEl().scrollTop=120;await wait(100);const st=sheetEl().scrollTop;
+ p=await drag(pick(),260,20,10);log('4 scrolled('+st+') drag down: open after='+shOpen()+' prevented='+p);
+ // 5 drag up at top
+ sheetEl().scrollTop=0;await wait(100);
+ p=await drag(pick(),-200,20,10);log('5 drag up: open after='+shOpen()+' prevented='+p);
+ // 6 from search box
+ await open(`sheet={k:'search',fresh:1};render()`);
+ const inp=d.querySelector('.sheet input');p=await drag(inp,260,20,10);log('6 search, from input: open after='+shOpen());
+ p=await drag(d.querySelector('.sheet h1'),220,20,12);log('6b search, from title: open after='+shOpen());
+ // 7 unit opened from another sheet goes back to it
+ await open(`sheet={k:'contacts',fresh:1};render()`);
+ await open(`ui.sheetBack=sheet;sheet={k:'unit',id:'${unitId}',fresh:1};render()`);
+ p=await drag(pick(),260,20,12);log('7 unit over contacts: after='+shOpen()+' transform="'+(sheetEl()&&sheetEl().style.transform)+'"');
+ p=await drag(sheetEl(),260,20,12,sheetEl().getBoundingClientRect().top+40);log('7b then contacts: after='+shOpen());
+ // 8 peek card
+ ev(`sheet=null;render();peekUnit('${unitId}')`);await wait(500);
+ const pk=d.querySelector('.peekcard');p=await drag(pk,200,20,12);log('8 peek: still there='+!!d.querySelector('.peek'));
+ // 9 every sheet kind opens and closes by swipe
+ const kinds=['contacts','search','new','walk','viewas','preq','stock','buy','task'];
+ for(const k of kinds){try{await open(`sheet={k:'${k}',fresh:1};render()`);if(!sheetEl()){log('9 '+k+': did not open');continue}const s=sheetEl(),r=s.getBoundingClientRect();p=await drag(s.querySelector('h1')||s,240,20,10);log('9 '+k+': after='+shOpen())}catch(err){log('9 '+k+': error '+err.message);ev('sheet=null;render()')}}
+ log('DONE')};
+</script>
