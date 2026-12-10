@@ -2,7 +2,17 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0d1523" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Dunham Field">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="icon" type="image/png" sizes="96x96" href="favicon-96.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
 <meta name="robots" content="noindex, nofollow">
 <title>Dunham HVAC Field</title>
 <meta name="claude:search" content="A phone-first job board for an HVAC company, styled like the company website. Admin and foreman assign work on a board of lanes per person, plan a week schedule and keep to-dos; techs open their day, send end-of-day reports covering the jobs they pick, which become priced invoice drafts (hourly, flat rate or service agreement) for accounting to verify, log refrigerant added, check each numbered unit Good, Needs work or Down and complete jobs. Locations open to tiles or a blueprint with roof, inside and outside levels and a stacked 3D view, where every exhaust fan, heat pump, swamp cooler and chiller can be tapped. Sample data, saves on one device.">
@@ -13,7 +23,7 @@
 :root{--bg:#f8f7f5;--surface:#fff;--ink:#2f3b4c;--navy:#2b4a6f;--muted:#667385;--blue:#3f70a8;--btn:#3f70a8;--blue-soft:#e8f0f8;--line:#e4e6ea;--line2:#cfd8e3;--red:#bf4f54;--red-soft:#fbeceb;--good:#2f7d55;--good-soft:#e6f3ec;--warn:#a8650f;--warn-soft:#fbf0e1;--shadow:0 6px 20px rgba(20,35,60,.07);--r:18px;--f:"Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#0d1523;--surface:#172338;--ink:#d6deea;--navy:#e6edf6;--muted:#9bacc1;--blue:#7fb0e6;--blue-soft:#1a2b43;--line:#26364d;--line2:#334762;--red:#f0898d;--red-soft:#3a2327;--good:#6fcf9b;--good-soft:#173528;--warn:#f0b98d;--warn-soft:#3a2b1f;--shadow:0 6px 20px rgba(0,0,0,.35)}}
 :root[data-theme="dark"]{color-scheme:dark;--bg:#0d1523;--surface:#172338;--ink:#d6deea;--navy:#e6edf6;--muted:#9bacc1;--blue:#7fb0e6;--blue-soft:#1a2b43;--line:#26364d;--line2:#334762;--red:#f0898d;--red-soft:#3a2327;--good:#6fcf9b;--good-soft:#173528;--warn:#f0b98d;--warn-soft:#3a2b1f;--shadow:0 6px 20px rgba(0,0,0,.35)}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 var(--f);-webkit-text-size-adjust:100%}
+*{box-sizing:border-box}html{scroll-padding-top:90px;-webkit-tap-highlight-color:transparent}body{overscroll-behavior-y:none;margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 var(--f);-webkit-text-size-adjust:100%}
 h1,h2,h3{color:var(--navy);margin:0;line-height:1.2;text-wrap:balance}h1{font-size:22px;font-weight:800}h2{font-size:17px;font-weight:700}h3{font-size:15px;font-weight:700}
 svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
@@ -21,26 +31,30 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 </head>
 <body>
 <style>
-.top{position:sticky;top:0;z-index:5;background:var(--surface);border-bottom:1px solid var(--line)}
-.topin{max-width:760px;margin:0 auto;padding:10px 16px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.top{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--surface) 92%,transparent);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border-bottom:1px solid var(--line);padding-top:env(safe-area-inset-top)}
+.brand{display:block;width:124px;aspect-ratio:296/84;background:url(logo-light.svg) left center/contain no-repeat;flex:none}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .brand{background-image:url(logo-dark.svg)}}
+:root[data-theme="dark"] .brand{background-image:url(logo-dark.svg)}
+.fieldtag{font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--blue);background:var(--blue-soft);padding:3px 8px;border-radius:99px}
+.topin{max-width:1100px;margin:0 auto;padding:10px max(16px,env(safe-area-inset-right)) 10px max(16px,env(safe-area-inset-left));min-height:60px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .brand{font-weight:800;letter-spacing:.06em;color:var(--navy);font-size:15px;line-height:1.1}.brand b{color:var(--blue)}.brand span{display:block;font-size:11px;letter-spacing:.02em;font-weight:600;color:var(--muted)}
 .as{margin-left:auto;display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);font-weight:600}
 .as select{width:auto;padding:7px 10px;font-size:14px;font-weight:600}
-.sample{max-width:760px;margin:0 auto;padding:6px 16px 0;font-size:12px;color:var(--muted)}
+.sample{max-width:1100px;margin:0 auto;padding:6px max(16px,env(safe-area-inset-right)) 0 max(16px,env(safe-area-inset-left));font-size:12px;color:var(--muted)}
 </style>
 <header class="top"><div class="topin">
-<div class="brand">DUNHAM <b>HVAC</b><span>Field</span></div>
+<a class="brand" href="https://dunhamhvac.com" aria-label="Dunham HVAC website"></a><span class="fieldtag">Field</span>
 <div class="as" id="who"></div>
 </div></header>
 <div class="sample" id="sync" role="status"></div>
 
 <style>
-main{max-width:760px;margin:0 auto;padding:12px 16px 110px;display:flex;flex-direction:column;gap:12px}
+main{max-width:760px;margin:0 auto;padding:12px max(16px,env(safe-area-inset-right)) calc(110px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));display:flex;flex-direction:column;gap:12px}
 .enter{animation:in .22s ease-out}@keyframes in{from{opacity:0;transform:translateY(8px)}}
 .card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:14px;display:flex;flex-direction:column;gap:10px;box-shadow:var(--shadow)}
 .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.between{justify-content:space-between}.grow{flex:1}
 .meta{color:var(--muted);font-size:13px}
-button{font:600 15px var(--f);color:var(--ink);background:var(--surface);border:1px solid var(--line2);border-radius:12px;min-height:44px;padding:8px 14px;cursor:pointer;transition:background-color .15s,border-color .15s,transform .1s;-webkit-tap-highlight-color:transparent}
+button{touch-action:manipulation;font:600 15px var(--f);color:var(--ink);background:var(--surface);border:1px solid var(--line2);border-radius:12px;min-height:44px;padding:8px 14px;cursor:pointer;transition:background-color .15s,border-color .15s,transform .1s;-webkit-tap-highlight-color:transparent}
 button:active{transform:scale(.98)}
 .primary{background:var(--btn);border-color:var(--btn);color:#fff}
 .icon{display:inline-flex;align-items:center;justify-content:center;gap:6px}
@@ -48,7 +62,7 @@ button:active{transform:scale(.98)}
 .danger{color:var(--red);border-color:var(--red)}
 .chip{min-height:38px;padding:6px 14px;border-radius:99px;font-size:14px}
 .chip.on{background:var(--blue-soft);border-color:var(--blue);color:var(--blue)}
-input,select,textarea{font:15px var(--f);width:100%;padding:11px 12px;border-radius:12px;border:1px solid var(--line2);background:var(--surface);color:var(--ink)}
+input,select,textarea{font:16px var(--f);width:100%;padding:11px 12px;border-radius:12px;border:1px solid var(--line2);background:var(--surface);color:var(--ink)}
 label.f,div.f{display:flex;flex-direction:column;gap:5px;font-size:13px;font-weight:600;color:var(--muted)}
 label.check{display:flex;gap:10px;align-items:center;min-height:38px;font-size:14px}
 input[type=checkbox]{width:22px;height:22px;flex:none;accent-color:var(--btn)}
@@ -111,15 +125,40 @@ img.ph{max-width:160px;border-radius:10px}
 
 <style>
 .sheetwrap{position:fixed;inset:0;z-index:10;background:rgba(10,18,30,.45);display:flex;align-items:flex-end;justify-content:center}
-.sheet{background:var(--bg);width:100%;max-width:760px;max-height:90%;overflow:auto;border-radius:22px 22px 0 0;padding:6px 16px 24px;display:flex;flex-direction:column;gap:12px}
+.sheet{background:var(--bg);width:100%;max-width:760px;max-height:90%;overflow:auto;overscroll-behavior:contain;border-radius:22px 22px 0 0;padding:6px max(16px,env(safe-area-inset-right)) calc(24px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));display:flex;flex-direction:column;gap:12px}
 .sheetwrap.anim{animation:fade .2s}.sheetwrap.anim .sheet{animation:up .28s cubic-bezier(.2,.8,.2,1)}
 @keyframes up{from{transform:translateY(60px);opacity:.3}}@keyframes fade{from{background:rgba(10,18,30,0)}}
 .grab{width:40px;height:5px;border-radius:9px;background:var(--line2);margin:4px auto 2px;flex:none}
 .toast{position:fixed;left:50%;top:70px;transform:translateX(-50%);background:var(--navy);color:var(--bg);padding:11px 18px;border-radius:12px;font-weight:600;font-size:14px;z-index:20;box-shadow:var(--shadow);animation:up .25s;max-width:90vw;text-align:center}
-nav.tabs{position:fixed;bottom:0;left:0;right:0;z-index:6;background:var(--surface);border-top:1px solid var(--line);padding:6px 8px}
+nav.tabs{position:fixed;bottom:0;left:0;right:0;z-index:6;background:color-mix(in srgb,var(--surface) 94%,transparent);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border-top:1px solid var(--line);padding:6px max(8px,env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left))}
 .tabsin{max-width:760px;margin:0 auto;display:flex;gap:4px}
 .tab{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;border:0;background:transparent;color:var(--muted);font-size:12px;min-height:54px;padding:4px}
 .tab.on{color:var(--blue);background:var(--blue-soft)}
+.tab{border-radius:14px;transition:background-color .2s,color .2s}
+@media (hover:hover){button:hover{border-color:var(--blue)}.wmain:hover,.place:hover{background:color-mix(in srgb,var(--blue-soft) 45%,transparent)}.tab:hover{color:var(--blue)}}
+/* Small phones and fold cover screens */
+@media (max-width:360px){.brand{width:104px}.fieldtag{display:none}h1{font-size:20px}.tiles{grid-template-columns:repeat(auto-fill,minmax(66px,1fr))}.day b{font-size:17px}.tab{font-size:11px}}
+/* Landscape phones: keep the header slim */
+@media (max-height:500px) and (orientation:landscape){.topin{min-height:48px;padding-top:4px;padding-bottom:4px}.tab{min-height:44px;flex-direction:row;gap:6px}}
+/* Tablets, unfolded folds: sheets become centered dialogs, more room for tiles */
+@media (min-width:720px){
+ main{max-width:900px}
+ .sheetwrap{align-items:center;padding:24px}
+ .sheet{border-radius:22px;max-width:600px;max-height:86%;padding-bottom:24px}
+ .grab{display:none}
+ .tiles{grid-template-columns:repeat(auto-fill,minmax(92px,1fr))}
+ .lane{flex-basis:300px}
+ .people{grid-template-columns:repeat(3,1fr)}
+}
+/* Big tablets and computers: side rail navigation like a desktop app */
+@media (min-width:1024px){
+ nav.tabs{top:calc(61px + env(safe-area-inset-top));bottom:0;right:auto;width:104px;border-top:0;border-right:1px solid var(--line);padding:14px 10px}
+ .tabsin{flex-direction:column;gap:6px}
+ .tab{flex:none;min-height:66px}
+ main,.sample{padding-left:128px}
+ main{max-width:1180px;padding-bottom:40px}
+ .lanes{margin:0;padding:2px 0 10px}
+}
 </style>
 <div id="sheet"></div><div id="toastbox"></div>
 <nav class="tabs" id="nav"></nav>

@@ -1,0 +1,13 @@
+{
+  "name": "Dunham HVAC Field",
+  "short_name": "Dunham Field",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f8f7f5",
+  "theme_color": "#0d1523",
+  "icons": [
+    {"src": "apple-touch-icon.png", "sizes": "180x180", "type": "image/png"},
+    {"src": "logo-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"}
+  ]
+}
