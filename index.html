@@ -466,11 +466,18 @@ function vTeam(){
  <div class="row" style="flex-wrap:nowrap"><select id="tr" aria-label="Role"><option value="tech">Tech</option><option value="foreman">Foreman</option><option value="office">Accounting</option><option value="admin">Admin</option></select><select id="tc" aria-label="Crew"><option value="">No crew</option>${foremen.map(f=>`<option value="${f.id}">Crew of ${esc(f.name)}</option>`).join('')}</select></div>
  ${msg?`<div class="err">${msg}</div>`:''}${B('addPerson','Add to team','primary')}</div>`;
 }
+let loginEmail='';
 function showLogin(note){
  booting=false;
  whoEl.innerHTML='';navEl.innerHTML='';sheetEl.innerHTML='';
- pageEl.innerHTML=`<div class="card" style="margin-top:24px"><h1>Sign in</h1><div class="meta">Enter your work email. We will email you a sign-in link. Open it on this phone.</div>
- <input id="le" type="email" autocomplete="email" placeholder="you@dunhamhvac.com" aria-label="Email">${note?`<div class="err">${esc(note)}</div>`:''}<button type="button" class="primary" data-a="login">Email me a sign-in link</button></div>`;
+ pageEl.innerHTML=`<div class="card" style="margin-top:24px"><h1>Sign in</h1><div class="meta">Enter your work email and we will send you a sign-in code.</div>
+ <input id="le" type="email" autocomplete="email" inputmode="email" placeholder="you@dunhamhvac.com" aria-label="Email" value="${esc(loginEmail)}">${note?`<div class="err">${esc(note)}</div>`:''}<button type="button" class="primary" data-a="login">Send me a code</button></div>`;
+}
+function showCode(note){
+ pageEl.innerHTML=`<div class="card" style="margin-top:24px"><h1>Enter your code</h1><div class="meta">We emailed a code to <b>${esc(loginEmail)}</b>. It may take a minute.</div>
+ <input id="lc6" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="123456" aria-label="Sign-in code" style="font-size:24px;letter-spacing:.3em;text-align:center">${note?`<div class="err">${esc(note)}</div>`:''}
+ <button type="button" class="primary" data-a="verify6">Sign in</button><button type="button" class="ghost" data-a="relogin">Use a different email or resend</button></div>`;
+ setTimeout(()=>document.getElementById('lc6')?.focus(),50);
 }
 let booting=false;
 async function boot(){
@@ -549,7 +556,10 @@ document.addEventListener('click',e=>{
  const b=e.target.closest('[data-a]');if(!b)return;
  const a=b.dataset.a,v=b.dataset.v||'',[x,y,z]=v.split('|');
  if(a==='login'){const em=val('le');if(!/^\S+@\S+\.\S+$/.test(em)){showLogin('Type your full email.');return}b.disabled=true;b.textContent='Sending…';
-  sb.auth.signInWithOtp({email:em,options:{emailRedirectTo:location.origin+location.pathname}}).then(({error})=>{if(error)showLogin(error.message);else pageEl.innerHTML=`<div class="card" style="margin-top:24px"><h1>Check your email</h1><div>We sent a sign-in link to <b>${esc(em)}</b>. Open it on this phone and you will land on the job board.</div></div>`});return}
+  loginEmail=em;sb.auth.signInWithOtp({email:em,options:{emailRedirectTo:location.origin+location.pathname}}).then(({error})=>{if(error)showLogin(/rate|seconds/i.test(error.message)?'Too many codes sent. Wait a minute and try again.':error.message);else showCode()});return}
+ if(a==='relogin'){showLogin();return}
+ if(a==='verify6'){const code=val('lc6').replace(/\D/g,'');if(code.length<6){showCode('Type the code from the email.');return}b.disabled=true;b.textContent='Checking…';
+  sb.auth.verifyOtp({email:loginEmail,token:code,type:'email'}).then(({error})=>{if(error)showCode('That code did not work or has expired. Check it or send a new one.');else boot()});return}
  if(a==='signout'){sb.auth.signOut().then(()=>location.reload());return}
  if(a==='team'){go('team');render();return}
  if(a==='addPerson'){const n=val('tn'),em=val('te').toLowerCase();if(!n||!/^\S+@\S+\.\S+$/.test(em)){msg='Add a name and a full email.';render();return}
@@ -623,6 +633,7 @@ document.addEventListener('click',e=>{
  }
  render();
 });
+document.addEventListener('keydown',e=>{if(e.key!=='Enter')return;if(e.target.id==='le')document.querySelector('[data-a=login]')?.click();if(e.target.id==='lc6')document.querySelector('[data-a=verify6]')?.click()});
 document.addEventListener('input',e=>{
  const t=e.target;
  if(t.id==='q'){ui.q=t.value;render();const q=document.getElementById('q');q.focus();try{q.setSelectionRange(ui.q.length,ui.q.length)}catch(err){}return}
@@ -653,7 +664,7 @@ document.addEventListener('change',e=>{
  if(t.dataset.photo&&t.files[0]){const[w,u]=t.dataset.photo.split('|'),img=new Image(),url=URL.createObjectURL(t.files[0]);
   img.onload=()=>{const k=Math.min(1,480/img.width),c=document.createElement('canvas');c.width=img.width*k;c.height=img.height*k;c.getContext('2d').drawImage(img,0,0,c.width,c.height);const x=ck(WK(w),u);x.photo=c.toDataURL('image/jpeg',.7);x.open=1;URL.revokeObjectURL(url);render()};img.src=url}
 });
-sb.auth.onAuthStateChange(ev=>{if(ev==='SIGNED_IN'&&!S.me)boot()});
+sb.auth.onAuthStateChange(ev=>{if(ev==='SIGNED_IN'&&!S.me)setTimeout(boot,0)});
 boot();
 </script>
 </body>
