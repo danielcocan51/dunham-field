@@ -420,7 +420,7 @@ function seed(){
    W('w7','Swamp cooler pad change','gav',['gav-SC1','gav-SC2'],D(2),'chris')]};
 }
 const SB_URL='https://ewhfdyasrnvrcicnorcv.supabase.co',SB_KEY='sb_publishable_vx0Izu2julNawJcc4gj6Rg_YotZfk7y';
-const sb=supabase.createClient(SB_URL,SB_KEY);
+const sb=window.supabase?supabase.createClient(SB_URL,SB_KEY):null;
 const TABLES=['locs','units','work','reports','bills','shifts','quotes','purchases','partreq','stock'];
 let S={purchases:[],partreq:[],stock:[],quotes:[],prefs:{perJobHours:false},shifts:[],billing:{},partnames:[],v:2,me:null,uid:null,dn:{},people:[],locs:[],units:[],work:[],reports:[],bills:[],price:{bill:150,cost:45,markup:35,trip:95,ot:1.5,refCost:30,refPrice:85},book:[]};
 try{S.dn=JSON.parse(localStorage.getItem('dunham-field-notes'))||{}}catch(e){}
@@ -430,16 +430,16 @@ let saveT=null,syncing=false,again=false;
 const mapPerson=p=>({id:p.id,name:p.name,role:p.role,crew:p.crew,email:p.email,phone:p.phone,user_id:p.user_id,it:!!p.it,acct_admin:!!p.acct_admin,can_price:!!p.can_price});
 async function reloadPeople(){const {data}=await sb.from('people').select('*').eq('active',true);if(data)S.people=data.map(mapPerson);later()}
 async function load(){
- const {data:{user}}=await sb.auth.getUser();if(!user)return 'nouser';
+ const ur=await sb.auth.getUser(),user=ur.data&&ur.data.user;if(!user){if(ur.error&&(!navigator.onLine||/fetch|network|Failed|timeout|retryable/i.test((ur.error.name||'')+' '+(ur.error.message||''))))throw new Error('offline');return 'nouser'}
  const {data:ppl,error}=await sb.from('people').select('*').eq('active',true);if(error)throw error;
  const mine=(ppl||[]).find(p=>p.user_id===user.id);if(!mine)return 'notlisted';
- S.people=ppl.map(mapPerson);S.me=mine.id;S.real=mine.id;try{S.mode=mine.it?localStorage.getItem('dunham-mode')||null:null}catch(e){}S.uid=user.id;
+ S.people=ppl.map(mapPerson);S.me=mine.id;S.real=mine.id;try{S.mode=mine.it?(['tech','foreman','office'].includes(localStorage.getItem('dunham-mode'))?localStorage.getItem('dunham-mode'):null):null}catch(e){}S.uid=user.id;
  await Promise.all(TABLES.map(async t=>{const {data,error}=await sb.from(t).select('id,data,updated_at');if(error)throw error;S[t]=(data||[]).map(r=>({...r.data,id:r.id}));SUPD[t]={};(data||[]).forEach(r=>SUPD[t][r.id]=r.updated_at?Date.parse(r.updated_at):0);snap[t]={};S[t].forEach(o=>snap[t][o.id]=docOf(o))}));
  const {data:st}=await sb.from('settings').select('id,data');
  (st||[]).forEach(r=>{if(r.id==='price')S.price=Object.assign(S.price,r.data);if(r.id==='book')S.book=Array.isArray(r.data)?r.data:[];if(r.id==='billing')S.billing=r.data||{};if(r.id==='partnames')S.partnames=Array.isArray(r.data)?r.data:[];if(r.id==='prefs')S.prefs=Object.assign({perJobHours:false},r.data)});
  snap.settings={prefs:docOf(S.prefs),price:docOf(S.price),book:docOf(S.book),billing:docOf(S.billing),partnames:docOf(S.partnames)};
  S.locs.forEach(l=>{l.access=l.access||'';l.contact=l.contact||'';l.site=l.site||''});
- const np=applyPending();if(np)setTimeout(()=>{toast(np>1?np+' changes from when you were offline are being saved':'1 change from when you were offline is being saved');save()},800);
+ const np=await applyPending();if(np)setTimeout(()=>{toast(np>1?np+' changes from when you were offline are being saved':'1 change from when you were offline is being saved');save()},800);
  return 'ok';
 }
 const acctAdmin=()=>role()==='admin'||(role()==='office'&&(me().acct_admin||me().it));
@@ -454,28 +454,55 @@ const viewing=()=>!S.demo&&S.real&&S.me!==S.real;
 const save=()=>{if(S.demo||viewing())return;try{localStorage.setItem('dunham-field-notes',JSON.stringify(S.dn))}catch(e){}clearTimeout(saveT);saveT=setTimeout(sync,500)};
 function setSync(t){const el=document.getElementById('sync');if(el)el.textContent=t}
 const SUPD={};
+async function insRep(id,data,local){const q=sb.from('reports').insert({id,data});let r;try{r=typeof q.select==='function'?await q.select('data'):await q}catch(e){return {error:e}}if(!r.error&&Array.isArray(r.data)&&r.data[0]&&r.data[0].data&&r.data[0].data.no&&r.data[0].data.no!==local.no){const old=local.no;local.no=r.data[0].data.no;if(local.text)local.text=local.text.replace('Order '+old,'Order '+local.no);later()}return r}
 function pendingRows(){const out={};TABLES.forEach(t=>{const cur={};S[t].forEach(o=>cur[o.id]=o);const ch={};for(const id in cur){const d=docOf(cur[id]);if(snap[t][id]!==d)ch[id]=cur[id]}for(const id in snap[t])if(!(id in cur))ch[id]=null;if(Object.keys(ch).length)out[t]=ch});return out}
-function keepPending(bad){try{const k='dunham-pending-'+S.uid;if(!bad){localStorage.removeItem(k);return}const pr=pendingRows();Object.keys(pr).length?localStorage.setItem(k,JSON.stringify({at:Date.now(),rows:pr})):localStorage.removeItem(k)}catch(e){}}
-function applyPending(){try{const k='dunham-pending-'+S.uid,raw=localStorage.getItem(k);if(!raw)return 0;const {at,rows}=JSON.parse(raw);if(Date.now()-at>14*864e5){localStorage.removeItem(k);return 0}let n=0;
+function keepPending(bad){if(!S.uid||S.demo)return Promise.resolve();const k='dunham-pending-'+S.uid;if(!bad){try{localStorage.removeItem(k)}catch(e){}return idb.del(k)}const pr=pendingRows();if(!Object.keys(pr).length){try{localStorage.removeItem(k)}catch(e){}return idb.del(k)}const v={at:Date.now(),rows:pr};try{localStorage.setItem(k,JSON.stringify(v));return idb.del(k)}catch(e){try{localStorage.removeItem(k)}catch(_){}return idb.set(k,v)}}
+async function applyPending(){try{const k='dunham-pending-'+S.uid;let v=null;try{const raw=localStorage.getItem(k);if(raw)v=JSON.parse(raw)}catch(e){}if(!v)v=await idb.get(k);if(!v||!v.rows)return 0;const {at,rows}=v;if(Date.now()-at>14*864e5){localStorage.removeItem(k);return 0}let n=0;
  for(const t in rows){if(!S[t])continue;for(const id in rows[t]){const v=rows[t][id];if((SUPD[t]||{})[id]>at)continue;const i=S[t].findIndex(o=>o.id===id);if(v===null){if(i>=0){S[t].splice(i,1);n++}}else{if(i>=0)S[t][i]=v;else S[t].push(v);n++}}}return n}catch(e){return 0}}
 addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&S.me&&!S.demo&&!viewing()){keepPending(true);clearTimeout(saveT);sync()}});
 addEventListener('online',()=>{if(S.me&&!S.demo){clearTimeout(saveT);sync()}});
+/* ===== Staying alive: offline copy, safe saving, recovery ===== */
+const withTimeout=(pr,ms)=>Promise.race([pr,new Promise((_,no)=>setTimeout(()=>no(new Error('timeout')),ms))]);
+const idb=(()=>{let dbp=null;const open=()=>dbp||(dbp=new Promise((ok,no)=>{try{const r=indexedDB.open('dunham-field',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)}catch(e){no(e)}}));
+ const tx=(mode,fn)=>open().then(db=>new Promise((ok,no)=>{const t=db.transaction('kv',mode),st=t.objectStore('kv'),r=fn(st);t.oncomplete=()=>ok(r&&r.result);t.onerror=()=>no(t.error)}));
+ return {get:k=>tx('readonly',st=>st.get(k)).catch(()=>undefined),set:(k,v)=>tx('readwrite',st=>st.put(v,k)).catch(()=>{}),del:k=>tx('readwrite',st=>st.delete(k)).catch(()=>{})}})();
+let cacheT;function cacheSoon(){if(S.demo||!S.uid||S.offline)return;clearTimeout(cacheT);cacheT=setTimeout(()=>{const o={at:Date.now(),me:S.me,people:S.people,settings:{price:S.price,book:S.book,billing:S.billing,partnames:S.partnames,prefs:S.prefs},snap:{}};TABLES.forEach(t=>{o[t]=S[t];o.snap[t]=snap[t]});idb.set('cache-'+S.uid,o)},2500)}
+async function bootCached(uid){const c=await idb.get('cache-'+uid);if(!c||!c.people)return false;
+ S.people=c.people;S.me=c.me;S.real=c.me;S.uid=uid;try{const m=localStorage.getItem('dunham-mode');S.mode=P(c.me)?.it&&['tech','foreman','office'].includes(m)?m:null}catch(e){}
+ TABLES.forEach(t=>{S[t]=c[t]||[];snap[t]=(c.snap||{})[t]||{}});Object.assign(S,{price:Object.assign(S.price,c.settings.price||{}),book:c.settings.book||[],billing:c.settings.billing||{},partnames:c.settings.partnames||[],prefs:Object.assign({perJobHours:false},c.settings.prefs||{})});
+ snap.settings={prefs:docOf(S.prefs),price:docOf(S.price),book:docOf(S.book),billing:docOf(S.billing),partnames:docOf(S.partnames)};
+ await applyPending();S.offline=c.at;stack=[{v:home()}];anim=true;render();setSync('No signal. Showing your saved copy from '+new Date(c.at).toLocaleString('en-US',{weekday:'short',hour:'numeric',minute:'2-digit'})+'. Changes are kept on this phone and save when you reconnect.');return true}
+let refreshing=false;
+async function refreshAll(why){if(refreshing||!S.me||S.demo||viewing())return;refreshing=true;
+ try{await keepPending(true);const me0=S.me,mode0=S.mode;const st=await withTimeout(load(),20000);if(st==='ok'){S.mode=mode0;const was=S.offline;S.offline=null;if(!S.me)S.me=me0;setSync('');if(was){toast('Back online. Everything is up to date.');live()}render();cacheSoon();save()}}
+ catch(e){}finally{refreshing=false}}
+let hiddenAt=0;
+addEventListener('online',()=>{if(S.offline)refreshAll('online')});
+addEventListener('pagehide',()=>{if(S.me&&!S.demo&&!viewing())keepPending(true)});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')hiddenAt=Date.now();else if(S.me&&!S.demo&&(S.offline||Date.now()-hiddenAt>5*60e3)&&hiddenAt)refreshAll('back')});
+setInterval(()=>{if(S.offline&&navigator.onLine)refreshAll('retry')},30000);
+function showDown(){booting=false;document.getElementById('page').innerHTML=`<div class="card" style="margin-top:30px;text-align:center"><h1>No connection</h1><div class="meta">Field could not reach the server${navigator.onLine?'':' because this phone is offline'}. Nothing you saved is lost.</div><button type="button" class="primary" onclick="location.reload()">Try again</button><button type="button" class="ghost" onclick="location.hash='demo';location.reload()">Open the demo instead</button></div>`}
+window.addEventListener('error',e=>{if(!S.me)return;console.error(e.error||e.message);try{toast('Something went wrong. Your work is saved.')}catch(_){} });
+window.addEventListener('unhandledrejection',e=>{console.warn('rejected',e.reason)});
+
 async function sync(){
- if(!S.me||S.demo)return;if(syncing){again=true;return}syncing=true;let bad=false;
+ const denied=[];
+ if(!S.me||S.demo)return;if(S.offline){keepPending(true);if(navigator.onLine)refreshAll('sync');return}if(syncing){again=true;return}syncing=true;let bad=false;
  try{
   for(const t of TABLES){
    const cur={};S[t].forEach(o=>cur[o.id]=o);
    const ops=[];
    for(const id in cur){const d=docOf(cur[id]);if(snap[t][id]===d)continue;
     const {id:_x,...data}=cur[id],isNew=!(id in snap[t]);
-    ops.push(async()=>{const r=isNew?await sb.from(t).insert({id,data}):await sb.from(t).update({data,updated_at:new Date().toISOString()}).eq('id',id);
-     if(r.error){if(isNew&&/duplicate|23505/.test(r.error.message+r.error.code)){const r2=await sb.from(t).update({data,updated_at:new Date().toISOString()}).eq('id',id);if(!r2.error){snap[t][id]=d;return}}bad=true;console.warn(t,r.error.message)}else snap[t][id]=d})}
+    ops.push(async()=>{const r=isNew?(t==='reports'?await insRep(id,data,cur[id]):await sb.from(t).insert({id,data})):await sb.from(t).update({data,updated_at:new Date().toISOString()}).eq('id',id);
+     if(r.error){if(/row-level security|permission denied|42501/i.test((r.error.message||'')+(r.error.code||''))){denied.push([t,id,isNew]);return}if(isNew&&/duplicate|23505/.test(r.error.message+r.error.code)){const r2=await sb.from(t).update({data,updated_at:new Date().toISOString()}).eq('id',id);if(!r2.error){snap[t][id]=d;return}}bad=true;console.warn(t,r.error.message)}else snap[t][id]=d})}
    for(const id of Object.keys(snap[t]))if(!(id in cur))ops.push(async()=>{const r=await sb.from(t).delete().eq('id',id);if(r.error)bad=true;else delete snap[t][id]});
    for(let k=0;k<ops.length;k+=6)await Promise.all(ops.slice(k,k+6).map(f=>f().catch(()=>{bad=true})));
   }
   for(const k of ['price','book','billing','partnames','prefs']){if(!canWriteSet(k))continue;const d=docOf(S[k]);if(snap.settings[k]!==d){const r=await sb.from('settings').upsert({id:k,data:S[k]});if(r.error)bad=true;else snap.settings[k]=d}}
  }catch(e){bad=true}
- syncing=false;setSync(bad?'Some changes are not saved yet. They are kept on this phone and will retry when you have signal.':'');keepPending(bad);
+ if(denied.length){denied.forEach(([t,id,isNew])=>{const i=S[t].findIndex(o=>o.id===id);if(isNew){if(i>=0)S[t].splice(i,1)}else if(snap[t][id]){const o={...JSON.parse(snap[t][id]),id};if(i>=0)S[t][i]=o}});toast('Some changes were not allowed for your role and were undone.');later()}
+ syncing=false;setSync(bad?'Some changes are not saved yet. They are kept on this phone and will retry when you have signal.':'');keepPending(bad);if(!bad)cacheSoon();
  if(bad){clearTimeout(saveT);saveT=setTimeout(sync,15000)}
  if(again){again=false;sync()}
 }
@@ -485,15 +512,15 @@ function onChange(t,p){
  if(t==='people'){reloadPeople();return}
  if(t==='settings'){const r=p.new;if(r&&['price','book','billing','partnames','prefs'].includes(r.id)){S[r.id]=r.id==='price'?Object.assign(S.price,r.data):r.data;snap.settings[r.id]=docOf(S[r.id])}later();return}
  if(p.eventType==='DELETE'){const id=p.old&&p.old.id;if(!id)return;S[t]=S[t].filter(o=>o.id!==id);delete snap[t][id]}
- else{const o={...p.new.data,id:p.new.id},d=docOf(o);if(snap[t][o.id]===d)return;const i=S[t].findIndex(x=>x.id===o.id);if(i>=0)S[t][i]=o;else S[t].push(o);snap[t][o.id]=d}
+ else{const o={...p.new.data,id:p.new.id},d=docOf(o);if(snap[t][o.id]===d)return;const i=S[t].findIndex(x=>x.id===o.id);if(i>=0&&o.id in snap[t]&&docOf(S[t][i])!==snap[t][o.id]){snap[t][o.id]=d;return}if(i>=0)S[t][i]=o;else S[t].push(o);snap[t][o.id]=d}
  later();
 }
-function live(){const ch=sb.channel('dunham');[...TABLES,'settings','people'].forEach(t=>ch.on('postgres_changes',{event:'*',schema:'public',table:t},p=>onChange(t,p)));ch.subscribe()}
+let liveCh=null;function live(){if(liveCh||!sb)return;const ch=liveCh=sb.channel('dunham');[...TABLES,'settings','people'].forEach(t=>ch.on('postgres_changes',{event:'*',schema:'public',table:t},p=>onChange(t,p)));ch.subscribe()}
 
 let IXV=0;const IX={};const ix=(k,arr,id)=>{if(id==null||id==='')return undefined;let m=IX[k];if(!m||m.arr!==arr||m.v!==IXV)m=IX[k]={arr,v:IXV,map:new Map(arr.map(o=>[o.id,o]))};let o=m.map.get(id);if(!o){o=arr.find(x=>x.id===id);if(o)m.map.set(id,o)}return o};
 const GH={};const ghost=(k,id,o)=>GH[k+id]||(GH[k+id]={id,ghost:1,...o});
 const P=id=>ix('p',S.people,id)||(id?ghost('p',id,{name:'Former teammate',role:'tech',email:'',phone:''}):undefined),L=id=>ix('l',S.locs,id)||(id?ghost('l',id,{name:'Removed customer',plan:{},addr:'',site:'',access:'',contact:''}):undefined),U=id=>ix('u',S.units,id)||(id?ghost('u',id,{tag:'Removed unit',type:'Other',loc:'',history:[],status:'Good',specs:{}}):undefined),WK=id=>ix('w',S.work,id);
-const me=()=>P(S.me),role=()=>{if(S.mode&&S.me===S.real&&me().it)return S.mode;const r=me().role;return r==='super'?'admin':r},boss=()=>role()==='admin'||role()==='foreman';
+const me=()=>ix('p',S.people,S.me),role=()=>{if(S.mode&&S.me===S.real&&me().it)return S.mode;const r=me().role;return r==='super'?'admin':r},boss=()=>role()==='admin'||role()==='foreman';
 const lanePeople=()=>role()==='admin'?S.people.filter(p=>p.role==='foreman'||p.role==='tech'||p.it):!S.people.some(p=>p.crew===S.me)?S.people.filter(p=>p.id===S.me||p.role==='tech'||p.it):S.people.filter(p=>p.id===S.me||p.crew===S.me);
 const roleName=r=>({super:'Owner',admin:'Admin',foreman:'Foreman',tech:'Tech',office:'Accounting'})[r]||'';
 const tabsFor=()=>role()==='office'?[['reports','Orders','bill'],['parts','Parts','box'],['places','Locations','pin']]:role()==='admin'||role()==='foreman'?[['board','Board','board'],['sched','Schedule','cal'],['places','Locations','pin'],['parts','Parts','box'],['reports','Orders','bill']]
@@ -1182,12 +1209,14 @@ function startDemo(){
 let booting=false;
 async function boot(){
  if(booting||S.me)return;if(location.hash==='#demo'){startDemo();return}booting=true;
- const {data:{session}}=await sb.auth.getSession();
- if(!session)return showLogin();
- let st;try{st=await load()}catch(e){return showLogin('Could not load the job board. Check your signal and try again.')}
+ if(!sb)return showDown();
+ let session=null;try{session=(await sb.auth.getSession()).data.session}catch(e){}
+ if(!session){booting=false;return showLogin()}
+ let st;const hasCache=!!(await idb.get('cache-'+session.user.id));try{st=await withTimeout(load(),hasCache?8000:25000)}catch(e){
+  const ok=await bootCached(session.user.id);booting=false;if(ok)return;return showDown()}
  if(st==='notlisted'){await sb.auth.signOut();return showLogin('That email is not on the Dunham team list. Ask Mark or Daniel to add you.')}
  if(st!=='ok')return showLogin();
- stack=[{v:home()}];anim=true;render();live();
+ stack=[{v:home()}];anim=true;render();live();cacheSoon();booting=false;
 }
 function shViewAs(){
  const modes=[['admin','Admin','Board, schedule, invoices, team. Everything.'],['foreman','Foreman','Assign work, run the schedule, make reports.'],['tech','Tech','Your jobs, check units, send reports.'],['office','Accounting','Verify invoices and change prices.']];
@@ -1265,6 +1294,7 @@ function shUnit(id){
   const q=[['Make',u.make],['Model',u.model],['Serial',u.serial],['Size',u.size],['Installed',u.installed?longDate(u.installed)+(ageOf(u)?' · '+ageOf(u)+' old':''):''],['Warranty',u.warranty?(warr(u)?'Until ':'Ended ')+longDate(u.warranty):'']].filter(x=>x[1]);
   h+=`${u.plate?`<img class="ph" src="${u.plate}" alt="Nameplate of ${esc(u.tag)}">`:''}
   ${q.length?`<dl class="specdl">${q.map(([a,b])=>`<dt>${a}</dt><dd>${esc(b)}</dd>`).join('')}</dl>`:`<div class="hint">No specs yet. ${canEd?B('utab','Add the nameplate info','primary','specs'):''}</div>`}
+  ${role()!=='office'?`<div class="row">${B('dgUnit','Diagnose '+esc(u.tag),'primary grow',id)}</div>${u.lastDiag?`<div class="meta">Last diagnosed ${longDate(u.lastDiag.date)} by ${esc(P(u.lastDiag.by)?.name||'')}.</div>`:''}`:''}
   <div class="stat ustat"><div><b>${st.visits}</b>Visits</div><div><b>${st.year}</b>Last 12 months</div><div><b>${st.repairs}</b>Repairs</div><div><b>${st.downs}</b>Times down</div></div>
   <div class="stat ustat"><div><b>${st.since===null?'None':st.since+' d'}</b>Since last visit</div><div><b>${st.parts.length}</b>Parts used</div><div><b>${st.lbs||0} lb</b>Refrigerant added</div><div><b>${st.gap?st.gap+' d':'n/a'}</b>Between repairs</div></div>
   ${st.repairs>=3&&st.gap&&st.gap<90?`<div class="hint" style="background:var(--warn-soft);color:var(--warn)">${st.repairs} repairs, about every ${st.gap} days. Worth a replacement quote.</div>`:''}
@@ -1312,7 +1342,7 @@ function complete(w,stay){
  if(carry){if(perJob()&&w.loc&&!(+w.hours>0))return 'Enter the hours on site.';w.units=w.units.filter(id=>!move.includes(id));w.tasks=w.tasks.filter(x=>x.done);S.work.push(carry);S.partreq.forEach(r=>{if(r.job===w.id&&move.includes(r.unit))r.job=carry.id})}
  w.status='done';w.doneOn=today();w.doneBy=S.me;S.partreq.forEach(r=>{if((r.install===w.id||w.parts.some(p=>p.req===r.id))&&['requested','ordered','ready'].includes(r.status)){r.status='installed';rqLog(r,'installed')}});const nxSum=[];let fu=0;
  if(w.repeat){const d=dObj(w.date>today()?w.date:today());d.setMonth(d.getMonth()+w.repeat);const nd=new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10);S.work.push({id:uid(),title:w.title,loc:w.loc,units:w.units.slice(),date:nd,who:w.who,urgent:false,ot:false,repeat:w.repeat,status:'todo',checks:{},hours:'',parts:[],notes:''})}
- w.units.forEach(id=>{const u=U(id),c=w.checks[id];u.status=c.result;u.history.unshift({job:w.id,date:today(),by:me().name,kind:c.kind||defKind(w),result:c.result,note:c.note||'',lbs:+c.lbs||0,ref:c.lbs?(c.ref||u.ref):''});
+ w.units.forEach(id=>{const u=U(id),c=w.checks[id];u.status=c.result;u.history.unshift({job:w.id,date:today(),by:me().name,kind:c.kind||defKind(w),result:c.result,note:[c.note,dgText(c)].filter(Boolean).join(' · '),lbs:+c.lbs||0,ref:c.lbs?(c.ref||u.ref):''});
   if(c.result!=='Good'&&!w.walk){const r_=followUp(w,id,c);if(r_.j)fu++;nxSum.push(u.tag+': '+r_text(r_,c,w,id))}});
  if(stay)return '';back();toast(w.loc?'Job done'+(nxSum.length?'. '+nxSum.join('. '):'')+(carry?'. '+openT.length+' unfinished task'+(openT.length>1?'s stay':' stays')+' open and will not be billed':'')+'.':'Marked done.');
  return '';
@@ -1337,6 +1367,7 @@ function dgText(c){const d=c&&c.diag;if(!d)return '';const out=[];
  const rd=Object.entries(d.read||{}).filter(([,v])=>v!=='');if(rd.length)out.push('Readings: '+rd.map(([k,v])=>k.replace(/ (°F|psi|in WC|µA|ppm|µF|%|GPM|CFM|min)$/,'')+' '+v+((m=>m?(m[1]==='°F'||m[1]==='%'?'':' ')+m[1]:'')(k.match(/ (°F|psi|in WC|µA|ppm|µF|%|GPM|CFM|min)$/)))).join(', '));
  return out.join('. ')}
 function dgOpen(wid,unit){const w=WK(wid),c=ck(w,unit);ui.dg={w:wid,u:unit,sym:[],read:{},comp:{},extra:[],...JSON.parse(JSON.stringify(c.diag||{})),note:c.note||''};ui.dgSys=null;ui.dgRead=false;sheet={k:'diag',fresh:1}}
+function dgOpenUnit(id){const u=U(id);ui.dg={w:null,u:id,sym:[],read:{},comp:{},extra:[],note:'',res:u.status==='Good'?'':u.status,mkJob:null};ui.dgSys=null;ui.dgRead=false;ui.dgTips={};ui.dgHi=null;sheet={k:'diag',fresh:sheet?0:1}}
 function shDiag(){
  const d=ui.dg,u=U(d.u),info=dgInfo(u.type),first=dgFirst(u.type,d.sym),sys=dgSysD().sort((a,b)=>(first.includes(b[0])-first.includes(a[0])));
  const nb=Object.values(d.comp).filter(x=>x.st==='bad').length,nf=Object.values(d.comp).filter(x=>x.st==='fixed').length;
@@ -1344,7 +1375,7 @@ function shDiag(){
  const row=(sn,si,name,ci)=>{const key=sn+'::'+name,x=d.comp[key]||{},st=x.st||'';
   return `<div class="dgc ${st}${ui.dgHi===key?' hi':''}" id="dgc-${si}-${ci}"><div class="dgn">${esc(name)}${TIPS[name]?` <button type="button" class="tipbtn" data-a="dgTip" data-v="${esc(key)}" aria-label="How to check ${esc(name)}">?</button>`:''}${TIPS[name]&&(st==='bad'||(ui.dgTips||{})[key]||ui.dgHi===key)?`<div class="tip">${esc(TIPS[name])}</div>`:''}</div><div class="seg dgs">${Object.entries(DG_ST).map(([k,[t,cl]])=>B('dgSt',t,cl+(st===k?' on':''),si+'|'+ci+'|'+k)).join('')}</div>
   ${st==='bad'||st==='fixed'?`<div class="dgx"><div class="row" style="flex-wrap:nowrap"><label class="f grow">Part${x.act==='none'?' (none)':''}<input id="dgp-${si}-${ci}" data-dgp="${si}|${ci}|part" value="${esc(x.part??dgPart(u,name))}" list="pb"></label><span style="align-self:flex-end">${B('catOpen','Pick','','diag|'+si+'|'+ci)}</span></div>
-   <div class="row">${Object.entries(DG_ACT).filter(([k])=>st==='bad'||k!=='need').map(([k,t])=>B('dgAct',t,'chip'+(x.act===k?' on':''),si+'|'+ci+'|'+k)).join('')}</div>
+   <div class="row">${Object.entries(DG_ACT).filter(([k])=>(st==='bad'||k!=='need')&&(ui.dg.w||st==='fixed'||k==='need'||k==='none')).map(([k,t])=>B('dgAct',t,'chip'+(x.act===k?' on':''),si+'|'+ci+'|'+k)).join('')}</div>
    ${x.act==='stock'?(stock.length?`<select id="dgs-${si}-${ci}" data-dgp="${si}|${ci}|stock" aria-label="Which stock item"><option value="">Pick from stock</option>${stock.map(s=>`<option value="${s.id}"${x.stock===s.id?' selected':''}>${esc(s.name)} · ${s.qty} at ${esc(s.place)}</option>`).join('')}</select>`:'<div class="meta">Nothing in stock yet. Add items in Parts, Inventory.</div>'):''}
    ${x.act==='bought'?`<div class="grid2"><label class="f">What it cost${priceRead()?'':' (you paid)'}<input id="dgc-${si}-${ci}" type="number" inputmode="decimal" data-dgp="${si}|${ci}|cost" value="${esc(x.cost||'')}" placeholder="$"></label><label class="f">Where from<input id="dgv-${si}-${ci}" data-dgp="${si}|${ci}|vendor" value="${esc(x.vendor||'')}" placeholder="Like Johnstone"></label></div><div class="meta">Add the receipt photo later in Parts, Purchases. It is fine to do it at the end of the day.</div>`:''}
    ${x.act==='need'?'<div class="meta">This starts a part request. The foreman gets reminded until it is ordered and here.</div>':''}
@@ -1362,10 +1393,27 @@ function shDiag(){
  <div class="dgsys${ui.dgRead?' open':''}"><button type="button" class="dgh" data-a="dgRead"><span><b>Readings</b></span><span class="meta">${Object.values(d.read).filter(v=>v!=='').length||'Optional'}</span></button>
  ${ui.dgRead?`<div class="grid2">${info.read.map((r,i)=>`<label class="f">${esc(r)}<input id="dgr-${i}" data-dgr="${i}" inputmode="decimal" value="${esc(d.read[r]||'')}" placeholder="${esc(RHINT[r]||'')}">${RHINT[r]?`<span class="tip">${esc(RHINT[r])}</span>`:''}</label>`).join('')}</div>`:''}</div>
  <label class="f">Notes<textarea id="dgn" data-dgn="1" rows="2" placeholder="Anything else. Tap the mic to talk.">${esc(d.note)}</textarea></label>
- <div class="meta">${nb} bad · ${nf} fixed${nb||nf?'. Saving marks the unit '+(nb?'Needs work':'Good')+' unless you already picked.':''}</div>
+ ${!d.w?(()=>{const res=d.res||(nb?'Needs':'Good'),open=S.work.find(j=>j.status!=='done'&&j.units.includes(u.id)),mk=d.mkJob??(res!=='Good'&&!open);return `<h2>Unit status now</h2><div class="seg">${['Good','Needs','Down'].map(r=>B('dgRes',SW[r],r+(res===r?' on':''),r)).join('')}</div>${res!=='Good'?(open?`<div class="meta">Already on the list: ${esc(open.title)} (${open.who?esc(P(open.who).name.split(' ')[0]):'not assigned'}).</div>`:`<label class="check"><input type="checkbox" id="dgmk" data-dgmk="1"${mk?' checked':''}>Put a repair job on the board</label>`):''}<div class="meta">This updates ${esc(u.tag)} and its history right away.${Object.values(d.comp).some(x=>x.st==='fixed')?' You fixed something, so it goes on your order for today and gets billed.':' Fixed something? Mark it Fixed and it goes on your order.'}</div>`})():''}
+ <div class="meta">${nb} bad · ${nf} fixed${(nb||nf)&&d.w?'. Saving marks the unit '+(nb?'Needs work':'Good')+' unless you already picked.':''}</div>
  ${msg?`<div class="err">${msg}</div>`:''}<div class="row">${B('close','Cancel','grow')}${B('dgSave','Save diagnosis','primary grow')}</div>`;
 }
+function dgSaveUnit(){const d=ui.dg,u=U(d.u);let made=[];
+ if(Object.values(d.comp).some(x=>x.st==='fixed')){const nb=Object.values(d.comp).some(x=>x.st==='bad'),res=d.res||(nb?'Needs':'Good'),fixed=Object.entries(d.comp).filter(([,x])=>x.st==='fixed').map(([k,x])=>(x.part||k.split('::')[1]).trim());
+  const w={id:uid(),title:'Fixed '+fixed.slice(0,3).join(', ')+(fixed.length>3?' and more':'')+' on '+u.tag,loc:u.loc,units:[u.id],date:today(),who:S.me,urgent:false,ot:false,status:'doing',checks:{[u.id]:{result:res,kind:'Repair'}},hours:'',parts:[],notes:'',quick:1};
+  S.work.push(w);d.w=w.id;if(dgSave()===false){S.work=S.work.filter(x=>x!==w);d.w=null;return false}
+  const c=w.checks[u.id];if(res!=='Good'&&d.mkJob===false)c.next='none';const m=complete(w,true);if(m){toast(m);return false}
+  const open=S.work.find(j=>j.id!==w.id&&j.status!=='done'&&j.units.includes(u.id)&&j.date>=today());
+  toast(u.tag+' fixed and marked '+SW[res]+'. It is on your order for today'+(res!=='Good'&&open&&c.next!=='none'?', and the rest is on the board':'')+'.');return true}
+ for(const [key,x] of Object.entries(d.comp)){if(x.applied||x.act!=='need'||x.st!=='bad')continue;const name=(x.part||dgPart(u,key.split('::')[1])).trim();notePart(name);
+  const r={id:uid(),item:name,qty:1,loc:u.loc,unit:u.id,job:null,by:S.me,date:today(),status:'requested',note:(d.sym.join(', ')||'')+(d.note?' · '+d.note:''),log:[{s:'requested',by:S.me,at:new Date().toISOString()}]};S.partreq.push(r);x.req=r.id;x.applied=1;made.push('request for '+name)}
+ const nb=Object.values(d.comp).some(x=>x.st==='bad'),res=d.res||(nb?'Needs':'Good'),{note,w:_w,u:_u,res:_r,mkJob:_m,...keep}=d;
+ const sum=[note,dgText({diag:keep})].filter(Boolean).join(' · ');
+ u.status=res;u.history.unshift({job:null,date:today(),by:me().name,kind:'Diagnosis',result:res,note:sum});u.lastDiag={...keep,date:today(),by:S.me};
+ const open=S.work.find(j=>j.status!=='done'&&j.units.includes(u.id)),mk=d.mkJob??(res!=='Good'&&!open);
+ if(res!=='Good'&&mk&&!open){S.work.push({id:uid(),title:'Repair '+u.tag+(note?': '+note.slice(0,60):''),loc:u.loc,units:[u.id],date:today(),who:null,urgent:res==='Down',ot:false,status:'todo',checks:{},hours:'',parts:[],notes:dgText({diag:keep})});made.push('repair job on the board')}
+ sheet=null;msg='';ui.dg=null;toast(u.tag+' marked '+SW[res]+(made.length?'. '+made.join(', '):''));return true}
 function dgSave(){
+ if(!ui.dg.w)return dgSaveUnit();
  const d=ui.dg,w=WK(d.w),u=U(d.u),c=ck(w,d.u),done=w.status==='done';let made=[];
  for(const [key,x] of Object.entries(d.comp)){if(x.applied||!(x.st==='bad'||x.st==='fixed')||!x.act||x.act==='none')continue;
   const name=(x.part||dgPart(u,key.split('::')[1])).trim();notePart(name);
@@ -1698,6 +1746,7 @@ function bulkClick(a,v){
 function bulkChange(t){
  if(t.dataset.sel){const id=t.dataset.sel;ui.wsel=t.checked?[...new Set([...ui.wsel,id])]:ui.wsel.filter(x=>x!==id);render();return 1}
  if(t.dataset.selg){const ids=t.dataset.selg.split(',');ui.wsel=t.checked?[...new Set([...ui.wsel,...ids])]:ui.wsel.filter(x=>!ids.includes(x));render();return 1}
+ if(t.dataset.dgmk&&ui.dg){ui.dg.mkJob=t.checked;return 1}
  if(t.dataset.ocs){if(t.value){ui.ocust=t.value;ui.unsel=[];if(ui.qx&&!ui.qx.title)ui.qx.loc=t.value}render();return 1}
  if(t.dataset.nxw||t.dataset.nxd){const[w,u]=(t.dataset.nxw||t.dataset.nxd).split('|'),c=ck(WK(w),u);if(t.dataset.nxw)c.nextWho=t.value;else c.nextDate=t.value;save();render();return 1}
  if(t.dataset.wlf){ui.lf[t.dataset.wlf]=t.value;render();return 1}
@@ -1710,12 +1759,13 @@ function bulkInput(t){if(t.dataset.wlf==='q'){ui.lf.q=t.value;clearTimeout(ui.wl
 /* ===== What happens next for a unit that is not Good ===== */
 const openOn=(w,id)=>S.work.find(j=>j.id!==w.id&&j.status!=='done'&&j.units.includes(id)&&!(j.repeat&&j.title===w.title));
 const reqsOn=id=>S.partreq.filter(r=>r.unit===id&&['requested','ordered','ready'].includes(r.status));
-const defNext=(w,id)=>openOn(w,id)?'join':reqsOn(id).length?'part':'board';
+const defNext=(w,id)=>{const ex=openOn(w,id);return ex?(boss()||ex.who===S.me?'join':'none'):reqsOn(id).length?'part':'board'};const defNext0=(w,id)=>openOn(w,id)?'join':reqsOn(id).length?'part':'board';
 const NX={board:'Put it on the board',me:'I will come back',sched:'Give it to someone',part:'Wait for the part',quote:'Needs a quote',join:'Add to the open job',none:'Just note it'};
 function nextBlock(w,id,c,k){const nx=c.next||defNext(w,id),ex=openOn(w,id),rs=reqsOn(id);
- const opts=Object.keys(NX).filter(o=>(o!=='join'||ex)&&(o!=='part'||rs.length)&&(o!=='sched'||boss()));
+ const opts=Object.keys(NX).filter(o=>(o!=='join'||(ex&&(boss()||ex.who===S.me)))&&(o!=='part'||rs.length)&&(o!=='sched'||boss()));
  return `<div class="nextbox"><div class="f">What happens next?</div><div class="row">${opts.map(o=>B('nx',o==='join'?'Add to: '+esc(ex.title.slice(0,28)):NX[o],'chip'+(nx===o?' on':''),k+'|'+o)).join('')}</div>
  ${nx==='me'||nx==='sched'?`<div class="row" style="flex-wrap:nowrap">${nx==='sched'?`<select id="nxw-${id}" data-nxw="${k}" aria-label="Who"><option value="">Pick someone</option>${lanePeople().map(p=>`<option value="${p.id}"${c.nextWho===p.id?' selected':''}>${esc(p.name)}</option>`).join('')}</select>`:''}<input id="nxd-${id}" type="date" data-nxd="${k}" value="${c.nextDate||D(nx==='me'?0:1)}" aria-label="Day"></div>`:''}
+ ${(()=>{const ex2=openOn(w,id);return ex2&&!boss()&&ex2.who!==S.me?`<div class="meta">Already on the list: ${esc(ex2.title)} (${ex2.who?esc(P(ex2.who).name.split(' ')[0]):'not assigned'}).</div>`:''})()}
  <div class="meta">${nx==='board'?'A repair job goes to the board for the foreman to assign.':nx==='me'?'A repair job goes on your schedule.':nx==='sched'?'A repair job goes straight to that person.':nx==='part'?'An install job is made for '+rs.map(r=>esc(r.item)).join(', ')+', dated for when the part is due.':nx==='quote'?'A quote job goes to the board so pricing can follow up.':nx==='join'?'Your note goes on '+esc(ex.title)+' ('+(ex.who?esc(P(ex.who)?.name||''):'not assigned')+'). No new job.':'Saved in the unit history only. Nothing new is made.'}</div></div>`}
 function followUp(w,id,c){const u=U(id),nx=c.next||defNext(w,id),ex=openOn(w,id);
  if(nx==='none')return {how:'none'};
@@ -1928,6 +1978,8 @@ function partsClick(a,v,b,e){
  case 'dgSym':{const s=ui.dg.sym,i=s.indexOf(v);i>=0?s.splice(i,1):s.push(v);const f=dgFirst(U(ui.dg.u).type,s);if(f.length&&!ui.dgSys)ui.dgSys=f[0];return 1}
  case 'dgSymAdd':{const t=val('dgsymx').trim();if(t&&!ui.dg.sym.includes(t))ui.dg.sym.push(t);return 1}
  case 'dgAdd':{const t=val('dgaddx').trim();if(!t)return 1;ui.dg.extra=ui.dg.extra||[];if(!ui.dg.extra.includes(t))ui.dg.extra.push(t);ui.dg.comp['Not listed::'+t]={st:'bad',act:'need'};ui.dgSys='Not listed';return 1}
+ case 'dgRes':ui.dg.res=v;return 1;
+ case 'dgUnit':dgOpenUnit(v);return 1;
  case 'dgTip':ui.dgTips=ui.dgTips||{};ui.dgTips[v]=!ui.dgTips[v];return 1;
  case 'dgGo':{const[si,ci]=v.split('|').map(Number),[sn,list]=dgSysD()[si];ui.dgSys=sn;ui.dgHi=sn+'::'+list[ci];setTimeout(()=>document.getElementById('dgc-'+si+'-'+ci)?.scrollIntoView({behavior:'smooth',block:'center'}),60);return 1}
  case 'dgSys':ui.dgSys=ui.dgSys===v?null:v;return 1;
@@ -1970,7 +2022,7 @@ function partsClick(a,v,b,e){
  }
  return 0;
 }
-const PARTS_MUT=/^(phRm|catPick|odone|nx|wtAdd|bulkSave|bulkDel|qtAdd|ucAdd|ucRm|pqNote|pqDel|stDel|pqInstall|dgSave|prSave|pqSt|pqReadyGo|pqStock|puSave|puRev|puUnrev|puPaid|puDel|puLines|stSave|stQ|stUseGo|stMoveGo|stReq)$/;
+const PARTS_MUT=/^(dgUnit|phRm|catPick|odone|nx|wtAdd|bulkSave|bulkDel|qtAdd|ucAdd|ucRm|pqNote|pqDel|stDel|pqInstall|dgSave|prSave|pqSt|pqReadyGo|pqStock|puSave|puRev|puUnrev|puPaid|puDel|puLines|stSave|stQ|stUseGo|stMoveGo|stReq)$/;
 function partsInput(t){
  if(t.dataset.dgp&&ui.dg){const[si,ci,k]=t.dataset.dgp.split('|'),[sn,list]=dgSysD()[+si],c=ui.dg.comp[sn+'::'+list[+ci]];if(c)c[k]=t.value;return 1}
  if(t.dataset.dgr&&ui.dg){ui.dg.read[dgInfo(U(ui.dg.u).type).read[+t.dataset.dgr]]=t.value;return 1}
@@ -1999,7 +2051,7 @@ function partsChange(t){
 }
 
 let rendering=false;
-function render(){if(rendering){setTimeout(render,0);return}rendering=true;try{render_()}finally{rendering=false}}
+function render(){if(rendering){setTimeout(render,0);return}rendering=true;try{render_()}catch(e){console.error(e);try{sheet=null;sheetEl.innerHTML='';document.body.style.overflow='';pageEl.innerHTML=`<div class="card" style="margin-top:20px"><h2>This screen hit a problem</h2><div class="meta">Your work is saved. Go back and try again. If it keeps happening, tell Daniel: ${esc(String(e&&e.message||e))}</div><button type="button" class="primary" data-a="home">Back to home</button></div>`}catch(_){}}finally{rendering=false}}
 function render_(){
  IXV++;
  if(!S.me||!me())return;
@@ -2038,6 +2090,7 @@ document.addEventListener('click',e=>{
  if(a==='demo'){startDemo();return}
  if(a==='exitdemo'){try{history.replaceState(null,'',location.pathname)}catch(e){}location.reload();return}
  if(a==='mymode'){if(S.demo){S.me=S.real;S.mode=v==='admin'?null:v;sheet=null;stack=[{v:home()}];anim=true;scrollTo(0,0);toast('Mode: '+roleLabel());render();return}const was=viewing();S.mode=v==='admin'?null:v;try{v==='admin'?localStorage.removeItem('dunham-mode'):localStorage.setItem('dunham-mode',v)}catch(e){}if(was){location.reload();return}S.me=S.real;sheet=null;stack=[{v:home()}];anim=true;msg='';scrollTo(0,0);toast('Mode: '+roleLabel());render();return}
+ if(a==='home'){stack=[{v:home()}];sheet=null;render();return}
  if(a==='viewpick'){sheet={k:'viewas',fresh:1};render();return}
  if(a==='viewas'){if(v===S.real&&!S.demo){location.reload();return}S.me=v;sheet=null;stack=[{v:home()}];anim=true;msg='';scrollTo(0,0);render();return}
  if(viewing()&&/^(res|more|allGood|addPart|rmPart|complete|start|setWho|del|saveNew|addLoc|addUnits|verify|unverify|addLine|rmLine|sendRep|addExtra|qxadd|dueNew|qnew|mkquote|qurm|qauto|qlrm|qadd|qpadd|qst|qjob|clockIn|clockOut|breakStart|breakEnd|saveTask|rjr|fuAdd|walkStart|wres|wplan|wfinish|wcancel|bpdrop|design|addArea|rmArea|mapFind|mapToggle|archLoc|retire|addPerson|rmPerson|move|rall|tpl|pick|pickAll|who)$/.test(a)){toast('View only. Tap Back to me to make changes.');return}
@@ -2235,8 +2288,9 @@ document.addEventListener('change',e=>{
  if(t.dataset.item){const[w,u,i]=t.dataset.item.split('|');ck(WK(w),u).items[i]=t.checked;save();return}
  if(t.dataset.photo&&t.files[0]){const[w,u]=t.dataset.photo.split('|'),f=t.files[0];busy('Adding photo…');imgSmart(f,1000).then(d=>{const x=ck(WK(w),u);x.photo=d;x.open=1;save();render();toast('Photo added')}).catch(photoErr);t.value='';return}
 });
-sb.auth.onAuthStateChange(ev=>{if(ev==='SIGNED_IN'&&!S.me)setTimeout(boot,0)});
+if(sb)sb.auth.onAuthStateChange(ev=>{if(ev==='SIGNED_IN'&&!S.me)setTimeout(boot,0)});
 boot();
+if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
 </body>
 </html>
