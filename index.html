@@ -287,7 +287,7 @@ const lanePeople=()=>role()==='admin'?S.people.filter(p=>p.role==='foreman'||p.r
 const roleName=r=>({super:'Owner',admin:'Admin',foreman:'Foreman',tech:'Tech',office:'Accounting'})[r]||'';
 const tabsFor=()=>role()==='office'?[['bills','Invoices','bill'],['reports','Reports','clip'],['places','Locations','pin']]:role()==='admin'?[['board','Board','board'],['sched','Schedule','cal'],['places','Locations','pin'],['reports','Reports','clip'],['bills','Invoices','bill']]
  :role()==='foreman'?[['board','Board','board'],['sched','Schedule','cal'],['places','Locations','pin'],['reports','Reports','clip']]
- :[['mine','My work','check'],['places','Locations','pin'],['day','Reports','clip']];
+ :[['mine','My work','check'],['sched','Schedule','cal'],['places','Locations','pin'],['day','Reports','clip']];
 const NAMES={walk:'Walk-through',team:'Team',board:'Board',sched:'Schedule',places:'Locations',bills:'Invoices',mine:'My work',day:'Reports',reports:'Reports',work:'Job'};
 const unread=()=>S.reports.filter(r=>!r.read&&(role()==='admin'||role()==='office'||P(r.by).crew===S.me||r.by===S.me)).length;
 const home=()=>tabsFor()[0][0];
@@ -334,14 +334,18 @@ function vBoard(){
 }
 
 function vSched(){
- const days=[...Array(7)].map((_,i)=>D(i)),on=ui.day;
- const ws=S.work.filter(w=>w.date===on||(on===today()&&w.date<today()&&w.status!=='done'));
- const groups=[{id:null,name:'Unassigned'},...lanePeople()];
- const body=groups.map(g=>{const gw=ws.filter(w=>(w.who||null)===g.id);return gw.length?`<h3>${esc(g.name)}</h3>`+gw.map(w=>card(w,true)).join(''):''}).join('');
- return `<h1>Schedule</h1>
- <div class="week">${days.map(d=>{const n=S.work.filter(w=>w.date===d&&w.status!=='done').length;return `<button type="button" class="day${d===on?' on':''}" data-a="day" data-v="${d}" aria-pressed="${d===on}">${WD[dObj(d).getDay()]}<b>${dObj(d).getDate()}</b><span class="dot">${n?n+' job'+(n>1?'s':''):'Open'}</span></button>`}).join('')}</div>
- <div class="row between"><h2>${dObj(on).toLocaleDateString('en-US',{weekday:'long',month:'short',day:'numeric'})}</h2>${B('new',I.plus+'Add to this day','primary icon',on)}</div>
- ${body||'<div class="empty">Nothing scheduled yet. Tap Add to this day.</div>'}`;
+ const mine=role()==='tech',wk=ui.wk||0,days=[...Array(7)].map((_,i)=>D(wk*7+i)),on=ui.day;
+ const vis=w=>!mine||w.who===S.me;
+ const ws=S.work.filter(w=>vis(w)&&(w.date===on||(on===today()&&w.date<today()&&w.status!=='done')));
+ const groups=mine?[me()]:[{id:null,name:'Unassigned'},...lanePeople()];
+ const body=groups.map(g=>{const gw=ws.filter(w=>(w.who||null)===g.id);return gw.length?(mine?'':`<h3>${esc(g.name)}</h3>`)+gw.map(w=>card(w,!mine)).join(''):''}).join('');
+ const up=mine?S.work.filter(w=>w.who===S.me&&w.status!=='done'&&w.date>D(wk*7+6)&&w.date<=D(wk*7+45)).sort((a,b)=>a.date.localeCompare(b.date)):[];
+ const range=dObj(days[0]).toLocaleDateString('en-US',{month:'short',day:'numeric'})+' to '+dObj(days[6]).toLocaleDateString('en-US',{month:'short',day:'numeric'});
+ return `<div class="row between"><h1>${mine?'My schedule':'Schedule'}</h1><span class="row" style="flex-wrap:nowrap">${B('wk','‹','',String(wk-1))}<span class="meta">${wk===0?'This week':range}</span>${B('wk','›','',String(wk+1))}</span></div>
+ <div class="week">${days.map(d=>{const n=S.work.filter(w=>vis(w)&&w.date===d&&w.status!=='done').length;return `<button type="button" class="day${d===on?' on':''}" data-a="day" data-v="${d}" aria-pressed="${d===on}">${WD[dObj(d).getDay()]}<b>${dObj(d).getDate()}</b><span class="dot">${n?n+' job'+(n>1?'s':''):mine?'Free':'Open'}</span></button>`}).join('')}</div>
+ <div class="row between"><h2>${dObj(on).toLocaleDateString('en-US',{weekday:'long',month:'short',day:'numeric'})}</h2>${mine?'':B('new',I.plus+'Add to this day','primary icon',on)}</div>
+ ${body||`<div class="empty">${mine?'Nothing assigned to you this day.':'Nothing scheduled yet. Tap Add to this day.'}</div>`}
+ ${up.length?'<h2>Coming up after this week</h2>'+up.map(w=>card(w,false)).join(''):''}`;
 }
 
 function vPlaces(){
@@ -833,6 +837,7 @@ document.addEventListener('click',e=>{
   case 'close':sheet=null;msg='';break;
   case 'range':ui.range=v;break;
   case 'day':ui.day=v;break;
+  case 'wk':ui.wk=+v;ui.day=v==='0'?today():D(+v*7);break;
   case 'place':ui.typeF='All';ui.move=false;ui.mv=null;ui.design=false;go('place',v);break;
   case 'typeF':ui.typeF=v;break;
   case 'pv':ui.pv=v;ui.move=false;ui.mv=null;break;
