@@ -2234,15 +2234,39 @@ const HAPT=/^(res|wres|rjr|complete|odone|catPick|dgSt|bulkSave|sendRep|qtAdd|wt
 const ENTER={'qt-':['qtAdd',1],'wta-':['wtAdd',1],'pqnote':['pqNote'],'dgsymx':['dgSymAdd'],'dgaddx':['dgAdd'],'pn':['addPart'],'qx-part':['qxpart'],'ucv':null};
 document.addEventListener('keydown',e=>{if(e.key!=='Enter'||e.target.tagName!=='INPUT'||e.isComposing)return;const id=e.target.id||'';for(const k in ENTER){const m=ENTER[k];if(!m)continue;if(id===k||(m[1]&&id.startsWith(k))){const sel=m[1]?`[data-a="${m[0]}"][data-v="${id.slice(k.length)}"]`:`[data-a="${m[0]}"]`;const b=document.querySelector(sel);if(b){e.preventDefault();b.click()}return}}});
 document.addEventListener('focusin',e=>{const t=e.target;if(t.tagName==='INPUT'&&t.type==='number')setTimeout(()=>{try{t.select()}catch(_){}},0)});
-(()=>{let y0=null,x0=0,dy=0,sh=null,mode=0,raf=0;
- /* Pull the pop-up down from its top to close it. Only a clear downward pull counts, so normal scrolling never wobbles it. */
- const set=()=>{raf=0;if(sh)sh.style.transform=dy?`translate3d(0,${dy}px,0)`:''};
- document.addEventListener('touchstart',e=>{const s=e.target.closest('.sheet');mode=0;y0=null;if(!s||e.touches.length>1||s.scrollTop>0)return;if(e.target.closest('input,textarea,select,.lanejump,.seg.places'))return;const r=s.getBoundingClientRect();if(e.touches[0].clientY-r.top>56)return;sh=s;y0=e.touches[0].clientY;x0=e.touches[0].clientX;dy=0},{passive:true});
- document.addEventListener('touchmove',e=>{if(y0==null)return;const t=e.touches[0],my=t.clientY-y0,mx=Math.abs(t.clientX-x0);
-  if(!mode){if(Math.abs(my)<6&&mx<6)return;if(my<=0||mx>my||sh.scrollTop>0){y0=null;return}mode=1;sh.style.transition='none'}
-  e.preventDefault();dy=Math.max(0,my);if(!raf)raf=requestAnimationFrame(set)},{passive:false});
- const end=()=>{if(y0==null&&!mode)return;const s=sh,was=mode;y0=null;mode=0;if(!was||!s)return;s.style.transition='transform .22s cubic-bezier(.2,.8,.2,1)';if(dy>110&&sheet){s.style.transform='translate3d(0,100%,0)';setTimeout(()=>{sheet=null;msg='';render()},200)}else{dy=0;s.style.transform=''}};
- document.addEventListener('touchend',end,{passive:true});document.addEventListener('touchcancel',end,{passive:true})})();
+(()=>{/* Swipe any pop-up down to close it, like iPhone sheets. Works from anywhere on it while it is scrolled to the top.
+   The pop-up follows your finger; let go past a third of the way, or flick down, and it closes. Otherwise it springs back. */
+ let st=null;
+ const blocked=(t,c)=>{if(t.closest('input,textarea,select,[contenteditable],.lanejump,.seg.places,svg.bp.designing,.leaflet-container'))return true;
+  for(let n=t;n&&n!==c;n=n.parentElement){if(n.scrollTop>0&&n.scrollHeight>n.clientHeight+1)return true}return false};
+ const rgba=c=>{const m=String(c).match(/[\d.]+/g)||[];return m.length>=3?[+m[0],+m[1],+m[2],m.length>3?+m[3]:1]:[0,0,0,.45]};
+ const paint=()=>{if(!st)return;st.raf=0;const d=st.dy,h=st.h;st.c.style.transform=d?`translate3d(0,${d}px,0)`:'';
+  const f=Math.max(0,1-d/h),b=st.bg;st.w.style.backgroundColor=`rgba(${b[0]},${b[1]},${b[2]},${(b[3]*f).toFixed(3)})`};
+ const reset=s=>{s.c.style.transform='';s.c.style.transition='';s.w.style.backgroundColor='';s.w.style.transition=''};
+ const shut=s=>{if(s.c.classList.contains('peekcard')){s.w.remove();return}
+  reset(s);if(ui.sheetBack&&sheet&&sheet.k==='unit'){sheet=ui.sheetBack;sheet.fresh=0;ui.sheetBack=null}else{sheet=null;msg=''}render()};
+ document.addEventListener('touchstart',e=>{st=null;if(e.touches.length!==1)return;const c=e.target.closest('.sheet,.peekcard');
+  if(!c||c.scrollTop>1||blocked(e.target,c))return;const t=e.touches[0];
+  st={c,w:c.parentElement,y0:t.clientY,x0:t.clientX,dy:0,on:false,raf:0,pts:[[t.clientY,e.timeStamp]]}},{passive:true});
+ document.addEventListener('touchmove',e=>{if(!st)return;const t=e.touches[0],my=t.clientY-st.y0,mx=Math.abs(t.clientX-st.x0);
+  if(!st.on){
+   if(my<0||mx>Math.max(my,4)||st.c.scrollTop>1){st=null;return} /* going up or sideways: normal scrolling */
+   if(my<1)return;
+   if(e.cancelable)e.preventDefault(); /* hold the page still so it does not bounce */
+   if(my<5)return;
+   st.on=true;st.h=Math.max(200,st.c.offsetHeight);st.bg=rgba(getComputedStyle(st.w).backgroundColor);
+   st.c.style.animation='none';st.c.style.transition='none';st.w.style.transition='none';
+   const a=document.activeElement;if(a&&a.blur&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))a.blur()}
+  if(e.cancelable)e.preventDefault();
+  st.dy=Math.max(0,my);st.pts.push([t.clientY,e.timeStamp]);if(st.pts.length>6)st.pts.shift();
+  if(!st.raf)st.raf=requestAnimationFrame(paint)},{passive:false});
+ const end=(e,cancel)=>{const s=st;st=null;if(!s||!s.on)return;if(s.raf)cancelAnimationFrame(s.raf);
+  const p=s.pts,a=p[0],b=p[p.length-1],v=(b[0]-a[0])/Math.max(1,b[1]-a[1]);
+  const go=!cancel&&(s.dy>Math.min(150,s.h*.3)||(v>0.45&&s.dy>24));
+  s.c.style.transition='transform .24s cubic-bezier(.2,.8,.2,1)';s.w.style.transition='background-color .24s';
+  if(go){s.c.style.transform=`translate3d(0,${s.h+60}px,0)`;s.w.style.backgroundColor='rgba(0,0,0,0)';try{navigator.vibrate&&navigator.vibrate(6)}catch(_){}setTimeout(()=>shut(s),220)}
+  else{s.c.style.transform='';s.w.style.backgroundColor='';setTimeout(()=>{if(st&&st.c===s.c)return;s.c.style.transition='';s.w.style.transition=''},260)}};
+ document.addEventListener('touchend',e=>end(e,false),{passive:true});document.addEventListener('touchcancel',e=>end(e,true),{passive:true})})();
 
 /* ===== Contact cards ===== */
 const telOf=ph=>{const d=String(ph||'').replace(/\D/g,'');return d.length===10?'+1'+d:d.length===11&&d[0]==='1'?'+'+d:d};
@@ -2332,7 +2356,7 @@ function shSearch(){const q=(ui.gq||'').trim().toLowerCase(),has=x=>String(x||''
 function unitNav(id){const u=U(id),list=S.units.filter(x=>!x.retired&&x.loc===u.loc).sort((a,b)=>TN.indexOf(a.type)-TN.indexOf(b.type)||a.tag.localeCompare(b.tag,undefined,{numeric:true})),i=list.findIndex(x=>x.id===id);if(list.length<2)return '';
  const pv=list[(i-1+list.length)%list.length],nx=list[(i+1)%list.length];return `<div class="unav">${B('unitGo','‹ '+esc(pv.tag),'ghost sm',pv.id)}<span class="meta">${i+1} of ${list.length}</span>${B('unitGo',esc(nx.tag)+' ›','ghost sm',nx.id)}</div>`}
 /* ===== Pull down to refresh ===== */
-(()=>{let y0=null,pulled=0,ind=null;document.addEventListener('touchstart',e=>{if(sheet||scrollY>0||!S.me||S.demo)return;y0=e.touches[0].clientY;pulled=0},{passive:true});
+(()=>{let y0=null,pulled=0,ind=null;document.addEventListener('touchstart',e=>{if(sheet||scrollY>0||!S.me||S.demo||document.querySelector('.peek'))return;y0=e.touches[0].clientY;pulled=0},{passive:true});
  document.addEventListener('touchmove',e=>{if(y0==null)return;pulled=e.touches[0].clientY-y0;if(pulled>20){if(!ind){ind=document.createElement('div');ind.className='ptr';document.body.appendChild(ind)}ind.style.opacity=Math.min(1,pulled/90);ind.textContent=pulled>90?'Let go to refresh':'Pull to refresh'}},{passive:true});
  document.addEventListener('touchend',()=>{if(y0==null)return;y0=null;if(ind){ind.remove();ind=null}if(pulled>90){busy('Refreshing…');refreshAll('pull').then(()=>toast('Up to date'))}},{passive:true})})();
 
