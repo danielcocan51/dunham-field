@@ -245,7 +245,7 @@ a{color:var(--blue)}dd a{text-decoration:none;font-weight:600}
 .ocard{grid-template-columns:minmax(0,1fr)}.grid2>*{min-width:0}label.f input,label.f select,label.f textarea{min-width:0;max-width:100%;box-sizing:border-box}
 .seg button{min-width:0}.stat>div{min-width:0}.stat b{font-size:clamp(17px,5.6vw,28px);overflow-wrap:anywhere}
 .boot{display:grid;gap:12px;padding-top:8px}.sk{border-radius:14px;background:linear-gradient(90deg,var(--line) 0%,var(--surface) 50%,var(--line) 100%);background-size:200% 100%;animation:shim 1.2s linear infinite}.sk-t{height:28px;width:45%}.sk-s{height:14px;width:65%}.sk-c{height:84px}.sk-c.short{width:70%}@keyframes shim{to{background-position:-200% 0}}
-.boardtop{display:grid;gap:12px}.boardtop:empty{display:none}@media(min-width:1024px){.boardtop{grid-template-columns:1fr 1fr;align-items:start}}
+.boardtop{display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}.boardtop>*{min-width:0}.boardtop:empty{display:none}@media(min-width:1024px){.boardtop{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}}
 .segsm{display:inline-flex;border:1px solid var(--line2);border-radius:999px;padding:2px;background:var(--surface)}.segsm button{border:0;background:none;border-radius:999px;min-height:34px;padding:4px 14px;font-size:14px;font-weight:600;color:var(--muted)}.segsm button.on{background:var(--navy);color:#fff}
 .setup{gap:10px}.sstep{display:grid;grid-template-columns:30px minmax(0,1fr) auto;gap:10px;align-items:center}.sdot{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-weight:700;background:var(--blue-soft);color:var(--blue)}.sstep.ok .sdot{background:var(--good);color:#fff}.sstep.ok b{color:var(--muted);text-decoration:line-through}
 .qagrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px}.qa{display:flex;justify-content:space-between;align-items:center;gap:6px;border:1px solid var(--line);border-radius:12px;padding:6px 6px 6px 10px;min-width:0}.qa>span:first-child{min-width:0;display:grid}.qa b{font-size:14px}.qa.on{border-color:var(--blue);background:var(--blue-soft)}.qactl{display:flex;align-items:center;gap:6px;flex:none}.qactl button{width:36px;height:36px;min-height:0;padding:0;border-radius:50%;font-size:18px}
@@ -275,6 +275,8 @@ body.lp-on{-webkit-user-select:none;user-select:none}
 @media (min-width:600px){.tiles{grid-template-columns:repeat(auto-fill,minmax(124px,1fr))}.tile{min-height:78px;padding:8px}.tile .tx1{display:block}}
 @media (min-width:1024px){.tiles{grid-template-columns:repeat(auto-fill,minmax(172px,1fr));gap:10px}.tile{min-height:92px;font-size:17px;padding:10px}.tile .tx2{display:block}}
 @media (min-width:1024px){.tile .tx2{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}}
+.tile{position:relative}.tnew{position:absolute;top:4px;right:5px;font-size:9.5px;font-weight:800;letter-spacing:.03em;text-transform:uppercase;background:var(--navy,#1f3b5c);color:#fff;border-radius:6px;padding:1px 5px;line-height:1.4}
+.chlist{display:grid;gap:0}.chrow{display:grid;grid-template-columns:54px minmax(0,1fr);gap:10px;align-items:center;text-align:left;padding:8px 2px;border:0;border-top:1px solid var(--line);background:none;border-radius:0;width:100%;min-height:0;font-weight:400}.chrow:first-child{border-top:0}.chd{font-weight:800;color:var(--navy);font-size:14px;line-height:1.1}.chd small{display:block;font-weight:600;font-size:11px;opacity:.6}.cht b{display:block;font-size:14.5px}.cht{min-width:0}.cht .meta{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 </style>
 <div id="sheet"></div><div id="toastbox"></div><div id="printq"></div>
 <nav class="tabs" id="nav"></nav>
@@ -642,7 +644,7 @@ const KINDS=['Maintenance','Repair','Filter change','Belt change','Cleaning','In
 const DEF_EVERY={'Exhaust fan':{pm:3,filter:0},'Heat pump':{pm:6,filter:3},'Swamp cooler':{pm:6,filter:0},'Chiller':{pm:3,filter:0},'Rooftop unit':{pm:6,filter:3}};
 Object.keys(DIAG).forEach(t=>{if(!DEF_EVERY[t])DEF_EVERY[t]={pm:DIAG[t].every,filter:DIAG[t].filter}});
 const every=(u,k)=>{const v=k==='pm'?u.pmEvery:u.filterEvery;return v!==undefined&&v!==''?+v:(DEF_EVERY[u.type]||{})[k]||0};
-const lastOf=(u,kinds)=>u.history.find(h=>kinds.includes(h.kind));
+const lastOf=(u,kinds)=>{for(const h of u.history){if(kinds.includes(h.kind))return h;if(h.kind==='Replacement')return kinds.some(k=>/Maint|Filter|Belt/.test(k))?h:null}return null};
 const addM=(s,m)=>{const d=dObj(s);d.setMonth(d.getMonth()+m);return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
 const longDate=s=>dObj(s).toLocaleDateString('en-US',{month:'short',day:'numeric',year:dObj(s).getFullYear()===new Date().getFullYear()?undefined:'numeric'});
 function dueList(u){const out=[];[['pm','Maintenance',['Maintenance']],['filter','Filter change',['Filter change','Maintenance']]].forEach(([k,name,kinds])=>{const m=every(u,k);if(!m)return;const h=lastOf(u,kinds);if(!h)return;out.push({kind:name,last:h.date,next:addM(h.date,m)})});return out}
@@ -738,6 +740,16 @@ function blueprint(id){
   (boss()&&!ui.d3?designBar(id):'')+
   (ui.d3?'<div class="meta">Levels are stacked: outside on the bottom, roof on top. Tap a level above to bring it forward.</div>':'');
 }
+function custHist(id){const l=L(id),done=S.work.filter(w=>w.loc===id&&w.status==='done').sort((a,b)=>(b.doneOn||b.date).localeCompare(a.doneOn||a.date));if(!done.length)return '';
+ const dt=w=>w.doneOn||w.date,first=l.since&&l.since<dt(done[done.length-1])?l.since:dt(done[done.length-1]),yr=D(-365),y1=done.filter(w=>dt(w)>=yr),repl=S.units.filter(u=>u.loc===id&&!u.retired&&u.history.some(h=>h.kind==='Replacement'));
+ const yrs=(dObj(today())-dObj(first))/31557600000,sinceTxt=yrs>=1?yrs.toFixed(1).replace(/\.0$/,'')+' yrs':Math.max(1,Math.round(yrs*12))+' mo';
+ const spend=priceRead()?S.bills.filter(b=>b.loc===id&&b.status!=='canceled'&&b.date>=yr).reduce((a,b)=>a+calc(b).charge,0):null,all=ui.chAll===id,list=all?done:done.slice(0,5);
+ const stat=(n,t)=>`<div><b>${n}</b>${t}</div>`,md=d=>dObj(d).toLocaleDateString('en-US',{month:'short',day:'numeric'}),k$=n=>n>=1e4?'$'+Math.round(n/1e3)+'k':n>=1e3?'$'+(n/1e3).toFixed(1)+'k':'$'+Math.round(n);
+ return `<div class="card"><div class="wtop"><h2>History with this customer</h2><span class="meta">Since ${longDate(first)}</span></div>
+ <div class="stat ustat">${stat(sinceTxt,'Customer for')}${stat(done.length,'Visits')}${stat(y1.length,'Last 12 months')}${spend!=null?stat(k$(spend),'Billed, 12 months'):stat(repl.length,'Units replaced')}</div>
+ ${repl.length?`<div class="meta">Replaced: ${repl.map(u=>{const h=u.history.find(x=>x.kind==='Replacement');return `<b>${esc(u.tag)}</b> ${md(h.date)}${u.make?' (now '+esc(u.make)+')':''}`}).join(' · ')}</div>`:''}
+ <div class="chlist">${list.map(w=>{const r=w.rep&&S.reports.find(x=>x.id===w.rep);return `<button type="button" class="chrow" data-a="work" data-v="${w.id}"><span class="chd">${md(dt(w))}<small>${new Date(dObj(dt(w))).getFullYear()}</small></span><span class="cht"><b>${esc(w.title)}</b><span class="meta">${esc((P(w.who)?.name||'').split(' ')[0])}${w.units.length?' · '+(w.units.length>3?w.units.length+' units':w.units.map(i=>U(i).tag).join(', ')):''}${r?' · order '+esc(r.no):''}</span></span></button>`}).join('')}</div>
+ ${done.length>5?B('chAll',all?'Show less':'Show all '+done.length+' visits','ghost sm',id):''}</div>`}
 function vPlace(id){return vPlace_(id)+uselBar(id)}
 function vPlace_(id){
  const l=L(id),all=S.units.filter(u=>!u.retired&&u.loc===id),us=all.filter(u=>ui.typeF==='All'||u.type===ui.typeF);
@@ -747,6 +759,7 @@ function vPlace_(id){
  ${ui.pv==='plan'?blueprint(id):`<div class="row">${['All',...TN.filter(t=>all.some(u=>u.type===t))].map(t=>B('typeF',t==='All'?'All '+all.length:t+'s '+all.filter(u=>u.type===t).length,'chip'+(ui.typeF===t?' on':''),t)).join('')}</div>
  ${us.length?`<div class="meta">Tap units to pick them. Hold one to open it.</div>`:''}${groupT(us).map(([t,g])=>`<div class="row between"><h2>${t}s</h2>${B('uselAll',g.every(u=>(ui.usel||[]).includes(u.id))?'Unpick':'Pick all','ghost sm',g.map(u=>u.id).join(','))}</div><div class="tiles">${g.map(u=>`<button type="button" class="tile ${u.status}${(ui.usel||[]).includes(u.id)?' picked':''}" data-a="usel" data-v="${u.id}" data-lp="unit" aria-pressed="${(ui.usel||[]).includes(u.id)}">${esc(u.tag)}<small>${SW[u.status]}${S.partreq.some(r=>r.unit===u.id&&['requested','ordered','ready'].includes(r.status))?' · part '+(S.partreq.some(r=>r.unit===u.id&&r.status==='ready')?'here':'waiting'):''}</small>${tileMore(u)}</button>`).join('')}</div>`).join('')||('<div class="empty">No units here yet.</div>'+(boss()?addUnitsCard(id):''))}`}
  ${open.length?'<h2>Open work here</h2>'+open.map(w=>card(w,false)).join(''):''}
+ ${custHist(id)}
  ${role()==='admin'?`<div class="card"><h2>Customer details</h2><div class="grid2"><label class="f">Name<input id="lnm" data-lf="${id}|name" value="${esc(l.name)}"></label><label class="f">Site<input id="lst" data-lf="${id}|site" value="${esc(l.site||'')}"></label></div><div class="row between" style="align-items:center"><span class="meta">Removing hides the customer and their units. Past orders stay.</span>${B('archLoc',ui.arch===id?'Tap again to remove':'Remove customer','danger sm',id)}</div></div>`:''}
  ${swapCard(id)}<div class="card"><h2>Site notes</h2>${boss()?`<label class="f">Address<input id="lad" data-lf="${id}|addr" value="${esc(l.addr||'')}" placeholder="Street, city" autocomplete="off"></label><label class="f">Access, keys, ladders, safety<textarea id="la" rows="2" data-lf="${id}|access">${esc(l.access)}</textarea></label><label class="check"><input type="checkbox" id="lshare" data-lshare="${id}"${l.shared?' checked':''}>Parts swap with their maintenance</label><div class="meta">Only for customers you trade parts with, like Gavina. Leave it off everywhere else: we bill every part we use there, as normal. When on, techs check their stock first, parts of theirs are not billed, and the swap card keeps score.</div><label class="f">On-site contact<input id="lc" data-lf="${id}|contact" value="${esc(l.contact)}" placeholder="Name and title"></label><div class="grid2"><label class="f">Contact phone<input id="lcp" type="tel" inputmode="tel" data-lf="${id}|cphone" value="${esc(l.cphone||'')}"></label><label class="f">Contact email<input id="lce" type="email" inputmode="email" data-lf="${id}|cemail" value="${esc(l.cemail||'')}"></label></div>`:`${l.addr?`<a href="https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(l.addr)}" target="_blank" rel="noopener">${esc(l.addr)} · Directions</a>`:''}<div>${esc(l.access)||'No notes yet.'}</div>${l.contact?`<div class="meta">Contact: ${esc(l.contact)}</div>`:''}`}<div class="meta">Techs see these notes at the top of every job here.</div></div>
  ${acctAdmin()?`<div class="card"><h2>Billing for this customer</h2><label class="f">Bill to (name and email for invoices)<input id="lbt" data-blf="${id}|billto" value="${esc(BL(id).billto||'')}" placeholder="Accounts payable, ap@customer.com"></label><select id="lb" data-lbill="${id}" aria-label="Billing type">${Object.entries(BILLN).map(([k,t])=>`<option value="${k}"${BL(id).bill===k?' selected':''}>${t}</option>`).join('')}</select>${BL(id).bill==='flat'?`<label class="f">Flat rate per visit<input id="lfl" type="number" inputmode="decimal" data-blf="${id}|flat" value="${BL(id).flat||0}"></label>`:''}<div class="meta">${BL(id).bill==='contract'?'Labor and trip charge show as covered. Parts and refrigerant are still billed.':BL(id).bill==='flat'?'One flat line per visit. Parts and refrigerant are billed on top.':'Trip charge, hours times the labor rate, then parts and refrigerant.'}</div></div>`:''}
@@ -1250,10 +1263,49 @@ function demoSeed(){
   {id:'pu2',by:'alex',date:D(-3),vendor:'Johnstone Supply',lines:[{desc:'Run capacitor 45/5',qty:1,amt:21.5,mine:false}],tax:1.88,pay:'card',for:'job',job:'d10',loc:'cwh',receipt:rc('JOHNSTONE'),status:'reviewed'},
   {id:'pu3',by:'jordan',date:D(-1),vendor:"Lowe's",lines:[{desc:'Item',qty:1,amt:42.1,mine:false}],tax:0,pay:'card',for:'unsure',receipt:rc("LOWE'S"),status:'new'}];
  S.purchases.forEach(p=>{p.total=+(p.lines.reduce((a,l)=>a+l.amt,0)+p.tax).toFixed(2);p.company=purCompany(p)});WK('d10').checks['cwh-RTU2'].photo=ph('RTU-2 service valve');
+ demoLong();
+}
+/* A long-time customer for the demo: two years of visits, and units replaced recently */
+function demoLong(){
+ const lid='ivc';S.locs.push({id:lid,name:'Inland Valley Credit Union (sample)',site:'Main branch and offices',addr:'2500 Sample Pkwy, Corona, CA',access:'Check in with the branch manager. Roof ladder in the back storage room, key on the red tag. No roof work during the 12 to 1 lunch rush.',contact:'Facilities manager (sample)',cphone:'951-555-0204',cemail:'facilities@example.com',since:D(-730)});
+ S.billing[lid]={bill:'hourly',flat:0,billto:'Accounts payable, ap@example.com'};
+ const U0=(tag,type,where,size,belt,ref,o={})=>{const u=Object.assign({id:lid+'-'+tag.replace('-',''),loc:lid,tag,type,lv:/Roof/.test(where)?'Roof':/Server|Lobby|Office/.test(where)?'Inside':'Outside',where,size,belt,ref,filters:['Rooftop unit','Heat pump'].includes(type)?'20x25x2 (4)':'',make:'',model:'',serial:'',installed:'',warranty:'',status:'Good',history:[]},o);S.units.push(u);return u};
+ const old={make:'Trane',installed:'2007-05-01'};
+ const rtu=[1,2,3,4,5].map(i=>U0('RTU-'+i,'Rooftop unit',i<=3?'Main roof':'Office roof',i<=3?'10 ton, 208V':'5 ton, 208V',i<=3?'BX48':'A38','R-410A',{...old,model:i<=3?'YCD120 (sample)':'YCD060 (sample)',serial:'SAMPLE-0'+i}));
+ const ef=[1,2,3].map(i=>U0('EF-'+i,'Exhaust fan','Main roof','1/2 HP, 120V','A36','',{pmEvery:6}));
+ const hp=[1,2].map(i=>U0('HP-'+i,'Heat pump','Behind building, drive-thru side','3 ton, 208V','','R-410A',{make:'Goodman',model:'GSZ14 (sample)',installed:'2012-08-01'}));
+ const ms=U0('MS-1','Mini split','Server room','1.5 ton, 230V','','R-410A',{make:'Mitsubishi',model:'MSZ-GL18 (sample)',installed:'2019-03-01'});
+ const ppl={chris:'Chris McSkimming',david:'David Muro',alex:'Alex Rivera (sample)',jordan:'Jordan Lee (sample)'};
+ const jobs=[],reps=[];let n=0;
+ const visit=(days,who,title,list,hours,o={})=>{const id='iv'+(++n),date=D(-days),checks={};list.forEach(([u,result,note,extra])=>{checks[u.id]=Object.assign({result,note:note||'',kind:o.kind||defKind({title})},extra||{});u.history.push({job:id,date,by:ppl[who],kind:o.kind||defKind({title}),result,note:note||'',...(extra&&extra.lbs?{lbs:+extra.lbs,ref:u.ref}:{})})});
+  const w={id,title,loc:lid,units:list.map(x=>x[0].id),date,who,urgent:!!o.urgent,status:'done',doneOn:date,doneBy:who,hours:String(hours),checks,parts:o.parts||[],notes:''};S.work.push(w);jobs.push(w);return w};
+ const allPm=[...rtu,...hp,ms];
+ // Two years of quarterly maintenance, exhaust fans twice a year
+ [728,637,546,455,364,273,182,91].forEach((d,i)=>{const who=['david','chris','chris','alex','chris','david','chris','jordan'][i],list=allPm.map(u=>[u,'Good','Filters changed, coils checked']);if(i%2===0)ef.forEach(u=>list.push([u,'Good','Belt and bearings checked']));
+  visit(d,who,'Quarterly PM',list,i%2===0?6:5,{kind:'Maintenance',parts:[{name:'20x25x2 pleated filter',qty:28,cost:7}].concat(i%2===0?[{name:'A36 belt',qty:1,cost:11}]:[])})});
+ // Repairs along the way
+ visit(600,'chris','RTU-3 not cooling, drive-thru lane',[[rtu[2],'Good','Contactor pitted and stuck open, replaced. Cooling restored.']],1.5,{urgent:true,parts:[{name:'Contactor 2-pole 40A',qty:1,cost:28}]});
+ visit(410,'alex','RTU-2 low on refrigerant',[[rtu[1],'Needs','Found leak at the Schrader core, replaced core, added refrigerant. Watch it.',{lbs:'4',ref:'R-410A'}]],2,{});
+ visit(330,'chris','RTU-2 leak check follow-up',[[rtu[1],'Good','Pressures holding since last visit. No more refrigerant needed.']],1,{});
+ visit(250,'david','HP-1 not heating',[[hp[0],'Good','Defrost board failed, replaced.']],2,{parts:[{name:'Defrost control board',qty:1,cost:95}]});
+ visit(150,'david','RTU-1 tripping breaker',[[rtu[0],'Down','Compressor shorted to ground. Unit is 17 years old. Quoted replacement.']],2,{urgent:true});
+ visit(120,'chris','RTU-4 heat exchanger inspection',[[rtu[3],'Needs','Crack found in heat exchanger. Gas shut off at the unit for safety. Quoted replacement.']],1.5,{});
+ // Replacements
+ const repl=(u,days,who,newU,note,cost,hours)=>{u.history.sort((a,b)=>b.date.localeCompare(a.date));visit(days,who,'Replace '+u.tag+': new '+newU.size,[[u,'Good',note]],hours,{kind:'Replacement',parts:[{name:newU.part,qty:1,cost},{name:'Curb adapter and crane lift',qty:1,cost:1450}]});Object.assign(u,{make:newU.make,model:newU.model,serial:newU.serial,installed:D(-days),warranty:D(-days+3650),size:newU.size,belt:newU.belt||u.belt})};
+ repl(rtu[0],48,'david',{make:'Carrier',model:'48FC-12 (sample)',serial:'SAMPLE-C12-001',size:'10 ton, 208V',belt:'BX46',part:'Carrier 10 ton packaged RTU (sample)'},'Old 2007 Trane removed. New Carrier 10 ton set on a curb adapter, gas and power hooked up, started up and checked. 10 year parts warranty registered.',9800,14);
+ repl(rtu[3],19,'david',{make:'Carrier',model:'48FC-06 (sample)',serial:'SAMPLE-C06-002',size:'5 ton, 208V',belt:'A36',part:'Carrier 5 ton packaged RTU (sample)'},'Old 2007 Trane with cracked heat exchanger removed. New Carrier 5 ton installed and started up. 10 year parts warranty registered.',6400,11);
+ // Fresh install visit after the replacement: first service on the new unit
+ visit(6,'chris','RTU-1 new unit 30-day check',[[rtu[0],'Good','Belts set, filters clean, pressures good after break-in.']],0.75,{kind:'Inspection'});
+ S.units.filter(u=>u.loc===lid).forEach(u=>u.history.sort((a,b)=>b.date.localeCompare(a.date)));
+ // Orders and bills for every past visit
+ jobs.sort((a,b)=>a.date.localeCompare(b.date)).forEach((w,i)=>{const r={id:'ivr'+i,by:w.who,date:w.date,time:'3:30 PM',title:L(lid).name+': '+w.title,jobs:[w.id],locs:L(lid).name,read:true,svc:mdY(w.date)};
+  r.no=r.svc+' '+orderLetter(S.reports.filter(x=>x.svc===r.svc).length);r.text='Order '+r.no+'\n'+repText(r.title,r.jobs,'',r.by,r.date);w.rep=r.id;S.reports.push(r);const b=makeBill(lid,[w],r);b.date=w.date;b.status='verified';S.bills.push(b)});
+ S.book.push({name:'20x25x2 pleated filter',cost:7},{name:'A36 belt',cost:11},{name:'Defrost control board',cost:95});
+ S.quotes=S.quotes||[];
 }
 function startDemo(){
  S.demo=true;demoSeed();S.me=S.real='daniel';
- [['rfp',['rfp-EF3'],'Replace EF-3 belt and bearings','draft'],['rfp',['rfp-CH2'],'Replace CH-2 condenser fan motor','sent']].forEach(([loc,us,title,st])=>{const q={id:uid(),no:qNo(),qd:mdY(today()),date:today(),by:'david',loc,units:us,title,scope:'',lines:[],status:st,valid:D(30),notes:''};autoLines(q);S.quotes.push(q)});S.mode=null;sheet=null;stack=[{v:home()}];anim=true;
+ [['rfp',['rfp-EF3'],'Replace EF-3 belt and bearings','draft'],['rfp',['rfp-CH2'],'Replace CH-2 condenser fan motor','sent']].forEach(([loc,us,title,st])=>{const q={id:uid(),no:qNo(),qd:mdY(today()),date:today(),by:'david',loc,units:us,title,scope:'',lines:[],status:st,valid:D(30),notes:''};autoLines(q);S.quotes.push(q)});[['ivc-RTU1',150,'Replace RTU-1 (2007 Trane, compressor failed) with a new Carrier 10 ton'],['ivc-RTU4',120,'Replace RTU-4 (cracked heat exchanger) with a new Carrier 5 ton']].forEach(([u,d,title])=>{const q={id:uid(),no:qNo(),qd:mdY(D(-d)),date:D(-d),by:'david',loc:'ivc',units:[u],title,scope:'',lines:[],status:'accepted',valid:D(-d+30),notes:'Customer approved by email.'};autoLines(q);S.quotes.push(q)});S.mode=null;sheet=null;stack=[{v:home()}];anim=true;
  try{history.replaceState(null,'','#demo')}catch(e){}render();
 }
 let booting=false;
@@ -1330,18 +1382,18 @@ function specGroups(t){const s=dgInfo(t).sys,has=k=>!!s[k],g=['plate','cap','ele
 const sv=(u,k)=>TOPK.includes(k)?(u[k]||''):(u.specs?.[k]||'');
 const fmtSpec=(k,v,kind)=>kind==='date'?longDate(v):kind==='month'?(v?new Date(v+'-15').toLocaleDateString('en-US',{month:'short',year:'numeric'}):''):v;
 const ageOf=u=>{const d=u.installed||u.specs?.mfg;if(!d)return '';const y=(dObj(today())-dObj(d.length===7?d+'-01':d))/31557600000;return y<1?Math.max(0,Math.round(y*12))+' mo':y.toFixed(y<10?1:0)+' yrs'};
-function unitStats(u){const H=u.history,yr=D(-365),jobs=S.work.filter(w=>w.status==='done'&&w.units.includes(u.id));
+function unitStats(u){const rp=u.history.find(h=>h.kind==='Replacement'),H=rp?u.history.filter(h=>h.date>=rp.date):u.history,yr=D(-365),jobs=S.work.filter(w=>w.status==='done'&&w.units.includes(u.id)&&(!rp||(w.doneOn||w.date)>=rp.date));
  const parts=jobs.flatMap(w=>w.parts.filter(p=>p.unit===u.id||(!p.unit&&w.units.length===1)).map(p=>({...p,date:w.doneOn,job:w.id})));
  const reps=H.filter(h=>h.kind==='Repair'),downs=H.filter(h=>h.result==='Down');
  let gap='';if(reps.length>1){const ds=reps.map(h=>dObj(h.date)).sort((a,b)=>a-b);gap=Math.round((ds[ds.length-1]-ds[0])/864e5/(ds.length-1))}
- return {visits:H.length,year:H.filter(h=>h.date>=yr).length,repairs:reps.length,downs:downs.length,lbs:+H.reduce((a,h)=>a+(+h.lbs||0),0).toFixed(1),parts,gap,since:H[0]?Math.round((dObj(today())-dObj(H[0].date))/864e5):null,hours:+jobs.reduce((a,w)=>a+(+w.hours||0)/(w.units.length||1),0).toFixed(1)}}
+ return {visits:H.length,year:H.filter(h=>h.date>=yr).length,repairs:reps.length,downs:downs.length,lbs:+H.reduce((a,h)=>a+(+h.lbs||0),0).toFixed(1),parts,gap,rp,since:H[0]?Math.round((dObj(today())-dObj(H[0].date))/864e5):null,hours:+jobs.reduce((a,w)=>a+(+w.hours||0)/(w.units.length||1),0).toFixed(1)}}
 function shUnit(id){
  const u=U(id),l=L(u.loc),t=ui.utab||'over',canEd=role()!=='office',st=unitStats(u),open=S.work.filter(w=>w.status!=='done'&&w.units.includes(id));
  const filled=SPEC_ALL(u).length;
  let h=`${unitNav(id)}<div class="wtop"><div><h1>${esc(u.tag)}</h1><div class="meta">${esc(u.type)} · ${esc(l.name)}${u.where?' · '+esc(u.where):''}</div></div><span class="pills">${warr(u)?pill('p-todo','Under warranty'):''}${pill('p-'+u.status,SW[u.status])}</span></div>
  <div class="row utabs">${[['over','Overview'],['specs','Specs'+(filled?' '+filled:'')],['hist','History '+u.history.length],['parts','Parts']].map(([k,x])=>B('utab',x,'chip'+(t===k?' on':''),k)).join('')}</div>`;
  if(t==='over'){
-  const q=[['Make',u.make],['Model',u.model],['Serial',u.serial],['Size',u.size],['Installed',u.installed?longDate(u.installed)+(ageOf(u)?' · '+ageOf(u)+' old':''):''],['Warranty',u.warranty?(warr(u)?'Until ':'Ended ')+longDate(u.warranty):'']].filter(x=>x[1]);
+  const q=[['Make',u.make],['Model',u.model],['Serial',u.serial],['Size',u.size],['Installed',u.installed?longDate(u.installed)+(ageOf(u)?' · '+ageOf(u)+' old':''):''],['Warranty',u.warranty?(warr(u)?'Until ':'Ended ')+longDate(u.warranty):''],['Replaced',st.rp?longDate(st.rp.date)+' · counts below are the new unit. The old unit\'s visits stay in History.':'']].filter(x=>x[1]);
   h+=`${u.plate?`<img class="ph" src="${u.plate}" alt="Nameplate of ${esc(u.tag)}">`:''}
   ${q.length?`<dl class="specdl">${q.map(([a,b])=>`<dt>${a}</dt><dd>${esc(b)}</dd>`).join('')}</dl>`:`<div class="hint">No specs yet. ${canEd?B('utab','Add the nameplate info','primary','specs'):''}</div>`}
   ${role()!=='office'?`<div class="row">${B('dgUnit','Diagnose '+esc(u.tag),'primary grow',id)}</div>${u.lastDiag?`<div class="meta">Last diagnosed ${longDate(u.lastDiag.date)} by ${esc(P(u.lastDiag.by)?.name||'')}.</div>`:''}`:''}
@@ -2189,7 +2241,7 @@ function swapLedger(lid){const l=L(lid),out=[];
  (l.swap||[]).forEach(x=>out.push({...x,src:'log'}));
  return out.sort((a,b)=>String(b.date).localeCompare(String(a.date)))}
 function swapBal(lid){const m=new Map();swapLedger(lid).forEach(e=>{const k=invKey(e.item);if(!m.has(k))m.set(k,{item:e.item,owe:0,took:0,gave:0});const b=m.get(k),q=+e.qty||1;if(e.dir==='took'){b.took+=q;b.owe-=q}else if(e.dir==='gave'){b.gave+=q;b.owe+=q}else if(e.dir==='weback')b.owe+=q;else if(e.dir==='theyback')b.owe-=q});return [...m.values()]}
-function tileMore(u){const h=(u.history||[])[0],sd=d=>{const x=new Date(String(d).slice(0,10)+'T12:00');return isNaN(x)?'':x.toLocaleDateString('en-US',{month:'short',day:'numeric'})};const a=u.where||u.size||'',b=[h&&sd(h.date)?'Last '+sd(h.date):'Never serviced',u.belt?'Belt '+u.belt:u.filters?'Filters '+u.filters:''].filter(Boolean).join(' · ');return (a?`<span class="tx1">${esc(a)}</span>`:'')+`<span class="tx2">${esc(b)}</span>`}
+function tileMore(u){const h=(u.history||[])[0],sd=d=>{const x=new Date(String(d).slice(0,10)+'T12:00');return isNaN(x)?'':x.toLocaleDateString('en-US',{month:'short',day:'numeric'})};const fresh=u.installed&&u.installed>=D(-120);const a=u.where||u.size||'',b=[fresh?'New, installed '+sd(u.installed):h&&sd(h.date)?'Last '+sd(h.date):'Never serviced',u.belt?'Belt '+u.belt:u.filters?'Filters '+u.filters:''].filter(Boolean).join(' · ');return (fresh?'<span class="tnew">New</span>':'')+(a?`<span class="tx1">${esc(a)}</span>`:'')+`<span class="tx2">${esc(b)}</span>`}
 const oweTxt=n=>n>0?`they owe us ${n}`:n<0?`we owe them ${-n}`:'even';
 function swapCard(lid){const l=L(lid);if(!l.shared)return '';const bal=swapBal(lid),led=swapLedger(lid),f=ui.swf;
  return `<div class="card"><div class="wtop"><h2>Parts swap with ${esc(l.name)}</h2>${B('swNew',f?'Cancel':'+ Log one','ghost sm')}</div>
@@ -2362,6 +2414,7 @@ document.addEventListener('click',e=>{
    u.x=Math.max(4,Math.min(96,q.x/4));u.y=Math.max(4,Math.min(96,q.y/2.6));u.lv=ui.lv;toast(u.tag+' placed');ui.mv=null;break}
   case 'unit':ui.utab='over';ui.uopen={};ui.uedit=false;ui.uhf='All';sheet={k:'unit',id:v,fresh:1};break;
   case 'work':sheet=null;go('work',v);break;
+  case 'chAll':ui.chAll=ui.chAll===v?null:v;break;
   case 'assign':sheet={k:'assign',id:v,fresh:1};break;
   case 'setWho':{WK(sheet.id).who=v||null;sheet=null;toast(v?'Assigned to '+P(v).name:'Moved to Unassigned');break}
   case 'del':if(sheet.del){S.work=S.work.filter(w=>w.id!==v);sheet=null;if(cur().v==='work'&&cur().a===v)back();toast('Deleted');break}
