@@ -389,6 +389,16 @@ main .wtop:has(>h1),main .wtop:has(>div>h1){flex-wrap:wrap;row-gap:6px}main .wto
 .peekcard{overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;max-height:80vh;max-height:80dvh}
 @media (min-width:720px){.sheet{max-height:86vh;max-height:86dvh}}
 html{overflow-x:hidden}@supports (overflow:clip){body{overflow-x:clip}}
+
+/* Header row always fits the phone, so the page never slides sideways */
+.topin{min-width:0}.as{min-width:0}
+@media (max-width:600px){
+ #who.as{flex:1 1 calc(100% - 52px);margin-left:0;justify-content:space-between;gap:2px}
+ #who.as>*{min-width:0}
+ #who.as .chip{overflow:hidden;text-overflow:ellipsis;padding-left:10px;padding-right:10px}
+ #who.as>button.ghost:not(.icon):not(.hcontacts){padding-left:6px;padding-right:6px}
+}
+@media (max-width:430px){#who.as .chip.icon svg{display:none}}
 </style>
 
 <nav class="tabs" id="nav"></nav>
