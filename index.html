@@ -361,7 +361,7 @@ input[type=checkbox]{width:26px;height:26px}
 .hint{line-height:1.45}
 /* Header: words with the icons, so nobody has to guess */
 .as .hcontacts{width:auto!important;min-width:0!important;flex-direction:column;gap:0;padding:2px 6px!important;min-height:48px;color:var(--navy)}
-.hcontacts .hl{font-size:12px;font-weight:700;line-height:1.1}
+.hcontacts .hl{font-size:13px;font-weight:700;line-height:1.1}
 @media (min-width:600px){.as .hcontacts{flex-direction:row;gap:6px;padding:6px 10px!important}.hcontacts .hl{font-size:15px}}
 /* Board: today at a glance first */
 .glance div{border-width:1.5px}.glance .warnv{background:var(--warn-soft);border-color:var(--warn)}.glance .warnv b{color:var(--warn)}.glance .badv{background:var(--red-soft);border-color:var(--red)}.glance .badv b{color:var(--red)}.glance .goodv b{color:var(--good)}
@@ -688,7 +688,7 @@ function dueCard(){
  if(!items.length)return '';
  const late=items.filter(it=>it.next<today()).length;
  return `<div class="card"><div class="wtop"><h2>Coming due · ${items.length}</h2><span class="meta">${late?`<b style="color:var(--red)">${late} overdue</b> · `:''}next 3 weeks</span></div>
- ${items.slice(0,ui.dueAll?99:2).map(it=>`<div class="row between" style="flex-wrap:nowrap;border-top:1px solid var(--line);padding-top:8px"><span><b>${esc(L(it.u.loc).name)} ${esc(it.u.tag)}</b> · ${esc(it.kind)}<br><span class="meta">Due ${longDate(it.next)} · last done ${longDate(it.last)}</span></span><span class="row" style="flex-wrap:nowrap">${pill(it.next<today()?'p-Down':'p-Needs',it.next<today()?'Overdue':'Due')}${B('dueNew','Schedule','',it.u.id+'|'+it.kind+'|'+(it.next<today()?today():it.next))}</span></div>`).join('')}
+ ${items.slice(0,ui.dueAll?99:2).map(it=>`<div class="row between" style="flex-wrap:nowrap;border-top:1px solid var(--line);padding-top:8px"><span><b>${esc(L(it.u.loc).name)} <span style="white-space:nowrap">${esc(it.u.tag)}</span></b> · ${esc(it.kind)}<br><span class="meta">Due ${longDate(it.next)} · last done ${longDate(it.last)}</span></span><span class="row" style="flex-wrap:nowrap">${pill(it.next<today()?'p-Down':'p-Needs',it.next<today()?'Overdue':'Due')}${B('dueNew','Schedule','',it.u.id+'|'+it.kind+'|'+(it.next<today()?today():it.next))}</span></div>`).join('')}
  ${items.length>2?B('dueAll',ui.dueAll?'Show less':'Show all '+items.length,'ghost'):''}</div>`;
 }
 function vBoard(){
