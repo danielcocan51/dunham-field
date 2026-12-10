@@ -881,7 +881,7 @@ function addUnitsCard(id){const qa=ui.qa||{},tot=Object.values(qa).reduce((a,n)=
 
 function unitCard(w,id,lock){
  const u=U(id),c=w.checks[id]||{},list=TYPES[u.type][1],show=c.open||c.result==='Needs'||c.result==='Down',k=w.id+'|'+id;
- if(!lock&&c.result==='Good'&&!c.open&&!(ui.uexp||{})[k])return `<div id="u-${id}" class="card unit Good compact"><div class="ucrow"><button type="button" class="ucname" data-a="uexp" data-v="${k}"><b>${esc(u.tag)}</b><span class="meta">${esc(u.where||u.type)} · ${esc(c.kind||defKind(w))}${c.diag?' · diagnosed':''}${c.photo?' · photo':''}${c.note?' · note':''}</span></button><div class="seg mini">${['Good','Needs','Down'].map(r=>B('res',r,r+(c.result===r?' on':''),k+'|'+r)).join('')}</div></div></div>`;
+ if(!lock&&(!c.result||c.result==='Good')&&!c.open&&!(ui.uexp||{})[k])return `<div id="u-${id}" class="card unit Good compact"><div class="ucrow"><button type="button" class="ucname" data-a="uexp" data-v="${k}"><b>${esc(u.tag)}</b><span class="meta">${esc(u.where||u.type)} · ${esc(c.kind||defKind(w))}${c.diag?' · diagnosed':''}${c.photo?' · photo':''}${c.note?' · note':''}</span></button><div class="seg mini">${['Good','Needs','Down'].map(r=>B('res',r,r+(c.result===r?' on':''),k+'|'+r)).join('')}</div></div></div>`;
  return `<div id="u-${id}" class="card unit ${c.result||''}"><div class="wtop"><div><h2>${esc(u.tag)}${u.where?' · '+esc(u.where):''}</h2><div class="meta">${esc(u.type)}${u.size?' · '+esc(u.size):''}${u.belt?' · belt '+esc(u.belt):''}${u.filters?' · filters '+esc(u.filters):''}${u.ref?' · '+esc(u.ref):''}</div></div><span class="pills">${warr(u)?pill('p-todo','Warranty'):''}${c.result?pill('p-'+c.result,SW[c.result]):''}</span></div>
  ${u.history[0]?`<div class="meta">Last visit ${longDate(u.history[0].date)}${u.history[0].kind?' ('+esc(u.history[0].kind.toLowerCase())+')':''}: ${esc(u.history[0].note||SW[u.history[0].result])}</div>`:''}
  ${lock?(c.kind?`<div class="meta">Work done: ${esc(c.kind)}</div>`:''):`<label class="f">Work done on this unit<select id="kd-${id}" data-kind="${k}">${KINDS.map(x=>`<option${(c.kind||defKind(w))===x?' selected':''}>${x}</option>`).join('')}</select></label>`}
@@ -907,8 +907,8 @@ function vWork(id){
  ${!lock?(w.tasks&&w.tasks.length||ui.wtShow===id?`<div class="wladd" style="padding:0"><input id="wta-${id}" placeholder="Add a task to this job" aria-label="New task">${B('wtAdd','Add','',id)}</div>`:B('wtNew','+ Split into tasks','ghost',id)):''}
  ${boss()&&!lock?B('assign','Assign, move or change day','',id):''}${priceRead()&&w.loc?B('mkquote','Make a quote','','w:'+id):''}${!lock&&w.status==='todo'?B('start','Start job','primary',id):''}</div>`;
  if(w.units.length){
-  h+=`<div class="tiles">${w.units.map(x=>{const r=w.checks[x]?.result;return `<button type="button" class="tile${r?' chk '+r:''}" data-a="jump" data-v="${x}" data-lp="peek">${esc(U(x).tag)}<small>${r?SW[r]:'Not checked'}</small>${tileMore(U(x))}</button>`}).join('')}</div>`;
-  if(!lock)h+=B('allGood','Mark the rest Good','',id);
+  h+=`<div class="tiles">${w.units.map(x=>{const r=w.checks[x]?.result;return `<button type="button" class="tile${r?' chk '+r:''}" data-a="jump" data-v="${x}" data-lp="peek">${esc(U(x).tag)}<small>${r?SW[r]:'Good'}</small>${tileMore(U(x))}</button>`}).join('')}</div>`;
+  if(!lock)h+=`<div class="meta">Every unit counts as Good. Only tap Needs work or Down if something is wrong.</div>`;
   h+=w.units.map(x=>unitCard(w,x,lock)).join('');
  }
  if(!done&&lock)return h+`<div class="hint">${w.who?'This job is assigned to '+esc(P(w.who)?.name||'someone else')+'.':'This job is not assigned yet.'} ${role()==='office'?'Accounting can view it here. The invoice shows up after the tech submits the order.':'Only that person or a foreman can update it.'}</div>`;
@@ -952,7 +952,7 @@ function vWalk(id){
    ${c.plan==='now'?`<div class="meta">It will be logged as a repair done on the spot. Add parts at the end of the walk.</div>`:''}
    ${c.plan==='today'?`<div class="meta">A job goes on your list for today so you can come back to it.</div>`:''}
    ${c.plan==='later'?`<div class="grid2"><label class="f">Day<input id="wd-${sel}" type="date" data-wset="${k}|date" value="${c.date||D(1)}"></label>${boss()?`<label class="f">Who<select id="ww-${sel}" data-wset="${k}|who"><option value="">Nobody yet</option>${lanePeople().map(p=>`<option value="${p.id}"${c.who===p.id?' selected':''}>${esc(p.name)}</option>`).join('')}</select></label>`:'<div class="meta" style="align-self:end">Goes to the foreman to assign.</div>'}</div>`:''}`:''}
-  <div class="row">${B('wnext','Next unit','primary grow',w.id)}</div></div>`;}
+  <div class="row">${B('wnext',c.result?'Next unit':'Good, next unit','primary grow',w.id)}</div></div>`;}
  const fixed=w.units.filter(i=>w.checks[i]?.plan==='now'&&w.checks[i].result!=='Good').length,later=w.units.filter(i=>w.checks[i]?.result!=='Good'&&w.checks[i]?.plan&&w.checks[i].plan!=='now').length,undecided=w.units.filter(i=>w.checks[i]?.result!=='Good'&&!w.checks[i]?.plan).length;
  h+=`<div class="card"><h2>Finish walk-through</h2><div class="meta">${w.units.length} checked · ${fixed} fixed on the spot · ${later} for later${undecided?` · <b>${undecided} need a decision</b>`:''}</div>
  ${perJob()?`<label class="f">Hours on site<input id="whrs" type="number" inputmode="decimal" step="0.25" min="0" data-w="${w.id}|hours" value="${esc(w.hours)}"></label>`:''}
@@ -1041,7 +1041,7 @@ function vDay(){
   ${w.loc?(ui.rjOpen===w.id?`${w.units.map(i=>{const c=w.checks[i]||{};return `<div class="osub"><b>${esc(U(i).tag)} <span class="meta">${esc(U(i).type)}</span></b><select id="rk-${w.id}-${i}" data-rjk="${w.id}|${i}" aria-label="Work done">${KINDS.map(x=>`<option${(c.kind||defKind(w))===x?' selected':''}>${x}</option>`).join('')}</select><div class="seg">${['Good','Needs','Down'].map(r=>B('rjr',SW[r],r+(c.result===r?' on':''),w.id+'|'+i+'|'+r)).join('')}</div>${c.diag&&dgText(c)?`<div class="dgsum">${esc(dgText(c))}</div>`:''}${B('diag',c.diag?'Edit diagnosis':'Diagnose','ghost',w.id+'|'+i)}</div>`}).join('')}<div class="f">Add a unit</div>${upick('rj-'+w.id,w.loc,w.units)}${B('rjOpen','Done with units','ghost','')}`:B('rjOpen',w.units.length?'Change units':'+ Add the unit you worked on','ghost',w.id)):''}</div>`;
  const openCard=w=>`<div class="ocard open"><div class="ohead"><span class="obadge">Still open</span><span><span class="wtitle">${esc(w.title)}</span>${tasksLine(w)}</span></div>
   ${w.tasks&&w.tasks.length?w.tasks.map((x,i)=>`<label class="check task${x.done?' done':''}"><input type="checkbox" id="owt-${w.id}-${i}" data-wt="${w.id}|${i}"${x.done?' checked':''}><span>${esc(x.t)}</span></label>`).join(''):''}
-  ${w.units.filter(i=>!w.checks[i]?.result).length>1?B('oAllGood','Mark the rest Good','ghost sm',w.id):''}${w.units.map(i=>{const c=w.checks[i]||{};return `<div class="ounit"><b>${esc(U(i).tag)}</b><div class="seg">${['Good','Needs','Down'].map(r=>B('res',SW[r],r+(c.result===r?' on':''),w.id+'|'+i+'|'+r)).join('')}</div></div>${(c.result==='Needs'||c.result==='Down')?nextBlock(w,i,c,w.id+'|'+i):''}`}).join('')}
+  ${w.units.length?'<div class="meta">Units count as Good unless you tap Needs work or Down.</div>':''}${w.units.map(i=>{const c=w.checks[i]||{};return `<div class="ounit"><b>${esc(U(i).tag)}</b><div class="seg">${['Good','Needs','Down'].map(r=>B('res',SW[r],r+(c.result===r?' on':''),w.id+'|'+i+'|'+r)).join('')}</div></div>${(c.result==='Needs'||c.result==='Down')?nextBlock(w,i,c,w.id+'|'+i):''}`}).join('')}
   ${ui.omsg&&ui.omsg[0]===w.id?`<div class="err">${esc(ui.omsg[1])}</div>`:''}
   <div class="row">${B('odone',w.tasks&&w.tasks.some(x=>!x.done)&&w.tasks.some(x=>x.done)?'Done for today (bill checked tasks)':'Mark done','primary grow',w.id)}${B('work','Open job','ghost',w.id)}</div></div>`;
  const hrs=ui.rh??defHours();if(!ui.qx&&cu)ui.qx={loc:cu,units:{},title:'',hours:'',note:'',parts:[]};
@@ -1509,8 +1509,9 @@ function shNew(){
  <label class="f">Day<input id="nd" type="date" data-d="date" value="${d.date}"></label>
  <div class="f">Assign to</div><div class="people">${[{id:'',name:'Nobody yet',role:''},...lanePeople()].map(p=>`<button type="button" class="person${(d.who||'')===p.id?' on':''}" data-a="who" data-v="${p.id}"><b>${esc(p.name)}</b><span class="meta">${p.id?(p.it?'Admin, also works jobs':roleName(p.role))+' · '+openLoad(p.id)+' open':'Goes to Unassigned'}</span></button>`).join('')}</div>
  <label class="check"><input id="nu" type="checkbox" data-d="urgent"${d.urgent?' checked':''}>Urgent</label>
+ <details class="pmlist"${d.repeat||d.ot?' open':''}><summary>More options: repeat, after hours</summary>
 <label class="f">Repeat<select id="nr" data-d="repeat">${[[0,'Does not repeat'],[1,'Every month'],[3,'Every 3 months'],[6,'Every 6 months'],[12,'Every year']].map(([m,t])=>`<option value="${m}"${+(d.repeat||0)===m?' selected':''}>${t}</option>`).join('')}</select></label>
- <label class="check"><input id="no" type="checkbox" data-d="ot"${d.ot?' checked':''}>After hours or emergency (overtime rate)</label>
+ <label class="check"><input id="no" type="checkbox" data-d="ot"${d.ot?' checked':''}>After hours or emergency (overtime rate)</label></details>
  ${msg?`<div class="err">${msg}</div>`:''}
  <div class="row">${B('close','Cancel','grow')}${B('saveNew','Add to board','primary grow')}</div>`;
 }
@@ -1606,7 +1607,7 @@ const SPEC_ALL=u=>[...new Set(specGroups(u.type).flatMap(g=>SPEC[g][1].map(f=>f[
 function complete(w,stay){
  const openT=(w.tasks||[]).filter(x=>!x.done);if(w.tasks&&w.tasks.length&&openT.length===w.tasks.length)return 'Check off the tasks you finished first.';
  const doneU=new Set((w.tasks||[]).filter(x=>x.done).flatMap(x=>x.u||[])),move=openT.length?w.units.filter(id=>!doneU.has(id)&&!w.checks[id]?.result):[];
- if(w.units.some(id=>!move.includes(id)&&!w.checks[id]?.result))return 'Mark every unit Good, Needs work or Down first.';
+ w.units.forEach(id=>{if(!move.includes(id)&&!w.checks[id]?.result){const c=ck(w,id);c.result='Good';c.kind=c.kind||defKind(w)}});
  let carry=null;if(openT.length){carry={id:uid(),title:openT.length===1?openT[0].t:w.title+' (not finished)',loc:w.loc,units:move,date:today(),who:w.who,urgent:w.urgent,ot:false,status:'todo',checks:{},hours:'',parts:[],notes:'Left over from '+w.title,tasks:openT.map(x=>({t:x.t,u:x.u,done:false}))};}
  if(perJob()&&w.loc&&!(+w.hours>0))return 'Enter the hours on site.';
  if(carry){if(perJob()&&w.loc&&!(+w.hours>0))return 'Enter the hours on site.';w.units=w.units.filter(id=>!move.includes(id));w.tasks=w.tasks.filter(x=>x.done);S.work.push(carry);S.partreq.forEach(r=>{if(r.job===w.id&&move.includes(r.unit))r.job=carry.id})}
@@ -2600,9 +2601,10 @@ document.addEventListener('click',e=>{
   case 'wopen':ui.wu=null;ui.wtype='All';go('walk',v);break;
   case 'wtype':ui.wtype=v;break;
   case 'wu':{const w=WK(cur().a);ui.wu=ui.wu===v?null:v;render();if(ui.wu)document.getElementById('wcard')?.scrollIntoView({behavior:'smooth',block:'start'});return}
-  case 'wres':{const w=WK(x),c=ck(w,y);c.result=z;if(z==='Good')delete c.plan;if(!w.units.includes(y))w.units.push(y);break}
+  case 'wres':{const w=WK(x),c=ck(w,y);c.result=z;if(z==='Good')delete c.plan;else if(!c.plan){c.plan='later';c.date=c.date||D(1)}if(!w.units.includes(y))w.units.push(y);break}
   case 'wplan':{const c=ck(WK(x),y);c.plan=z;if(z==='later'&&!c.date)c.date=D(1);break}
   case 'wnext':{const w=WK(v),all=S.units.filter(u=>!u.retired&&u.loc===w.loc&&(ui.wtype==='All'||!ui.wtype||u.type===ui.wtype)).sort((a,b)=>TN.indexOf(a.type)-TN.indexOf(b.type)||a.tag.localeCompare(b.tag,undefined,{numeric:true}));
+   if(ui.wu&&!w.checks[ui.wu]?.result){w.checks[ui.wu]={...(w.checks[ui.wu]||{}),result:'Good',kind:'Inspection'};if(!w.units.includes(ui.wu))w.units.push(ui.wu)}
    const i=all.findIndex(u=>u.id===ui.wu),nx=all.slice(i+1).concat(all.slice(0,i+1)).find(u=>!w.checks[u.id]?.result);ui.wu=nx?nx.id:null;render();if(nx)document.getElementById('wcard')?.scrollIntoView({behavior:'smooth',block:'start'});else toast('Every unit is checked. Finish the walk below.');return}
   case 'wfinish':msg=finishWalk(WK(v));break;
   case 'wcancel':if(ui.wdel!==v){ui.wdel=v;b.textContent='Tap again to discard';return}S.work=S.work.filter(w=>w.id!==v);ui.wdel=null;back();toast('Walk-through discarded');break;
