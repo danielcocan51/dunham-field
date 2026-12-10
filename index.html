@@ -379,6 +379,16 @@ input[type=checkbox]{width:26px;height:26px}
 .ljn{background:var(--blue-soft);color:var(--navy);border-radius:99px;min-width:24px;padding:1px 7px;font-size:14px;font-weight:800}
 .swipehint{font-size:15px}
 @media (min-width:1024px){.swipehint{display:none}}
+/* Pop-ups: scroll up and down only, never sideways, and move as one piece */
+.sheetwrap{overscroll-behavior:none}
+.sheet{overflow-x:hidden;overflow-y:auto;-webkit-overflow-scrolling:touch;max-height:90vh;max-height:90dvh}
+.sheet>*{min-width:0;max-width:100%}
+.sheet img,.sheet svg,.sheet video,.sheet canvas,.sheet input,.sheet select,.sheet textarea,.sheet table{max-width:100%}
+.sheet input,.sheet select,.sheet textarea{min-width:0}
+.sheet :is(p,h1,h2,h3,label,.meta){overflow-wrap:break-word}
+.peekcard{overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;max-height:80vh;max-height:80dvh}
+@media (min-width:720px){.sheet{max-height:86vh;max-height:86dvh}}
+html{overflow-x:hidden}@supports (overflow:clip){body{overflow-x:clip}}
 </style>
 
 <nav class="tabs" id="nav"></nav>
@@ -2214,10 +2224,15 @@ const HAPT=/^(res|wres|rjr|complete|odone|catPick|dgSt|bulkSave|sendRep|qtAdd|wt
 const ENTER={'qt-':['qtAdd',1],'wta-':['wtAdd',1],'pqnote':['pqNote'],'dgsymx':['dgSymAdd'],'dgaddx':['dgAdd'],'pn':['addPart'],'qx-part':['qxpart'],'ucv':null};
 document.addEventListener('keydown',e=>{if(e.key!=='Enter'||e.target.tagName!=='INPUT'||e.isComposing)return;const id=e.target.id||'';for(const k in ENTER){const m=ENTER[k];if(!m)continue;if(id===k||(m[1]&&id.startsWith(k))){const sel=m[1]?`[data-a="${m[0]}"][data-v="${id.slice(k.length)}"]`:`[data-a="${m[0]}"]`;const b=document.querySelector(sel);if(b){e.preventDefault();b.click()}return}}});
 document.addEventListener('focusin',e=>{const t=e.target;if(t.tagName==='INPUT'&&t.type==='number')setTimeout(()=>{try{t.select()}catch(_){}},0)});
-(()=>{let y0=null,dy=0,sh=null;
- document.addEventListener('touchstart',e=>{const s=e.target.closest('.sheet');if(!s||s.scrollTop>0)return;const r=s.getBoundingClientRect();if(e.touches[0].clientY-r.top>70)return;sh=s;y0=e.touches[0].clientY;dy=0;s.style.transition='none'},{passive:true});
- document.addEventListener('touchmove',e=>{if(y0==null)return;dy=Math.max(0,e.touches[0].clientY-y0);sh.style.transform=`translateY(${dy}px)`},{passive:true});
- document.addEventListener('touchend',()=>{if(y0==null)return;const s=sh;y0=null;s.style.transition='transform .2s';if(dy>110&&sheet){s.style.transform='translateY(100%)';setTimeout(()=>{sheet=null;msg='';render()},180)}else s.style.transform=''},{passive:true})})();
+(()=>{let y0=null,x0=0,dy=0,sh=null,mode=0,raf=0;
+ /* Pull the pop-up down from its top to close it. Only a clear downward pull counts, so normal scrolling never wobbles it. */
+ const set=()=>{raf=0;if(sh)sh.style.transform=dy?`translate3d(0,${dy}px,0)`:''};
+ document.addEventListener('touchstart',e=>{const s=e.target.closest('.sheet');mode=0;y0=null;if(!s||e.touches.length>1||s.scrollTop>0)return;if(e.target.closest('input,textarea,select,.lanejump,.seg.places'))return;const r=s.getBoundingClientRect();if(e.touches[0].clientY-r.top>56)return;sh=s;y0=e.touches[0].clientY;x0=e.touches[0].clientX;dy=0},{passive:true});
+ document.addEventListener('touchmove',e=>{if(y0==null)return;const t=e.touches[0],my=t.clientY-y0,mx=Math.abs(t.clientX-x0);
+  if(!mode){if(Math.abs(my)<6&&mx<6)return;if(my<=0||mx>my||sh.scrollTop>0){y0=null;return}mode=1;sh.style.transition='none'}
+  e.preventDefault();dy=Math.max(0,my);if(!raf)raf=requestAnimationFrame(set)},{passive:false});
+ const end=()=>{if(y0==null&&!mode)return;const s=sh,was=mode;y0=null;mode=0;if(!was||!s)return;s.style.transition='transform .22s cubic-bezier(.2,.8,.2,1)';if(dy>110&&sheet){s.style.transform='translate3d(0,100%,0)';setTimeout(()=>{sheet=null;msg='';render()},200)}else{dy=0;s.style.transform=''}};
+ document.addEventListener('touchend',end,{passive:true});document.addEventListener('touchcancel',end,{passive:true})})();
 
 /* ===== Contact cards ===== */
 const telOf=ph=>{const d=String(ph||'').replace(/\D/g,'');return d.length===10?'+1'+d:d.length===11&&d[0]==='1'?'+'+d:d};
