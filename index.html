@@ -185,13 +185,13 @@ try{S.dn=JSON.parse(localStorage.getItem('dunham-field-notes'))||{}}catch(e){}
 const snap={settings:{}};TABLES.forEach(t=>snap[t]={});
 const docOf=o=>JSON.stringify(o);
 let saveT=null,syncing=false,again=false;
-const mapPerson=p=>({id:p.id,name:p.name,role:p.role,crew:p.crew,email:p.email,phone:p.phone,user_id:p.user_id,it:!!p.it});
+const mapPerson=p=>({id:p.id,name:p.name,role:p.role,crew:p.crew,email:p.email,phone:p.phone,user_id:p.user_id,it:!!p.it,acct_admin:!!p.acct_admin});
 async function reloadPeople(){const {data}=await sb.from('people').select('*').eq('active',true);if(data)S.people=data.map(mapPerson);later()}
 async function load(){
  const {data:{user}}=await sb.auth.getUser();if(!user)return 'nouser';
  const {data:ppl,error}=await sb.from('people').select('*').eq('active',true);if(error)throw error;
  const mine=(ppl||[]).find(p=>p.user_id===user.id);if(!mine)return 'notlisted';
- S.people=ppl.map(mapPerson);S.me=mine.id;S.real=mine.id;S.uid=user.id;
+ S.people=ppl.map(mapPerson);S.me=mine.id;S.real=mine.id;try{S.mode=mine.it?localStorage.getItem('dunham-mode')||null:null}catch(e){}S.uid=user.id;
  await Promise.all(TABLES.map(async t=>{const {data,error}=await sb.from(t).select('id,data');if(error)throw error;S[t]=(data||[]).map(r=>({...r.data,id:r.id}));snap[t]={};S[t].forEach(o=>snap[t][o.id]=docOf(o))}));
  const {data:st}=await sb.from('settings').select('id,data');
  (st||[]).forEach(r=>{if(r.id==='price')S.price=Object.assign(S.price,r.data);if(r.id==='book')S.book=Array.isArray(r.data)?r.data:[]});
@@ -199,7 +199,9 @@ async function load(){
  S.locs.forEach(l=>{l.bill=l.bill||'hourly';l.access=l.access||'';l.contact=l.contact||'';l.site=l.site||''});
  return 'ok';
 }
-const canPrice=()=>role()==='admin'||role()==='office';
+const acctAdmin=()=>role()==='admin'||(role()==='office'&&(me().acct_admin||me().it));
+const canPrice=()=>acctAdmin();
+const roleLabel=()=>role()==='office'&&(me().acct_admin||me().it)?'Accounting admin':roleName(role());
 const viewing=()=>S.real&&S.me!==S.real;
 const save=()=>{if(viewing())return;try{localStorage.setItem('dunham-field-notes',JSON.stringify(S.dn))}catch(e){}clearTimeout(saveT);saveT=setTimeout(sync,500)};
 function setSync(t){const el=document.getElementById('sync');if(el)el.textContent=t}
@@ -232,8 +234,8 @@ function onChange(t,p){
 function live(){const ch=sb.channel('dunham');[...TABLES,'settings','people'].forEach(t=>ch.on('postgres_changes',{event:'*',schema:'public',table:t},p=>onChange(t,p)));ch.subscribe()}
 
 const P=id=>S.people.find(p=>p.id===id),L=id=>S.locs.find(l=>l.id===id),U=id=>S.units.find(u=>u.id===id),WK=id=>S.work.find(w=>w.id===id);
-const me=()=>P(S.me),role=()=>{const r=me().role;return r==='super'?'admin':r},boss=()=>role()==='admin'||role()==='foreman';
-const lanePeople=()=>role()==='admin'?S.people.filter(p=>p.role==='foreman'||p.role==='tech'):S.people.filter(p=>p.id===S.me||p.crew===S.me);
+const me=()=>P(S.me),role=()=>{if(S.mode&&S.me===S.real&&me().it)return S.mode;const r=me().role;return r==='super'?'admin':r},boss=()=>role()==='admin'||role()==='foreman';
+const lanePeople=()=>role()==='admin'?S.people.filter(p=>p.role==='foreman'||p.role==='tech'||p.it):!S.people.some(p=>p.crew===S.me)?S.people.filter(p=>p.id===S.me||p.role==='tech'||p.it):S.people.filter(p=>p.id===S.me||p.crew===S.me);
 const roleName=r=>({super:'Owner',admin:'Admin',foreman:'Foreman',tech:'Tech',office:'Accounting'})[r]||'';
 const tabsFor=()=>role()==='office'?[['bills','Invoices','bill'],['reports','Reports','clip'],['places','Locations','pin']]:role()==='admin'?[['board','Board','board'],['sched','Schedule','cal'],['places','Locations','pin'],['reports','Reports','clip'],['bills','Invoices','bill']]
  :role()==='foreman'?[['board','Board','board'],['sched','Schedule','cal'],['places','Locations','pin'],['reports','Reports','clip']]
@@ -343,7 +345,7 @@ function vPlace(id){
  ${groupT(us).map(([t,g])=>`<h2>${t}s</h2><div class="tiles">${g.map(u=>`<button type="button" class="tile ${u.status}" data-a="unit" data-v="${u.id}">${esc(u.tag)}<small>${SW[u.status]}</small></button>`).join('')}</div>`).join('')||'<div class="empty">No units here yet.</div>'}`}
  ${open.length?'<h2>Open work here</h2>'+open.map(w=>card(w,false)).join(''):''}
  <div class="card"><h2>Site notes</h2>${boss()?`<label class="f">Address<input id="lad" data-lf="${id}|addr" value="${esc(l.addr||'')}" placeholder="Street, city" autocomplete="off"></label><label class="f">Access, keys, ladders, safety<textarea id="la" rows="2" data-lf="${id}|access">${esc(l.access)}</textarea></label><label class="f">On-site contact<input id="lc" data-lf="${id}|contact" value="${esc(l.contact)}"></label>`:`${l.addr?`<a href="https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(l.addr)}" target="_blank" rel="noopener">${esc(l.addr)} · Directions</a>`:''}<div>${esc(l.access)||'No notes yet.'}</div>${l.contact?`<div class="meta">Contact: ${esc(l.contact)}</div>`:''}`}<div class="meta">Techs see these notes at the top of every job here.</div></div>
- ${role()==='admin'||role()==='office'?`<div class="card"><h2>Billing for this customer</h2><label class="f">Bill to (name and email for invoices)<input id="lbt" data-lf="${id}|billto" value="${esc(l.billto||'')}" placeholder="Accounts payable, ap@customer.com"></label><select id="lb" data-lbill="${id}" aria-label="Billing type">${Object.entries(BILLN).map(([k,t])=>`<option value="${k}"${l.bill===k?' selected':''}>${t}</option>`).join('')}</select>${l.bill==='flat'?`<label class="f">Flat rate per visit<input id="lfl" type="number" inputmode="decimal" data-lf="${id}|flat" value="${l.flat||0}"></label>`:''}<div class="meta">${l.bill==='contract'?'Labor and trip charge show as covered. Parts and refrigerant are still billed.':l.bill==='flat'?'One flat line per visit. Parts and refrigerant are billed on top.':'Trip charge, hours times the labor rate, then parts and refrigerant.'}</div></div>`:''}
+ ${acctAdmin()?`<div class="card"><h2>Billing for this customer</h2><label class="f">Bill to (name and email for invoices)<input id="lbt" data-lf="${id}|billto" value="${esc(l.billto||'')}" placeholder="Accounts payable, ap@customer.com"></label><select id="lb" data-lbill="${id}" aria-label="Billing type">${Object.entries(BILLN).map(([k,t])=>`<option value="${k}"${l.bill===k?' selected':''}>${t}</option>`).join('')}</select>${l.bill==='flat'?`<label class="f">Flat rate per visit<input id="lfl" type="number" inputmode="decimal" data-lf="${id}|flat" value="${l.flat||0}"></label>`:''}<div class="meta">${l.bill==='contract'?'Labor and trip charge show as covered. Parts and refrigerant are still billed.':l.bill==='flat'?'One flat line per visit. Parts and refrigerant are billed on top.':'Trip charge, hours times the labor rate, then parts and refrigerant.'}</div></div>`:''}
  ${boss()?`<div class="card"><h3>Add numbered units</h3><div class="row" style="flex-wrap:nowrap"><select id="at" aria-label="Unit type">${TN.map(t=>`<option${t===ui.typeF?' selected':''}>${t}</option>`).join('')}</select><input id="an" type="number" inputmode="numeric" min="1" max="50" value="1" style="width:84px" aria-label="How many"></div><div class="meta">Numbers continue from the last one, like EF-9, EF-10.</div>${B('addUnits','Add units','',id)}</div>`:''}`;
 }
 
@@ -433,7 +435,7 @@ function vReports(){
  const days=[...new Set(rs.map(r=>r.date))].sort().reverse();
  const myFree=S.work.filter(w=>w.status==='done'&&w.doneBy===S.me&&!w.rep).length;
  return `<h1>Reports</h1><div class="meta">Reports techs sent in. Tap one to read it.</div>
- ${myFree?`<div class="hint">You finished ${myFree} job${myFree>1?'s':''} yourself that ${myFree>1?'are':'is'} not in a report yet. ${B('myrep','Send my report','primary')}</div>`:''}
+ ${myFree?`<div class="hint">You finished ${myFree} job${myFree>1?'s':''} yourself that ${myFree>1?'are':'is'} not in a report yet. ${B('myrep','Send my report','primary')}</div>`:boss()?B('myrep',I.plus+'Make a report','icon'):''}
  ${days.map(d=>`<h2>${dayLabel(d,true)}</h2>`+rs.filter(r=>r.date===d).map(r=>`<div class="card"><button type="button" class="wmain" style="padding:0" data-a="rOpen" data-v="${r.id}"><span class="wtop"><span class="wtitle">${esc(r.title)}</span>${r.read?pill('p-done','Read'):pill('p-doing','New')}</span><span class="meta">${esc(P(r.by).name)} · ${r.time} · ${r.jobs.length} job${r.jobs.length>1?'s':''}${r.locs?' · '+esc(r.locs):''}</span></button>
   ${ui.open===r.id?`<pre>${esc(r.text)}</pre><div class="row">${B('copyRep','Copy','grow',r.id)}</div>`:''}</div>`).join('')).join('')||'<div class="empty">No reports yet. When a tech sends one, it shows up here.</div>'}`;
 }
@@ -456,10 +458,10 @@ const calc=b=>{const cost=b.lines.reduce((a,l)=>a+l.qty*l.cost,0),charge=b.lines
 const billText=b=>{const c=calc(b);return `Dunham HVAC · (951) 312-5767 · Lic. #993612\nInvoice for ${L(b.loc).name}, ${b.date}\n${b.title}\n\n`+b.lines.map(l=>`${l.desc}  ${l.qty} x ${money(l.price)} = ${money(l.qty*l.price)}`).join('\n')+`\n\nTotal ${money(c.charge)}`};
 function vBills(){
  const f=ui.bf||'draft',bs=S.bills.filter(b=>b.status===f),nd=S.bills.filter(b=>b.status==='draft').length;
- const ed=b=>b.status==='draft';
+ const ed=b=>b.status==='draft'&&acctAdmin(),dr=b=>b.status==='draft';
  return `<h1>Invoices</h1><div class="meta">Drafts are built from tech reports and priced for you. Check them, fix anything, then mark them verified.</div>
  <div class="row">${B('bf','To verify '+nd,'chip'+(f==='draft'?' on':''),'draft')}${B('bf','Verified '+(S.bills.length-nd),'chip'+(f==='verified'?' on':''),'verified')}</div>
- ${bs.map(b=>{const c=calc(b),rp=S.reports.find(r=>r.id===b.rep);return `<div class="card"><div class="wtop"><div><h2>${esc(L(b.loc).name)}</h2><div class="meta">${dayLabel(b.date,true)}${rp?' · '+esc(P(rp.by).name)+' · report "'+esc(rp.title)+'"':''}</div></div>${ed(b)?pill('p-Needs','To verify'):pill('p-done','Verified')}</div>
+ ${bs.map(b=>{const c=calc(b),rp=S.reports.find(r=>r.id===b.rep);return `<div class="card"><div class="wtop"><div><h2>${esc(L(b.loc).name)}</h2><div class="meta">${dayLabel(b.date,true)}${rp?' · '+esc(P(rp.by).name)+' · report "'+esc(rp.title)+'"':''}</div></div>${dr(b)?pill('p-Needs','To verify'):pill('p-done','Verified')}</div>
   <div class="meta">Billing: ${BILLN[L(b.loc).bill||'hourly']}</div>${(b.flags||[]).map(f=>`<div class="hint" style="background:var(--warn-soft);color:var(--warn)">${esc(f)}</div>`).join('')}
   ${b.lines.map((l,i)=>`<div class="line">${ed(b)?`<input id="bl-${b.id}-${i}-d" data-bl="${b.id}|${i}|desc" value="${esc(l.desc)}" aria-label="Line description">
    <div class="lgrid"><label class="f">Qty<input id="bl-${b.id}-${i}-q" type="number" inputmode="decimal" step="0.25" data-bl="${b.id}|${i}|qty" value="${l.qty}"></label><label class="f">Our cost<input id="bl-${b.id}-${i}-c" type="number" inputmode="decimal" data-bl="${b.id}|${i}|cost" value="${l.cost}"></label><label class="f">We charge<input id="bl-${b.id}-${i}-p" type="number" inputmode="decimal" data-bl="${b.id}|${i}|price" value="${l.price}"></label></div>
@@ -467,10 +469,11 @@ function vBills(){
    :`<div class="row between"><span>${esc(l.desc)}</span><span>${money(l.qty*l.price)}</span></div><div class="meta">${l.qty} × ${money(l.price)} · our cost ${money(l.qty*l.cost)}</div>`}</div>`).join('')}
   ${ed(b)?B('addLine',I.plus+'Add line','ghost icon',b.id):''}
   <div class="totals"><div><span>Our cost</span><b>${money(c.cost)}</b></div><div><span>We charge</span><b>${money(c.charge)}</b></div><div><span>Profit</span><b class="${c.margin<20?'lowm':''}">${money(c.profit)} · ${c.margin}%</b></div></div>
-  <div class="row">${B('copyBill','Copy','grow',b.id)}${ed(b)?B('verify','Looks right, verify','primary grow',b.id):B('unverify','Reopen','grow',b.id)}</div></div>`}).join('')||`<div class="empty">${f==='draft'?'Nothing to verify. When a tech sends a report, the priced draft shows up here.':'No verified invoices yet.'}</div>`}
+  <div class="row">${B('copyBill','Copy','grow',b.id)}${dr(b)?B('verify','Looks right, verify','primary grow',b.id):acctAdmin()?B('unverify','Reopen','grow',b.id):''}</div></div>`}).join('')||`<div class="empty">${f==='draft'?'Nothing to verify. When a tech sends a report, the priced draft shows up here.':'No verified invoices yet.'}</div>`}
  <div class="hint">QuickBooks is not connected yet. Once it is, verified invoices can go over as QuickBooks drafts with one tap.</div>
- <div class="card"><h2>Pricing used for drafts</h2><div class="meta">Sample numbers. Changes apply to new drafts.</div>
-  <div class="grid2"><label class="f">Labor charge per hour<input id="pr-bill" data-pr="bill" type="number" inputmode="decimal" value="${PR().bill}"></label><label class="f">Labor cost per hour<input id="pr-cost" data-pr="cost" type="number" inputmode="decimal" value="${PR().cost}"></label>
+ ${acctAdmin()?'':'<div class="hint">You can review and verify invoices. Changing prices or amounts needs an accounting admin.</div>'}
+ <div class="card"><h2>Pricing used for drafts</h2><div class="meta">Sample numbers. Changes apply to new drafts.${acctAdmin()?'':' Only an accounting admin can change these.'}</div>
+  <div class="grid2"${acctAdmin()?'':' style="pointer-events:none;opacity:.7"'}><label class="f">Labor charge per hour<input id="pr-bill" data-pr="bill" type="number" inputmode="decimal" value="${PR().bill}"></label><label class="f">Labor cost per hour<input id="pr-cost" data-pr="cost" type="number" inputmode="decimal" value="${PR().cost}"></label>
   <label class="f">Parts markup %<input id="pr-markup" data-pr="markup" type="number" inputmode="decimal" value="${PR().markup}"></label><label class="f">Trip charge<input id="pr-trip" data-pr="trip" type="number" inputmode="decimal" value="${PR().trip}"></label>
   <label class="f">After-hours multiplier<input id="pr-ot" data-pr="ot" type="number" inputmode="decimal" step="0.25" value="${PR().ot}"></label><label class="f">Refrigerant charge per lb<input id="pr-rp" data-pr="refPrice" type="number" inputmode="decimal" value="${PR().refPrice}"></label>
   <label class="f">Refrigerant cost per lb<input id="pr-rc" data-pr="refCost" type="number" inputmode="decimal" value="${PR().refCost}"></label></div></div>`;
@@ -479,9 +482,9 @@ function vBills(){
 function vTeam(){
  const foremen=S.people.filter(p=>p.role==='foreman');
  return `<h1>Team</h1><div class="meta">People who can sign in. Each one signs in with the email listed here.</div>
- ${S.people.map(p=>`<div class="card"><div class="wtop"><div><h2>${esc(p.name)}</h2><div class="meta">${esc(p.email)}${p.phone?' · '+esc(p.phone):''}${p.crew&&P(p.crew)?' · crew of '+esc(P(p.crew).name):''}</div></div><span class="pills">${pill(p.user_id?'p-done':'p-todo',p.user_id?'Signed in':'Not yet')}${pill('p-todo',roleName(p.role))}</span></div>${p.role!=='super'&&p.id!==S.me?B('rmPerson','Remove access','ghost',p.id):''}</div>`).join('')}
+ ${S.people.map(p=>`<div class="card"><div class="wtop"><div><h2>${esc(p.name)}</h2><div class="meta">${esc(p.email)}${p.phone?' · '+esc(p.phone):''}${p.crew&&P(p.crew)?' · crew of '+esc(P(p.crew).name):''}</div></div><span class="pills">${pill(p.user_id?'p-done':'p-todo',p.user_id?'Signed in':'Not yet')}${pill('p-todo',p.role==='office'&&p.acct_admin?'Accounting admin':roleName(p.role))}</span></div>${p.role!=='super'&&p.id!==S.me?B('rmPerson','Remove access','ghost',p.id):''}</div>`).join('')}
  <div class="card"><h2>Add someone</h2><input id="tn" placeholder="Full name" aria-label="Full name"><input id="te" type="email" placeholder="Email" aria-label="Email"><input id="tp" type="tel" placeholder="Phone" aria-label="Phone">
- <div class="row" style="flex-wrap:nowrap"><select id="tr" aria-label="Role"><option value="tech">Tech</option><option value="foreman">Foreman</option><option value="office">Accounting</option><option value="admin">Admin</option></select><select id="tc" aria-label="Crew"><option value="">No crew</option>${foremen.map(f=>`<option value="${f.id}">Crew of ${esc(f.name)}</option>`).join('')}</select></div>
+ <div class="row" style="flex-wrap:nowrap"><select id="tr" aria-label="Role"><option value="tech">Tech</option><option value="foreman">Foreman</option><option value="office">Accounting</option><option value="office-admin">Accounting admin</option><option value="admin">Admin</option></select><select id="tc" aria-label="Crew"><option value="">No crew</option>${foremen.map(f=>`<option value="${f.id}">Crew of ${esc(f.name)}</option>`).join('')}</select></div>
  ${msg?`<div class="err">${msg}</div>`:''}${B('addPerson','Add to team','primary')}</div>`;
 }
 let loginEmail='';
@@ -508,9 +511,13 @@ async function boot(){
  stack=[{v:home()}];anim=true;render();live();
 }
 function shViewAs(){
+ const modes=[['admin','Admin','Board, schedule, invoices, team. Everything.'],['foreman','Foreman','Assign work, run the schedule, make reports.'],['tech','Tech','Your jobs, check units, send reports.'],['office','Accounting','Verify invoices and change prices.']];
+ const curMode=viewing()?'':(S.mode||'admin');
  const groups=[['super','Owner'],['admin','Admin'],['foreman','Foreman'],['tech','Tech'],['office','Accounting']];
- return `<h1>View as</h1><div class="meta">Tap a box to see exactly what that person sees. It is view only, so nothing gets changed for them.</div>
- ${groups.map(([r,t])=>{const ps=S.people.filter(p=>p.role===r);return ps.length?`<h3>${t}</h3><div class="people">${ps.map(p=>`<button type="button" class="person${p.id===S.me?' on':''}" data-a="viewas" data-v="${p.id}"><b>${esc(p.name)}${p.id===S.real?' (you)':''}</b><span class="meta">${p.id===S.real?'Your own view, can make changes':t+' view'}</span></button>`).join('')}</div>`:''}).join('')}
+ return `<h1>My mode</h1><div class="meta">Work as any role. Everything you do here is real and saved as you.</div>
+ <div class="people">${modes.map(([m,t,d])=>`<button type="button" class="person${curMode===m?' on':''}" data-a="mymode" data-v="${m}"><b>${t}</b><span class="meta">${d}</span></button>`).join('')}</div>
+ <h1 style="margin-top:8px">View as someone</h1><div class="meta">See exactly what another person sees. View only, nothing changes for them.</div>
+ ${groups.map(([r,t])=>{const ps=S.people.filter(p=>p.role===r&&p.id!==S.real);return ps.length?`<h3>${t}</h3><div class="people">${ps.map(p=>`<button type="button" class="person${p.id===S.me?' on':''}" data-a="viewas" data-v="${p.id}"><b>${esc(p.name)}</b><span class="meta">${p.role==='office'&&p.acct_admin?'Accounting admin':t} view</span></button>`).join('')}</div>`:''}).join('')}
  ${B('close','Close','')}`;
 }
 function shNew(){
@@ -521,7 +528,7 @@ function shNew(){
  <label class="f">Location<select id="nl" data-d="loc"><option value="">None, just a to-do</option>${S.locs.map(l=>`<option value="${l.id}"${l.id===d.loc?' selected':''}>${esc(l.name)}</option>`).join('')}</select></label>
  ${d.loc?`<div class="f">Units to work on · ${d.units.length} picked</div>${groupT(us).map(([t,g])=>`<div class="row between"><span class="meta">${t}s</span>${B('pickAll','Pick all '+TYPES[t][0],'ghost',t)}</div><div class="tiles">${g.map(u=>`<button type="button" class="tile ${u.status}${d.units.includes(u.id)?' on':''}" data-a="pick" data-v="${u.id}" aria-pressed="${d.units.includes(u.id)}">${esc(u.tag)}<small>${SW[u.status]}</small></button>`).join('')}</div>`).join('')||'<div class="meta">No units at this location yet.</div>'}`:''}
  <label class="f">Day<input id="nd" type="date" data-d="date" value="${d.date}"></label>
- <div class="f">Assign to</div><div class="people">${[{id:'',name:'Nobody yet',role:''},...lanePeople()].map(p=>`<button type="button" class="person${(d.who||'')===p.id?' on':''}" data-a="who" data-v="${p.id}"><b>${esc(p.name)}</b><span class="meta">${p.id?roleName(p.role)+' · '+openLoad(p.id)+' open':'Goes to Unassigned'}</span></button>`).join('')}</div>
+ <div class="f">Assign to</div><div class="people">${[{id:'',name:'Nobody yet',role:''},...lanePeople()].map(p=>`<button type="button" class="person${(d.who||'')===p.id?' on':''}" data-a="who" data-v="${p.id}"><b>${esc(p.name)}</b><span class="meta">${p.id?(p.it?'Admin, also works jobs':roleName(p.role))+' · '+openLoad(p.id)+' open':'Goes to Unassigned'}</span></button>`).join('')}</div>
  <label class="check"><input id="nu" type="checkbox" data-d="urgent"${d.urgent?' checked':''}>Urgent</label>
 <label class="f">Repeat<select id="nr" data-d="repeat">${[[0,'Does not repeat'],[1,'Every month'],[3,'Every 3 months'],[6,'Every 6 months'],[12,'Every year']].map(([m,t])=>`<option value="${m}"${+(d.repeat||0)===m?' selected':''}>${t}</option>`).join('')}</select></label>
  <label class="check"><input id="no" type="checkbox" data-d="ot"${d.ot?' checked':''}>After hours or emergency (overtime rate)</label>
@@ -531,7 +538,7 @@ function shNew(){
 function shAssign(id){
  const w=WK(id);
  return `<h1>${esc(w.title)}</h1><div class="meta">${w.loc?esc(L(w.loc).name)+' · ':''}${dayLabel(w.date)}</div>
- <div class="f">Assign to</div><div class="people">${[{id:'',name:'Nobody yet',role:''},...lanePeople()].map(p=>`<button type="button" class="person${(w.who||'')===p.id?' on':''}" data-a="setWho" data-v="${p.id}"><b>${esc(p.name)}</b><span class="meta">${p.id?roleName(p.role)+' · '+openLoad(p.id)+' open':'Back to Unassigned'}</span></button>`).join('')}</div>
+ <div class="f">Assign to</div><div class="people">${[{id:'',name:'Nobody yet',role:''},...lanePeople()].map(p=>`<button type="button" class="person${(w.who||'')===p.id?' on':''}" data-a="setWho" data-v="${p.id}"><b>${esc(p.name)}</b><span class="meta">${p.id?(p.it?'Admin, also works jobs':roleName(p.role))+' · '+openLoad(p.id)+' open':'Back to Unassigned'}</span></button>`).join('')}</div>
  <label class="f">Day<input id="ad" type="date" data-aw="${id}|date" value="${w.date}"></label>
  <label class="check"><input id="au" type="checkbox" data-aw="${id}|urgent"${w.urgent?' checked':''}>Urgent</label>
  <div class="row">${role()==='admin'?B('del','Delete','grow danger',id):''}${B('close','Done','primary grow')}</div>`;
@@ -566,7 +573,7 @@ function render(){
  if(![...tabs.map(t=>t[0]),'work','place','team','day'].includes(cur().v)||!tabs.some(t=>t[0]===stack[0].v))stack=[{v:home()}];
  const c=cur();
  const real=P(S.real);
- whoEl.innerHTML=real&&real.it?`${B('viewpick',I.board+(viewing()?esc(me().name.split(' ')[0])+' · '+roleName(me().role):'View as'),'chip icon'+(viewing()?' on':''))}${viewing()?'':B('signout','Sign out','ghost')}`:`<span>${esc(me().name.split(' ')[0])} · ${roleName(me().role)}</span>${B('signout','Sign out','ghost')}`;
+ whoEl.innerHTML=real&&real.it?`${B('viewpick',I.board+(viewing()?'Viewing '+esc(me().name.split(' ')[0]):'Mode: '+roleLabel()),'chip icon'+(viewing()?' on':''))}${viewing()?'':B('signout','Sign out','ghost')}`:`<span>${esc(me().name.split(' ')[0])} · ${roleName(me().role)}</span>${B('signout','Sign out','ghost')}`;
  const sy=document.getElementById('sync');if(viewing())sy.innerHTML=`<div class="hint" style="margin-top:6px">Viewing as ${esc(me().name)} (${roleName(me().role)}). View only: nothing you tap is saved. <button type="button" class="ghost" data-a="backme">Back to me</button></div>`;else if(sy.querySelector('[data-a=backme]'))sy.innerHTML='';
  navEl.innerHTML='<div class="tabsin">'+tabs.map(([k,t,i])=>`<button type="button" class="tab${stack[0].v===k?' on':''}" data-a="tab" data-v="${k}"${stack[0].v===k?' aria-current="page"':''}>${I[i]}${t}${k==='reports'&&unread()?' ('+unread()+')':''}</button>`).join('')+'</div>';
  const prev=stack[stack.length-2];
@@ -592,11 +599,12 @@ document.addEventListener('click',e=>{
  if(a==='team'){go('team');render();return}
  if(a==='myrep'){go('day');render();return}
  if(a==='backme'){location.reload();return}
+ if(a==='mymode'){const was=viewing();S.mode=v==='admin'?null:v;try{v==='admin'?localStorage.removeItem('dunham-mode'):localStorage.setItem('dunham-mode',v)}catch(e){}if(was){location.reload();return}S.me=S.real;sheet=null;stack=[{v:home()}];anim=true;msg='';scrollTo(0,0);toast('Mode: '+roleLabel());render();return}
  if(a==='viewpick'){sheet={k:'viewas',fresh:1};render();return}
  if(a==='viewas'){if(v===S.real){location.reload();return}S.me=v;sheet=null;stack=[{v:home()}];anim=true;msg='';scrollTo(0,0);render();return}
  if(viewing()&&/^(res|more|allGood|addPart|rmPart|complete|start|setWho|del|saveNew|addLoc|addUnits|verify|unverify|addLine|rmLine|sendRep|addExtra|qxadd|bpdrop|addPerson|rmPerson|move|rall|tpl|pick|pickAll|who)$/.test(a)){toast('View only. Tap Back to me to make changes.');return}
  if(a==='addPerson'){const n=val('tn'),em=val('te').toLowerCase();if(!n||!/^\S+@\S+\.\S+$/.test(em)){msg='Add a name and a full email.';render();return}
-  sb.from('people').insert({id:n.toLowerCase().replace(/[^a-z]+/g,'-').replace(/^-|-$/g,'')+'-'+uid().slice(0,3),name:n,email:em,phone:val('tp'),role:val('tr'),crew:val('tc')||null}).then(({error})=>{msg=error?(error.code==='23505'?'That email is already on the team.':'Could not add: '+error.message):'';if(!error)toast(n+' added. They can sign in now.');reloadPeople().then(render)});return}
+  sb.from('people').insert({id:n.toLowerCase().replace(/[^a-z]+/g,'-').replace(/^-|-$/g,'')+'-'+uid().slice(0,3),name:n,email:em,phone:val('tp'),role:val('tr').replace('-admin',''),acct_admin:val('tr')==='office-admin',crew:val('tc')||null}).then(({error})=>{msg=error?(error.code==='23505'?'That email is already on the team.':'Could not add: '+error.message):'';if(!error)toast(n+' added. They can sign in now.');reloadPeople().then(render)});return}
  if(a==='rmPerson'){sb.from('people').update({active:false}).eq('id',v).then(({error})=>{toast(error?'Could not remove.':'Access removed');reloadPeople()});return}
  if(a==='close'&&b.classList.contains('sheetwrap')&&e.target!==b)return;
  switch(a){
