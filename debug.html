@@ -1,0 +1,24 @@
+<!DOCTYPE html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><title>overflow check</title>
+<style>body{font:12px monospace;margin:4px}iframe{border:1px solid #888}pre{white-space:pre-wrap;word-break:break-all}</style></head><body>
+<div id="f"></div><pre id="out">running…</pre>
+<script>
+const P=new URLSearchParams(location.search);const src=P.get('src');const W=+(P.get('w')||390);
+const out=[];const log=s=>{out.push(s);document.getElementById('out').textContent=out.join('\n')};
+const fr=document.createElement('iframe');fr.width=W;fr.height=800;fr.src=src+'#demo';document.getElementById('f').appendChild(fr);
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+function path(el){let s=el.tagName.toLowerCase();if(el.id)s+='#'+el.id;if(el.className&&typeof el.className=='string')s+='.'+el.className.trim().split(/\s+/).slice(0,3).join('.');const t=(el.textContent||'').trim().slice(0,30).replace(/\s+/g,' ');return s+' "'+t+'"'}
+function clipped(el,d){for(let p=el.parentElement;p&&p!==d.body;p=p.parentElement){const c=getComputedStyle(p);if(c.overflowX!=='visible')return true;if(c.position==='fixed')return true}return false}
+function measure(label){const d=fr.contentDocument,w=fr.contentWindow;const cw=d.documentElement.clientWidth,sw=d.documentElement.scrollWidth,bw=d.body.scrollWidth;
+ const bad=[];d.querySelectorAll('body *').forEach(el=>{const r=el.getBoundingClientRect();if(!r.width)return;if((r.right>cw+1||r.left<-1)&&!clipped(el,d)){const fx=w.getComputedStyle(el).position==='fixed';bad.push({el,r,fx})}});
+ // keep outermost
+ const top=bad.filter(b=>!bad.some(o=>o!==b&&o.el.contains(b.el)&&!o.fx));
+ log(`\n== ${label}: client ${cw} scrollW ${sw} bodyW ${bw} scrollX ${w.scrollX}`);
+ top.slice(0,12).forEach(b=>log(`  ${b.fx?'[fixed] ':''}${Math.round(b.r.left)}..${Math.round(b.r.right)} ${path(b.el)}`));}
+function click(txt){const d=fr.contentDocument;const b=[...d.querySelectorAll('button,a')].find(x=>x.textContent.trim().replace(/\s+/g,' ').startsWith(txt));if(!b){log('  (no button '+txt+')');return false}b.click();return true}
+async function run(){await sleep(2500);
+ const steps=[['Board lanes',null],['Board list','List'],['Lanes again','Lanes'],['Schedule','Schedule'],['Locations','Locations'],['Parts','Parts'],['Orders','Orders'],['Quotes','Quotes'],['Board','Board'],['Team','Team'],['Board2','Board'],['Walk-through','Walk-through'],['close','Cancel'],['New work','New work'],['close','Cancel'],['Search','Search'],['close','Close'],['Phone','Phone'],['close','Close'],['Mode','Mode'],['Tech','Chris McSkimming'],['Tech list',null]];
+ for(const [l,t] of steps){if(t)click(t);await sleep(700);if(l!=='close')measure(l)}
+ const d=fr.contentDocument;const a=[...d.querySelectorAll('button')].find(x=>/Monthly fan PM/.test(x.textContent));if(a){a.click();await sleep(700);measure('Job page (tech)')}
+ log('\nDONE')}
+fr.onload=()=>run();
+</script></body></html>
