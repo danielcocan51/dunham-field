@@ -187,6 +187,16 @@ nav.tabs{position:fixed;bottom:0;left:0;right:0;z-index:6;background:color-mix(i
 .tl{display:grid;gap:8px}.tli{border-left:2px solid var(--line2);padding-left:10px;font-size:14px}.tli small{display:block;color:var(--muted)}
 .utabs{position:sticky;top:-1px;z-index:2;background:var(--surface);padding:6px 0}.specdl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:0}.specdl dt{color:var(--muted)}.specdl dd{margin:0;font-weight:600;overflow-wrap:anywhere}
 .specg{flex:none;border:1px solid var(--line);border-radius:12px;padding:0 12px}.specg .dgh{padding:0;background:none}.specg.open{padding-bottom:12px}.ustat{grid-template-columns:repeat(4,1fr)}
+.wlfilters{display:grid;grid-template-columns:1fr 1fr;gap:8px}.wlfilters input{grid-column:1/-1}@media(min-width:900px){.wlfilters{grid-template-columns:2fr 1fr 1fr 1fr}.wlfilters input{grid-column:auto}}
+.wlgroup{flex:none;border:1px solid var(--line);border-radius:14px;background:var(--surface);overflow:hidden}.wlhead{display:flex;justify-content:space-between;align-items:center;padding:6px 12px;background:var(--bg);border-bottom:1px solid var(--line)}
+.wlunit{border-top:1px solid var(--line)}.wlunit:first-of-type{border-top:0}.wluhead{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:4px 8px;padding:4px 12px 0}
+.wlrow{display:flex;align-items:center;gap:10px;padding:6px 12px 6px 14px}.wlrow.on{background:var(--blue-soft)}.wlrow.urgent{box-shadow:inset 3px 0 0 var(--red)}.selbox{width:24px;height:24px;flex:none}
+.wlmain{flex:1;min-width:0;display:grid;gap:2px;border:0;background:none;padding:6px 0;text-align:left;min-height:44px}.wlmain .wtitle{overflow-wrap:anywhere}
+.wladd{display:flex;gap:8px;padding:4px 12px 10px 48px}.wladd input{flex:1;min-width:0}
+.selbar b,.selbar button{white-space:nowrap}.wluhead b{white-space:nowrap}.wlmain .pills{justify-content:flex-start;flex-wrap:wrap}
+.selbar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(74px + env(safe-area-inset-bottom));z-index:7;display:flex;gap:10px;align-items:center;background:var(--navy);color:#fff;padding:8px 8px 8px 16px;border-radius:999px;box-shadow:var(--shadow);max-width:calc(100% - 24px)}.selbar .ghost{color:#fff}
+@media(min-width:1024px){.selbar{bottom:24px;left:calc(50% + 52px)}}
+.wlpick{display:grid;gap:8px;max-height:30vh;overflow:auto}
 .pul{display:flex;gap:6px;align-items:center}.pul input[type=checkbox]{width:24px;height:24px;flex:none}.pul input:not([type=checkbox]){min-width:0}.pul>input:nth-child(2){flex:1}.pul.mine input:not([type=checkbox]){opacity:.55;text-decoration:line-through}
 </style>
 <div id="sheet"></div><div id="toastbox"></div><div id="printq"></div>
@@ -441,7 +451,7 @@ const NAMES={parts:'Parts',walk:'Walk-through',team:'Team',board:'Board',sched:'
 const unread=()=>S.reports.filter(r=>!r.read&&(role()==='admin'||role()==='office'||P(r.by).crew===S.me||r.by===S.me)).length;
 const home=()=>tabsFor()[0][0];
 let stack=[{v:'board'}],sheet=null,draft=null,msg='',anim=true,toastT;
-const ui={sel:[],unsel:[],xl:'',rt:'',open:null,q:'',day:today(),typeF:'All',range:'today',pv:'list',lv:'Roof',d3:false,move:false,mv:null};
+const ui={wsel:[],sel:[],unsel:[],xl:'',rt:'',open:null,q:'',day:today(),typeF:'All',range:'today',pv:'list',lv:'Roof',d3:false,move:false,mv:null};
 const cur=()=>stack[stack.length-1];
 const go=(v,a)=>{stack.push({v,a});anim=true;msg='';scrollTo(0,0)};
 const back=()=>{if(stack.length>1)stack.pop();anim=true;msg='';scrollTo(0,0)};
@@ -473,8 +483,10 @@ function vBoard(){
  const lanes=[{id:null,name:'Unassigned',sub:'Needs a person'},...lanePeople().map(p=>({id:p.id,name:p.name,sub:roleName(p.role)}))];
  const ord=(a,b)=>(a.status==='done')-(b.status==='done')||b.urgent-a.urgent||a.date.localeCompare(b.date);
  const un=vis.filter(w=>!w.who&&w.status!=='done').length,urg=vis.filter(w=>w.urgent&&w.status!=='done').length,dn=S.work.filter(w=>w.doneOn===today()).length;
+ const tog=`<div class="row">${B('bmode','Lanes','chip'+(ui.bmode!=='list'?' on':''),'lanes')}${B('bmode','Work list','chip'+(ui.bmode==='list'?' on':''),'list')}</div>`;
+ if(ui.bmode==='list')return `<div class="row between"><h1>Board</h1><span class="row">${B('new',I.plus+'New work','primary icon')}</span></div>${tog}${vList()}`;
  return `${walkBanner()}${role()==='foreman'?clockCard():''}<div class="row between"><h1>Board</h1><span class="row">${B('walk',I.check+'Walk-through','icon')}${role()==='admin'?B('team','Team',''):''}${B('new',I.plus+'New work','primary icon')}</span></div>
- ${dueCard()}${partsCard()}
+ ${tog}${dueCard()}${partsCard()}
  <div class="stat"><div><b>${un}</b>Unassigned</div><div><b>${urg}</b>Urgent</div><div><b>${dn}</b>Done today</div></div>
  <div class="row">${[['today','Today'],['week','This week'],['all','Everything']].map(([k,t])=>B('range',t,'chip'+(ui.range===k?' on':''),k)).join('')}</div>
  <div class="lanes">${lanes.map(l=>{const ws=vis.filter(w=>(w.who||null)===l.id).sort(ord);
@@ -644,6 +656,7 @@ function vWork(id){
  let h=`<div class="card"><div class="wtop"><h1>${esc(w.title)}</h1><span class="pills">${stPill(w)}</span></div>
  <dl><dt>Where</dt><dd>${l?[l.name,l.site].filter(Boolean).map(esc).join(', ')+(l.addr?`<br><a href="https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(l.addr)}" target="_blank" rel="noopener">${esc(l.addr)} · Directions</a>`:''):'No location'}</dd><dt>Day</dt><dd>${dayLabel(w.date,done)}</dd><dt>Assigned</dt><dd>${w.who?esc(P(w.who).name):'Nobody yet'}</dd>${w.ot?'<dt>Rate</dt><dd>After hours / emergency</dd>':''}</dl>
  ${l&&(l.access||l.contact)?`<div class="hint">Before you go: ${esc(l.access)}${l.contact?' Contact: '+esc(l.contact)+'.':''}</div>`:''}
+ ${w.tasks&&w.tasks.length?`<h2>Tasks on this job · ${w.tasks.filter(x=>x.done).length} of ${w.tasks.length}</h2>${w.tasks.map((x,i)=>`<label class="check"><input type="checkbox" id="wt-${i}" data-wt="${id}|${i}"${x.done?' checked':''}${lock?' disabled':''}>${esc(x.t)}</label>`).join('')}`:''}
  ${boss()&&!lock?B('assign','Assign, move or change day','',id):''}${priceRead()&&w.loc?B('mkquote','Make a quote','','w:'+id):''}${!lock&&w.status==='todo'?B('start','Start job','primary',id):''}</div>`;
  if(w.units.length){
   h+=`<div class="tiles">${w.units.map(x=>{const r=w.checks[x]?.result;return `<button type="button" class="tile${r?' chk '+r:''}" data-a="jump" data-v="${x}">${esc(U(x).tag)}<small>${r?SW[r]:'Not checked'}</small></button>`}).join('')}</div>`;
@@ -1180,7 +1193,7 @@ function shUnit(id){
   ${st.lbs>=5?`<div class="hint" style="background:var(--warn-soft);color:var(--warn)">${st.lbs} lb of refrigerant added over time. Likely a leak.</div>`:''}
   <h2>Service</h2><dl>${[['Last maintenance',['Maintenance']],['Last repair',['Repair','Diagnosis']],['Last filter change',['Filter change','Maintenance']],['Last belt change',['Belt change']]].map(([x,ks])=>{const hh=lastOf(u,ks);return `<dt>${x}</dt><dd>${hh?longDate(hh.date)+' · '+esc(hh.by):'Not recorded'}</dd>`}).join('')}${dueList(u).map(d=>`<dt>Next ${d.kind.toLowerCase()}</dt><dd>${longDate(d.next)}${d.next<=D(14)?' '+pill(d.next<today()?'p-Down':'p-Needs',d.next<today()?'Overdue':'Due soon'):''}</dd>`).join('')}</dl>
   ${boss()?`<div class="grid2"><label class="f">Maintenance every (months)<input id="uf-pm" type="number" min="0" inputmode="numeric" data-uf="${id}|pmEvery" value="${every(u,'pm')}"></label><label class="f">Filters every (months)<input id="uf-fi" type="number" min="0" inputmode="numeric" data-uf="${id}|filterEvery" value="${every(u,'filter')}"></label></div><div class="meta">0 means no reminder.</div>`:''}
-  ${open.length?'<h2>Open work</h2>'+open.map(w=>card(w,false)).join(''):''}
+  ${open.length||boss()?`<h2>Open work${open.length?' · '+open.length:''}</h2>`:''}${boss()?open.map(wlRow).join('')+`<div class="wladd"><input id="qt-${u.id}" placeholder="Add a task, like wipe down" aria-label="New task for ${esc(u.tag)}">${B('qtAdd','Add','',u.id)}</div>`+(open.some(w=>isSel(w.id))?`<div class="row">${B('bulk','Assign '+open.filter(w=>isSel(w.id)).length+' selected','primary grow')}${B('selClear','Clear','ghost')}</div>`:open.length>1?'<div class="meta">Check several to assign them together.</div>':''):open.map(w=>card(w,false)).join('')}
   ${boss()?`<label class="f">Level<select id="uf-lv" data-uf="${id}|lv">${LV.map(x=>`<option${lvOf(u)===x?' selected':''}>${x}</option>`).join('')}</select></label>`:`<div class="meta">Level: ${lvOf(u)}</div>`}`;
  }
  if(t==='specs'){const ed=ui.uedit&&canEd;
@@ -1526,6 +1539,77 @@ function parts2Click(a,v){
  return 0;
 }
 
+/* ===== Work list: pick many, assign at once (Fullbay style) ===== */
+ui.wsel=ui.wsel||[];
+const isSel=id=>ui.wsel.includes(id);
+const selBox=(id,lab)=>`<input type="checkbox" class="selbox" id="sel-${id}" data-sel="${id}"${isSel(id)?' checked':''} aria-label="Select ${esc(lab)}">`;
+function wlRow(w){const u=w.units.length===1&&U(w.units[0]),who=w.who&&P(w.who);
+ return `<div class="wlrow${isSel(w.id)?' on':''}${w.urgent?' urgent':''}">${selBox(w.id,w.title)}<button type="button" class="wlmain" data-a="work" data-v="${w.id}"><span class="wtitle">${esc(w.title)}</span><span class="meta">${who?esc(who.name.split(' ')[0]):'<b style="color:var(--warn)">Unassigned</b>'} · ${dayLabel(w.date)}${w.units.length>1?' · '+w.units.length+' units':''}${w.parts.length?' · '+w.parts.length+' part'+(w.parts.length>1?'s':''):''}</span>${w.urgent||w.status==='doing'||w.tasks?`<span class="pills">${w.urgent?pill('p-Down','Urgent'):''}${w.status==='doing'?pill('p-doing','In progress'):''}${w.tasks?pill('p-todo',w.tasks.filter(x=>x.done).length+' of '+w.tasks.length+' tasks'):''}</span>`:''}</button></div>`}
+function vList(){
+ const f=ui.lf||(ui.lf={loc:'',who:'all',q:'',type:''});
+ let ws=S.work.filter(w=>w.status!=='done');
+ if(f.loc)ws=ws.filter(w=>w.loc===f.loc);if(f.who==='none')ws=ws.filter(w=>!w.who);else if(f.who!=='all')ws=ws.filter(w=>w.who===f.who);
+ if(f.type)ws=ws.filter(w=>w.units.some(id=>U(id)?.type===f.type));
+ if(f.q){const q=f.q.toLowerCase();ws=ws.filter(w=>(w.title+' '+w.units.map(id=>U(id)?.tag).join(' ')+' '+(L(w.loc)?.name||'')).toLowerCase().includes(q))}
+ ws.sort((a,b)=>b.urgent-a.urgent||a.date.localeCompare(b.date));
+ const byLoc=new Map();ws.forEach(w=>{const k=w.loc||'';if(!byLoc.has(k))byLoc.set(k,[]);byLoc.get(k).push(w)});
+ const types=[...new Set(S.work.filter(w=>w.status!=='done').flatMap(w=>w.units.map(id=>U(id)?.type)).filter(Boolean))];
+ let h=`<div class="wlfilters"><input id="wlq" type="search" placeholder="Search jobs, units, customers" value="${esc(f.q)}" data-wlf="q" aria-label="Search">
+ <select id="wll" data-wlf="loc" aria-label="Customer"><option value="">All customers</option>${S.locs.filter(l=>!l.archived).map(l=>`<option value="${l.id}"${f.loc===l.id?' selected':''}>${esc(l.name)}</option>`).join('')}</select>
+ <select id="wlw" data-wlf="who" aria-label="Person"><option value="all">Everyone</option><option value="none"${f.who==='none'?' selected':''}>Unassigned</option>${lanePeople().map(p=>`<option value="${p.id}"${f.who===p.id?' selected':''}>${esc(p.name)}</option>`).join('')}</select>
+ <select id="wlt" data-wlf="type" aria-label="Unit type"><option value="">All unit types</option>${types.map(t=>`<option${f.type===t?' selected':''}>${t}</option>`).join('')}</select></div>
+ <div class="meta">${ws.length} open job${ws.length===1?'':'s'}. Check the ones you want, then assign them all at once.</div>`;
+ for(const [lk,lw] of byLoc){const l=L(lk);
+  const byU=new Map();lw.forEach(w=>{const k=w.units.length===1?w.units[0]:w.units.length?'multi':'none';if(!byU.has(k))byU.set(k,[]);byU.get(k).push(w)});
+  const ids=lw.map(w=>w.id),all=ids.every(isSel);
+  h+=`<section class="wlgroup"><div class="wlhead"><label class="check"><input type="checkbox" data-selg="${ids.join(',')}"${all?' checked':''}><b>${l?esc(l.name):'To-dos, no customer'}</b></label><span class="meta">${lw.length}</span></div>`;
+  for(const [uk,uw] of [...byU].sort((a,b)=>(U(a[0])?.tag||'~').localeCompare(U(b[0])?.tag||'~',undefined,{numeric:true}))){const u=U(uk),uids=uw.map(w=>w.id);
+   h+=`<div class="wlunit"><div class="wluhead"><label class="check"><input type="checkbox" data-selg="${uids.join(',')}"${uids.every(isSel)?' checked':''}>${u?`<b>${esc(u.tag)}</b>&nbsp;<span class="meta">${esc(u.type)}${u.where?' · '+esc(u.where):''}</span>`:uk==='multi'?'<b>Several units</b>':'<b>General</b>'}</label>${u?`<span class="pills">${S.partreq.some(r=>r.unit===u.id&&['requested','ordered','ready'].includes(r.status))?pill('p-Needs','Part '+(S.partreq.some(r=>r.unit===u.id&&r.status==='ready')?'here':'waiting')):''}${pill('p-'+u.status,SW[u.status])}</span>`:''}</div>
+   ${uw.map(wlRow).join('')}
+   ${u?`<div class="wladd"><input id="qt-${u.id}" placeholder="Add a task for ${esc(u.tag)}, like wipe down" aria-label="New task for ${esc(u.tag)}">${B('qtAdd','Add','',u.id)}</div>`:''}</div>`}
+  h+=`</section>`}
+ if(!ws.length)h+='<div class="empty">Nothing open matches.</div>';
+ return h+selBar();
+}
+function selBar(){ui.wsel=ui.wsel.filter(id=>WK(id)&&WK(id).status!=='done');if(!ui.wsel.length||!boss())return '';
+ return `<div class="selbar"><b>${ui.wsel.length} selected</b>${B('selClear','Clear','ghost')}${B('bulk','Assign '+ui.wsel.length,'primary')}</div>`}
+function shBulk(){const b=ui.bk,ws=ui.wsel.map(WK).filter(Boolean),locs=[...new Set(ws.map(w=>w.loc))],canMerge=ws.length>1&&locs.length===1&&locs[0];
+ return `<div class="wtop"><h1>Assign ${ws.length} job${ws.length>1?'s':''}</h1>${B('close','Close','ghost')}</div>
+ <div class="wlpick">${ws.map(w=>`<div class="row between" style="flex-wrap:nowrap"><span>${esc(w.title)}<br><span class="meta">${esc(L(w.loc)?.name||'To-do')}${w.who?' · now '+esc(P(w.who)?.name||''):''}</span></span>${B('selRm','×','ghost',w.id)}</div>`).join('')}</div>
+ <div class="f">Give them to</div><div class="people">${[{id:'',name:'Nobody yet'},...lanePeople()].map(p=>`<button type="button" class="person${b.who===p.id?' on':''}" data-a="bkWho" data-v="${p.id}"><b>${esc(p.name)}</b><span class="meta">${p.id?openLoad(p.id)+' open now':'Back to Unassigned'}</span></button>`).join('')}</div>
+ <div class="grid2"><label class="f">Day<input id="bkd" type="date" data-bk="date" value="${b.date}"></label><label class="f">Urgent<select id="bku" data-bk="urgent"><option value="">Leave as is</option><option value="1"${b.urgent==='1'?' selected':''}>Yes, all urgent</option><option value="0"${b.urgent==='0'?' selected':''}>No</option></select></label></div>
+ <div class="meta">Leave the day blank to keep each job's own day.</div>
+ ${canMerge?`<label class="check"><input type="checkbox" id="bkm" data-bkc="merge"${b.merge?' checked':''}>Make them one job (one work order at ${esc(L(locs[0]).name)})</label>${b.merge?`<label class="f">Job name<input id="bkt" data-bk="title" value="${esc(b.title)}" placeholder="Work list: ${ws.length} tasks"></label><div class="meta">Each task becomes a line on the job, and every unit is on it.</div>`:''}`:''}
+ ${msg?`<div class="err">${msg}</div>`:''}
+ <div class="row">${role()==='admin'?B('bulkDel',ui.bkDel?'Tap again to delete '+ws.length:'Delete','danger'):''}${B('bulkSave',b.who?'Assign to '+esc(P(b.who).name.split(' ')[0]):'Save','primary grow')}</div>`}
+function bulkSave(){const b=ui.bk,ws=ui.wsel.map(WK).filter(Boolean);if(!ws.length){sheet=null;return}
+ if(b.merge&&ws.length>1){const first=ws[0],nw={id:uid(),title:b.title.trim()||'Work list: '+ws.length+' tasks',loc:first.loc,units:[...new Set(ws.flatMap(w=>w.units))],date:b.date||ws.map(w=>w.date).sort()[0],who:b.who||null,urgent:b.urgent?b.urgent==='1':ws.some(w=>w.urgent),ot:ws.some(w=>w.ot),status:ws.some(w=>w.status==='doing')?'doing':'todo',checks:Object.assign({},...ws.map(w=>w.checks)),hours:'',parts:ws.flatMap(w=>w.parts),notes:ws.map(w=>'• '+w.title+(w.notes?' ('+w.notes+')':'')).join('\n'),tasks:ws.map(w=>({t:w.title,done:false}))};
+  S.work.push(nw);const gone=new Set(ws.map(w=>w.id));S.work=S.work.filter(w=>!gone.has(w.id));S.partreq.forEach(r=>{if(gone.has(r.install))r.install=nw.id;if(gone.has(r.job))r.job=nw.id});toast('One job with '+ws.length+' tasks'+(nw.who?' for '+P(nw.who).name:''))}
+ else{ws.forEach(w=>{w.who=b.who||null;if(b.date)w.date=b.date;if(b.urgent)w.urgent=b.urgent==='1'});toast(ws.length+' job'+(ws.length>1?'s':'')+(b.who?' assigned to '+P(b.who).name:' unassigned'))}
+ ui.wsel=[];ui.bk=null;sheet=null;msg='';
+}
+function bulkClick(a,v){
+ switch(a){
+ case 'bmode':ui.bmode=v;return 1;
+ case 'selClear':ui.wsel=[];return 1;
+ case 'selRm':ui.wsel=ui.wsel.filter(x=>x!==v);if(!ui.wsel.length)sheet=null;return 1;
+ case 'bulk':if(!ui.wsel.length)return 1;ui.bk={who:'',date:'',urgent:'',merge:false,title:''};ui.bkDel=false;msg='';sheet={k:'bulk',fresh:1};return 1;
+ case 'bkWho':ui.bk.who=v;return 1;
+ case 'bulkSave':bulkSave();return 1;
+ case 'bulkDel':if(!ui.bkDel){ui.bkDel=true;return 1}{const gone=new Set(ui.wsel);S.work=S.work.filter(w=>!gone.has(w.id))}toast(ui.wsel.length+' deleted');ui.wsel=[];sheet=null;return 1;
+ case 'qtAdd':{const u=U(v),el=document.getElementById('qt-'+v),t=(el?.value||'').trim();if(!t){el?.focus();return 0}S.work.push({id:uid(),title:t+' '+u.tag,loc:u.loc,units:[u.id],date:today(),who:null,urgent:false,ot:false,status:'todo',checks:{},hours:'',parts:[],notes:''});toast('Added to '+u.tag);return 1}
+ case 'wtask':{const[w,i]=v.split('|'),x=WK(w).tasks[+i];x.done=!x.done;x.by=x.done?S.me:null;return 1}
+ }return 0}
+function bulkChange(t){
+ if(t.dataset.sel){const id=t.dataset.sel;ui.wsel=t.checked?[...new Set([...ui.wsel,id])]:ui.wsel.filter(x=>x!==id);render();return 1}
+ if(t.dataset.selg){const ids=t.dataset.selg.split(',');ui.wsel=t.checked?[...new Set([...ui.wsel,...ids])]:ui.wsel.filter(x=>!ids.includes(x));render();return 1}
+ if(t.dataset.wlf){ui.lf[t.dataset.wlf]=t.value;render();return 1}
+ if(t.dataset.bk&&ui.bk){ui.bk[t.dataset.bk]=t.value;rend(t);return 1}
+ if(t.dataset.bkc&&ui.bk){ui.bk[t.dataset.bkc]=t.checked;render();return 1}
+ return 0}
+function bulkInput(t){if(t.dataset.wlf==='q'){ui.lf.q=t.value;clearTimeout(ui.wlT);ui.wlT=setTimeout(()=>{render();const e=document.getElementById('wlq');if(e){e.focus();e.setSelectionRange(e.value.length,e.value.length)}},300);return 1}
+ if(t.dataset.bk==='title'&&ui.bk){ui.bk.title=t.value;return 1}return 0}
+
 function partsClick(a,v,b,e){
  const [x,y,z]=v.split('|');
  switch(a){
@@ -1573,7 +1657,7 @@ function partsClick(a,v,b,e){
  }
  return 0;
 }
-const PARTS_MUT=/^(ucAdd|ucRm|pqNote|pqDel|stDel|pqInstall|dgSave|prSave|pqSt|pqReadyGo|pqStock|puSave|puRev|puUnrev|puPaid|puDel|puLines|stSave|stQ|stUseGo|stMoveGo|stReq)$/;
+const PARTS_MUT=/^(bulkSave|bulkDel|qtAdd|ucAdd|ucRm|pqNote|pqDel|stDel|pqInstall|dgSave|prSave|pqSt|pqReadyGo|pqStock|puSave|puRev|puUnrev|puPaid|puDel|puLines|stSave|stQ|stUseGo|stMoveGo|stReq)$/;
 function partsInput(t){
  if(t.dataset.dgp&&ui.dg){const[si,ci,k]=t.dataset.dgp.split('|'),[sn,list]=dgSysD()[+si],c=ui.dg.comp[sn+'::'+list[+ci]];if(c)c[k]=t.value;return 1}
  if(t.dataset.dgr&&ui.dg){ui.dg.read[dgInfo(U(ui.dg.u).type).read[+t.dataset.dgr]]=t.value;return 1}
@@ -1585,17 +1669,18 @@ function partsInput(t){
  return 0;
 }
 function updPuTot(){const el=sheetEl.querySelector('.sheet .totals');if(!el)return;const p=ui.pu,co=purCompany(p),mine=purMine(p);el.innerHTML=`<div><span>For work</span><b>${money(co)}</b></div>${mine?`<div><span>Personal</span><b>${money(mine)}</b></div>`:''}`}
+const rend=t=>{if(t.tagName==='SELECT'||['date','month','checkbox','radio','file'].includes(t.type))render();else later()};
 function partsChange(t){
- if(t.dataset.dgp&&ui.dg){partsInput(t);render();return 1}
- if(t.dataset.pu&&ui.pu){ui.pu[t.dataset.pu]=t.value;render();return 1}
+ if(t.dataset.dgp&&ui.dg){partsInput(t);rend(t);return 1}
+ if(t.dataset.pu&&ui.pu){ui.pu[t.dataset.pu]=t.value;rend(t);return 1}
  if(t.dataset.pulc&&ui.pu){ui.pu.lines[+t.dataset.pulc].mine=!t.checked;render();return 1}
  if(t.dataset.purc&&t.files[0]&&ui.pu){readReceipt(t.files[0]);return 1}
  if(t.dataset.rcpt&&t.files[0]){const p=S.purchases.find(q=>q.id===t.dataset.rcpt);imgTo(t.files[0],1100,.6).then(d=>{p.receipt=d;save();render();toast('Receipt added')});return 1}
- if(t.dataset.prq&&ui.pr){ui.pr[t.dataset.prq]=t.value;if(t.dataset.prq==='loc')ui.pr.unit='';render();return 1}
- if(t.dataset.stf&&ui.st){ui.st[t.dataset.stf]=t.value;render();return 1}
+ if(t.dataset.prq&&ui.pr){ui.pr[t.dataset.prq]=t.value;if(t.dataset.prq==='loc')ui.pr.unit='';rend(t);return 1}
+ if(t.dataset.stf&&ui.st){ui.st[t.dataset.stf]=t.value;rend(t);return 1}
  if(t.dataset.plate&&t.files[0]){const u=U(t.dataset.plate);imgTo(t.files[0],1200,.7).then(d=>{u.plate=d;save();render();toast('Nameplate photo saved')});return 1}
- if(t.dataset.pqe){const[id,k]=t.dataset.pqe.split('|'),r=S.partreq.find(q=>q.id===id);let v=t.value;if(k==='qty')v=Math.max(1,parseInt(v)||1);if(k==='cost')v=v===''?null:+v;if(r[k]!==v){r[k]=v;if(['vendor','po','eta','pick'].includes(k))rqLog(r,'edit',{f:{vendor:'supplier',po:'PO',eta:'expected date',pick:'pick up'}[k],v:k==='pick'?(P(v)?.name||'nobody'):k==='eta'?longDate(v):v})}if(k==='eta'&&v&&r.status==='requested'){r.status='ordered';rqLog(r,'ordered')}save();render();return 1}
- if(t.dataset.ste){const[id,k]=t.dataset.ste.split('|'),q=S.stock.find(x=>x.id===id);q[k]=['min','cost'].includes(k)?(t.value===''?null:+t.value):t.value;save();render();return 1}
+ if(t.dataset.pqe){const[id,k]=t.dataset.pqe.split('|'),r=S.partreq.find(q=>q.id===id);let v=t.value;if(k==='qty')v=Math.max(1,parseInt(v)||1);if(k==='cost')v=v===''?null:+v;if(r[k]!==v){r[k]=v;if(['vendor','po','eta','pick'].includes(k))rqLog(r,'edit',{f:{vendor:'supplier',po:'PO',eta:'expected date',pick:'pick up'}[k],v:k==='pick'?(P(v)?.name||'nobody'):k==='eta'?longDate(v):v})}if(k==='eta'&&v&&r.status==='requested'){r.status='ordered';rqLog(r,'ordered')}save();rend(t);return 1}
+ if(t.dataset.ste){const[id,k]=t.dataset.ste.split('|'),q=S.stock.find(x=>x.id===id);q[k]=['min','cost'].includes(k)?(t.value===''?null:+t.value):t.value;save();rend(t);return 1}
  if(t.dataset.pua){const[id,k]=t.dataset.pua.split('|'),p=S.purchases.find(q=>q.id===id);p[k]=t.value||null;if(k==='order'&&t.value&&p.for==='unsure')p.for='job';save();render();return 1}
  return 0;
 }
@@ -1617,7 +1702,7 @@ function render_(){
  mountMap();
  if(anim){pageEl.classList.remove('enter');void pageEl.offsetWidth;pageEl.classList.add('enter');anim=false}
  const st=sheetEl.querySelector('.sheet')?.scrollTop||0;
- sheetEl.innerHTML=sheet?`<div class="sheetwrap${sheet.fresh?' anim':''}" data-a="close"><div class="sheet" role="dialog" aria-modal="true"><div class="grab"></div>${sheet.k==='pqd'?shPq(sheet.id):sheet.k==='std'?shStd(sheet.id):sheet.k==='diag'?shDiag():sheet.k==='buy'?shBuy():sheet.k==='preq'?shReq():sheet.k==='stock'?shStock():sheet.k==='task'?shTask():sheet.k==='walk'?shWalk():sheet.k==='viewas'?shViewAs():sheet.k==='new'?shNew():sheet.k==='assign'?shAssign(sheet.id):shUnit(sheet.id)}</div></div>`:'';
+ sheetEl.innerHTML=sheet?`<div class="sheetwrap${sheet.fresh?' anim':''}" data-a="close"><div class="sheet" role="dialog" aria-modal="true"><div class="grab"></div>${sheet.k==='bulk'?shBulk():sheet.k==='pqd'?shPq(sheet.id):sheet.k==='std'?shStd(sheet.id):sheet.k==='diag'?shDiag():sheet.k==='buy'?shBuy():sheet.k==='preq'?shReq():sheet.k==='stock'?shStock():sheet.k==='task'?shTask():sheet.k==='walk'?shWalk():sheet.k==='viewas'?shViewAs():sheet.k==='new'?shNew():sheet.k==='assign'?shAssign(sheet.id):shUnit(sheet.id)}</div></div>`:'';
  if(sheet){if(!sheet.fresh)sheetEl.querySelector('.sheet').scrollTop=st;sheet.fresh=0}
  document.body.style.overflow=sheet?'hidden':'';
  save();
@@ -1642,7 +1727,7 @@ document.addEventListener('click',e=>{
  if(a==='viewas'){if(v===S.real&&!S.demo){location.reload();return}S.me=v;sheet=null;stack=[{v:home()}];anim=true;msg='';scrollTo(0,0);render();return}
  if(viewing()&&/^(res|more|allGood|addPart|rmPart|complete|start|setWho|del|saveNew|addLoc|addUnits|verify|unverify|addLine|rmLine|sendRep|addExtra|qxadd|dueNew|qnew|mkquote|qurm|qauto|qlrm|qadd|qpadd|qst|qjob|clockIn|clockOut|breakStart|breakEnd|saveTask|rjr|fuAdd|walkStart|wres|wplan|wfinish|wcancel|bpdrop|design|addArea|rmArea|mapFind|mapToggle|archLoc|retire|addPerson|rmPerson|move|rall|tpl|pick|pickAll|who)$/.test(a)){toast('View only. Tap Back to me to make changes.');return}
  if(viewing()&&PARTS_MUT.test(a)){toast('View only. Tap Back to me to make changes.');return}
- if(a!=='close'&&(parts2Click(a,v)||partsClick(a,v,b,e))){render();return}
+ if(a!=='close'&&(bulkClick(a,v)||parts2Click(a,v)||partsClick(a,v,b,e))){render();return}
  if(a==='addPerson'){const n=val('tn'),em=val('te').toLowerCase();if(!n||!/^\S+@\S+\.\S+$/.test(em)){msg='Add a name and a full email.';render();return}
   sb.from('people').insert({id:n.toLowerCase().replace(/[^a-z]+/g,'-').replace(/^-|-$/g,'')+'-'+uid().slice(0,3),name:n,email:em,phone:val('tp'),role:val('tr').replace('-admin',''),acct_admin:val('tr')==='office-admin',crew:val('tc')||null}).then(({error})=>{msg=error?(error.code==='23505'?'That email is already on the team.':'Could not add: '+error.message):'';if(!error)toast(n+' added. They can sign in now.');reloadPeople().then(render)});return}
  if(a==='rmPerson'){sb.from('people').update({active:false}).eq('id',v).then(({error})=>{toast(error?'Could not remove.':'Access removed');reloadPeople()});return}
@@ -1769,7 +1854,7 @@ document.addEventListener('keydown',e=>{if(e.key!=='Enter')return;if(e.target.id
 document.addEventListener('input',e=>{
  const t=e.target;
  if(viewing()&&t.id!=='q')return;
- if(partsInput(t))return;
+ if(partsInput(t)||bulkInput(t))return;
  if(t.id==='oq'){ui.oq=t.value;render();const o=document.getElementById('oq');o.focus();try{o.setSelectionRange(ui.oq.length,ui.oq.length)}catch(err){}return}
  if(t.id==='q'){ui.q=t.value;render();const q=document.getElementById('q');q.focus();try{q.setSelectionRange(ui.q.length,ui.q.length)}catch(err){}return}
  if(t.dataset.d==='title'){draft.title=t.value;return}
@@ -1800,7 +1885,8 @@ document.addEventListener('change',e=>{
  const t=e.target;
  if(t.id==='va'){if(t.value===S.real){location.reload();return}S.me=t.value;sheet=null;stack=[{v:home()}];anim=true;msg='';scrollTo(0,0);render();return}
  if(viewing()){toast('View only. Tap Back to me to make changes.');render();return}
- if(partsChange(t))return;
+ if(t.dataset.wt){const[w,i]=t.dataset.wt.split('|'),x=WK(w).tasks[+i];x.done=t.checked;x.by=t.checked?S.me:null;save();render();return}
+ if(bulkChange(t)||partsChange(t))return;
  if(t.dataset.d==='repeat'){draft.repeat=+t.value;return}
  if(t.dataset.d==='loc'){draft.loc=t.value;draft.units=[];render();return}
  if(t.dataset.d==='urgent'||t.dataset.d==='ot'){draft[t.dataset.d]=t.checked;return}
