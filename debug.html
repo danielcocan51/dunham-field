@@ -13,7 +13,8 @@ function measure(label){const d=fr.contentDocument,w=fr.contentWindow;const cw=d
  // keep outermost
  const top=bad.filter(b=>!bad.some(o=>o!==b&&o.el.contains(b.el)&&!o.fx));
  log(`\n== ${label}: client ${cw} scrollW ${sw} bodyW ${bw} scrollX ${w.scrollX}`);
- top.slice(0,12).forEach(b=>log(`  ${b.fx?'[fixed] ':''}${Math.round(b.r.left)}..${Math.round(b.r.right)} ${path(b.el)}`));}
+ top.slice(0,12).forEach(b=>log(`  ${b.fx?'[fixed] ':''}${Math.round(b.r.left)}..${Math.round(b.r.right)} ${path(b.el)}`));
+ const sq=[];d.querySelectorAll('main *, .sheet *').forEach(el=>{if(![...el.childNodes].some(n=>n.nodeType==3&&n.textContent.trim().length>3))return;const r=el.getBoundingClientRect();if(!r.width||r.width>120)return;const lh=parseFloat(w.getComputedStyle(el).lineHeight)||20;if(r.height/lh>=3.2&&(el.textContent||'').length<120)sq.push(el)});sq.slice(0,8).forEach(el=>{const r=el.getBoundingClientRect();log(`  SQUISH w${Math.round(r.width)} h${Math.round(r.height)} ${path(el)}`)});}
 function click(txt){const d=fr.contentDocument;const b=[...d.querySelectorAll('button,a')].find(x=>x.textContent.trim().replace(/\s+/g,' ').startsWith(txt));if(!b){log('  (no button '+txt+')');return false}b.click();return true}
 async function run(){await sleep(2500);
  const steps=[['Board lanes',null],['Board list','List'],['Lanes again','Lanes'],['Schedule','Schedule'],['Schedule next wk','›'],['Locations','Locations'],['Riverside','Riverside Foods Plant'],['Locations2','Locations'],['Parts','Parts'],['Orders','Orders'],['Quotes','Quotes'],['Quote A','Quote Q'],['Board','Board'],['Team','Team'],['Board2','Board'],['Walk-through','Walk-through'],['close','Cancel'],['New work','New work'],['close','Cancel'],['Search','Search'],['close','Close'],['Phone','Phone'],['close','Close'],['Mode','Mode'],['Tech','Chris McSkimming'],['Tech list',null]];
