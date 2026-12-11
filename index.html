@@ -444,6 +444,7 @@ let uidSeed=0;const uid=()=>uidSeed?'d'+(uidSeed++).toString(36):Math.random().t
 const money=n=>{n=+n||0;return (n<-0.004?'-$':'$')+Math.abs(n).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})};const moneyK=n=>{n=+n||0;const a=Math.abs(n);return (n<0?'-$':'$')+(a>=1e5?Math.round(a/1e3)+'k':a>=1e4?(a/1e3).toFixed(1).replace(/\.0$/,'')+'k':Math.round(a).toLocaleString('en-US'))};
 const WD=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
 const dObj=s=>new Date(s+'T12:00');
+const hrW=n=>{const v=+(+n).toFixed(2);return v+(v===1?' hr':' hrs')};
 const short=s=>{const d=dObj(s);return WD[d.getDay()]+' '+(d.getMonth()+1)+'/'+d.getDate()+(d.getFullYear()!==new Date().getFullYear()?'/'+d.getFullYear():'')};
 const dayLabel=(s,done)=>s===today()?'Today':s===D(1)?'Tomorrow':s<today()&&!done?'Overdue · '+short(s):short(s);
 const I={
@@ -1494,7 +1495,7 @@ function projCard(q){
  ${p.js.length?`<div class="prog big ${cls}"><i style="width:${Math.min(100,p.pct)}%"></i></div><div class="meta">Spent ${money(p.spent)} of the ${money(p.budget)} budget · ${p.pct}%</div>`:'<div class="hint">Create the job from this quote first. Then every hour and receipt on it counts against the budget.</div>'}
  ${p.pct>100?`<div class="hint" style="background:var(--red-soft);color:var(--red)">Over budget by ${money(-p.left)}. Profit is down to ${money(p.nowProfit)}.</div>`:p.pct>=90?`<div class="hint" style="background:var(--warn-soft);color:var(--warn)">Only ${money(p.left)} left in the budget.</div>`:''}
  <div class="totals"><div><span>Customer pays</span><b>${money(p.contract)}</b></div><div><span>Budget (our cost)</span><b>${money(p.budget)}</b></div><div><span>Left to spend</span><b class="${p.left<0?'lowm':''}">${money(p.left)}</b></div></div>
- ${kv('Labor · '+(+p.hours.toFixed(2))+' hrs'+(p.qHours?' of '+(+p.qHours.toFixed(2))+' quoted':''),money(p.labor),p.qHours&&p.hours>p.qHours?'neg':'')}${kv('Parts and receipts',money(p.parts))}${kv('Profit planned',money(p.expProfit)+(p.contract?' · '+Math.round(p.expProfit/p.contract*100)+'%':''))}${kv('Profit if nothing else is spent',money(p.nowProfit)+(p.contract?' · '+Math.round(p.nowProfit/p.contract*100)+'%':''),'tot'+(p.nowProfit<p.expProfit?' neg':''))}
+ ${kv('Labor · '+hrW(p.hours)+(p.qHours?' of '+(+p.qHours.toFixed(2))+' quoted':''),money(p.labor),p.qHours&&p.hours>p.qHours?'neg':'')}${kv('Parts and receipts',money(p.parts))}${kv('Profit planned',money(p.expProfit)+(p.contract?' · '+Math.round(p.expProfit/p.contract*100)+'%':''))}${kv('Profit if nothing else is spent',money(p.nowProfit)+(p.contract?' · '+Math.round(p.nowProfit/p.contract*100)+'%':''),'tot'+(p.nowProfit<p.expProfit?' neg':''))}
  ${p.js.length?`<h2>Jobs</h2>${p.js.map(w=>`<div class="kv"><span>${B('work',esc(w.title),'linkish',w.id)}<br><span class="meta">${w.who?esc(P(w.who)?.name||''):'Nobody yet'} · ${+w.hours||0} hrs</span></span>${stPill(w)}</div>`).join('')}`:''}
  ${p.pur.length?`<h2>Receipts</h2>${p.pur.map(x=>kv(esc(x.vendor||'Purchase')+' · '+esc(P(x.by)?.name||'')+' · '+short(x.date),money(purCompany(x)))).join('')}`:''}
  ${p.js.length?`<div class="row">${B('projBuy','Report a buy for this install','primary grow',q.id)}${boss()?B('projJob','Add another job','grow',q.id):''}</div><div class="meta">Anyone on the job can report a buy. It goes straight onto this budget.</div>`:''}
@@ -1550,14 +1551,14 @@ function jpCard(r){
  return `<div class="card"><div class="wtop"><span class="wtitle">${esc(r.title||'Job')}</span>${r.cov?pill('p-todo','Agreement'):pill(bad?'p-Down':low?'p-Needs':'p-done',r.margin+'%')}</div>
  <div class="meta">${esc(L(r.loc)?.name||'')} · ${short(r.date)}${r.who&&P(r.who)?' · '+esc(P(r.who).name):''}</div>
  <div class="totals"><div><span>Charged</span><b>${money(r.charge)}</b></div><div><span>Real cost</span><b>${money(r.cost)}</b></div><div><span>Profit</span><b class="${bad||low?'lowm':''}">${money(r.profit)}</b></div></div>
- <div class="meta">Labor ${money(r.lab)}${r.hrs?' ('+(+r.hrs.toFixed(2))+' hrs)':''} · parts ${money(r.parts)}${r.other>0.5?' · other '+money(r.other):''}</div>
+ <div class="meta">Labor ${money(r.lab)}${r.hrs?' ('+hrW(r.hrs)+')':''} · parts ${money(r.parts)}${r.other>0.5?' · other '+money(r.other):''}</div>
  ${r.qt?`<div class="${oq?'hint warnh':'meta'}">Quoted cost ${money(r.qt.cost)}, real cost ${money(r.cost)}${r.qt.cost>0?' ('+(r.cost>=r.qt.cost?'+':'')+Math.round((r.cost-r.qt.cost)/r.qt.cost*100)+'%)':''}${r.qh?'. Quoted '+(+r.qh.toFixed(2))+' hrs, took '+(+r.hrs.toFixed(2)):''}.</div>`:''}
  <div class="row">${r.inst?B('qopen','Open the install','ghost',r.id):r.rep?B('jpOpen','Open the order','ghost',r.rep):''}</div></div>`;
 }
 function jpGroup(rs,g){
  const m={};rs.forEach(r=>{const key=g==='kind'?r.kind:r.loc,x=m[key]=m[key]||{n:0,c:0,co:0,h:0,cov:0};x.n++;x.c+=r.charge;x.co+=r.cost;x.h+=r.hrs||0;if(r.cov)x.cov++});
  return Object.entries(m).map(([key,x])=>({key,...x,p:x.c-x.co,mg:x.c?Math.round((x.c-x.co)/x.c*100):0})).sort((a,b)=>a.mg-b.mg).map(x=>`<div class="card"><div class="wtop"><span class="wtitle">${esc(g==='kind'?x.key:L(x.key)?.name||'Customer')}</span>${x.cov===x.n?pill('p-todo','Agreement'):pill(x.mg<0?'p-Down':x.mg<20?'p-Needs':'p-done',x.mg+'%')}</div>
- <div class="meta">${x.n} job${x.n>1?'s':''}${x.h?' · '+(+x.h.toFixed(1))+' hrs':''}${x.h&&x.c?' · '+money((x.c-x.co)/x.h)+' profit an hour':''}</div>
+ <div class="meta">${x.n} job${x.n>1?'s':''}${x.h?' · '+hrW(+x.h.toFixed(1)):''}${x.h&&x.c?' · '+money((x.c-x.co)/x.h)+' profit an hour':''}</div>
  <div class="totals"><div><span>Charged</span><b>${money(x.c)}</b></div><div><span>Real cost</span><b>${money(x.co)}</b></div><div><span>Profit</span><b class="${x.mg<20?'lowm':''}">${money(x.p)}</b></div></div></div>`).join('');
 }
 
