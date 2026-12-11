@@ -95,7 +95,7 @@ img.ph{max-width:160px;border-radius:10px}
 .ttl{font-size:17px;font-weight:700;color:var(--navy)}
 .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:8px}
 .tile{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:64px;padding:6px 4px;border-radius:14px;font-weight:800;font-size:16px;color:var(--navy);border:1.5px solid var(--line2)}
-.tile small{font-size:13px;font-weight:600;color:var(--muted)}
+.tile small{font-size:13px;font-weight:600;color:var(--muted);text-align:center;line-height:1.2}.tile small.pt{font-size:12px;opacity:.85}
 .tile.Good small{color:var(--good)}.tile.Needs{background:var(--warn-soft);border-color:var(--warn)}.tile.Needs small{color:var(--warn)}.tile.Down{background:var(--red-soft);border-color:var(--red)}.tile.Down small{color:var(--red)}
 .tile.chk.Good{background:var(--good-soft);border-color:var(--good)}
 .tile.on{background:var(--btn);border-color:var(--btn);color:#fff}.tile.on small{color:#fff}
@@ -764,7 +764,7 @@ function vPlaces(){
  ${ls.map(l=>{const us=S.units.filter(u=>!u.retired&&u.loc===l.id),bad=us.filter(u=>u.status!=='Good').length,down=us.some(u=>u.status==='Down'),open=S.work.filter(w=>w.loc===l.id&&w.status!=='done').length;
   return `<button type="button" class="card place" data-a="place" data-v="${l.id}"><span class="wtop"><span class="ttl">${esc(l.name)}</span>${bad?pill(down?'p-Down':'p-Needs',bad+' need attention'):pill('p-Good','All good')}</span><span class="meta">${esc(l.site)}</span><span class="meta">${TN.map(t=>{const n=us.filter(u=>u.type===t).length;return n?n+' '+TYPES[t][0]:''}).filter(Boolean).join(' · ')||'No units yet'}${open?' · '+open+' open job'+(open>1?'s':''):''}</span></button>`}).join('')}
  ${ls.length?'':'<div class="empty">No location matches that search.</div>'}
- ${role()==='admin'?`<div class="card"><h3>Add a location</h3><input id="ln" placeholder="Customer or building name" aria-label="Location name"><input id="ls" placeholder="Site, like Main plant" aria-label="Site">${msg?`<div class="err">${msg}</div>`:''}${B('addLoc','Add location')}</div>`:''}`;
+ ${role()==='admin'?`<div class="card"><h3>Add a location</h3><input id="ln" placeholder="Customer or building name" aria-label="Location name"><input id="ls" placeholder="Site, like Main plant" aria-label="Site"><input id="lnad" placeholder="Address (optional)" aria-label="Address" autocomplete="off">${msg?`<div class="err">${msg}</div>`:''}${B('addLoc','Add location')}</div>`:''}`;
 }
 
 const LV=['Roof','Inside','Outside'];
@@ -886,7 +886,7 @@ function vPlace_(id){
  ${l.cphone||l.cemail||l.addr?`<div class="placecontact">${l.contact?`<div class="meta">${esc(l.contact)}</div>`:''}${contactActs(l.cphone,l.cemail,l.addr)}</div>`:''}
  <div class="row">${B('pv','Unit list','chip'+(ui.pv==='list'?' on':''),'list')}${B('pv','Blueprint','chip'+(ui.pv==='plan'?' on':''),'plan')}</div>
  ${ui.pv==='plan'?blueprint(id):`<div class="row">${['All',...TN.filter(t=>all.some(u=>u.type===t))].map(t=>B('typeF',t==='All'?'All '+all.length:t+'s '+all.filter(u=>u.type===t).length,'chip'+(ui.typeF===t?' on':''),t)).join('')}</div>
- ${us.length?`<div class="meta">Tap units to pick them. Hold one to open it.</div>`:''}${groupT(us).map(([t,g])=>`<div class="row between"><h2>${t}s</h2>${B('uselAll',g.every(u=>(ui.usel||[]).includes(u.id))?'Unpick':'Pick all','ghost sm',g.map(u=>u.id).join(','))}</div><div class="tiles">${g.map(u=>`<button type="button" class="tile ${u.status}${(ui.usel||[]).includes(u.id)?' picked':''}" data-a="usel" data-v="${u.id}" data-lp="unit" aria-pressed="${(ui.usel||[]).includes(u.id)}">${esc(u.tag)}<small>${SW[u.status]}${S.partreq.some(r=>r.unit===u.id&&['requested','ordered','ready'].includes(r.status))?' · part '+(S.partreq.some(r=>r.unit===u.id&&r.status==='ready')?'here':'waiting'):''}</small>${tileMore(u)}</button>`).join('')}</div>`).join('')||('<div class="empty">No units here yet.</div>'+(boss()?addUnitsCard(id):''))}`}
+ ${us.length?`<div class="meta">Tap units to pick them. Hold one to open it.</div>`:''}${groupT(us).map(([t,g])=>`<div class="row between"><h2>${t}s</h2>${B('uselAll',g.every(u=>(ui.usel||[]).includes(u.id))?'Unpick':'Pick all','ghost sm',g.map(u=>u.id).join(','))}</div><div class="tiles">${g.map(u=>`<button type="button" class="tile ${u.status}${(ui.usel||[]).includes(u.id)?' picked':''}" data-a="usel" data-v="${u.id}" data-lp="unit" aria-pressed="${(ui.usel||[]).includes(u.id)}">${esc(u.tag)}<small>${SW[u.status]}${S.partreq.some(r=>r.unit===u.id&&['requested','ordered','ready'].includes(r.status))?'</small><small class="pt">Part '+(S.partreq.some(r=>r.unit===u.id&&r.status==='ready')?'here':'waiting'):''}</small>${tileMore(u)}</button>`).join('')}</div>`).join('')||('<div class="empty">No units here yet.</div>'+(boss()?addUnitsCard(id):''))}`}
  ${open.length?'<h2>Open work here</h2>'+open.map(w=>card(w,false)).join(''):''}
  ${custHist(id)}
  ${role()==='admin'?`<div class="card"><h2>Customer details</h2><div class="grid2"><label class="f">Name<input id="lnm" data-lf="${id}|name" value="${esc(l.name)}"></label><label class="f">Site<input id="lst" data-lf="${id}|site" value="${esc(l.site||'')}"></label></div><div class="row between" style="align-items:center"><span class="meta">Removing hides the customer and their units. Past orders stay.</span>${B('archLoc',ui.arch===id?'Tap again to remove':'Remove customer','danger sm',id)}</div></div>`:''}
@@ -2291,7 +2291,7 @@ function shPerson(v){
   return `<div class="ccard"><div class="avatar alt">${initials(l.contact||l.name)}</div><div><h1>${esc(l.contact||'No contact saved')}</h1><div class="meta">On-site contact · ${esc(l.name)}</div></div></div>
   ${contactActs(l.cphone,l.cemail,l.addr)}
   <dl class="specdl">${l.cphone?`<dt>Phone</dt><dd><a href="tel:${telOf(l.cphone)}">${esc(fmtPh(l.cphone))}</a></dd>`:''}${l.cemail?`<dt>Email</dt><dd><a href="mailto:${esc(l.cemail)}">${esc(l.cemail)}</a></dd>`:''}${l.addr?`<dt>Address</dt><dd>${esc(l.addr)}</dd>`:''}${l.access?`<dt>Access</dt><dd>${esc(l.access)}</dd>`:''}</dl>
-  ${!l.cphone&&!l.cemail?`<div class="hint">No phone or email saved for this contact yet.${boss()?' Add them on the location page under Customer details.':''}</div>`:''}
+  ${!l.cphone&&!l.cemail?`<div class="hint">No phone or email saved for this contact yet.${boss()?' Add them on the location page under Site notes.':''}</div>`:''}
   <div class="row">${B('place','Open '+esc(l.name),'grow',l.id)}${B('close','Close','grow')}</div>`}
  const p=P(v);if(!p)return B('close','Close');const crew=S.people.filter(q=>q.crew===p.id),todayW=S.work.filter(w=>w.who===p.id&&w.status!=='done'&&w.date<=today()),done=S.work.filter(w=>w.who===p.id&&w.doneOn===today()).length;
  return `<div class="ccard"><div class="avatar">${initials(p.name)}</div><div><h1>${esc(p.name)}</h1><div class="meta">${p.it?'Admin and IT':roleName(p.role)}${p.crew&&P(p.crew)?' · crew of '+esc(P(p.crew).name.split(' ')[0]):''}</div></div></div>
@@ -2693,7 +2693,7 @@ document.addEventListener('click',e=>{
    if(priceRead()&&val('pp')!==''){part.cost=Math.max(0,+val('pp')||0);if(bookCost(n)==null)S.book.push({name:n,cost:part.cost})}WK(v).parts.push(part);break}
   case 'rmPart':WK(x).parts.splice(+y,1);toast('Part removed');break;
   case 'complete':msg=complete(WK(v));break;
-  case 'addLoc':{const n=val('ln');if(!n){msg='Type a location name.';break}S.locs.push({id:uid(),name:n,site:val('ls')});msg='';toast('Location added');break}
+  case 'addLoc':{const n=val('ln');if(!n){msg='Type a location name.';break}S.locs.push({id:uid(),name:n,site:val('ls'),addr:val('lnad')});msg='';toast('Location added');break}
   case 'addUnits':{const t=val('at'),pre=TYPES[t][0],n=Math.min(50,Math.max(1,parseInt(val('an'))||1));
    let last=Math.max(0,...S.units.filter(u=>!u.retired&&u.loc===v&&u.type===t).map(u=>parseInt(u.tag.split('-').pop())||0));
    for(let i=0;i<n;i++){last++;S.units.push({id:v+'-'+pre+last+'-'+uid().slice(0,4),loc:v,tag:pre+'-'+last,type:t,where:'',size:'',belt:'',make:'',model:'',serial:'',status:'Good',history:[]})}
