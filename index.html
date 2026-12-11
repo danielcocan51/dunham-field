@@ -30,6 +30,8 @@
 h1,h2,h3{color:var(--navy);margin:0;line-height:1.2;text-wrap:balance}h1{font-size:22px;font-weight:800}h2{font-size:17px;font-weight:700}h3{font-size:17px;font-weight:700}
 svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.edc .edl{font-size:14px;margin-top:4px;overflow-wrap:anywhere}.edc s{opacity:.6}.edc .wtop{gap:8px}
+.tdbox{display:flex;flex-direction:column;gap:6px}.tdrow{flex-wrap:wrap;gap:6px}.tdrow .chip{flex:0 0 auto;white-space:normal;text-align:left}
 </style>
 </head>
 <body>
@@ -631,10 +633,11 @@ async function load(){
  S.people=ppl.map(mapPerson);S.me=mine.id;S.real=mine.id;try{S.mode=mine.it?(['tech','foreman','office'].includes(localStorage.getItem('dunham-mode'))?localStorage.getItem('dunham-mode'):null):null}catch(e){}S.uid=user.id;
  await Promise.all(TABLES.map(async t=>{const {data,error}=await sb.from(t).select('id,data,updated_at');if(error)throw error;S[t]=(data||[]).map(r=>({...r.data,id:r.id}));SUPD[t]={};(data||[]).forEach(r=>SUPD[t][r.id]=r.updated_at?Date.parse(r.updated_at):0);snap[t]={};S[t].forEach(o=>snap[t][o.id]=docOf(o))}));
  const {data:st}=await sb.from('settings').select('id,data');
- (st||[]).forEach(r=>{if(r.id==='price')S.price=Object.assign(S.price,r.data);if(r.id==='book')S.book=Array.isArray(r.data)?r.data:[];if(r.id==='billing')S.billing=r.data||{};if(r.id==='partnames')S.partnames=Array.isArray(r.data)?r.data:[];if(r.id==='prefs')S.prefs=Object.assign({perJobHours:false},r.data)});
+ (st||[]).forEach(r=>{if(r.id==='price')S.price=Object.assign(S.price,r.data);if(r.id==='book')S.book=Array.isArray(r.data)?r.data:[];if(r.id==='billing')S.billing=r.data||{};if(r.id==='partnames')S.partnames=Array.isArray(r.data)?r.data:[];if(r.id==='prefs')S.prefs=Object.assign({perJobHours:false},r.data);if(r.id==='audit')S.audit=edUnion(Array.isArray(r.data)?r.data:[],audMine)});
  snap.settings={prefs:docOf(S.prefs),price:docOf(S.price),book:docOf(S.book),billing:docOf(S.billing),partnames:docOf(S.partnames)};
  S.locs.forEach(l=>{l.access=l.access||'';l.contact=l.contact||'';l.site=l.site||''});
  const np=await applyPending();if(np)setTimeout(()=>{toast(np>1?np+' changes from when you were offline are being saved':'1 change from when you were offline is being saved');save()},800);
+ lsInit();
  return 'ok';
 }
 const acctAdmin=()=>role()==='admin'||(role()==='office'&&(me().acct_admin||me().it));
@@ -650,12 +653,101 @@ const vendorNames=base=>{const seen=new Map();[...base,...S.purchases.map(p=>p.v
 const notePart=n=>{if(!S.partnames.some(x=>nk(x)===nk(n)))S.partnames.push(n)};
 const roleLabel=()=>role()==='office'&&(me().acct_admin||me().it)?'Accounting admin':roleName(role());
 const viewing=()=>!S.demo&&S.real&&S.me!==S.real;
-const save=()=>{if(S.demo||viewing())return;try{localStorage.setItem('dunham-field-notes',JSON.stringify(S.dn))}catch(e){}clearTimeout(saveT);saveT=setTimeout(sync,500)};
+const save=()=>{if(S.demo&&!viewing()){clearTimeout(saveT);saveT=setTimeout(track,400);return}if(S.demo||viewing())return;try{localStorage.setItem('dunham-field-notes',JSON.stringify(S.dn))}catch(e){}clearTimeout(saveT);saveT=setTimeout(sync,500)};
 function setSync(t){const el=document.getElementById('sync');if(el)el.textContent=t}
 const SUPD={};
+/* ===== Edit history: who changed what, when, from what to what ===== */
+const ED_MAX=200,AUD_MAX=3000,ED_SETK=['price','book','billing','prefs'],ED_SETN={price:'Prices and rates',book:'Parts price list',billing:'Customer billing',prefs:'Company settings'};
+const ED_T={locs:'Location',units:'Unit',work:'Job',reports:'Order',bills:'Invoice',shifts:'Hours',quotes:'Quote',purchases:'Receipt',partreq:'Part request',stock:'Stock',settings:'Settings',team:'Team'};
+const ED_L={addr:'Address',loc:'Location',who:'Assigned to',by:'By',doneOn:'Done on',qty:'Qty',pn:'Part number',cat:'Category',desc:'Description',amt:'Amount',lbs:'Refrigerant lbs',ref:'Refrigerant',lv:'Level',rems:'Reminders',svc:'Work picked',qd:'Quote date',reimb:'Pay back',pay:'Paid with',checks:'Units',diag:'Diagnosis',comp:'Parts checked',sym:'Symptoms',read:'Readings',st:'Status',ot:'Overtime',min:'Low stock alert at',place:'Kept at',item:'Part',hours:'Hours',notes:'Notes',note:'Note',status:'Status',result:'Result',kind:'Work type',title:'Title',scope:'Scope',lines:'Lines',valid:'Good until',date:'Date',due:'Due',warranty:'Warranty ends',installed:'Installed',serial:'Serial',model:'Model',make:'Make',size:'Size',belt:'Belt',filters:'Filters',where:'Where',tag:'Tag',type:'Type',name:'Name',site:'Site',contact:'Contact',access:'Access',plan:'Plan',history:'History',photo:'Photo',start:'Clocked in',end:'Clocked out',breaks:'Breaks',vendor:'Store',receipt:'Receipt',parts:'Parts',units:'Units',jobs:'Jobs',total:'Total',tax:'Tax',cost:'Cost',price:'Price',urgent:'Urgent',tasks:'Checklist',done:'Done',archived:'Archived',retired:'Retired',auto:'Schedule by itself',phone:'Phone',email:'Email',role:'Role',crew:'Crew',bill:'Billing',flat:'Flat rate',billto:'Bill to',trip:'Trip charge',markup:'Markup %',refCost:'Refrigerant cost',refPrice:'Refrigerant price',sent:'Sent',paid:'Paid',text:'Order text',company:'Company',mine:'Personal',for:'For',job:'Job',unit:'Unit',every:'Every',per:'Weeks or months',what:'Reminder',n:'How often',filterEvery:'Filter every',filterPer:'Filter weeks or months',pmEvery:'Maintenance every',pmPer:'Maintenance weeks or months',since:'Customer since',x:'Map spot',y:'Map spot',acct_admin:'Accounting admin',can_price:'Can see prices',active:'Can sign in'};
+const lsnap={settings:{}};let audMine=[];S.audit=[];
+const edIsO=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
+const canAudit=()=>{if(S.demo&&S.me!==S.real)return false;const p=ix('p',S.people,S.real||S.me);return !!p&&!!(p.acct_admin||p.it||p.role==='admin'||p.role==='super')};
+function lsInit(){TABLES.forEach(t=>{lsnap[t]={};S[t].forEach(o=>lsnap[t][o.id]=docOf(o))});lsnap.settings={};ED_SETK.forEach(k=>lsnap.settings[k]=docOf(S[k]))}
+const lsSet=(t,o)=>{(lsnap[t]||(lsnap[t]={}))[o.id]=docOf(o)},lsDel=(t,id)=>{if(lsnap[t])delete lsnap[t][id]};
+const edClip=s=>{s=String(s).replace(/\s+/g,' ').trim();return s.length>140?s.slice(0,137)+'…':s};
+const edDate=v=>{try{return longDate(v)}catch(e){return v}};
+function edItem(o){if(!edIsO(o))return '';const n=o.desc||o.name||o.item||o.what||o.tag||o.title;if(n)return String(n)+(+o.qty>1?' x'+o.qty:'');
+ if(o.kind||o.result)return [o.kind,o.result&&(typeof SW!=='undefined'&&SW[o.result]||o.result),/^\d{4}-\d\d-\d\d/.test(o.date||'')&&edDate(o.date),o.note].filter(Boolean).join(' · ');
+ if(o.s)return 'Break '+edV('s',o.s)+(o.e?' to '+edV('e',o.e):'');if(o.text)return String(o.text);if(/^\d{4}-\d\d-\d\d/.test(o.date||''))return edDate(o.date);return ''}
+function edV(k,v){if(v==null||v==='')return '';if(typeof v==='boolean')return v?'Yes':'No';
+ if(typeof v==='number')return /cost|price|amt|total|tax|trip|flat|charge|contract|budget|amount|paid|rate|^bill$/i.test(k)?money(v):String(v);
+ if(typeof v==='string'){if(v.startsWith('data:'))return 'a photo';
+  if(/^(who|by|crew|tech|lead|owner)$/.test(k)){const p=ix('p',S.people,v);if(p)return p.name}
+  if(k==='loc'){const l=ix('l',S.locs,v);if(l)return l.name}
+  if(k==='unit'||k==='units'){const u=ix('u',S.units,v);if(u)return u.tag}
+  if(k==='job'||k==='jobs'){const w=ix('w',S.work,v);if(w)return w.title}
+  if(/^\d{4}-\d\d-\d\d$/.test(v))return edDate(v);
+  if(/^\d{4}-\d\d-\d\dT\d\d:\d\d/.test(v)){const d=new Date(v);if(!isNaN(d))return d.toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}
+  return edClip(v)}
+ if(Array.isArray(v))return edClip(v.map(x=>edV(k,x)).filter(Boolean).join(', '));
+ return edClip(edItem(v)||JSON.stringify(v))}
+function edSeg(s){s=String(s);if(s[0]==='\u0001')return s.slice(1);if(ED_L[s])return ED_L[s];const u=ix('u',S.units,s);if(u)return u.tag;const l=ix('l',S.locs,s);if(l)return l.name;const p=ix('p',S.people,s);if(p)return p.name;const w=ix('w',S.work,s);if(w)return w.title;
+ if(s.includes('::'))return s.split('::').join(' › ');if(/^\d+$/.test(s))return 'Line '+(+s+1);return s.replace(/([a-z])([A-Z])/g,'$1 $2').replace(/_/g,' ').replace(/^./,c=>c.toUpperCase())}
+function edDiff(a,b,path,out){if(out.length>80||a===b)return;if(docOf(a)===docOf(b))return;
+ const key=path.length?String(path[path.length-1]):'',lab=()=>path.map(edSeg).join(' › ')||'Details';
+ if(a==null&&edIsO(b))a={};if(b==null&&edIsO(a))b={};if(a==null&&Array.isArray(b))a=[];if(b==null&&Array.isArray(a))b=[];
+ if(edIsO(a)&&edIsO(b)){for(const k of new Set([...Object.keys(a),...Object.keys(b)]))if(k[0]!=='_'&&k!=='log')edDiff(a[k],b[k],path.concat(k),out);return}
+ if(Array.isArray(a)&&Array.isArray(b)){
+  const allId=x=>x.every(i=>edIsO(i)&&i.id!=null),seg=i=>'\u0001'+(edItem(i)||'item');
+  if(allId(a)&&allId(b)){const ma=new Map(a.map(i=>[i.id,i])),mb=new Map(b.map(i=>[i.id,i]));
+   a.forEach(i=>{if(!mb.has(i.id))out.push([lab(),edV(key,i),'','rm'])});b.forEach(i=>{if(!ma.has(i.id))out.push([lab(),'',edV(key,i),'add']);else edDiff(ma.get(i.id),i,path.concat(seg(i)),out)});return}
+  if(a.length===b.length&&a.some(edIsO)){a.forEach((x,i)=>edDiff(x,b[i],path.concat(edIsO(b[i])?seg(b[i]):String(i)),out));return}
+  const cnt=new Map();a.forEach(x=>{const j=docOf(x);cnt.set(j,(cnt.get(j)||0)+1)});const add=[];b.forEach(x=>{const j=docOf(x),c=cnt.get(j)||0;if(c)cnt.set(j,c-1);else add.push(x)});
+  const rm=[];const left=new Map(cnt);a.forEach(x=>{const j=docOf(x),c=left.get(j)||0;if(c){left.set(j,c-1);rm.push(x)}});
+  rm.forEach(x=>out.push([lab(),edV(key,x),'','rm']));add.forEach(x=>out.push([lab(),'',edV(key,x),'add']));return}
+ const o=edV(key,a),n=edV(key,b);if(o!==n)out.push([lab(),o,n])}
+const edKey=c=>c[3]?c[3]+'|'+c[0]+'|'+(c[1]||c[2]):'s|'+c[0];
+function edMerge(last,ch,at){const m=new Map();(last.ch||[]).forEach(c=>m.set(edKey(c),c));
+ ch.forEach(c=>{if(c[3]){const opp=(c[3]==='add'?'rm':'add')+'|'+c[0]+'|'+(c[1]||c[2]);if(m.has(opp)){m.delete(opp);return}m.set(edKey(c),c);return}const k=edKey(c),p=m.get(k);if(p){p[2]=c[2]}else m.set(k,c.slice())});
+ last.ch=[...m.values()].filter(c=>c[3]||c[1]!==c[2]);last.u=at}
+function edAud(e){if(!canAudit())return;S.audit.push(e);audMine.push(e);if(S.audit.length>AUD_MAX)S.audit=S.audit.slice(-AUD_MAX)}
+function track(auto){if(!S.me||viewing()||!ix('p',S.people,S.me))return;const at=new Date().toISOString(),by=S.me,now=Date.parse(at);
+ TABLES.forEach(t=>{const base=lsnap[t]||(lsnap[t]={}),seen=new Set();
+  S[t].forEach(o=>{if(!o||o.ghost||o.id==null)return;seen.add(o.id);const d=docOf(o);if(base[o.id]===d)return;
+   const log=Array.isArray(o._log)?o._log:[];
+   if(base[o.id]==null){log.push(Object.assign({at,by,k:'add'},auto?{auto:1}:{}));o._log=log.slice(-ED_MAX);base[o.id]=docOf(o);return}
+   const ch=[];edDiff(JSON.parse(base[o.id]),o,[],ch);if(!ch.length){base[o.id]=d;return}
+   const last=log[log.length-1];
+   if(last&&!auto&&!last.auto&&last.by===by&&now-Date.parse(last.u||last.at)<180e3){if(last.k==='add'){last.u=at}else if(last.k==='edit'){edMerge(last,ch,at);if(!last.ch.length)log.pop()}else log.push({at,by,k:'edit',ch:ch.slice(0,60)})}
+   else{const e={at,by,k:'edit',ch:ch.slice(0,60)};if(ch.length>60)e.more=ch.length-60;if(auto)e.auto=1;log.push(e)}
+   if(log.length)o._log=log.slice(-ED_MAX);else delete o._log;base[o.id]=docOf(o)});
+  for(const id of Object.keys(base))if(!seen.has(id)){let old={};try{old=JSON.parse(base[id])}catch(e){}edAud({at,by,k:'del',t,id,name:recName(t,old),loc:old.loc||''});delete base[id]}});
+ ED_SETK.forEach(k=>{const d=docOf(S[k]);if(lsnap.settings[k]===d)return;if(lsnap.settings[k]!=null&&canAudit()){const ch=[];edDiff(JSON.parse(lsnap.settings[k]),S[k],[],ch);if(ch.length){const l=S.audit[S.audit.length-1];if(l&&l.t==='settings'&&l.id===k&&l.by===by&&now-Date.parse(l.u||l.at)<180e3){edMerge(l,ch,at);if(!audMine.includes(l))audMine.push(l)}else edAud({at,by,k:'edit',t:'settings',id:k,name:ED_SETN[k],ch:ch.slice(0,60)})}}lsnap.settings[k]=d})}
+function edTeam(p,ch0,verb){if(!canAudit())return;const ch=[];if(ch0)Object.keys(ch0).forEach(k=>{const o=edV(k,p&&p[k]),n=edV(k,ch0[k]);if(o!==n)ch.push([ED_L[k]||edSeg(k),o,n])});if(ch0&&!ch.length&&!verb)return;edAud({at:new Date().toISOString(),by:S.me,k:verb||'edit',t:'team',id:p?p.id:'',name:p?p.name:'',ch})}
+function recName(t,o){if(!o)return '';const ln=id=>{const l=id&&ix('l',S.locs,id);return l?l.name:''};
+ switch(t){case 'locs':return (o.name||'Location')+(o.site?' · '+o.site:'');case 'units':return (o.tag||'Unit')+(ln(o.loc)?' at '+ln(o.loc):'');case 'work':return o.title||'Job';case 'reports':return 'Order '+(o.no||'');
+  case 'bills':return 'Invoice'+(ln(o.loc)?' for '+ln(o.loc):'')+(o.date?' · '+edDate(o.date):'');case 'shifts':{const p=ix('p',S.people,o.who);return (p?p.name:'Someone')+"'s hours"+(o.date?' · '+edDate(o.date):'')}
+  case 'quotes':return 'Quote '+(o.no||'')+(o.title?' · '+o.title:'');case 'purchases':return (o.vendor||'Store')+' receipt'+(o.date?' · '+edDate(o.date):'');case 'partreq':return o.item||'Part request';case 'stock':return (o.name||'Item')+(o.place?' · '+o.place:'');default:return o.name||''}}
+function allEdits(){const out=[];TABLES.forEach(t=>S[t].forEach(o=>(o._log||[]).forEach(e=>out.push({...e,t,id:o.id,name:recName(t,o),loc:t==='locs'?o.id:(o.loc||'')}))));(S.audit||[]).forEach(e=>out.push({...e}));return out.sort((a,b)=>String(b.at).localeCompare(String(a.at)))}
+const edCount=(t,id)=>{if(!canAudit())return 0;if(t==='locs')return allEdits().filter(e=>e.loc===id).length;const o=(S[t]||[]).find(x=>x.id===id);return o&&o._log?o._log.length:0};
+const edLink=(t,id)=>{if(!canAudit()||!id)return '';const n=edCount(t,id);return `<div class="row" style="margin-top:8px">${B('edits','Edit history'+(n?' · '+n:''),'ghost grow',t+'|'+id)}</div>`};
+function edText(e){return [P(e.by)?.name,e.name,ED_T[e.t],...(e.ch||[]).flat()].filter(Boolean).join(' ')}
+const edVerb=e=>e.k==='add'?'added':e.k==='del'?'removed':e.t==='team'&&e.k==='addp'?'added to the team':e.t==='team'&&e.k==='rmp'?'took sign-in away from':'changed';
+function edTime(at){const d=new Date(at);return isNaN(d)?'':d.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'})}
+function edDay(at){const d=new Date(at);if(isNaN(d))return '';const k=d.toLocaleDateString('en-CA'),t=new Date().toLocaleDateString('en-CA'),y=new Date(Date.now()-864e5).toLocaleDateString('en-CA');return k===t?'Today':k===y?'Yesterday':d.toLocaleDateString('en-US',{weekday:'long',month:'short',day:'numeric',year:d.getFullYear()===new Date().getFullYear()?undefined:'numeric'})}
+function edOpenable(e){if(e.k==='del'||e.t==='settings'||e.t==='team')return false;const o=(S[e.t]||[]).find(x=>x.id===e.id);if(!o)return false;return ['work','locs','quotes','units'].includes(e.t)}
+function vEdits(a,inMoney){
+ const [ft,fid]=a?String(a).split('|'):[];let all=allEdits();
+ if(fid)all=all.filter(e=>ft==='locs'?e.loc===fid||(e.t==='locs'&&e.id===fid):e.t===ft&&e.id===fid);
+ const who=ui.edWho||'',typ=fid?'':(ui.edT||''),q=(ui.edQ||'').trim(),list=all.filter(e=>(!who||e.by===who)&&(!typ||e.t===typ)&&(!q||qmatch(q,edText(e)))),n=ui.edN||50,shown=list.slice(0,n);
+ const rec=fid&&(S[ft]||[]).find(o=>o.id===fid),people=[...new Set(all.map(e=>e.by))].map(id=>P(id)).filter(Boolean),types=[...new Set(all.map(e=>e.t))];
+ let h=fid?`<h1>Edit history</h1><div class="meta">${esc(rec?recName(ft,rec):'')}${ft==='locs'?', with its units, jobs and other records':''}. Every change, who made it and when.</div>`:`<h1>Edit history</h1>${inMoney?segRow():''}<div class="meta">Every change in the app, who made it and when. Changes are kept from the day this was turned on.</div>`;
+ h+=`<input id="edq" type="search" placeholder="Search, like a name, RTU-2 or a price" value="${esc(ui.edQ||'')}" aria-label="Search edits"><div class="row" style="flex-wrap:nowrap"><select id="edwho" data-edwho="1" aria-label="Who"><option value="">Everyone</option>${people.map(p=>`<option value="${esc(p.id)}"${who===p.id?' selected':''}>${esc(p.name)}</option>`).join('')}</select>${fid?'':`<select id="edt" data-edt="1" aria-label="Kind"><option value="">Everything</option>${types.map(t=>`<option value="${t}"${typ===t?' selected':''}>${ED_T[t]||t}</option>`).join('')}</select>`}</div>`;
+ if(!list.length)return h+`<div class="empty">${all.length?'Nothing matches.':'No changes yet. Every change from now on shows up here with who made it.'}</div>`;
+ let day='';
+ shown.forEach(e=>{const dl=edDay(e.at);if(dl!==day){day=dl;h+=`<h3 style="margin:14px 2px 4px">${esc(dl)}</h3>`}
+  const p=P(e.by),nm=e.auto?'Set by the app':(p?p.name:'Someone'),label=(ED_T[e.t]?ED_T[e.t]+': ':'')+(e.name||'');
+  const name=edOpenable(e)?`<button type="button" class="linkish" data-a="edopen" data-v="${esc(e.t+'|'+e.id)}">${esc(label)}</button>`:`<b>${esc(label)}</b>`;
+  const lines=(e.ch||[]).map(c=>`<div class="edl"><span class="meta">${esc(c[0])}:</span> ${c[3]==='add'?'added <b>'+esc(c[2]||'')+'</b>':c[3]==='rm'?'removed <s>'+esc(c[1]||'')+'</s>':`<s>${esc(c[1]||'blank')}</s> → <b>${esc(c[2]||'blank')}</b>`}</div>`).join('');
+  h+=`<div class="card edc"><div class="wtop"><div><b>${esc(nm)}</b> ${edVerb(e)} ${name}</div><span class="meta" style="white-space:nowrap">${edTime(e.at)}</span></div>${e.auto&&p?`<div class="meta">On ${esc(p.name)}'s phone</div>`:''}${lines}${e.more?`<div class="meta">and ${e.more} more changes</div>`:''}</div>`});
+ if(list.length>n)h+=B('edmore','Show more ('+(list.length-n)+' left)','ghost');
+ return h}
+
+const edUnion=(a,b)=>{const k=e=>e.at+e.by+e.k+e.t+e.id,seen=new Set(a.map(k));return a.concat(b.filter(e=>!seen.has(k(e))))};
 async function insRep(id,data,local){const q=sb.from('reports').insert({id,data});let r;try{r=typeof q.select==='function'?await q.select('data'):await q}catch(e){return {error:e}}if(!r.error&&Array.isArray(r.data)&&r.data[0]&&r.data[0].data&&r.data[0].data.no&&r.data[0].data.no!==local.no){const old=local.no;local.no=r.data[0].data.no;if(local.text)local.text=local.text.replace('Order '+old,'Order '+local.no);later()}return r}
 function pendingRows(){const out={};TABLES.forEach(t=>{const cur={};S[t].forEach(o=>cur[o.id]=o);const ch={};for(const id in cur){const d=docOf(cur[id]);if(snap[t][id]!==d)ch[id]=cur[id]}for(const id in snap[t])if(!(id in cur))ch[id]=null;if(Object.keys(ch).length)out[t]=ch});return out}
-function keepPending(bad){if(!S.uid||S.demo)return Promise.resolve();const k='dunham-pending-'+S.uid;if(!bad){try{localStorage.removeItem(k)}catch(e){}return idb.del(k)}const pr=pendingRows();if(!Object.keys(pr).length){try{localStorage.removeItem(k)}catch(e){}return idb.del(k)}const v={at:Date.now(),rows:pr};try{localStorage.setItem(k,JSON.stringify(v));return idb.del(k)}catch(e){try{localStorage.removeItem(k)}catch(_){}return idb.set(k,v)}}
+function keepPending(bad){if(!S.uid||S.demo)return Promise.resolve();try{track()}catch(e){console.warn(e)}const k='dunham-pending-'+S.uid;if(!bad){try{localStorage.removeItem(k)}catch(e){}return idb.del(k)}const pr=pendingRows();if(!Object.keys(pr).length){try{localStorage.removeItem(k)}catch(e){}return idb.del(k)}const v={at:Date.now(),rows:pr};try{localStorage.setItem(k,JSON.stringify(v));return idb.del(k)}catch(e){try{localStorage.removeItem(k)}catch(_){}return idb.set(k,v)}}
 async function applyPending(){try{const k='dunham-pending-'+S.uid;let v=null;try{const raw=localStorage.getItem(k);if(raw)v=JSON.parse(raw)}catch(e){}if(!v)v=await idb.get(k);if(!v||!v.rows)return 0;const {at,rows}=v;if(Date.now()-at>14*864e5){localStorage.removeItem(k);return 0}let n=0;
  for(const t in rows){if(!S[t])continue;for(const id in rows[t]){const v=rows[t][id];if((SUPD[t]||{})[id]>at)continue;const i=S[t].findIndex(o=>o.id===id);if(v===null){if(i>=0){S[t].splice(i,1);n++}}else{if(i>=0)S[t][i]=v;else S[t].push(v);n++}}}return n}catch(e){return 0}}
 addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&S.me&&!S.demo&&!viewing()){keepPending(true);clearTimeout(saveT);sync()}});
@@ -670,7 +762,7 @@ async function bootCached(uid){const c=await idb.get('cache-'+uid);if(!c||!c.peo
  S.people=c.people;S.me=c.me;S.real=c.me;S.uid=uid;try{const m=localStorage.getItem('dunham-mode');S.mode=P(c.me)?.it&&['tech','foreman','office'].includes(m)?m:null}catch(e){}
  TABLES.forEach(t=>{S[t]=c[t]||[];snap[t]=(c.snap||{})[t]||{}});Object.assign(S,{price:Object.assign(S.price,c.settings.price||{}),book:c.settings.book||[],billing:c.settings.billing||{},partnames:c.settings.partnames||[],prefs:Object.assign({perJobHours:false},c.settings.prefs||{})});
  snap.settings={prefs:docOf(S.prefs),price:docOf(S.price),book:docOf(S.book),billing:docOf(S.billing),partnames:docOf(S.partnames)};
- await applyPending();S.offline=c.at;stack=[{v:home()}];anim=true;restorePlace();render();setSync('No signal. Showing your saved copy from '+new Date(c.at).toLocaleString('en-US',{weekday:'short',hour:'numeric',minute:'2-digit'})+'. Changes are kept on this phone and save when you reconnect.');return true}
+ await applyPending();lsInit();S.offline=c.at;stack=[{v:home()}];anim=true;restorePlace();render();setSync('No signal. Showing your saved copy from '+new Date(c.at).toLocaleString('en-US',{weekday:'short',hour:'numeric',minute:'2-digit'})+'. Changes are kept on this phone and save when you reconnect.');return true}
 let refreshing=false;
 async function refreshAll(why){if(refreshing||!S.me||S.demo||viewing())return;refreshing=true;
  try{await keepPending(true);const me0=S.me,mode0=S.mode;const st=await withTimeout(load(),20000);if(st==='ok'){S.mode=mode0;const was=S.offline;S.offline=null;if(!S.me)S.me=me0;setSync('');if(was){toast('Back online. Everything is up to date.');live()}render();cacheSoon();save()}}
@@ -686,7 +778,7 @@ window.addEventListener('unhandledrejection',e=>{console.warn('rejected',e.reaso
 
 async function sync(){
  const denied=[];
- if(!S.me||S.demo)return;if(S.offline){keepPending(true);if(navigator.onLine)refreshAll('sync');return}if(syncing){again=true;return}syncing=true;let bad=false;
+ if(!S.me||S.demo)return;try{track()}catch(e){console.warn(e)}if(S.offline){keepPending(true);if(navigator.onLine)refreshAll('sync');return}if(syncing){again=true;return}syncing=true;let bad=false;
  try{
   for(const t of TABLES){
    const cur={};S[t].forEach(o=>cur[o.id]=o);
@@ -699,8 +791,9 @@ async function sync(){
    for(let k=0;k<ops.length;k+=6)await Promise.all(ops.slice(k,k+6).map(f=>f().catch(()=>{bad=true})));
   }
   for(const k of ['price','book','billing','partnames','prefs']){if(!canWriteSet(k))continue;const d=docOf(S[k]);if(snap.settings[k]!==d){const r=await sb.from('settings').upsert({id:k,data:S[k]});if(r.error)bad=true;else snap.settings[k]=d}}
+  if(audMine.length&&canAudit()){const sent=audMine.slice();const r=await sb.from('settings').upsert({id:'audit',data:S.audit.slice(-AUD_MAX)});if(r.error)bad=true;else audMine=audMine.filter(e=>!sent.includes(e))}
  }catch(e){bad=true}
- if(denied.length){denied.forEach(([t,id,isNew])=>{const i=S[t].findIndex(o=>o.id===id);if(isNew){if(i>=0)S[t].splice(i,1)}else if(snap[t][id]){const o={...JSON.parse(snap[t][id]),id};if(i>=0)S[t][i]=o}});toast('Some changes were not allowed for your role and were undone.');later()}
+ if(denied.length){denied.forEach(([t,id,isNew])=>{const i=S[t].findIndex(o=>o.id===id);if(isNew){if(i>=0)S[t].splice(i,1);lsDel(t,id)}else if(snap[t][id]){const o={...JSON.parse(snap[t][id]),id};if(i>=0)S[t][i]=o;lsSet(t,o)}});toast('Some changes were not allowed for your role and were undone.');later()}
  syncing=false;setSync(bad?'Some changes are not saved yet. They are kept on this phone and will retry when you have signal.':'');keepPending(bad);if(!bad)cacheSoon();
  if(bad){clearTimeout(saveT);saveT=setTimeout(sync,15000)}
  if(again){again=false;sync()}
@@ -709,9 +802,9 @@ addEventListener('online',()=>sync());
 let laterT;function later(){clearTimeout(laterT);laterT=setTimeout(()=>{const a=document.activeElement;if(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)&&a.id!=='q'){a.addEventListener('blur',later,{once:true});return}render()},250)}
 function onChange(t,p){
  if(t==='people'){reloadPeople();return}
- if(t==='settings'){const r=p.new;if(r&&['price','book','billing','partnames','prefs'].includes(r.id)){S[r.id]=r.id==='price'?Object.assign(S.price,r.data):r.data;snap.settings[r.id]=docOf(S[r.id])}later();return}
- if(p.eventType==='DELETE'){const id=p.old&&p.old.id;if(!id)return;S[t]=S[t].filter(o=>o.id!==id);delete snap[t][id]}
- else{const o={...p.new.data,id:p.new.id},d=docOf(o);if(snap[t][o.id]===d)return;const i=S[t].findIndex(x=>x.id===o.id);if(i>=0&&o.id in snap[t]&&docOf(S[t][i])!==snap[t][o.id]){snap[t][o.id]=d;return}if(i>=0)S[t][i]=o;else S[t].push(o);snap[t][o.id]=d}
+ if(t==='settings'){const r=p.new;if(r&&['price','book','billing','partnames','prefs'].includes(r.id)){S[r.id]=r.id==='price'?Object.assign(S.price,r.data):r.data;snap.settings[r.id]=docOf(S[r.id]);lsnap.settings[r.id]=docOf(S[r.id])}if(r&&r.id==='audit'&&Array.isArray(r.data))S.audit=edUnion(r.data,audMine);later();return}
+ if(p.eventType==='DELETE'){const id=p.old&&p.old.id;if(!id)return;S[t]=S[t].filter(o=>o.id!==id);delete snap[t][id];lsDel(t,id)}
+ else{const o={...p.new.data,id:p.new.id},d=docOf(o);if(snap[t][o.id]===d)return;const i=S[t].findIndex(x=>x.id===o.id);if(i>=0&&o.id in snap[t]&&docOf(S[t][i])!==snap[t][o.id]){snap[t][o.id]=d;return}if(i>=0)S[t][i]=o;else S[t].push(o);snap[t][o.id]=d;lsSet(t,o)}
  later();
 }
 let liveCh=null;function live(){if(liveCh||!sb)return;const ch=liveCh=sb.channel('dunham');[...TABLES,'settings','people'].forEach(t=>ch.on('postgres_changes',{event:'*',schema:'public',table:t},p=>onChange(t,p)));ch.subscribe()}
@@ -724,7 +817,7 @@ const lanePeople=()=>role()==='admin'?S.people.filter(p=>p.role==='foreman'||p.r
 const roleName=r=>({super:'Owner',admin:'Admin',foreman:'Foreman',tech:'Tech',office:'Accounting'})[r]||'';
 const tabsFor=()=>role()==='office'?[['reports','Orders','bill'],['parts','Parts','box'],['places','Locations','pin']]:role()==='admin'||role()==='foreman'?[['board','Board','board'],['sched','Schedule','cal'],['places','Locations','pin'],['parts','Parts','box'],['reports','Orders','bill']]
  :[['mine','My work','check'],['sched','Schedule','cal'],['places','Locations','pin'],['parts','Parts','box'],['day','Orders','bill']];
-const NAMES={parts:'Parts',walk:'Walk-through',team:'Team',board:'Board',sched:'Schedule',places:'Locations',bills:'Invoices',mine:'My work',day:'Orders',reports:'Orders',quotes:'Quotes',quote:'Quote',work:'Job'};
+const NAMES={parts:'Parts',walk:'Walk-through',team:'Team',edits:'Edit history',board:'Board',sched:'Schedule',places:'Locations',bills:'Invoices',mine:'My work',day:'Orders',reports:'Orders',quotes:'Quotes',quote:'Quote',work:'Job'};
 const unread=()=>S.reports.filter(r=>!r.read&&(role()==='admin'||role()==='office'||P(r.by).crew===S.me||r.by===S.me)).length;
 const home=()=>tabsFor()[0][0];
 let stack=[{v:'board'}],sheet=null,draft=null,msg='',anim=true,toastT;
@@ -938,10 +1031,11 @@ function addUnitsCard(id){const qa=ui.qa||{},tot=Object.values(qa).reduce((a,n)=
 
 function unitCard(w,id,lock){
  const u=U(id),c=w.checks[id]||{},list=TYPES[u.type][1],show=c.open||c.result==='Needs'||c.result==='Down',k=w.id+'|'+id;
- if(!lock&&(!c.result||c.result==='Good')&&!c.open&&!(ui.uexp||{})[k])return `<div id="u-${id}" class="card unit Good compact"><div class="ucrow"><button type="button" class="ucname" data-a="uexp" data-v="${k}"><b>${esc(u.tag)}</b><span class="meta">${esc(u.where||u.type)} · ${esc(c.kind||defKind(w))}${c.diag?' · diagnosed':''}${c.photo?' · photo':''}${c.note?' · note':''}</span></button><div class="seg mini">${['Good','Needs','Down'].map(r=>B('res',r,r+(c.result===r?' on':''),k+'|'+r)).join('')}</div></div></div>`;
+ if(!lock&&(!c.result||c.result==='Good')&&!c.open&&!(ui.uexp||{})[k])return `<div id="u-${id}" class="card unit Good compact"><div class="ucrow"><button type="button" class="ucname" data-a="uexp" data-v="${k}"><b>${esc(u.tag)}</b><span class="meta">${esc(u.where||u.type)} · ${esc((c.done||[]).length?c.done.join(', '):(c.kind||defKind(w)))}${c.diag?' · diagnosed':''}${c.photo?' · photo':''}${c.note?' · note':''}</span></button><div class="seg mini">${['Good','Needs','Down'].map(r=>B('res',r,r+(c.result===r?' on':''),k+'|'+r)).join('')}</div></div></div>`;
  return `<div id="u-${id}" class="card unit ${c.result||''}"><div class="wtop"><div><h2>${esc(u.tag)}${u.where?' · '+esc(u.where):''}</h2><div class="meta">${esc(u.type)}${u.size?' · '+esc(u.size):''}${u.belt?' · belt '+esc(u.belt):''}${u.filters?' · filters '+esc(u.filters):''}${u.ref?' · '+esc(u.ref):''}</div></div><span class="pills">${warr(u)?pill('p-todo','Warranty'):''}${c.result?pill('p-'+c.result,SW[c.result]):''}</span></div>
  ${u.history[0]?`<div class="meta">Last visit ${longDate(u.history[0].date)}${u.history[0].kind?' ('+esc(u.history[0].kind.toLowerCase())+')':''}: ${esc(u.history[0].note||SW[u.history[0].result])}</div>`:''}
- ${lock?(c.kind?`<div class="meta">Work done: ${esc(c.kind)}</div>`:''):`<label class="f">Work done on this unit<select id="kd-${id}" data-kind="${k}">${KINDS.map(x=>`<option${(c.kind||defKind(w))===x?' selected':''}>${x}</option>`).join('')}</select></label>`}
+ ${lock?(c.kind?`<div class="meta">Work done: ${esc(c.kind)}</div>`:''):`<label class="f">Work done on this unit<select id="kd-${id}" data-kind="${k}">${KINDS.map(x=>`<option${(c.kind||defKind(w))===x?' selected':''}>${x}</option>`).join('')}</select></label>${tdChips('ck',w.id,id,u,c.kind||defKind(w),c.done)}`}
+${lock&&(c.done||[]).length?`<div class="meta">Done: ${esc(c.done.join(', '))}</div>`:''}
  ${lock?(c.note?`<div>${esc(c.note)}</div>`:'')+(c.lbs?`<div class="meta">Refrigerant added: ${c.lbs} lb ${esc(c.ref||u.ref)}</div>`:''):`<div class="seg">${['Good','Needs','Down'].map(r=>B('res',SW[r],r+(c.result===r?' on':''),k+'|'+r)).join('')}</div>`}
  ${c.diag&&dgText(c)?`<div class="dgsum">${esc(dgText(c))}</div>`:''}
  ${c.photo?`<div class="phwrap"><img class="ph" src="${c.photo}" alt="Photo of ${esc(u.tag)}">${lock?'':B('phRm','Remove photo','ghost sm',k)}</div>`:''}
@@ -1076,7 +1170,41 @@ function vMine(){
  ${done.length?'<h2>Done today</h2>'+done.map(w=>card(w,false)).join(''):''}`;
 }
 
-const jobLine=w=>`${w.loc?L(w.loc).name+': ':''}${w.title}${w.hours?' ('+w.hours+' hr)':''}`+(w.tasks&&w.tasks.length?w.tasks.filter(x=>x.done).map(x=>'\n  Done: '+x.t).join(''):'')+w.units.map(i=>`\n  ${U(i).tag}${w.checks[i].kind?' ('+w.checks[i].kind.toLowerCase()+')':''}: ${SW[w.checks[i].result]}${w.checks[i].note?' - '+w.checks[i].note:''}${dgText(w.checks[i])?'\n    '+dgText(w.checks[i]):''}${w.checks[i].lbs?' · added '+w.checks[i].lbs+' lb '+(w.checks[i].ref||U(i).ref||'refrigerant'):''}`).join('')+(w.parts.length?'\n  Parts: '+w.parts.map(p=>p.name+(p.owner==='cust'?' (customer\'s)':'')).join(', '):'')+(w.notes?'\n  '+w.notes:'');
+const jobLine=w=>`${w.loc?L(w.loc).name+': ':''}${w.title}${w.hours?' ('+w.hours+' hr)':''}`+(w.tasks&&w.tasks.length?w.tasks.filter(x=>x.done).map(x=>'\n  Done: '+x.t).join(''):'')+w.units.map(i=>`\n  ${U(i).tag}${w.checks[i].kind?' ('+w.checks[i].kind.toLowerCase()+')':''}: ${SW[w.checks[i].result]}${(w.checks[i].done||[]).length?' · '+w.checks[i].done.join(', '):''}${w.checks[i].note?' - '+w.checks[i].note:''}${dgText(w.checks[i])?'\n    '+dgText(w.checks[i]):''}${w.checks[i].lbs?' · added '+w.checks[i].lbs+' lb '+(w.checks[i].ref||U(i).ref||'refrigerant'):''}`).join('')+(w.parts.length?'\n  Parts: '+w.parts.map(p=>p.name+(p.owner==='cust'?' (customer\'s)':'')).join(', '):'')+(w.notes?'\n  '+w.notes:'');
+/* ===== Specific work per unit: tap what you did, or type it ===== */
+const TD_BASE=['Checked it runs right','Tightened electrical','Checked amps','Cleaned around the unit'];
+const TD_COOL=['Replaced filters','Cleaned condenser coil','Cleaned evaporator coil','Cleared drain','Checked refrigerant','Added refrigerant','Replaced capacitor','Replaced contactor'];
+const TD_FAN=['Replaced belt','Adjusted belt','Greased bearings','Replaced bearings','Oiled motor','Replaced motor'];
+const TD_BY={'Swamp cooler':['Cleaned pads','Replaced pads','Power washed pan and floor','Drained and flushed','Cleaned water distributor','Adjusted float','Replaced float valve','Cleaned pump screen','Replaced pump','Replaced belt','Greased bearings','Replaced bearings','Started up for the season','Shut down for winter'],
+ 'Exhaust fan':['Replaced belt','Adjusted belt','Greased bearings','Replaced bearings','Cleaned fan wheel','Cleaned screen and shroud','Replaced motor','Oiled motor'],
+ 'Rooftop unit':['Replaced filters','Replaced belt','Cleaned condenser coil','Cleaned evaporator coil','Cleared drain','Checked refrigerant','Checked gas heat','Greased bearings','Replaced capacitor','Replaced contactor'],
+ 'Heat pump':[...TD_COOL,'Checked defrost'],'Split AC':TD_COOL,'Condensing unit':TD_COOL,'Packaged unit':[...TD_COOL,'Replaced belt'],'Enclosure AC':TD_COOL,'PTAC':['Cleaned filter','Cleaned coils','Cleared drain'],'Window unit':['Cleaned filter','Cleaned coils'],
+ 'Mini split':['Cleaned filters','Cleaned indoor coil','Cleaned blower wheel','Cleaned outdoor coil','Cleared drain','Checked refrigerant'],
+ 'Air handler':['Replaced filters','Replaced belt','Greased bearings','Replaced bearings','Cleaned coil','Cleared drain','Cleaned blower'],
+ 'Furnace':['Replaced filter','Cleaned burners','Cleaned flame sensor','Checked heat exchanger','Tested safeties','Checked gas pressure'],
+ 'Boiler':['Checked low water cutoff','Blew down boiler','Cleaned burner','Checked flame safeguard','Checked water treatment','Tested relief valve'],
+ 'Chiller':['Logged readings','Checked oil','Cleaned condenser tubes','Cleaned strainers','Checked flow','Checked alarms'],'Process chiller':['Logged readings','Cleaned condenser','Checked fluid level','Cleaned strainers'],
+ 'Cooling tower':['Cleaned basin','Cleaned fill','Checked water treatment','Greased bearings','Replaced belt','Cleaned strainer'],'Evaporative condenser':['Cleaned basin','Cleaned coil','Checked water treatment','Greased bearings','Replaced belt'],
+ 'Ice machine':['Descaled','Sanitized','Cleaned condenser','Replaced water filter'],'Kitchen hood':['Cleaned filters','Degreased hood','Greased fan bearings','Replaced belt'],
+ 'Humidifier':['Replaced canister','Cleaned electrodes','Flushed and drained'],'Computer room AC':['Replaced filters','Serviced humidifier','Checked alarms','Cleaned coils'],
+ 'Pump':['Greased bearings','Checked seal','Cleaned strainer'],'Dehumidifier':['Cleaned filter','Cleaned coil','Cleared drain'],'Unit heater':['Cleaned burner','Cleaned flame sensor','Oiled motor'],'Fan coil':['Replaced filter','Cleaned coil','Cleared drain'],
+ 'VRF system':['Cleaned filters','Cleaned coils','Cleared drain pumps','Checked error history'],'Water heater':['Flushed tank','Checked anode','Tested relief valve'],'Air compressor':['Drained tank','Changed oil','Replaced air filter'],'Spot cooler':['Cleaned filter','Emptied tank']};
+const TD_KW={'Filter change':/filter/i,'Belt change':/belt/i,'Cleaning':/clean|wash|flush|descal|sanit|degreas|drain/i,'Repair':/replac|fix|repair|adjust/i,'Inspection':/check|test|log/i};
+function tdLearned(type){const n=new Map();S.units.forEach(u=>{if(u.type!==type)return;(u.history||[]).slice(0,40).forEach(h=>(h.done||[]).forEach(t=>n.set(t,(n.get(t)||0)+1)))});return [...n.entries()].sort((a,b)=>b[1]-a[1]).map(x=>x[0])}
+function tdList(type,kind){const own=TD_BY[type]||[...TD_FAN,...TD_COOL],seen=new Set(),out=[];[...tdLearned(type),...own,...TD_BASE].forEach(t=>{const k=nk(t);if(!seen.has(k)){seen.add(k);out.push(t)}});const re=TD_KW[kind];return re?[...out.filter(t=>re.test(t)),...out.filter(t=>!re.test(t))]:out}
+const tdEntry=(sc,a,b)=>sc==='qx'?ui.qx&&ui.qx.units[a]:sc==='ck'?ck(WK(a),b):(WK(a)&&WK(a).checks[b]);
+function tdChips(sc,a,b,u,kind,done){done=done||[];const key=sc+'|'+a+'|'+(b||''),all=tdList(u.type,kind),open=(ui.tdAll||{})[key],sel=new Set(done.map(nk));
+ const extra=done.filter(t=>!all.some(x=>nk(x)===nk(t))),list=[...all,...extra],vis=open?list:list.filter((t,i)=>i<8||sel.has(nk(t)));
+ return `<div class="tdbox"><div class="f">What did you do? Tap all that apply</div><div class="row tdrow">${vis.map(t=>B('td',(sel.has(nk(t))?'✓ ':'')+esc(t),'chip'+(sel.has(nk(t))?' on':''),key+'|'+t.replace(/\|/g,'/'))).join('')}${list.length>vis.length?B('tdmore','More…','chip ghost',key):''}</div>
+ <div class="row" style="flex-wrap:nowrap"><input id="td-${sc}-${a}-${b||''}" list="tdl-${nk(u.type)}" placeholder="Something else, like: power washed the floor" aria-label="Other work on ${esc(u.tag)}" autocomplete="off" enterkeyhint="done">${B('tdadd','Add','',key)}</div><datalist id="tdl-${nk(u.type)}">${[...new Set([...list,...Object.values(TD_BY).flat(),...TD_BASE])].map(t=>`<option value="${esc(t)}">`).join('')}</datalist></div>`}
+function tdSync(sc,a,b){if(sc!=='rj'&&sc!=='ck')return;const w=WK(a);if(!w||w.status!=='done')return;const c=w.checks[b],u=U(b),h=u&&u.history.find(x=>x.job===w.id);if(!h)return;h.done=(c.done||[]).slice();h.note=[(c.done||[]).join(', '),c.note,dgText(c)].filter(Boolean).join(' · ')}
+function tdClick(a,v){
+ if(a==='tdmore'){ui.tdAll=ui.tdAll||{};ui.tdAll[v]=!ui.tdAll[v];return 1}
+ if(a!=='td'&&a!=='tdadd')return 0;const[sc,x,y,...rest]=v.split('|');const e=tdEntry(sc,x,y);if(!e)return 1;e.done=e.done||[];
+ let t=a==='td'?rest.join('|'):(document.getElementById(`td-${sc}-${x}-${y||''}`)||{}).value||'';t=t.replace(/\|/g,'/').replace(/\s+/g,' ').trim();if(!t)return 1;
+ if(a==='tdadd')t=t[0].toUpperCase()+t.slice(1);const i=e.done.findIndex(d=>nk(d)===nk(t));if(i>=0){if(a==='td')e.done.splice(i,1)}else e.done.push(t);
+ if(sc!=='qx'){tdSync(sc,x,y);save()}return 1}
+
 const repText=(title,ids,notes,by,date)=>`${title||'Order'}\n${P(by).name} · ${date}\n\n`+(ids.length?ids.map(i=>jobLine(WK(i))).join('\n\n'):'No jobs picked yet.')+(notes?'\n\nNotes: '+notes:'');
 const fuText=ids=>ids&&ids.length?'\n\nFollow-up tasks:'+ids.map(i=>WK(i)).filter(Boolean).map(w=>`\n  ${w.title}${w.loc?' ('+L(w.loc).name+(w.units.length?', '+w.units.map(i=>U(i).tag).join(', '):'')+')':''} · ${dayLabel(w.date)} · ${w.who?P(w.who).name:'foreman to assign'}`).join(''):'';
 const defHours=()=>{const known=ui.sel.map(WK).reduce((a,w)=>a+(+w.hours||0),0);if(known)return String(known);const sh=clockOn()&&shiftOf(S.me,today());return sh?String(Math.ceil(workedMs(sh)/18e5)/2):''};
@@ -1096,7 +1224,7 @@ function vDay(){
  const doneCard=w=>`<div class="ocard${ui.sel.includes(w.id)?' on':''}"><label class="ohead"><input id="rs-${w.id}" type="checkbox" data-rsel="${w.id}"${ui.sel.includes(w.id)?' checked':''}><span><span class="wtitle">${esc(w.title)}</span><span class="meta" style="display:block">${w.loc?'':'To-do · '}Done ${dayLabel(w.doneOn,true).toLowerCase()}${w.hours?' · '+w.hours+' hr':''}${w.parts.length?' · '+w.parts.map(p=>(p.qty>1?p.qty+' × ':'')+esc(p.name)).join(', '):''}</span></span>${pill('p-done','Done')}</label>
   ${w.tasks&&w.tasks.length?`<div class="otasks">${w.tasks.map(x=>`<span>✓ ${esc(x.t)}</span>`).join('')}</div>`:''}
   ${uPills(w)}
-  ${w.loc?(ui.rjOpen===w.id?`${w.units.map(i=>{const c=w.checks[i]||{};return `<div class="osub"><b>${esc(U(i).tag)} <span class="meta">${esc(U(i).type)}</span></b><select id="rk-${w.id}-${i}" data-rjk="${w.id}|${i}" aria-label="Work done">${KINDS.map(x=>`<option${(c.kind||defKind(w))===x?' selected':''}>${x}</option>`).join('')}</select><div class="seg">${['Good','Needs','Down'].map(r=>B('rjr',SW[r],r+(c.result===r?' on':''),w.id+'|'+i+'|'+r)).join('')}</div>${c.diag&&dgText(c)?`<div class="dgsum">${esc(dgText(c))}</div>`:''}${B('diag',c.diag?'Edit diagnosis':'Diagnose','ghost',w.id+'|'+i)}</div>`}).join('')}<div class="f">Add a unit</div>${upick('rj-'+w.id,w.loc,w.units)}${B('rjOpen','Done with units','ghost','')}`:B('rjOpen',w.units.length?'Change units':'+ Add the unit you worked on','ghost',w.id)):''}</div>`;
+  ${w.loc?(ui.rjOpen===w.id?`${w.units.map(i=>{const c=w.checks[i]||{};return `<div class="osub"><b>${esc(U(i).tag)} <span class="meta">${esc(U(i).type)}</span></b><select id="rk-${w.id}-${i}" data-rjk="${w.id}|${i}" aria-label="Work done">${KINDS.map(x=>`<option${(c.kind||defKind(w))===x?' selected':''}>${x}</option>`).join('')}</select>${tdChips('rj',w.id,i,U(i),c.kind||defKind(w),c.done)}<div class="seg">${['Good','Needs','Down'].map(r=>B('rjr',SW[r],r+(c.result===r?' on':''),w.id+'|'+i+'|'+r)).join('')}</div>${c.diag&&dgText(c)?`<div class="dgsum">${esc(dgText(c))}</div>`:''}${B('diag',c.diag?'Edit diagnosis':'Diagnose','ghost',w.id+'|'+i)}</div>`}).join('')}<div class="f">Add a unit</div>${upick('rj-'+w.id,w.loc,w.units)}${B('rjOpen','Done with units','ghost','')}`:B('rjOpen',w.units.length?'Change units':'+ Add the unit you worked on','ghost',w.id)):''}</div>`;
  const openCard=w=>`<div class="ocard open"><div class="ohead"><span class="obadge">Still open</span><span><span class="wtitle">${esc(w.title)}</span>${tasksLine(w)}</span></div>
   ${w.tasks&&w.tasks.length?w.tasks.map((x,i)=>`<label class="check task${x.done?' done':''}"><input type="checkbox" id="owt-${w.id}-${i}" data-wt="${w.id}|${i}"${x.done?' checked':''}><span>${esc(x.t)}</span></label>`).join(''):''}
   ${w.units.length?'<div class="meta">Units count as Good unless you tap Needs work or Down.</div>':''}${w.units.map(i=>{const c=w.checks[i]||{};return `<div class="ounit"><b>${esc(U(i).tag)}</b><div class="seg">${['Good','Needs','Down'].map(r=>B('res',SW[r],r+(c.result===r?' on':''),w.id+'|'+i+'|'+r)).join('')}</div></div>${(c.result==='Needs'||c.result==='Down')?nextBlock(w,i,c,w.id+'|'+i):''}`}).join('')}
@@ -1165,12 +1293,12 @@ function quickForm(has){
  return `<div class="card"><h2>${has?'Did something that was not on your list?':'Quick order'}</h2><div class="meta">${has?'Add it here and it goes in the same order.':'No job on your list? Fill this in and submit it. It takes a minute.'}</div>
  <select id="qx-loc" aria-label="Customer"${cur().v==='day'&&ui.ocust&&q.loc===ui.ocust?' hidden':''}><option value="">Pick the customer</option>${S.locs.filter(l=>!l.archived).map(l=>`<option value="${l.id}"${q.loc===l.id?' selected':''}>${esc(l.name)}</option>`).join('')}</select>
  ${q.loc?(us.length?`<div class="f">Unit you worked on</div><div class="row" style="flex-wrap:nowrap"><select id="qx-type" aria-label="Unit type"><option value="">Type of unit</option>${TN.filter(t=>us.some(u=>u.type===t)).map(t=>`<option${q.type===t?' selected':''}>${t}</option>`).join('')}</select><select id="qx-unit" aria-label="Unit number"${q.type?'':' disabled'}><option value="">Unit number</option>${us.filter(u=>u.type===q.type&&!q.units[u.id]).sort((a,b)=>a.tag.localeCompare(b.tag,undefined,{numeric:true})).map(u=>`<option value="${u.id}">${esc(u.tag)}${u.where?' · '+esc(u.where):''}</option>`).join('')}</select></div>
-  ${picked.map(id=>{const e=q.units[id],u=U(id),h=u.history[0];return `<div class="card" style="box-shadow:none;padding:10px;gap:6px"><div class="wtop"><b>${esc(u.tag)} <span class="meta">${esc(u.type)}</span></b>${B('qxu','Remove','ghost',id)}</div>${h?`<div class="meta">Last: ${longDate(h.date)}${h.kind?' · '+esc(h.kind):''} · ${esc(h.by)}</div>`:''}<select id="qk-${id}" data-qk="${id}" aria-label="Work done on ${esc(u.tag)}">${KINDS.map(x=>`<option${e.kind===x?' selected':''}>${x}</option>`).join('')}</select><div class="seg">${['Good','Needs','Down'].map(r=>B('qxr',SW[r],r+(e.result===r?' on':''),id+'|'+r)).join('')}</div></div>`}).join('')}`:'<div class="meta">No units listed for this customer yet. Just describe the work.</div>'):''}
+  ${picked.map(id=>{const e=q.units[id],u=U(id),h=u.history[0];return `<div class="card" style="box-shadow:none;padding:10px;gap:6px"><div class="wtop"><b>${esc(u.tag)} <span class="meta">${esc(u.type)}</span></b>${B('qxu','Remove','ghost',id)}</div>${h?`<div class="meta">Last: ${longDate(h.date)}${h.kind?' · '+esc(h.kind):''} · ${esc(h.by)}</div>`:''}<select id="qk-${id}" data-qk="${id}" aria-label="Work done on ${esc(u.tag)}">${KINDS.map(x=>`<option${e.kind===x?' selected':''}>${x}</option>`).join('')}</select>${tdChips('qx',id,'',u,e.kind,e.done)}<div class="seg">${['Good','Needs','Down'].map(r=>B('qxr',SW[r],r+(e.result===r?' on':''),id+'|'+r)).join('')}</div></div>`}).join('')}`:'<div class="meta">No units listed for this customer yet. Just describe the work.</div>'):''}
  <input id="qx-title" value="${esc(q.title)}" placeholder="What did you do? Like: Replaced belt, no cooling call" aria-label="What you did">
  <div class="row" style="flex-wrap:nowrap">${perJob()?`<label class="f grow">Hours<input id="qx-hours" type="number" inputmode="decimal" step="0.25" min="0" value="${esc(q.hours)}"></label>`:''}${B('catOpen','Pick','','qx')}<label class="f grow" style="flex:2">Part used (optional)<input id="qx-part" list="pb" placeholder="Like A42 belt" autocomplete="off"></label><span style="align-self:flex-end">${B('qxpart','Add')}</span></div>
  <datalist id="pb">${partNames().map(n=>`<option value="${esc(n)}">`).join('')}</datalist>
  ${q.parts.map((p,i)=>`<div class="row between"><span>${esc(p.name)}</span>${B('qxrm','Remove','ghost',String(i))}</div>`).join('')}
- <textarea id="qx-note" rows="2" placeholder="Notes for the office or customer (optional)">${esc(q.note)}</textarea>
+ <textarea id="qx-note" rows="2" placeholder="Notes for the office (optional)" autocomplete="off">${esc(q.note)}</textarea>
  ${ui.qmsg?`<div class="err">${esc(ui.qmsg)}</div>`:''}${B('qxadd','Add to my order','primary')}</div>`;
 }
 function repPhotos(ids){const ph=(ids||[]).map(WK).filter(Boolean).flatMap(w=>Object.entries(w.checks||{}).filter(([i,c])=>c.photo).map(([i,c])=>({src:c.photo,tag:U(i)?.tag||'',note:c.note||''})));
@@ -1374,10 +1502,10 @@ const perChips=(a,k)=>`<div class="row">${Object.entries(PERN).map(([x,t])=>B(a,
 const kv=(a,b,cls)=>`<div class="kv${cls?' '+cls:''}"><span>${a}</span><b>${b}</b></div>`;
 const pct=n=>Math.round(n*100)+'%';
 
-function moneySegs(){const s=[['orders','Orders']];if(sp_())s.push(['inv','Invoices'],['books','Books']);if(priceRead())s.push(['inst','Installs']);if(sp_())s.push(['jobs','Job profit']);if(role()==='admin')s.push(['team','Team']);return s}
+function moneySegs(){const s=[['orders','Orders']];if(sp_())s.push(['inv','Invoices'],['books','Books']);if(priceRead())s.push(['inst','Installs']);if(sp_())s.push(['jobs','Job profit']);if(role()==='admin')s.push(['team','Team']);if(canAudit())s.push(['edits','Edit history']);return s}
 const curSeg=()=>{const s=moneySegs().map(x=>x[0]);return s.includes(ui.ot)?ui.ot:'orders'};
 function segRow(){const s=moneySegs();if(s.length<2)return '';const k=curSeg(),nl=lateInvs().length;return `<div class="row segrow" role="tablist">${s.map(([x,t])=>B('ot',t+(x==='inv'&&nl?' · '+nl:''),'chip'+(k===x?' on':''),x)).join('')}</div>`}
-function vReports(){const k=curSeg();if(k==='orders')return vOrders();return {inv:vInvoices,books:vBooks,inst:vInst,jobs:vJobProfit,team:vPerf}[k]()}
+function vReports(){const k=curSeg();if(k==='orders')return vOrders();return {inv:vInvoices,books:vBooks,inst:vInst,jobs:vJobProfit,team:vPerf,edits:()=>vEdits(null,1)}[k]()}
 
 /* ----- Invoices ----- */
 function vInvoices(){
@@ -1956,7 +2084,7 @@ function demoLong(){
 function startDemo(){
  S.demo=true;uidSeed=1;demoSeed();S.me=S.real='daniel';
  [['rfp',['rfp-EF3'],'Replace EF-3 belt and bearings','draft'],['rfp',['rfp-CH2'],'Replace CH-2 condenser fan motor','sent']].forEach(([loc,us,title,st])=>{const q={id:uid(),no:qNo(),qd:mdY(today()),date:today(),by:'david',loc,units:us,title,scope:'',lines:[],status:st,valid:D(30),notes:''};autoLines(q);S.quotes.push(q)});[['ivc-RTU1',150,'Replace RTU-1 (2007 Trane, compressor failed) with a new Carrier 10 ton'],['ivc-RTU4',120,'Replace RTU-4 (cracked heat exchanger) with a new Carrier 5 ton']].forEach(([u,d,title])=>{const q={id:uid(),no:qNo(),qd:mdY(D(-d)),date:D(-d),by:'david',loc:'ivc',units:[u],title,scope:'',lines:[],status:'accepted',valid:D(-d+30),notes:'Customer approved by email.'};autoLines(q);S.quotes.push(q)});S.mode=null;sheet=null;stack=[{v:home()}];anim=true;
- uidSeed=0;restorePlace();try{history.replaceState(null,'','#demo')}catch(e){}render();
+ uidSeed=0;lsInit();S.audit=[];audMine=[];restorePlace();try{history.replaceState(null,'','#demo')}catch(e){}render();
 }
 
 
@@ -2182,7 +2310,7 @@ function complete(w,stay){
  w.status='done';w.doneOn=today();w.doneBy=S.me;S.partreq.forEach(r=>{if((r.install===w.id||w.parts.some(p=>p.req===r.id))&&['requested','ordered','ready'].includes(r.status)){r.status='installed';rqLog(r,'installed')}});const nxSum=[];let fu=0;
  if(w.repeat||w.repeatWk){const d=dObj(w.date>today()?w.date:today());if(w.repeatWk)d.setDate(d.getDate()+7*w.repeatWk);else d.setMonth(d.getMonth()+w.repeat);const nd=new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10);S.work.push({id:uid(),title:w.title,loc:w.loc,units:w.units.slice(),date:nd,who:w.who,urgent:false,ot:false,repeat:w.repeat||0,repeatWk:w.repeatWk||0,status:'todo',checks:{},hours:'',parts:[],notes:''})}
  {const tl=(w.title||'').toLowerCase();w.units.forEach(id=>{const u=U(id);(u&&u.rems||[]).forEach(r=>{const k=(r.what||'').trim().toLowerCase();if(k&&tl.includes(k))r.last=today()})})}
- w.units.forEach(id=>{const u=U(id),c=w.checks[id];u.status=c.result;u.history.unshift({job:w.id,date:today(),by:me().name,kind:c.kind||defKind(w),result:c.result,note:[c.note,dgText(c)].filter(Boolean).join(' · '),lbs:+c.lbs||0,ref:c.lbs?(c.ref||u.ref):''});
+ w.units.forEach(id=>{const u=U(id),c=w.checks[id];u.status=c.result;u.history.unshift({job:w.id,date:today(),by:me().name,kind:c.kind||defKind(w),result:c.result,done:(c.done||[]).slice(),note:[(c.done||[]).join(', '),c.note,dgText(c)].filter(Boolean).join(' · '),lbs:+c.lbs||0,ref:c.lbs?(c.ref||u.ref):''});
   if(c.result!=='Good'&&!w.walk){const r_=followUp(w,id,c);if(r_.j)fu++;nxSum.push(u.tag+': '+r_text(r_,c,w,id))}});
  if(stay)return '';back();toast(w.loc?'Job done'+(nxSum.length?'. '+nxSum.join('. '):'')+(carry?'. '+openT.length+' unfinished task'+(openT.length>1?'s stay':' stays')+' open and will not be billed':'')+'.':'Marked done.');
  return '';
@@ -2267,7 +2395,7 @@ function dgSave(){
  const nb=Object.values(d.comp).some(x=>x.st==='bad'),nf=Object.values(d.comp).some(x=>x.st==='fixed');
  if(!c.result)c.result=nb?'Needs':'Good';if(!c.kind||(c.kind===defKind(w)&&!done))c.kind=nf?'Repair':nb?'Diagnosis':c.kind||defKind(w);
  if(w.status==='todo')w.status='doing';
- if(done){const h=u.history.find(x=>x.job===w.id);if(h){h.result=c.result;h.kind=c.kind;h.note=[note,dgText(c)].filter(Boolean).join(' · ');if(u.history[0]===h)u.status=c.result}}
+ if(done){const h=u.history.find(x=>x.job===w.id);if(h){h.result=c.result;h.kind=c.kind;h.note=[(c.done||[]).join(', '),note,dgText(c)].filter(Boolean).join(' · ');if(u.history[0]===h)u.status=c.result}}
  if(w.walk&&!w.units.includes(u.id))w.units.push(u.id);
  sheet=null;msg='';ui.dg=null;toast('Diagnosis saved'+(made.length?': '+made.join(', '):''));return true;
 }
@@ -3103,13 +3231,13 @@ function partsChange(t){
 }
 
 let rendering=false;
-function render(){if(rendering){setTimeout(render,0);return}rendering=true;try{render_();try{sugPrep();const st=sugId&&document.getElementById(sugId);if(st&&document.activeElement===st)sugShow(st);else sugHide()}catch(_){}syncHist();savePlace();if(ui.scrollNext){ui.scrollNext=0;const nx=[...document.querySelectorAll('main .card.unit')].find(e=>!/\b(Good|Needs|Down)\b/.test(e.className));if(nx){const r=nx.getBoundingClientRect();if(r.top>innerHeight-120)nx.scrollIntoView({behavior:'smooth',block:'center'})}}}catch(e){console.error(e);try{sheet=null;sheetEl.innerHTML='';document.body.style.overflow='';pageEl.innerHTML=`<div class="card" style="margin-top:20px"><h2>This screen hit a problem</h2><div class="meta">Your work is saved. Go back and try again. If it keeps happening, tell Daniel: ${esc(String(e&&e.message||e))}</div><button type="button" class="primary" data-a="home">Back to home</button></div>`}catch(_){}}finally{rendering=false}}
+function render(){if(rendering){setTimeout(render,0);return}rendering=true;try{render_();try{sugPrep();document.querySelectorAll('input:not([autocomplete]):not([type=email]):not([type=tel]):not([type=checkbox]):not([type=radio]):not([type=date]):not([type=number]):not([type=file]),textarea:not([autocomplete])').forEach(e=>e.setAttribute('autocomplete','off'));const st=sugId&&document.getElementById(sugId);if(st&&document.activeElement===st)sugShow(st);else sugHide()}catch(_){}syncHist();savePlace();if(ui.scrollNext){ui.scrollNext=0;const nx=[...document.querySelectorAll('main .card.unit')].find(e=>!/\b(Good|Needs|Down)\b/.test(e.className));if(nx){const r=nx.getBoundingClientRect();if(r.top>innerHeight-120)nx.scrollIntoView({behavior:'smooth',block:'center'})}}}catch(e){console.error(e);try{sheet=null;sheetEl.innerHTML='';document.body.style.overflow='';pageEl.innerHTML=`<div class="card" style="margin-top:20px"><h2>This screen hit a problem</h2><div class="meta">Your work is saved. Go back and try again. If it keeps happening, tell Daniel: ${esc(String(e&&e.message||e))}</div><button type="button" class="primary" data-a="home">Back to home</button></div>`}catch(_){}}finally{rendering=false}}
 function render_(){
  IXV++;
  if(!S.me||!me())return;
- if(Date.now()-(ui.autoT||0)>6e4){ui.autoT=Date.now();try{autoSched()}catch(e){console.error(e)}}
+ if(Date.now()-(ui.autoT||0)>6e4){ui.autoT=Date.now();try{track();if(autoSched())track(1)}catch(e){console.error(e)}}
  const tabs=tabsFor();
- if(![...tabs.map(t=>t[0]),'work','place','team','day','walk','quotes','quote','parts'].includes(cur().v)||!tabs.some(t=>t[0]===stack[0].v))stack=[{v:home()}];
+ if(![...tabs.map(t=>t[0]),'work','place','team','day','walk','quotes','quote','parts','edits'].includes(cur().v)||!tabs.some(t=>t[0]===stack[0].v))stack=[{v:home()}];
  const c=cur();
  if(sheet&&sheet.k==='unit'&&!S.units.some(o=>o.id===sheet.id))sheet=null;
  const real=P(S.real);
@@ -3117,12 +3245,12 @@ function render_(){
  const sy=document.getElementById('sync');if(S.demo)sy.innerHTML=`<div class="hint" style="margin-top:6px;background:var(--warn-soft);color:var(--warn)"><b>Demo</b> · sample data, nothing is saved${S.me!==S.real?' · acting as '+esc(me().name.split(' ')[0]):''}</div>`;else if(viewing())sy.innerHTML=`<div class="hint" style="margin-top:6px">Viewing as ${esc(me().name)} (${roleName(me().role)}). View only: nothing you tap is saved. <button type="button" class="ghost" data-a="backme">Back to me</button></div>`;else if(sy.querySelector('[data-a=backme]'))sy.innerHTML='';
  patch(navEl,'<div class="tabsin">'+tabs.map(([k,t,i])=>`<button type="button" class="tab${stack[0].v===k?' on':''}" data-a="tab" data-v="${k}"${stack[0].v===k?' aria-current="page"':''}>${I[i]}${t}${navBadge(k)}</button>`).join('')+'</div>');
  const prev=stack[stack.length-2];
- const body={parts:vParts,quotes:vQuotes,quote:()=>vQuote(c.a),walk:()=>vWalk(c.a),team:vTeam,reports:vReports,board:vBoard,sched:vSched,places:vPlaces,bills:vBills,mine:vMine,day:vDay,work:()=>vWork(c.a),place:()=>vPlace(c.a)}[c.v]();
+ const body={parts:vParts,quotes:vQuotes,quote:()=>vQuote(c.a)+edLink('quotes',c.a),walk:()=>vWalk(c.a),team:vTeam,edits:()=>vEdits(c.a),reports:vReports,board:vBoard,sched:vSched,places:vPlaces,bills:vBills,mine:vMine,day:vDay,work:()=>vWork(c.a)+edLink('work',c.a),place:()=>vPlace(c.a)+edLink('locs',c.a)}[c.v]();
  patch(pageEl,(prev?`<button type="button" class="backbtn" data-a="back">${I.back}${prev.v==='place'?esc(L(prev.a).name):NAMES[prev.v]}</button>`:'')+body);
  mountMap();
  if(anim){pageEl.classList.remove('enter');void pageEl.offsetWidth;pageEl.classList.add('enter');anim=false}
  const st=sheetEl.querySelector('.sheet')?.scrollTop||0;
- patch(sheetEl,sheet?`<div class="sheetwrap${sheet.fresh?' anim':''} sk-${sheet.k}" data-a="close"><div class="sheet" role="dialog" aria-modal="true"><div class="grab"></div>${sheet.k==='recv'?shRecv():sheet.k==='search'?shSearch():sheet.k==='person'?shPerson(sheet.id):sheet.k==='contacts'?shContacts():sheet.k==='cat'?shCat():sheet.k==='rev'?shRev():sheet.k==='bulk'?shBulk():sheet.k==='pqd'?shPq(sheet.id):sheet.k==='std'?shStd(sheet.id):sheet.k==='diag'?shDiag():sheet.k==='buy'?shBuy():sheet.k==='preq'?shReq():sheet.k==='stock'?shStock():sheet.k==='task'?shTask():sheet.k==='walk'?shWalk():sheet.k==='viewas'?shViewAs():sheet.k==='new'?shNew():sheet.k==='assign'?shAssign(sheet.id):shUnit(sheet.id)}</div></div>`:'');
+ patch(sheetEl,sheet?`<div class="sheetwrap${sheet.fresh?' anim':''} sk-${sheet.k}" data-a="close"><div class="sheet" role="dialog" aria-modal="true"><div class="grab"></div>${sheet.k==='recv'?shRecv():sheet.k==='search'?shSearch():sheet.k==='person'?shPerson(sheet.id):sheet.k==='contacts'?shContacts():sheet.k==='cat'?shCat():sheet.k==='rev'?shRev():sheet.k==='bulk'?shBulk():sheet.k==='pqd'?shPq(sheet.id):sheet.k==='std'?shStd(sheet.id):sheet.k==='diag'?shDiag():sheet.k==='buy'?shBuy():sheet.k==='preq'?shReq():sheet.k==='stock'?shStock():sheet.k==='task'?shTask():sheet.k==='walk'?shWalk():sheet.k==='viewas'?shViewAs():sheet.k==='new'?shNew():sheet.k==='assign'?shAssign(sheet.id):shUnit(sheet.id)+edLink('units',sheet.id)}</div></div>`:'');
  if(sheet){const se=sheetEl.querySelector('.sheet');if(!sheet.fresh)se.scrollTop=st;else se.scrollTop=0;sheet.fresh=0}
  if(ui.restoreY!=null){const y=ui.restoreY;ui.restoreY=null;requestAnimationFrame(()=>scrollTo(0,y))}
  document.body.style.overflow=sheet?'hidden':'';document.body.classList.toggle('sheet-open',!!sheet);document.body.classList.toggle('has-bar',!!document.querySelector('main .selbar, #page .selbar'));
@@ -3139,6 +3267,9 @@ document.addEventListener('click',e=>{
   sb.auth.verifyOtp({email:loginEmail,token:code,type:'email'}).then(({error})=>{if(error)showCode('That code did not work or has expired. Check it or send a new one.');else boot()});return}
  if(a==='signout'){sb.auth.signOut().then(()=>location.reload());return}
  if(a==='team'){go('team');render();return}
+ if(a==='edits'){sheet=null;ui.edN=50;ui.edWho='';ui.edQ='';go('edits',v);render();return}
+ if(a==='edmore'){ui.edN=(ui.edN||50)+50;render();return}
+ if(a==='edopen'){if(x==='work')go('work',y);else if(x==='locs')go('place',y);else if(x==='quotes')go('quote',y);else if(x==='units')sheet={k:'unit',id:y,fresh:1};render();return}
  if(a==='myrep'){go('day');render();return}
  if(a==='backme'){location.reload();return}
  if(a==='demo'){startDemo();return}
@@ -3155,15 +3286,15 @@ document.addEventListener('click',e=>{
  if(UNDO.test(a)&&!viewing())ui.undoSnap=JSON.stringify({quotes:S.quotes,locs:S.locs,work:S.work,partreq:S.partreq,stock:S.stock,purchases:S.purchases,units:S.units,reports:S.reports,bills:S.bills});else if(a!=='undo')ui.undoSnap=null;
  if(a==='undo'){if(ui.undoSnap){Object.assign(S,JSON.parse(ui.undoSnap));ui.undoSnap=null;sheet=null;if(cur().v==='work'&&!WK(cur().a))back();if(cur().v==='place'&&L(cur().a)&&L(cur().a).archived)back();toast('Undone');render()}return}
  if(a==='close'&&ui.sheetBack&&sheet&&sheet.k==='unit'){sheet=ui.sheetBack;sheet.fresh=0;ui.sheetBack=null;render();return}
- if(a!=='close'&&(moneyClick(a,v,b)||invClick(a,v)||catClick(a,v)||dayClick(a,v)||bulkClick(a,v)||parts2Click(a,v)||partsClick(a,v,b,e))){render();return}
+ if(a!=='close'&&(tdClick(a,v)||moneyClick(a,v,b)||invClick(a,v)||catClick(a,v)||dayClick(a,v)||bulkClick(a,v)||parts2Click(a,v)||partsClick(a,v,b,e))){render();return}
  if(a==='addPerson'){const n=val('tn'),em=val('te').toLowerCase();if(!n||!/^\S+@\S+\.\S+$/.test(em)){msg='Add a name and a full email.';render();return}
-  sb.from('people').insert({id:n.toLowerCase().replace(/[^a-z]+/g,'-').replace(/^-|-$/g,'')+'-'+uid().slice(0,3),name:n,email:em,phone:val('tp'),role:val('tr').replace('-admin',''),acct_admin:val('tr')==='office-admin',crew:val('tc')||null}).then(({error})=>{msg=error?(error.code==='23505'?'That email is already on the team.':'Could not add: '+error.message):'';if(!error)toast(n+' added. They can sign in now.');reloadPeople().then(render)});return}
+  sb.from('people').insert({id:n.toLowerCase().replace(/[^a-z]+/g,'-').replace(/^-|-$/g,'')+'-'+uid().slice(0,3),name:n,email:em,phone:val('tp'),role:val('tr').replace('-admin',''),acct_admin:val('tr')==='office-admin',crew:val('tc')||null}).then(({error})=>{msg=error?(error.code==='23505'?'That email is already on the team.':'Could not add: '+error.message):'';if(!error){toast(n+' added. They can sign in now.');edTeam({name:n},null,'addp')}reloadPeople().then(render)});return}
  if(a==='tEdit'){ui.tedit=v||null;msg='';render();return}
  if(a==='tSave'){const p=P(v),n=val('ten'),r=document.getElementById('ter'),self=v===S.me;if(!p)return;if(!n){msg='Add a name.';render();return}
   const ch={name:n,phone:val('tep'),crew:val('tec')||null};if(!self&&r){ch.role=r.value.replace('-admin','');ch.acct_admin=r.value==='office-admin'}
-  if(S.demo){Object.assign(p,ch);ui.tedit=null;msg='';toast('Saved');render();return}
-  sb.from('people').update(ch).eq('id',v).then(({error})=>{if(error){msg='Could not save: '+error.message;render();return}ui.tedit=null;msg='';toast('Saved');reloadPeople().then(render)});return}
- if(a==='rmPerson'){sb.from('people').update({active:false}).eq('id',v).then(({error})=>{toast(error?'Could not remove.':'Access removed');reloadPeople()});return}
+  if(S.demo){edTeam(p,ch);Object.assign(p,ch);ui.tedit=null;msg='';toast('Saved');render();return}
+  sb.from('people').update(ch).eq('id',v).then(({error})=>{if(error){msg='Could not save: '+error.message;render();return}edTeam(p,ch);ui.tedit=null;msg='';toast('Saved');reloadPeople().then(render)});return}
+ if(a==='rmPerson'){sb.from('people').update({active:false}).eq('id',v).then(({error})=>{if(!error)edTeam(P(v),null,'rmp');toast(error?'Could not remove.':'Access removed');reloadPeople()});return}
  if(a==='close'&&b.classList.contains('sheetwrap')&&e.target!==b)return;
  switch(a){
   case 'tab':stack=[{v}];anim=true;msg='';ui.typeF='All';scrollTo(0,0);break;
@@ -3264,7 +3395,7 @@ document.addEventListener('click',e=>{
   case 'qjob':{const q=QQ(v),w={id:uid(),title:(q.title||'Quoted work')+' (quote '+q.no+')',loc:q.loc||null,units:q.units.slice(),date:D(1),who:null,urgent:false,status:'todo',checks:{},hours:'',parts:[],notes:q.scope};if(q.install){w.proj=q.id;w.title='Install: '+(q.title||'project')}S.work.push(w);q.job=w.id;toast('Job created on the board, unassigned for tomorrow.');break}
   case 'qcopy':return copy(quoteText(QQ(v)),b);
   case 'qdel':if(ui.qdel!==v){ui.qdel=v;break}S.quotes=S.quotes.filter(q=>q.id!==v);ui.qdel=null;if(cur().v==='quote')back();toast('Quote deleted');break;
-  case 'qdup':{const o=QQ(v),q=JSON.parse(JSON.stringify(o));Object.assign(q,{id:uid(),no:qNo(),qd:mdY(today()),date:today(),by:S.me,status:'draft',valid:D(30)});delete q.job;S.quotes.unshift(q);stack[stack.length-1]={v:'quote',a:q.id};anim=true;scrollTo(0,0);toast('Copied as quote '+q.no);break}
+  case 'qdup':{const o=QQ(v),q=JSON.parse(JSON.stringify(o));delete q._log;Object.assign(q,{id:uid(),no:qNo(),qd:mdY(today()),date:today(),by:S.me,status:'draft',valid:D(30)});delete q.job;S.quotes.unshift(q);stack[stack.length-1]={v:'quote',a:q.id};anim=true;scrollTo(0,0);toast('Copied as quote '+q.no);break}
   case 'qprint':{const q=QQ(v),pq=document.getElementById('printq');pq.innerHTML=`<div class="qdoc"><img src="logo-light.svg" alt="Dunham HVAC" style="width:200px"><pre>${esc(quoteText(q))}</pre></div>`;document.body.classList.add('pq');setTimeout(()=>{try{window.print()}catch(e){}document.body.classList.remove('pq')},50);return}
   case 'quotes':go('quotes');break;
   case 'verify':S.bills.find(q=>q.id===v).status='verified';toast('Verified');break;
@@ -3279,9 +3410,9 @@ document.addEventListener('click',e=>{
   case 'qxr':ui.qx.units[x].result=y;break;
   case 'qxpart':{const n=canonPart(val('qx-part'));if(n){notePart(n);ui.qx.parts.push({name:n,qty:1})}break}
   case 'qxrm':ui.qx.parts.splice(+v,1);break;
-  case 'qxadd':{const q=ui.qx;ui.qmsg='';if(!q.loc){ui.qmsg='Pick the customer.';break}if(!q.title.trim()){ui.qmsg='Say what you did.';break}if(perJob()&&!(+q.hours>0)){ui.qmsg='Enter your hours.';break}
+  case 'qxadd':{const q=ui.qx;ui.qmsg='';if(!q.loc){ui.qmsg='Pick the customer.';break}if(!q.title.trim()){const td=[...new Set(Object.values(q.units).flatMap(x=>x.done||[]))];if(td.length)q.title=td.join(', ').slice(0,90)}if(!q.title.trim()){ui.qmsg='Say what you did, or tap what you did on a unit.';break}if(perJob()&&!(+q.hours>0)){ui.qmsg='Enter your hours.';break}
    const ids=Object.keys(q.units),w={id:uid(),title:q.title.trim(),loc:q.loc,units:ids,date:today(),who:S.me,urgent:false,status:'doing',checks:{},hours:q.hours,parts:q.parts,notes:q.note,quick:true};
-   ids.forEach(i=>w.checks[i]={result:q.units[i].result,kind:q.units[i].kind,note:q.units[i].result!=='Good'?q.note:''});S.work.push(w);ui.qx=null;complete(w,true);toast('Added. It is checked in your order below.');break}
+   ids.forEach(i=>w.checks[i]={result:q.units[i].result,kind:q.units[i].kind,done:(q.units[i].done||[]).slice(),note:q.units[i].result!=='Good'?q.note:''});S.work.push(w);ui.qx=null;complete(w,true);toast('Added. It is checked in your order below.');break}
   case 'addExtra':{const l=val('xl'),t=val('xt');if(!l||!t){toast('Pick the customer and say what you did.');return}
    S.work.push({id:uid(),title:t,loc:l,units:[],date:today(),who:S.me,urgent:false,status:'done',doneOn:today(),doneBy:S.me,checks:{},hours:val('xh')||'',parts:[],notes:''});toast('Added and checked');break}
   case 'rOpen':{ui.open=ui.open===v?null:v;const r=S.reports.find(q=>q.id===v);if(ui.open)r.read=true;break}
@@ -3293,6 +3424,7 @@ document.addEventListener('click',e=>{
 document.addEventListener('keydown',e=>{if(e.key!=='Enter')return;if(e.target.id==='le')document.querySelector('[data-a=login]')?.click();if(e.target.id==='lc6')document.querySelector('[data-a=verify6]')?.click()});
 document.addEventListener('input',e=>{
  const t=e.target;
+ if(t.id==='edq'){ui.edQ=t.value;ui.edN=50;clearTimeout(ui.edT0);ui.edT0=setTimeout(()=>{render();const o=document.getElementById('edq');if(o){o.focus();try{o.setSelectionRange(o.value.length,o.value.length)}catch(err){}}},200);return}
  if(viewing()&&t.id!=='q')return;
  if(t.dataset.swf&&ui.swf){ui.swf[t.dataset.swf]=t.value;return}
  if(t.dataset.iq){ui.iq=t.value;clearTimeout(ui.iqT);ui.iqT=setTimeout(()=>{render();const e=document.getElementById('iq');if(e){e.focus();e.setSelectionRange(e.value.length,e.value.length)}},200);return}
@@ -3333,6 +3465,7 @@ document.addEventListener('input',e=>{
 document.addEventListener('change',e=>{
  const t=e.target;
  if(t.id==='va'){if(t.value===S.real){location.reload();return}S.me=t.value;sheet=null;stack=[{v:home()}];anim=true;msg='';scrollTo(0,0);render();return}
+ if(t.dataset.edwho){ui.edWho=t.value;ui.edN=50;render();return}if(t.dataset.edt){ui.edT=t.value;ui.edN=50;render();return}
  if(viewing()){toast('View only. Tap Back to me to make changes.');render();return}
  if(t.dataset.wt){const[w,i]=t.dataset.wt.split('|'),j=WK(w),x=j.tasks[+i];x.done=t.checked;x.by=t.checked?S.me:null;if(t.checked&&j.status==='todo')j.status='doing';save();render();return}
  if(bulkChange(t)||partsChange(t))return;
@@ -3360,7 +3493,7 @@ document.addEventListener('change',e=>{
  if(t.id==='qx-unit'){if(t.value)ui.qx.units[t.value]={result:'Good',kind:'Maintenance'};render();return}
  if(t.dataset.qk){ui.qx.units[t.dataset.qk].kind=t.value;return}
  if(t.dataset.pref){S.prefs[t.dataset.pref]=t.checked;save();toast('Saved');render();return}
- if(t.dataset.perm){const[id,k]=t.dataset.perm.split('|');if(S.demo){P(id)[k]=t.checked;render();return}sb.from('people').update({[k]:t.checked}).eq('id',id).then(({error})=>{toast(error?'Could not change that.':'Saved');reloadPeople()});return}
+ if(t.dataset.perm){const[id,k]=t.dataset.perm.split('|');edTeam(P(id),{[k]:t.checked});if(S.demo){P(id)[k]=t.checked;render();return}sb.from('people').update({[k]:t.checked}).eq('id',id).then(({error})=>{toast(error?'Could not change that.':'Saved');reloadPeople()});return}
  if(t.dataset.rsel){const i=t.dataset.rsel;ui.unsel=t.checked?ui.unsel.filter(x=>x!==i):[...ui.unsel,i];msg='';render();return}
  if(t.dataset.item){const[w,u,i]=t.dataset.item.split('|');ck(WK(w),u).items[i]=t.checked;save();return}
  if(t.dataset.photo&&t.files[0]){const[w,u]=t.dataset.photo.split('|'),f=t.files[0];busy('Adding photo…');imgSmart(f,1000).then(d=>{const x=ck(WK(w),u);x.photo=d;x.open=1;save();render();toast('Photo added')}).catch(photoErr);t.value='';return}
