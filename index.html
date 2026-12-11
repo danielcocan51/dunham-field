@@ -353,6 +353,7 @@ input[type=file]::file-selector-button{min-height:44px}
 .pressing{transition:transform .35s cubic-bezier(.4,0,.6,1) .12s}
 .toast{transition:opacity .2s}
 .segrow{flex-wrap:wrap;gap:6px;margin:2px 0 6px;padding-bottom:2px}.segrow::-webkit-scrollbar{display:none}.segrow .chip{flex:0 0 auto}
+.payline{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin:8px 0}.payline b{font-size:22px;font-variant-numeric:tabular-nums}.wkbar{align-items:center}.linkrow{width:100%;background:none;border:0;border-top:1px solid var(--line);font:inherit;color:inherit;text-align:left;cursor:pointer;padding:10px 0}.pjobs{margin-top:8px}
 .payrow{display:grid;grid-template-columns:1fr 96px 84px;gap:8px;align-items:center;border-top:1px solid var(--line);padding:8px 0}.payrow .f{margin:0;font-size:13px}.payrow input{margin-top:2px}.payamt{text-align:right}
 .kv{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px solid var(--line);font-size:16px}.kv:last-child{border-bottom:0}.kv span{color:var(--muted);min-width:0}.kv b{white-space:nowrap;font-variant-numeric:tabular-nums}.kv.tot b,.kv.tot span{color:var(--ink);font-weight:700}.kv.neg b{color:var(--red)}.kv.pos b{color:var(--good)}
 .cmp{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(0,1fr);gap:0;font-size:15px}.cmp>*{padding:8px 4px;border-bottom:1px solid var(--line);min-width:0;overflow-wrap:anywhere}.cmp .h{font-weight:700;color:var(--muted);font-size:13px;text-transform:uppercase;letter-spacing:.03em}.cmp b{font-weight:600;font-variant-numeric:tabular-nums}.cmp b.win{color:var(--good)}.cmp b.win::after{content:' ✓'}
@@ -1576,15 +1577,18 @@ const PAYHOW=['Check','Card','Bank transfer','Cash','Other'];
 const PERN={m:'This month',lm:'Last month',y:'This year',all:'All time'};
 const PAYN={w:'This week',lw:'Last week',m:'This month',lm:'Last month'};
 const perRange=k=>{const t=today(),m=t.slice(0,7);if(k==='w'||k==='lw'){const d=dObj(t);d.setDate(d.getDate()-((d.getDay()+6)%7)-(k==='lw'?7:0));const a=new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10);return [a,k==='w'?'9999':addD(a,7)]}if(k==='m')return [m+'-01','9999'];if(k==='lm'){const d=dObj(m+'-15');d.setMonth(d.getMonth()-1);const s=new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,7);return [s+'-01',s+'-32']}if(k==='y')return [t.slice(0,4)+'-01-01','9999'];return ['0','9999']};
-const inPer=(d,k)=>{const[a,b]=perRange(k);return !!d&&d>=a&&d<b};
+const inPer=(d,k)=>{const[a,b]=Array.isArray(k)?k:perRange(k);return !!d&&d>=a&&d<b};
+const wkStart=s=>{const d=dObj(s);d.setDate(d.getDate()-((d.getDay()+6)%7));return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
+const mdS=s=>dObj(s).toLocaleDateString('en-US',{month:'short',day:'numeric'});
+const wkLabel=a=>mdS(a)+' to '+mdS(addD(a,6));
 const perChips=(a,k)=>`<div class="row">${Object.entries(PERN).map(([x,t])=>B(a,t,'chip'+(k===x?' on':''),x)).join('')}</div>`;
 const kv=(a,b,cls)=>`<div class="kv${cls?' '+cls:''}"><span>${a}</span><b>${b}</b></div>`;
 const pct=n=>Math.round(n*100)+'%';
 
-function moneySegs(){const s=[['orders','Orders']];if(sp_())s.push(['inv','Invoices'],['books','Books']);if(priceRead())s.push(['inst','Installs']);if(sp_())s.push(['jobs','Job profit']);if(role()==='admin')s.push(['team','Team']);if(canAudit())s.push(['edits','Edit history']);return s}
+function moneySegs(){const s=[['orders','Orders']];if(sp_())s.push(['inv','Invoices'],['books','Books']);if(priceRead())s.push(['inst','Installs']);if(sp_())s.push(['jobs','Job profit']);if(acctAdmin())s.push(['pay','Payroll']);if(role()==='admin')s.push(['team','Team']);if(canAudit())s.push(['edits','Edit history']);return s}
 const curSeg=()=>{const s=moneySegs().map(x=>x[0]);return s.includes(ui.ot)?ui.ot:'orders'};
 function segRow(){const s=moneySegs();if(s.length<2)return '';const k=curSeg(),nl=lateInvs().length;return `<div class="row segrow" role="tablist">${s.map(([x,t])=>B('ot',t+(x==='inv'&&nl?' · '+nl:''),'chip'+(k===x?' on':''),x)).join('')}</div>`}
-function vReports(){const k=curSeg();if(k==='orders')return vOrders();return {inv:vInvoices,books:vBooks,inst:vInst,jobs:vJobProfit,team:vPerf,edits:()=>vEdits(null,1)}[k]()}
+function vReports(){const k=curSeg();if(k==='orders')return vOrders();return {inv:vInvoices,books:vBooks,inst:vInst,jobs:vJobProfit,pay:vPayroll,team:vPerf,edits:()=>vEdits(null,1)}[k]()}
 
 /* ----- Invoices ----- */
 function vInvoices(){
@@ -1827,6 +1831,35 @@ function payCard(k){const rs=payRows(k),tot=rs.reduce((a,r)=>a+r.pay,0),miss=rs.
  ${miss.length?`<div class="hint warnh">Set pay for ${miss.map(r=>esc(r.p.name)).join(', ')}. Until then their jobs use ${money(PR().cost)} an hour as the cost.</div>`:''}
  <div class="row">${B('payDl','Download for payroll','grow')}</div></div>`}
 function payDownload(k){invDownload('team-pay-'+PAYN[k].toLowerCase().replace(/\s+/g,'-')+'.csv',[['Name','Jobs','Hours on jobs','After-hours hours','Clocked hours','Pay an hour','Pay'],...payRows(k).map(r=>[r.p.name,r.n,r.hrs.toFixed(2),r.otH.toFixed(2),r.clk==null?'':r.clk.toFixed(2),r.rate?r.rate.toFixed(2):'',r.pay.toFixed(2)])])}
+/* ----- Payroll by week ----- */
+const PLW=a=>(S.price.payroll||{})[a]||{};
+function payWeek(a){const rg=[a,addD(a,7)],pl=PLW(a);return payRows(rg).map(r=>({...r,o:perfOf(r.p.id,rg),paid:pl[r.p.id]||null,js:S.work.filter(w=>w.status==='done'&&payWho(w)===r.p.id&&inPer(w.doneOn||w.date,rg)).sort((x,y)=>(x.doneOn||x.date)<(y.doneOn||y.date)?-1:1)}))}
+function vPayroll(){
+ if(priceRead())priceBills();
+ const t0=wkStart(today()),a=ui.pwk&&ui.pwk<=t0?ui.pwk:t0,cur=a===t0,rs=payWeek(a);
+ const owed=rs.reduce((x,r)=>x+r.pay,0),paid=rs.reduce((x,r)=>x+(r.paid?+r.paid.amt:0),0),left=rs.filter(r=>!r.paid).reduce((x,r)=>x+r.pay,0),unp=rs.filter(r=>!r.paid&&r.pay>0),miss=rs.filter(r=>!r.rate&&r.hrs>0);
+ const card=r=>{const ch=r.paid&&Math.abs(+r.paid.amt-r.pay)>0.005,o=r.o,open=ui.pjobs===r.p.id;
+  return `<div class="card"><div class="wtop"><div><h2>${esc(r.p.name)}</h2><div class="meta">${r.n?(r.useClk?'Clocked '+hrW(r.clk):hrW(r.hrs))+' on '+r.n+' job'+(r.n>1?'s':''):'No finished jobs this week'}${r.otH&&!r.useClk?' · '+hrW(r.otH)+' after hours':''}${r.rate?' · '+money(r.rate)+' an hour':''}</div></div>${r.paid?pill('p-done','Paid'):r.pay>0?pill('p-Needs','Not paid yet'):pill('p-todo',roleName(r.p.role))}</div>
+  <div class="payline"><span>${r.paid?'Paid '+money(r.paid.amt)+' on '+mdY(r.paid.on)+(r.paid.by&&P(r.paid.by)?' by '+esc(P(r.paid.by).name):''):'Pay for this week'}</span><b>${r.rate?money(r.pay):'Set pay'}</b></div>
+  ${ch?`<div class="hint warnh">The hours changed after this was marked paid. The pay is now ${money(r.pay)}, which is ${money(Math.abs(r.pay-r.paid.amt))} ${r.pay>r.paid.amt?'more':'less'}.</div>`:''}
+  ${r.rate?'':`<label class="f">Pay an hour<input id="pw-${r.p.id}" type="number" min="0" inputmode="decimal" data-payrate="${r.p.id}" value="" placeholder="Type their hourly pay"></label>`}
+  ${o.n?`<div class="pgrid"><div><b>${o.n}</b><span>Jobs done</span></div><div><b>${money(o.pph)}</b><span>Profit an hour</span></div><div><b>${pct(o.otr)}</b><span>Done on the planned day</span></div><div><b>${o.rep?o.cb+' of '+o.rep:'None'}</b><span>Repairs that came back</span></div></div>`:''}
+  ${open?`<div class="pjobs">${r.js.map(w=>`<div class="kv"><span>${short(w.doneOn||w.date)} · ${esc(L(w.loc)?.name||'To-do')} · ${esc(w.title)}${w.ot?' (after hours)':''}</span><b>${hrW(+w.hours||0)}</b></div>`).join('')||'<div class="meta">No finished jobs this week.</div>'}</div>`:''}
+  <div class="row">${r.js.length?B('pjobs',open?'Hide jobs':'See jobs','ghost sm',r.p.id):''}${r.paid?B('pUnpaid','Undo paid','ghost sm',a+'|'+r.p.id):r.pay>0?B('pPaid','Mark paid','primary sm',a+'|'+r.p.id):''}${ch?B('pPaid','Update to '+money(r.pay),'sm',a+'|'+r.p.id):''}</div></div>`};
+ const hist=[...Array(8)].map((_,i)=>addD(t0,-7*i)).map(w=>{const x=payWeek(w),o=x.reduce((q,r)=>q+r.pay,0),l=x.filter(r=>!r.paid).reduce((q,r)=>q+r.pay,0);return {w,o,l}}).filter(h=>h.o>0||h.w===t0);
+ return `<h1>Payroll</h1>${segRow()}
+ <div class="meta">What you owe each person for one week, Monday to Sunday, from their finished jobs and their hourly pay. Mark each person paid when you pay them.</div>
+ <div class="row wkbar">${B('pwk','‹ Week before','chip',addD(a,-7))}<b class="grow" style="text-align:center">${cur?'This week':'Week of'}<br><span class="meta">${wkLabel(a)}</span></b>${cur?'<span class="chip" style="visibility:hidden">Next week ›</span>':B('pwk','Next week ›','chip',addD(a,7))}</div>
+ ${cur?'':`<div class="row">${B('pwk','Back to this week','chip',t0)}</div>`}
+ <div class="stat"><div><b>${money(owed)}</b>Pay for the week</div><div><b>${money(paid)}</b>Paid</div><div><b>${money(left)}</b>Still to pay</div></div>
+ ${cur&&unp.length?'<div class="hint">This week is not over yet, so these amounts can still go up.</div>':''}
+ ${miss.length?`<div class="hint warnh">Set hourly pay for ${miss.map(r=>esc(r.p.name)).join(', ')} so their pay shows.</div>`:''}
+ ${rs.map(card).join('')||'<div class="empty">No one on the team yet.</div>'}
+ <div class="row">${unp.length>1?B('pAll','Mark everyone paid','primary grow',a):''}${B('pDl','Download this week','grow',a)}</div>
+ <div class="card"><h2>Past weeks</h2>${hist.map(h=>`<button type="button" class="kv linkrow" data-a="pwk" data-v="${h.w}"><span>${h.w===t0?'This week':wkLabel(h.w)}</span><b>${money(h.o)}${h.l>0.005?' <span class="meta">· '+money(h.l)+' to pay</span>':h.o>0?' <span class="meta">· all paid</span>':''}</b></button>`).join('')}</div>
+ <div class="meta">${clockOn()?'Pay uses clocked hours. If someone did not clock in, it uses their hours on jobs.':'Pay uses the hours on each finished job. After-hours jobs are paid at '+PR().ot+' times.'} Performance for the month or year is on the Team tab.</div>`;
+}
+function payWeekDl(a){const rs=payWeek(a);invDownload('payroll-week-of-'+a+'.csv',[['Week','Name','Jobs','Hours on jobs','After-hours hours','Clocked hours','Pay an hour','Pay','Paid','Paid on','Profit an hour','Done on the planned day'],...rs.map(r=>[wkLabel(a),r.p.name,r.n,r.hrs.toFixed(2),r.otH.toFixed(2),r.clk==null?'':r.clk.toFixed(2),r.rate?r.rate.toFixed(2):'',r.pay.toFixed(2),r.paid?(+r.paid.amt).toFixed(2):'',r.paid?r.paid.on:'',r.o.n?r.o.pph.toFixed(2):'',r.o.n?Math.round(r.o.otr*100)+'%':''])])}
 function vPerf(){
  if(priceRead())priceBills();
  const k=ui.pfp||'y',ppl=S.people.filter(p=>p.role==='tech'||p.role==='foreman'),rows=ppl.map(p=>({p,o:perfOf(p.id,k)})).filter(r=>r.o.n||ui.pfZero);
@@ -1928,7 +1961,7 @@ function remRows(u,id){
  <div class="meta">0 means no reminder. A job with the reminder's words in its title counts as done, like Clean filters.</div>
  <label class="check"><input id="uauto-${id}" type="checkbox" data-uauto="${id}"${u.auto?' checked':''}>Put these on the schedule by itself, a week before they are due</label>${(()=>{if(!u.auto)return '';const j=S.work.find(w=>w.status!=='done'&&w.units.includes(u.id));return j?`<div class="meta">This unit already has open work (${esc(j.title)}, ${longDate(j.date)}), so nothing extra goes on the schedule until that is done.</div>`:''})()}`;
 }
-const MONEY_MUT=/^(ivSent|ivMail|ivRem|ivFu|ivPaySave|ivPayRm|projBill|projJob|chgSave|chgRm|qutog|qtypeAll|qsvc|qsvcAll|qgen|qoAdd|qbuild|remAdd|remRm)$/;
+const MONEY_MUT=/^(pPaid|pAll|pUnpaid|ivSent|ivMail|ivRem|ivFu|ivPaySave|ivPayRm|projBill|projJob|chgSave|chgRm|qutog|qtypeAll|qsvc|qsvcAll|qgen|qoAdd|qbuild|remAdd|remRm)$/;
 function moneyClick(a,v,btn){
  if(viewing()&&MONEY_MUT.test(a)){toast('View only. Tap Back to me to make changes.');return 1}
  const[x,y,z]=v.split('|'),bl=()=>S.bills.find(b=>b.id===x);
@@ -1964,6 +1997,11 @@ function moneyClick(a,v,btn){
  case 'agBill':agBill(v);return 1;
  case 'payDl':payDownload(ui.payp||'w');return 0;
  case 'payp':ui.payp=v;return 1;
+ case 'pwk':ui.pwk=v;ui.pjobs=null;return 1;
+ case 'pjobs':ui.pjobs=ui.pjobs===v?null:v;return 1;
+ case 'pDl':payWeekDl(v);return 0;
+ case 'pPaid':case 'pAll':{if(!acctAdmin())return 1;const wk=x,pl=(S.price.payroll=S.price.payroll||{}),w=(pl[wk]=pl[wk]||{}),rs=payWeek(wk).filter(r=>r.pay>0&&(a==='pAll'?!r.paid:r.p.id===y));rs.forEach(r=>w[r.p.id]={amt:+r.pay.toFixed(2),on:today(),by:S.me});save();toast(rs.length===1?rs[0].p.name+' marked paid '+money(rs[0].pay)+'.':rs.length+' people marked paid.');return 1}
+ case 'pUnpaid':{if(!acctAdmin())return 1;const w=(S.price.payroll||{})[x];if(w){delete w[y];if(!Object.keys(w).length)delete S.price.payroll[x]}save();toast('Marked not paid');return 1}
  case 'chgNew':ui.chg={q:v,desc:'',cost:'',price:''};msg='';return 1;
  case 'chgX':ui.chg=null;msg='';return 1;
  case 'chgSave':{const q=QQ(v),c=ui.chg;if(!c.desc.trim()){msg='Say what changed.';return 1}if(!(+c.price>0)&&!(+c.cost>0)){msg='Add the cost or the price.';return 1}(q.changes=q.changes||[]).push({id:uid(),desc:c.desc.trim(),cost:+c.cost||0,price:+c.price||0,date:today(),by:S.me});ui.chg=null;msg='';toast('Change added to the install');return 1}
