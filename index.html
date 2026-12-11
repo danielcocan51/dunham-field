@@ -2635,7 +2635,7 @@ function billSrc(b){
     const rate=mode==='contract'?0:+(PR().bill*ot).toFixed(2);near(l.price,rate)?r.ok.push(mode==='contract'?'Covered by the service agreement.':'Rate from your price list'+(w.ot?', after hours':'')+': '+money(rate)+' an hour.'):r.warn.push('Your price list rate is '+money(rate)+' an hour. This line charges '+money(l.price)+'.')}
    else{const f=+((BL(b.loc).flat||0)*ot).toFixed(2);near(l.price,f)?r.ok.push('Flat rate from the billing setup: '+money(f)+'.'):r.warn.push('The billing setup says '+money(f)+'. This line charges '+money(l.price)+'.')}
    if(sh)r.note.push(pName(who)+' was on the clock '+fmtT(sh.start)+' to '+(sh.end?fmtT(sh.end):'now')+' that day, '+dur(workedMs(sh))+' worked.');
-   if(w.tasks&&w.tasks.length){const nd=w.tasks.filter(x=>x.done).length;r.note.push(nd+' of '+w.tasks.length+' tasks checked off.')}
+   if(w.tasks&&w.tasks.length){const nd=w.tasks.filter(x=>x.done).length;(nd===w.tasks.length?r.ok:r.note).push(nd===w.tasks.length?'All '+nd+' tasks checked off.':'Only '+nd+' of '+w.tasks.length+' tasks checked off.')}
    return r}
   if(/^Refrigerant/.test(d)){const hit=ws.flatMap(w=>w.units.map(id=>({w,u:U(id),c:w.checks[id]||{}}))).find(x=>x.u&&(l.unit?x.u.id===l.unit:d.endsWith(' '+x.u.tag))&&+x.c.lbs>0);
    if(!hit){r.warn.push('No unit on this order logged refrigerant for this line.');return r}
