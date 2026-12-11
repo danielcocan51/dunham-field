@@ -1479,7 +1479,7 @@ const billCard=b=>{const ed=b=>b.status==='draft'&&acctAdmin(),dr=b=>b.status===
   ${ed(b)?B('addLine',I.plus+'Add line','ghost icon',b.id):''}
   ${billPurch(b)}
   <div class="totals"><div><span>Our cost</span><b>${money(c.cost)}</b></div><div><span>We charge</span><b>${money(c.charge)}</b></div><div><span>Profit</span><b class="${c.margin<20?'lowm':''}">${money(c.profit)} · ${c.margin}%</b></div></div>
-  ${(()=>{const n=billSrc(b).reduce((a,r)=>a+r.warn.length,0);return B('bchk',(dr(b)?'Review everything before you verify':'See everything on this invoice')+(n?' · '+n+' to check':''),(dr(b)?'primary ':'')+'grow',b.id)})()}
+  ${(()=>{const n=billIssues(b);return B('bchk',(dr(b)?'Review everything before you verify':'See everything on this invoice')+(n?' · '+n+' to check':''),(dr(b)?'primary ':'')+'grow',b.id)})()}
   <div class="row">${B('copyBill','Copy','grow',b.id)}${dr(b)?B('verify','Looks right, verify','grow',b.id):acctAdmin()?B('unverify','Reopen','grow',b.id):''}</div></div>`})(b)};
 const pricingCard=()=>` ${sp_()?`<div class="hint">The app keeps the books: invoices, payments and spending are in Invoices and Books above. Download them there for your accountant.</div>`:''}
  ${acctAdmin()?'':'<div class="hint">You can review and verify invoices. Changing prices or amounts needs an accounting admin.</div>'}
@@ -2619,11 +2619,13 @@ function srcPart(r,l,ws,used){
   if(st.cost!=null){near(l.cost,st.cost)?r.ok.push('Cost matches stock: '+money(st.cost)+' each.'):r.warn.push('Stock cost is '+money(st.cost)+' each. This line uses '+money(l.cost)+'.')}return}
  if(p.req){const rq=S.partreq.find(x=>x.id===p.req);if(rq)r.ok.push('Part request by '+pName(rq.by)+' on '+longDate(rq.date)+where+'. Now '+RQ[rq.status].toLowerCase()+'.')}
  r.note.push('Used from the truck'+where+' on '+w.title+'. No receipt or stock count backs it.');
+ const dup=S.purchases.filter(pu=>(pu.order===r.rep||pu.job===w.id)&&!w.parts.some(x=>x.purchase===pu.id)).flatMap(pu=>(pu.lines||[]).filter(x=>!x.mine&&invKey(x.desc)===invKey(p.name)).map(x=>({pu,x})))[0];
+ if(dup)r.warn.push('The '+(dup.pu.vendor||'store')+' receipt on this order also has '+dup.x.desc+' for '+money(dup.x.amt)+'. It may be the same part, so check it is not charged twice.');
  const bc=bookCost(p.name);if(p.cost!=null)r.note.push('Cost typed on the job: '+money(p.cost)+' each.');else if(bc!=null)r.note.push('Cost from your parts price list: '+money(bc)+' each.')}
 function billSrc(b){
  const ws=(b.jobs||[]).map(WK).filter(Boolean),mode=BL(b.loc).bill||'hourly',used=new Set();
  const jobOf=l=>l.job&&WK(l.job)||ws.slice().sort((x,y)=>y.title.length-x.title.length).find(w=>(l.desc||'').includes(w.title));
- return b.lines.map((l,i)=>{const d=l.desc||'',r={l,i,ok:[],note:[],warn:[],pics:[]};
+ return b.lines.map((l,i)=>{const d=l.desc||'',r={l,i,rep:b.rep,ok:[],note:[],warn:[],pics:[]};
   if(/^Trip charge/.test(d)){const t=mode==='contract'?0:PR().trip;near(l.price,t)?r.ok.push(mode==='contract'?'Covered by the service agreement.':'Trip charge from your price list: '+money(t)+'.'):r.warn.push('Your price list says '+money(t)+'. This line charges '+money(l.price)+'.');return r}
   if(l.proj){const q=(S.quotes||[]).find(x=>x.id===l.proj);r.ok.push('Install'+(q?': '+(q.title||'project')+(q.no?', quote '+q.no:''):'')+'. Our cost is the labor and parts logged on it.');return r}
   if(/^(Labor|Flat rate)/.test(d)){const w=jobOf(l);if(!w){r.warn.push('No job on this order matches this line. It may have been typed in by hand.');return r}
@@ -2645,13 +2647,15 @@ function billSrc(b){
   if(l.part||isPartLine(l)||ws.some(w=>w.parts.some(p=>invKey(p.name)===invKey(d)))){srcPart(r,l,ws,used);return r}
   if(near(l.price,0)&&near(l.cost,0)){r.note.push('No charge.');return r}
   r.warn.push('Typed in by hand. Nothing on the order backs this line.');return r})}
+function billLoose(b){const ws=(b.jobs||[]).map(WK).filter(Boolean),ps=S.purchases.filter(p=>p.order===b.rep||(p.job&&(b.jobs||[]).includes(p.job))),inL=new Set([...b.lines.map(l=>l.purchase),...ws.flatMap(w=>w.parts.map(p=>p.purchase))].filter(Boolean));return {ps,inL,loose:ps.filter(p=>!inL.has(p.id)&&p.for!=='stock')}}
+const billIssues=b=>billSrc(b).reduce((a,r)=>a+r.warn.length,0)+billLoose(b).loose.length;
 const srcLis=r=>`<ul class="srcl">${r.ok.map(t=>`<li class="ok">${esc(t)}</li>`).join('')}${r.note.map(t=>`<li class="nt">${esc(t)}</li>`).join('')}${r.warn.map(t=>`<li class="bad">${esc(t)}</li>`).join('')}</ul>`;
 function shBchk(id){
  const b=S.bills.find(x=>x.id===id);if(!b)return `<div class="empty">That invoice was removed.</div>${B('close','Close')}`;
  const c=calc(b),rp=S.reports.find(r=>r.id===b.rep),ws=(b.jobs||[]).map(WK).filter(Boolean),src=billSrc(b);
- const ps=S.purchases.filter(p=>p.order===b.rep||(p.job&&(b.jobs||[]).includes(p.job))),inLines=new Set([...b.lines.map(l=>l.purchase),...ws.flatMap(w=>w.parts.map(p=>p.purchase))].filter(Boolean));
- const loose=ps.filter(p=>!inLines.has(p.id)&&p.for!=='stock'),nw=src.reduce((a,r)=>a+r.warn.length,0)+loose.length,nf=(b.flags||[]).length;
+ const{ps,inL:inLines,loose}=billLoose(b),nw=src.reduce((a,r)=>a+r.warn.length,0)+loose.length,nf=(b.flags||[]).length;
  const tot=src.reduce((a,r)=>a+(r.warn.length?1:0),0);
+ const facts=[...(rp?[{at:rp.date+(rp.time?' '+rp.time:''),k:rp.date,t:pName(rp.by)+' sent order '+(rp.no||rp.title)+(rp.time?' at '+rp.time:'')}]:[]),...ws.filter(w=>w.doneOn).map(w=>({k:w.doneOn,t:pName(w.doneBy||w.who)+' finished '+w.title+(w.hours?', '+w.hours+' hr':'')})),...ps.map(p=>({k:p.date,t:pName(p.by)+' logged a receipt from '+(p.vendor||'a store')+' for '+money(purCompany(p))})),...ws.flatMap(w=>w.parts.filter(p=>p.stock).map(p=>{const st=S.stock.find(x=>x.id===p.stock),lg=st&&(st.log||[]).find(x=>x.job===w.id&&+x.d<0);return lg?{k:lg.at,t:pName(lg.by)+' took '+(p.qty||1)+' '+p.name+' out of stock at '+st.place}:null}).filter(Boolean)),...ws.flatMap(w=>[...(w.tasks||[]).flatMap(x=>(x.pics||[]).map(p=>({x:x.t,p}))),...w.units.flatMap(i=>((w.checks[i]||{}).pics||[]).map(p=>({x:U(i)?.tag||'',p}))),...(w.pics||[]).map(p=>({x:w.title,p}))]).filter(o=>o.p.by&&o.p.at).reduce((m,o)=>{const k=o.p.by+'|'+o.x;m.set(k,{k:o.p.at.slice(0,10),by:o.p.by,x:o.x,n:(m.get(k)?.n||0)+1});return m},new Map()).values()].map(f=>f.t?f:{k:f.k,t:pName(f.by)+' added '+f.n+' photo'+(f.n>1?'s':'')+' of '+f.x});
  const edits=canAudit()?allEdits().filter(e=>(e.t==='bills'&&e.id===b.id)||(e.t==='reports'&&e.id===b.rep)||(e.t==='work'&&(b.jobs||[]).includes(e.id))||(e.t==='purchases'&&ps.some(p=>p.id===e.id))):[];
  const ed=b.status==='draft';
  return `<div class="wtop"><div><h1>Review: ${esc(L(b.loc).name)}</h1><div class="meta">${rp?'Order '+esc(rp.no||rp.title)+' · sent by '+esc(pName(rp.by))+' · ':''}${dayLabel(b.date,true)} · ${BILLN[BL(b.loc).bill||'hourly']}</div></div>${B('close','Close','ghost')}</div>
@@ -2671,7 +2675,8 @@ function shBchk(id){
  ${ps.length?`<h2>Receipts on this order</h2>${ps.map(p=>`<div class="srcjob${inLines.has(p.id)||p.for==='stock'?'':' bad'}"><div class="row between" style="flex-wrap:nowrap"><b>${esc(p.vendor||'Store')}</b><b>${money(purCompany(p))}</b></div><div class="meta">${esc(pName(p.by))} · ${longDate(p.date)} · ${p.status==='reviewed'?'reviewed':'not reviewed yet'}${p.for==='stock'?' · for stock':''}</div>
   <div class="meta">${(p.lines||[]).map(x=>esc(x.desc)+' '+money(x.amt)+(x.mine?' (personal)':'')).join(' · ')}</div>${p.receipt?`<div class="pstrip"><div class="pthumb"><img class="ph" src="${p.receipt}" alt="Receipt from ${esc(p.vendor||'store')}" loading="lazy"></div></div>`:'<div class="meta" style="color:var(--warn)">No receipt photo.</div>'}
   ${inLines.has(p.id)||p.for==='stock'?'':`<div class="meta" style="color:var(--warn)">Not on this invoice yet.${ed&&acctAdmin()&&!b.lines.some(l=>l.proj)?' '+B('puLines','Add as lines','sm',b.id):''}</div>`}</div>`).join('')}`:''}
- ${canAudit()?`<h2>Who did what</h2>${edits.length?`<div class="srcjob">${edits.slice(0,ui.bchkAll?200:8).map(e=>`<div class="edrow"><span><b>${esc(pName(e.by))}</b> ${edVerb(e)} ${esc(e.name||'')}${e.k==='edit'&&(e.ch||[]).length?': '+esc(e.ch.slice(0,3).map(x=>x[0]+(x[2]?' to '+x[2]:'')).join('; '))+(e.ch.length>3?' and '+(e.ch.length-3)+' more':''):''}</span><span class="meta">${edDay(e.at)} ${edTime(e.at)}</span></div>`).join('')}${edits.length>8&&!ui.bchkAll?B('bchkAll','Show all '+edits.length,'ghost'):''}</div>`:'<div class="meta">No edits logged yet.</div>'}${edLink('bills',b.id)}`:''}
+ <h2>Who did what</h2>${facts.length?`<div class="srcjob">${facts.sort((a,b)=>String(a.k).localeCompare(String(b.k))).map(f=>`<div class="edrow"><span>${esc(f.t)}</span><span class="meta">${longDate(String(f.k).slice(0,10))}</span></div>`).join('')}</div>`:''}
+ ${canAudit()&&edits.length?`<div class="f">Changes made after</div><div class="srcjob">${edits.slice(0,ui.bchkAll?200:8).map(e=>`<div class="edrow"><span><b>${esc(pName(e.by))}</b> ${edVerb(e)} ${esc(e.name||'')}${e.k==='edit'&&(e.ch||[]).length?': '+esc(e.ch.slice(0,3).map(x=>x[0]+(x[2]?' to '+x[2]:'')).join('; '))+(e.ch.length>3?' and '+(e.ch.length-3)+' more':''):''}</span><span class="meta">${edDay(e.at)} ${edTime(e.at)}</span></div>`).join('')}${edits.length>8&&!ui.bchkAll?B('bchkAll','Show all '+edits.length,'ghost'):''}</div>`:''}${edLink('bills',b.id)}
  <div class="row stick">${B('copyBill','Copy','grow',b.id)}${ed?B('verify','Looks right, verify','primary grow',b.id):acctAdmin()?B('unverify','Reopen','grow',b.id):''}</div>`}
 /* ===== Part request detail, stock detail, unit parts ===== */
 const dgSysD=()=>{const s=dgSys(U(ui.dg.u).type);return ui.dg.extra&&ui.dg.extra.length?[...s,['Not listed',ui.dg.extra]]:s};
