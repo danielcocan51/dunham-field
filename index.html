@@ -1345,6 +1345,23 @@ const picCount=ids=>(ids||[]).map(WK).filter(Boolean).reduce((a,w)=>a+jobPicGrou
 function picFigs(x){return `<div class="photos">${x.ps.map((p,i)=>`<figure><img class="ph" src="${p.src}" alt="Photo ${i+1} of ${esc(x.cap)}" loading="lazy">${p.by&&P(p.by)?`<figcaption>${esc(P(p.by).name)}${p.at?' · '+when(p.at):''}</figcaption>`:''}</figure>`).join('')}</div>`}
 function repPhotos(ids){const js=(ids||[]).map(WK).filter(Boolean),gs=js.flatMap(w=>jobPicGroups(w).map(x=>({...x,job:js.length>1&&x.cap!==w.title?w.title:''}))),n=gs.reduce((a,x)=>a+x.ps.length,0);
  return n?`<div class="f">Photos · ${n}</div>${gs.map(x=>`<div class="pgroup"><div class="meta"><b>${esc(x.cap)}</b>${x.job?' · '+esc(x.job):''}${x.sub?' · '+esc(x.sub):''}</div>${picFigs(x)}</div>`).join('')}`:''}
+/* Move the extra work on a draft invoice to its own order and invoice, so each order keeps one invoice */
+async function splitBill(b,btn){
+ const xs=(b.jobs||[]).map(WK).filter(w=>w&&w.xb),keep=(b.jobs||[]).filter(i=>!xs.some(w=>w.id===i));if(!xs.length||!keep.length)return;
+ if(btn){btn.disabled=true;btn.textContent='Moving…'}
+ const r=S.reports.find(x=>x.id===b.rep),ln=L(b.loc).name;let rid=b.rep,no=null;
+ if(r){const svc=r.svc||mdY(r.date);
+  if(!S.demo){try{const {data}=await sb.rpc('next_order_no',{d:svc});if(data)no=data}catch(e){}}
+  if(!no)no=svc+' '+orderLetter(S.reports.filter(x=>x.svc===svc).length);
+  const title=(ln+' (extra work): '+xs.map(w=>w.title).join(', ')).slice(0,90);
+  const r2={id:uid(),no,svc,by:r.by,date:r.date,time:r.time,title,jobs:xs.map(w=>w.id),locs:r.locs,read:r.read,by_user:r.by_user,followups:[]};
+  r2.text='Order '+no+'\n'+repText(title,r2.jobs,'',r.by,r.date);
+  r.jobs=(r.jobs||[]).filter(i=>!xs.some(w=>w.id===i));if((r.title||'').startsWith(ln+': '))r.title=(ln+': '+keep.map(WK).filter(Boolean).map(w=>w.title).join(', ')).slice(0,90);
+  xs.forEach(w=>w.rep=r2.id);S.reports.splice(S.reports.indexOf(r),0,r2);rid=r2.id}
+ const nb={id:uid(),loc:b.loc,rep:rid,by:b.by,date:b.date,title:xs.map(w=>w.title).join('; '),jobs:xs.map(w=>w.id),lines:[],flags:[],status:'draft'};
+ b.jobs=keep;b.title=keep.map(WK).filter(Boolean).map(w=>w.title).join('; ');rebill(b);rebill(nb);S.bills.splice(S.bills.indexOf(b)+1,0,nb);
+ save();render();toast(r?'The extra work is on its own order and invoice now: '+S.reports.find(x=>x.id===rid).no+'.':'The extra work is on its own invoice now.');
+}
 async function submitOrders(btn){
  if(!ui.sel.length){msg='Check at least one job for this order.';render();return}
  btn.disabled=true;btn.textContent='Submitting…';
@@ -3654,8 +3671,7 @@ document.addEventListener('click',e=>{
   case 'qxadd':{const q=ui.qx;ui.qmsg='';if(!q.loc){ui.qmsg='Pick the customer.';break}if(!q.title.trim()){const td=[...new Set(Object.values(q.units).flatMap(x=>x.done||[]))];if(td.length)q.title=td.join(', ').slice(0,90);else{const ids=Object.keys(q.units);if(ids.length)q.title=[...new Set(ids.map(i=>q.units[i].kind||'Work'))].join(', ')+' on '+ids.map(i=>U(i).tag).join(', ')}}if(!q.title.trim()){ui.qmsg='Say what you did, or tap what you did on a unit.';break}if(perJob()&&!(+q.hours>0)){ui.qmsg='Enter your hours.';break}
    const ids=Object.keys(q.units),w={id:uid(),title:q.title.trim(),loc:q.loc,units:ids,date:today(),who:S.me,urgent:false,status:'doing',checks:{},hours:q.hours,parts:q.parts,notes:q.note,quick:true};if(q.xb&&BL(q.loc).bill==='contract'){const xf=+BL(q.loc).xflat||0;w.xb=xf>0?'flat':'hourly';if(xf>0)w.xp=xf}
    ids.forEach(i=>w.checks[i]={result:q.units[i].result,kind:q.units[i].kind,done:(q.units[i].done||[]).slice(),note:q.units[i].result!=='Good'?q.note:''});S.work.push(w);ui.qx=null;complete(w,true);toast('Added. It is checked in your order below.');break}
-  case 'bsplit':{const b=S.bills.find(x=>x.id===v);if(!b||b.status!=='draft')return;const xs=(b.jobs||[]).map(WK).filter(w=>w&&w.xb),keep=(b.jobs||[]).filter(i=>!xs.some(w=>w.id===i));if(!xs.length||!keep.length)return;
-   const nb={id:uid(),loc:b.loc,rep:b.rep,by:b.by,date:b.date,title:xs.map(w=>w.title).join('; '),jobs:xs.map(w=>w.id),lines:[],flags:[],status:'draft'};b.jobs=keep;b.title=keep.map(WK).filter(Boolean).map(w=>w.title).join('; ');rebill(b);rebill(nb);S.bills.splice(S.bills.indexOf(b)+1,0,nb);save();toast('The extra work is on its own invoice now.');break}
+  case 'bsplit':{const bl=S.bills.find(x=>x.id===v);if(!bl||bl.status!=='draft')return;splitBill(bl,b);return}
   case 'addExtra':{const l=val('xl'),t=val('xt');if(!l||!t){toast('Pick the customer and say what you did.');return}
    S.work.push({id:uid(),title:t,loc:l,units:[],date:today(),who:S.me,urgent:false,status:'done',doneOn:today(),doneBy:S.me,checks:{},hours:val('xh')||'',parts:[],notes:''});toast('Added and checked');break}
   case 'rOpen':{ui.open=ui.open===v?null:v;const r=S.reports.find(q=>q.id===v);if(ui.open)r.read=true;break}
