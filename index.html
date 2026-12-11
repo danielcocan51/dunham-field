@@ -1828,9 +1828,9 @@ const callbackOf=w=>w.units.length?S.work.find(j=>j.id!==w.id&&j.status==='done'
 function perfOf(pid,k){
  const js=S.work.filter(w=>w.status==='done'&&w.loc&&(w.doneBy||w.who)===pid&&inPer(w.doneOn||w.date,k));
  const o={n:js.length,hrs:0,ch:0,co:0,cb:0,rep:0,ot:0,found:0,units:0,ag:0};
- js.forEach(w=>{o.hrs+=+w.hours||0;const isAg=BL(w.loc).bill==='contract'&&!w.xb;if(isAg){o.ag++;o.agH=(o.agH||0)+(+w.hours||0)}o.units+=w.units.length;const co0=o.co,pq=pjQ(w),m=pq?null:jobMoney(w);if(pq){const p=projOf(pq),sh=p.hours?(+w.hours||0)/p.hours:1/(p.js.length||1);o.ch+=p.contract*sh;o.co+=p.spent*sh}else if(m){o.ch+=m.charge;o.co+=m.cost}else{o.co+=laborCostOf(w)+partsCostOf(w)}if(isAg)o.agCo=(o.agCo||0)+(o.co-co0);if(w.doneOn&&w.date&&w.doneOn<=w.date)o.ot++;
+ js.forEach(w=>{o.hrs+=+w.hours||0;const isAg=BL(w.loc).bill==='contract'&&!xbOf(w)&&!pjQ(w);if(isAg){o.ag++;o.agH=(o.agH||0)+(+w.hours||0)}o.units+=w.units.length;const co0=o.co,ch0=o.ch,pq=pjQ(w),m=pq?null:jobMoney(w);if(pq){const p=projOf(pq),sh=p.hours?(+w.hours||0)/p.hours:1/(p.js.length||1);o.ch+=p.contract*sh;o.co+=p.spent*sh}else if(m){o.ch+=m.charge;o.co+=m.cost}else{o.co+=laborCostOf(w)+partsCostOf(w)}if(isAg){o.agCo=(o.agCo||0)+(o.co-co0);o.agCh=(o.agCh||0)+(o.ch-ch0)}if(w.doneOn&&w.date&&w.doneOn<=w.date)o.ot++;
   if(defKind(w)==='Repair'){o.rep++;if(callbackOf(w))o.cb++}else o.found+=w.units.filter(u=>['Needs','Down'].includes(w.checks[u]?.result)).length});
- o.pf=o.ch-o.co;{const h=o.hrs-(o.agH||0);o.pph=h>0?(o.pf+(o.agCo||0))/h:0}o.hpj=o.n?o.hrs/o.n:0;o.cbr=o.rep?o.cb/o.rep:0;o.otr=o.n?o.ot/o.n:0;return o;
+ o.pf=o.ch-o.co;{const h=o.hrs-(o.agH||0);o.pph=h>0?(o.pf-(o.agCh||0)+(o.agCo||0))/h:0}o.hpj=o.n?o.hrs/o.n:0;o.cbr=o.rep?o.cb/o.rep:0;o.otr=o.n?o.ot/o.n:0;return o;
 }
 const PM_=[['n','Jobs done',x=>x.n,1],['hrs','Hours on jobs',x=>+x.hrs.toFixed(1),1],['ch','Billed',x=>money(x.ch),1,x=>x.ch],['pph','Profit an hour',x=>money(x.pph),1,x=>x.pph],['hpj','Hours a job',x=>+x.hpj.toFixed(1),0],['cb','Came back in 30 days',x=>x.rep?x.cb+' of '+x.rep+' repairs':'No repairs',0,x=>x.cbr],['otr','Done on the planned day',x=>x.n?pct(x.otr):'n/a',1,x=>x.otr],['found','Problems found on PMs',x=>x.found,1]];
 function payRows(k){const dn=w=>w.status==='done'&&inPer(w.doneOn||w.date,k);
@@ -1870,7 +1870,7 @@ function vPayroll(){
   ${ch?`<div class="hint warnh">The pay changed after this was marked paid. It is now ${money(r.tot)}, which is ${money(Math.abs(r.tot-r.paid.amt))} ${r.tot>r.paid.amt?'more':'less'} than you paid.</div>`:''}
   ${r.noH?`<div class="hint warnh">${r.noH===1?'1 finished job has no hours, so it adds':r.noH+' finished jobs have no hours, so they add'} no pay. ${open?'Type the hours next to '+(r.noH===1?'it':'each one')+' below.':B('pjobs','Add the hours','ghost xs',r.p.id)}</div>`:''}
   ${r.rate?'':`<label class="f">Pay an hour<input id="pw-${r.p.id}" type="number" min="0" inputmode="decimal" data-payrate="${r.p.id}" value="" placeholder="Type their hourly pay"></label>`}
-  ${o.n?`<div class="pgrid p6"><div><b>${o.n}</b><span>Jobs done</span></div><div><b>${hrW(o.hpj)}</b><span>Hours a job</span></div><div><b>${money(o.ch)}</b><span>${o.ag?'Billed, not counting agreement visits':'Billed for their jobs'}</span></div>${o.ag===o.n?'<div><b>Agreement</b><span>Paid by the monthly fee</span></div>':`<div><b>${money(o.pph)}</b><span>Profit an hour</span></div>`}<div><b>${pct(o.otr)}</b><span>Done on the planned day</span></div><div><b>${o.rep?o.cb+' of '+o.rep:'None'}</b><span>Repairs that came back</span></div></div>`:''}
+  ${o.n?`<div class="pgrid p6"><div><b>${o.n}</b><span>Jobs done</span></div><div><b>${hrW(o.hpj)}</b><span>Hours a job</span></div><div><b>${money(o.ch)}</b><span>Billed for their jobs</span></div>${o.ag===o.n?'<div><b>Agreement</b><span>Paid by the monthly fee</span></div>':`<div><b>${money(o.pph)}</b><span>${o.ag?'Profit an hour, not counting agreement visits':'Profit an hour'}</span></div>`}<div><b>${pct(o.otr)}</b><span>Done on the planned day</span></div><div><b>${o.rep?o.cb+' of '+o.rep:'None'}</b><span>Repairs that came back</span></div></div>`:''}
   ${open?`<div class="pjobs">${r.js.map(w=>`<div class="kv"><span>${B('open',short(w.doneOn||w.date)+' · '+esc(L(w.loc)?.name||'To-do')+' · '+esc(w.title),'jlink',w.id)}${w.ot?' (after hours)':''}</span><b>${+w.hours>0?hrW(+w.hours)+(r.rate&&!r.useClk?' · '+money(jobPay(w,r)):''):`<span class="pjh"><input id="pjh-${w.id}" type="number" inputmode="decimal" step="0.25" min="0" data-pjh="${w.id}" placeholder="Hours" aria-label="Hours on ${esc(w.title)}"></span>`}</b></div>`).join('')||'<div class="meta">No finished jobs '+wk+' week.</div>'}</div>`:''}
   ${fo?`<div class="padj"><b>Add to or take out of ${esc(r.p.name.split(' ')[0])}'s pay</b><div class="row">${Object.entries(ADJK).map(([k,[t]])=>B('pAdjK',t,'chip'+((ui.padjk||'bonus')===k?' on':''),k)).join('')}</div>
    <label class="f">Amount<input id="padj-amt" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00" value="${esc(ui.padjA||'')}"></label>
@@ -1903,13 +1903,13 @@ function vPerf(){
  if(priceRead())priceBills();
  const k=ui.pfp||'y',ppl=S.people.filter(p=>p.role==='tech'||p.role==='foreman'),rows=ppl.map(p=>({p,o:perfOf(p.id,k)})).filter(r=>r.o.n||ui.pfZero);
  const sortK=ui.pfs||'pph',sf={pph:r=>-r.o.pph,n:r=>-r.o.n,cb:r=>r.o.cbr,otr:r=>-r.o.otr}[sortK];rows.sort((a,b)=>sf(a)-sf(b));
- const grp=role=>{const g=rows.filter(r=>r.p.role===role),N=g.length||1,s=f=>g.reduce((a,r)=>a+f(r.o),0);const hrs=s(o=>o.hrs),pf=s(o=>o.pf),rep=s(o=>o.rep),n=s(o=>o.n);return {cnt:g.length,n:n/N,hrs:hrs/N,ch:s(o=>o.ch)/N,pph:hrs?pf/hrs:0,hpj:n?hrs/n:0,cbr:rep?s(o=>o.cb)/rep:0,otr:n?s(o=>o.ot)/n:0}};
+ const grp=role=>{const g=rows.filter(r=>r.p.role===role),N=g.length||1,s=f=>g.reduce((a,r)=>a+f(r.o),0);const hrs=s(o=>o.hrs),pf=s(o=>o.pf),rep=s(o=>o.rep),n=s(o=>o.n);return {cnt:g.length,n:n/N,hrs:hrs/N,ch:s(o=>o.ch)/N,pph:(h2=>h2>0?s(o=>o.pf-(o.agCh||0)+(o.agCo||0))/h2:0)(s(o=>o.hrs-(o.agH||0))),hpj:n?hrs/n:0,cbr:rep?s(o=>o.cb)/rep:0,otr:n?s(o=>o.ot)/n:0}};
  const T=grp('tech'),F=grp('foreman'),win=(a,b,hi)=>a===b?['','']:(hi?a>b:a<b)?[' class="win"','']:['',' class="win"'];
  const cmpRow=(lab,a,b,fa,hi)=>{const[wa,wb]=win(a,b,hi);return `<span>${lab}</span><b${wa}>${fa(a)}</b><b${wb}>${fa(b)}</b>`};
  const A=ui.pfa&&P(ui.pfa)?ui.pfa:rows[0]?.p.id,Bb=ui.pfb&&P(ui.pfb)?ui.pfb:rows[1]?.p.id,oa=A&&perfOf(A,k),ob=Bb&&perfOf(Bb,k);
  const sel=(id,key)=>`<select id="pf-${key}" data-pfsel="${key}" aria-label="Person to compare">${ppl.map(p=>`<option value="${p.id}"${p.id===id?' selected':''}>${esc(p.name)}</option>`).join('')}</select>`;
  return `<h1>Team</h1>${segRow()}
- <div class="meta">How each tech and foreman is doing, from their finished jobs and the invoices for them. Use it to see who to promote, who to train and who to pair up.</div>
+ <div class="meta">How each tech and foreman is doing, from their finished jobs and the invoices for them. Use it to see who to promote, who to train and who to pair up. Profit an hour leaves out agreement visits, since the monthly fee pays for those.</div>
  ${acctAdmin()?payCard(ui.payp||'w'):''}
  ${perChips('pfp',k)}
  <div class="card"><h2>Techs vs foremen</h2><div class="meta">Average for one person in each group.</div>
