@@ -1303,6 +1303,7 @@ function onPick(scope,id){
 }
 function rjSet(w,id,k,v){const c=w.checks[id],u=U(id);c[k]=v;const h=u.history.find(x=>x.job===w.id);if(h){if(k==='result'){h.result=v;if(u.history[0]===h)u.status=v}if(k==='kind')h.kind=v}
  if(k==='result'&&v!=='Good'&&!S.work.some(x=>x.status!=='done'&&x.units.includes(id)))S.work.push({id:uid(),title:'Repair '+u.tag,loc:w.loc,units:[id],date:today(),who:null,urgent:v==='Down',status:'todo',checks:{},hours:'',parts:[],notes:''});save()}
+function dayChips(cur){const out=[];for(let i=0;out.length<5&&i<9;i++){const x=addD(today(),i),wd=dObj(x).getDay();if(i>1&&(wd===0||wd===6))continue;out.push([x,i===0?'Today':i===1?'Tomorrow':WD[wd]])}return `<div class="row dchips">${out.map(([x,t])=>B('dday',t,'chip'+(cur===x?' on':''),x)).join('')}</div>`}
 function shTask(){
  const d=draft;
  return `<h1>New task for me</h1><div class="meta">Add something to your own list. It shows on My work and your schedule.</div>
@@ -1310,7 +1311,7 @@ function shTask(){
  <div class="row">${['Maintenance','Repair','Filter change','Pick up parts'].map(t=>B('tpl',t,'chip'+(d.title===t?' on':''),t)).join('')}</div>
  <label class="f">Customer<select id="nl" data-d="loc"><option value="">None, just a to-do</option>${S.locs.filter(l=>!l.archived).map(l=>`<option value="${l.id}"${l.id===d.loc?' selected':''}>${esc(l.name)}</option>`).join('')}</select></label>
  ${d.loc?`<div class="f">Units</div>${upick('task',d.loc,d.units)}${d.units.map(id=>`<div class="row between"><b>${esc(U(id).tag)} <span class="meta">${esc(U(id).type)}</span></b>${B('tunrm','Remove','ghost',id)}</div>`).join('')}`:''}
- <label class="f">Day<input id="nd" type="date" data-d="date" value="${d.date}"></label>
+ <label class="f">Day<input id="nd" type="date" data-d="date" value="${d.date}"></label>${dayChips(d.date)}
  <label class="check"><input id="nu" type="checkbox" data-d="urgent"${d.urgent?' checked':''}>Urgent</label>
  ${msg?`<div class="err">${msg}</div>`:''}<div class="row">${B('close','Cancel','grow')}${B('saveTask','Add to my list','primary grow')}</div>`;
 }
@@ -2457,7 +2458,7 @@ function shNew(){
  <div class="row">${['Service call','Preventive maintenance','Repair','Pick up parts'].map(t=>B('tpl',t,'chip'+(d.title===t?' on':''),t)).join('')}</div>
  <label class="f">Location<select id="nl" data-d="loc"><option value="">None, just a to-do</option>${S.locs.filter(l=>!l.archived).map(l=>`<option value="${l.id}"${l.id===d.loc?' selected':''}>${esc(l.name)}</option>`).join('')}</select></label>
  ${d.loc?`<div class="f">Units to work on · ${d.units.length} picked <span class="meta">· hold a unit to see it</span></div>${groupT(us).map(([t,g])=>`<div class="row between"><span class="meta">${t}s</span>${B('pickAll','Pick all '+TYPES[t][0],'ghost',t)}</div><div class="tiles">${g.map(u=>`<button type="button" class="tile ${u.status}${d.units.includes(u.id)?' on':''}" data-a="pick" data-v="${u.id}" data-lp="peek" aria-pressed="${d.units.includes(u.id)}">${esc(u.tag)}<small>${SW[u.status]}</small>${tileMore(u)}</button>`).join('')}</div>`).join('')||'<div class="meta">No units at this location yet.</div>'}`:''}
- <label class="f">Day<input id="nd" type="date" data-d="date" value="${d.date}"></label>
+ <label class="f">Day<input id="nd" type="date" data-d="date" value="${d.date}"></label>${dayChips(d.date)}
  <div class="f">Assign to</div><div class="people">${[{id:'',name:'Nobody yet',role:''},...lanePeople()].map(p=>`<button type="button" class="person${(d.who||'')===p.id?' on':''}" data-a="who" data-v="${p.id}"><b>${esc(p.name)}</b><span class="meta">${p.id?(p.it?'Admin, also works jobs':roleName(p.role))+' · '+openLoad(p.id)+' open':'Goes to Unassigned'}</span></button>`).join('')}</div>
  ${d.loc&&BL(d.loc).bill==='contract'?`<label class="f">Billing for this work<select id="nxb" data-d="xb">${Object.entries(XBN).map(([k,t])=>`<option value="${k}"${(d.xb||'')===k?' selected':''}>${t}</option>`).join('')}</select></label>${d.xb==='flat'?`<label class="f">Set price for this work<input id="nxp" type="number" inputmode="decimal" data-d="xp" value="${esc(String(d.xp??(BL(d.loc).xflat||'')))}" placeholder="0"></label>`:''}<div class="meta">${esc(L(d.loc).name)} has a service agreement. Pick extra work for anything the agreement does not cover, so it is billed on top.</div>`:''}
  <label class="check"><input id="nu" type="checkbox" data-d="urgent"${d.urgent?' checked':''}>Urgent</label>
@@ -3045,6 +3046,7 @@ function bulkClick(a,v){
  case 'contacts':ui.cq='';sheet={k:'contacts',fresh:1};return 1;
  case 'person':sheet={k:'person',id:v,fresh:sheet?0:1};return 1;
  case 'fuTog':ui.fuShow=true;return 1;
+ case 'dday':draft.date=v;return 1;
  case 'qxOpen':ui.qxOpen=true;setTimeout(()=>document.getElementById('qx-title')?.focus(),60);return 1;
  case 'qxClose':ui.qxOpen=false;ui.qx=null;ui.qmsg='';return 1;
  case 'ocOther':ui.ocOther=true;setTimeout(()=>document.getElementById('ocs')?.focus(),60);return 1;
