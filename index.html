@@ -440,7 +440,7 @@ const D=n=>{const d=new Date();d.setDate(d.getDate()+n);return new Date(d-d.getT
 const today=()=>D(0);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let uidSeed=0;const uid=()=>uidSeed?'d'+(uidSeed++).toString(36):Math.random().toString(36).slice(2,9);
-const money=n=>'$'+(+n||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});const moneyK=n=>{n=+n||0;const a=Math.abs(n);return (n<0?'-$':'$')+(a>=1e5?Math.round(a/1e3)+'k':a>=1e4?(a/1e3).toFixed(1).replace(/\.0$/,'')+'k':Math.round(a).toLocaleString('en-US'))};
+const money=n=>{n=+n||0;return (n<-0.004?'-$':'$')+Math.abs(n).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})};const moneyK=n=>{n=+n||0;const a=Math.abs(n);return (n<0?'-$':'$')+(a>=1e5?Math.round(a/1e3)+'k':a>=1e4?(a/1e3).toFixed(1).replace(/\.0$/,'')+'k':Math.round(a).toLocaleString('en-US'))};
 const WD=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
 const dObj=s=>new Date(s+'T12:00');
 const short=s=>{const d=dObj(s);return WD[d.getDay()]+' '+(d.getMonth()+1)+'/'+d.getDate()};
@@ -1523,7 +1523,7 @@ function jobRows(k){
  S.bills.filter(b=>!b.proj&&inPer(b.date,k)).forEach(b=>{const js=(b.jobs||[]).map(WK).filter(Boolean);if(js.some(pjQ))return;
   const c=calc(b),q=qFor(js),lab=b.lines.filter(l=>/^(Labor|Flat rate)/.test(l.desc||'')).reduce((a,l)=>a+l.qty*l.cost,0),parts=b.lines.filter(isPartLine).reduce((a,l)=>a+l.qty*l.cost,0),hrs=js.reduce((a,w)=>a+(+w.hours||0),0),cov=BL(b.loc).bill==='contract';
   rows.push({id:b.id,rep:b.rep,title:b.title,loc:b.loc,date:b.date,who:js[0]?.doneBy||b.by,charge:c.charge,cost:c.cost,profit:c.profit,margin:c.margin,lab,parts,other:c.cost-lab-parts,hrs,q,qt:q?qTotal(q):null,qh:q?qLaborHrs(q):0,kind:js[0]?defKind(js[0]):'Other',cov})});
- S.quotes.filter(q=>q.install&&q.status==='accepted').forEach(q=>{const p=projOf(q);if(!p.js.length)return;const d=p.js.map(w=>w.doneOn||w.date).sort().pop();if(!inPer(d,k))return;
+ S.quotes.filter(q=>q.install&&q.status==='accepted').forEach(q=>{const p=projOf(q);if(!p.js.length)return;const d=p.js.filter(w=>w.status==='done').map(w=>w.doneOn||w.date).sort().pop()||today();if(!inPer(d,k))return;
   rows.push({id:q.id,inst:1,title:'Install: '+(q.title||'project')+(p.done?'':' (still working)'),loc:q.loc,date:d,who:p.js[0].who,charge:p.contract,cost:p.spent,profit:p.nowProfit,margin:p.contract?Math.round(p.nowProfit/p.contract*100):0,lab:p.labor,parts:p.parts,other:0,hrs:p.hours,q,qt:{cost:p.budget,charge:p.contract},qh:p.qHours,kind:'Install'})});
  return rows;
 }
@@ -1542,7 +1542,7 @@ function vJobProfit(){
  <div class="row"><span class="meta">Show</span>${[['job','Each job'],['kind','By type of work'],['loc','By customer']].map(([x,t])=>B('jpg',t,'chip'+(g===x?' on':''),x)).join('')}</div>
  ${rs.length?`<div class="repgrid">${body}</div>`:`<div class="empty">${all.length?'No jobs match.':'No billed jobs for this time yet.'}</div>`}
  ${g==='job'&&rs.length>30&&!ui.jpAll?B('jpAll','Show all '+rs.length,'ghost'):''}
- ${all.some(r=>r.cov)?'<div class="meta">Service agreement visits show $0 charged because the agreement covers labor. They are listed last and not counted as lost money.</div>':''}`;
+ ${all.some(r=>r.cov)?'<div class="meta">Service agreement visits only charge for parts and refrigerant, because the agreement covers the labor. They are listed last and not counted as lost money.</div>':''}`;
 }
 function jpCard(r){
  const bad=!r.cov&&r.profit<0,low=!r.cov&&r.margin<20,oq=overQ(r);
@@ -1566,7 +1566,7 @@ const callbackOf=w=>w.units.length?S.work.find(j=>j.id!==w.id&&j.status==='done'
 function perfOf(pid,k){
  const js=S.work.filter(w=>w.status==='done'&&w.loc&&(w.doneBy||w.who)===pid&&inPer(w.doneOn||w.date,k));
  const o={n:js.length,hrs:0,ch:0,co:0,cb:0,rep:0,ot:0,found:0,units:0};
- js.forEach(w=>{o.hrs+=+w.hours||0;o.units+=w.units.length;const m=jobMoney(w);if(m){o.ch+=m.charge;o.co+=m.cost}else{o.co+=laborCostOf(w)+partsCostOf(w)}if(w.doneOn&&w.date&&w.doneOn<=w.date)o.ot++;
+ js.forEach(w=>{o.hrs+=+w.hours||0;o.units+=w.units.length;const pq=pjQ(w),m=pq?null:jobMoney(w);if(pq){const p=projOf(pq),sh=p.hours?(+w.hours||0)/p.hours:1/(p.js.length||1);o.ch+=p.contract*sh;o.co+=p.spent*sh}else if(m){o.ch+=m.charge;o.co+=m.cost}else{o.co+=laborCostOf(w)+partsCostOf(w)}if(w.doneOn&&w.date&&w.doneOn<=w.date)o.ot++;
   if(defKind(w)==='Repair'){o.rep++;if(callbackOf(w))o.cb++}else o.found+=w.units.filter(u=>['Needs','Down'].includes(w.checks[u]?.result)).length});
  o.pf=o.ch-o.co;o.pph=o.hrs?o.pf/o.hrs:0;o.hpj=o.n?o.hrs/o.n:0;o.cbr=o.rep?o.cb/o.rep:0;o.otr=o.n?o.ot/o.n:0;return o;
 }
@@ -1592,7 +1592,7 @@ function vPerf(){
  ${rows.length?'':'<div class="empty">No finished jobs for this time yet.</div>'}
  ${ppl.length>1?`<div class="card"><h2>Compare two people</h2><div class="grid2">${sel(A,'a')}${sel(Bb,'b')}</div>
   ${oa&&ob?`<div class="cmp"><span></span><b class="h">${esc(P(A).name.split(' ')[0])}</b><b class="h">${esc(P(Bb).name.split(' ')[0])}</b>${cmpRow('Jobs done',oa.n,ob.n,x=>x,1)}${cmpRow('Hours on jobs',oa.hrs,ob.hrs,x=>+x.toFixed(1),1)}${cmpRow('Billed',oa.ch,ob.ch,moneyK,1)}${cmpRow('Profit an hour',oa.pph,ob.pph,money,1)}${cmpRow('Hours a job',oa.hpj,ob.hpj,x=>+x.toFixed(1),0)}${cmpRow('Repairs that came back',oa.cbr,ob.cbr,pct,0)}${cmpRow('Done on the planned day',oa.otr,ob.otr,pct,1)}${cmpRow('Problems found on PMs',oa.found,ob.found,x=>x,1)}</div>`:''}</div>`:''}
- <div class="meta">Profit an hour is what we billed for their jobs minus labor and parts, split by hours when one order has several jobs. Came back means another repair on the same unit within 30 days. Service agreement visits bill $0 for labor, so people who do more of them show lower profit.</div>`;
+ <div class="meta">Profit an hour is what we billed for their jobs minus labor and parts, split by hours when one order has several jobs. Came back means another repair on the same unit within 30 days. Service agreement visits bill $0 for labor, so people who do more of them show lower profit. Install jobs count their share of the install's price and cost.</div>`;
 }
 
 /* ----- Quote builder: units, then the work for each ----- */
@@ -1866,6 +1866,7 @@ function demoMoney(){
  const b12=mb([js[12]],26);b12.sent=D(-25);
  mb([js[13]],14);
  S.bills[0].sent=D(-2);
+ S.bills.forEach(b=>{if(b.status==='verified'&&!b.sent&&b.date<D(-30)){b.sent=addD(b.date,1);if(calc(b).charge>0)b.pays=[{id:uid(),date:addD(b.date,24),amt:+calc(b).charge.toFixed(2),how:'Check'}]}});
  S.billing.osm.fu=14;
  // Business expenses
  const bz=(id,days,vendor,amt,cat,by,pay)=>S.purchases.push({id,by:by||'sarah',date:D(-days),vendor,lines:[{desc:cat,qty:1,amt,mine:false}],tax:0,total:amt,pay:pay||'card',for:'biz',cat,status:'reviewed',company:true});
@@ -1878,7 +1879,7 @@ function demoMoney(){
  S.quotes.push(iq);
  S.work.push(Object.assign({id:'ij1',title:'Install: Replace RTU-1 with a new 7.5 ton unit',loc:'cwh',units:['cwh-RTU1'],date:D(-6),who:'david',urgent:false,status:'done',doneOn:D(-5),doneBy:'david',checks:{'cwh-RTU1':{result:'Good',note:'Old unit out, new unit set on the adapter'}},hours:'26',parts:[p('7.5 ton rooftop unit',7400),p('Curb adapter',710),p('Crane',1100),p('Disconnect and whip',260)],notes:'',proj:'iq1'}),
   {id:'ij2',title:'Install: start-up and thermostat',loc:'cwh',units:['cwh-RTU1'],date:D(1),who:'david',urgent:false,status:'todo',checks:{},hours:'',parts:[],notes:'',proj:'iq1'});
- S.bills.push({id:'ib1',no:'I '+mdY(D(-20))+' A',loc:'cwh',proj:'iq1',kind:'deposit',rep:null,by:'sarah',date:D(-20),title:'Install: Replace RTU-1 with a new 7.5 ton unit · Deposit (50%)',jobs:[],lines:[{desc:'Deposit (50%): Replace RTU-1 with a new 7.5 ton unit',qty:1,cost:0,price:7150.5}],flags:[],status:'verified',priced:true,sent:D(-20),pays:[{id:uid(),date:D(-12),amt:7150.5,how:'Check'}]});
+ S.bills.push({id:'ib1',no:'I '+mdY(D(-20))+' A',loc:'cwh',proj:'iq1',kind:'deposit',rep:null,by:'sarah',date:D(-20),title:'Install: Replace RTU-1 with a new 7.5 ton unit · Deposit (50%)',jobs:[],lines:[{desc:'Deposit (50%): Replace RTU-1 with a new 7.5 ton unit',qty:1,cost:0,price:8795.5}],flags:[],status:'verified',priced:true,sent:D(-20),pays:[{id:uid(),date:D(-12),amt:8795.5,how:'Check'}]});
  S.purchases.push({id:'pu9',by:'david',date:D(-5),vendor:'Ferguson',lines:[{desc:'Disconnect and whip',qty:1,amt:238.5,mine:false}],tax:21.5,total:260,pay:'card',for:'job',job:'ij1',loc:'cwh',status:'new',company:true});
  // A regular quote with units and work picked
  const rq={id:'rq1',no:'Q '+mdY(D(-1))+' A',qd:mdY(D(-1)),date:D(-1),by:'daniel',loc:'rfp',units:['rfp-EF3','rfp-CH2'],title:'',scope:'',status:'draft',valid:D(29),notes:'',svc:{'rfp-EF3':['belt','bear'],'rfp-CH2':['motor']},linesAuto:true,lines:[]};
