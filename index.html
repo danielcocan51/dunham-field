@@ -1836,6 +1836,7 @@ const PLW=a=>(S.price.payroll||{})[a]||{};
 function payWeek(a){const rg=[a,addD(a,7)],pl=PLW(a);return payRows(rg).map(r=>({...r,o:perfOf(r.p.id,rg),paid:pl[r.p.id]||null,js:S.work.filter(w=>w.status==='done'&&payWho(w)===r.p.id&&inPer(w.doneOn||w.date,rg)).sort((x,y)=>(x.doneOn||x.date)<(y.doneOn||y.date)?-1:1)}))}
 function vPayroll(){
  if(priceRead())priceBills();
+ if(S.demo&&!S.price.payroll){const w0=wkStart(today());S.price.payroll={};for(let i=2;i<=8;i++){const a=addD(w0,-7*i),o={};payRows([a,addD(a,7)]).forEach(r=>{if(r.pay>0)o[r.p.id]={amt:+r.pay.toFixed(2),on:addD(a,8),by:'daniel'}});S.price.payroll[a]=o}}
  const t0=wkStart(today()),a=ui.pwk&&ui.pwk<=t0?ui.pwk:t0,cur=a===t0,rs=payWeek(a);
  const owed=rs.reduce((x,r)=>x+r.pay,0),paid=rs.reduce((x,r)=>x+(r.paid?+r.paid.amt:0),0),left=rs.filter(r=>!r.paid).reduce((x,r)=>x+r.pay,0),unp=rs.filter(r=>!r.paid&&r.pay>0),miss=rs.filter(r=>!r.rate&&r.hrs>0);
  const card=r=>{const ch=r.paid&&Math.abs(+r.paid.amt-r.pay)>0.005,o=r.o,open=ui.pjobs===r.p.id;
@@ -2137,7 +2138,6 @@ function demoSeed(){
  const at=(d,h,m)=>{const x=dObj(d);x.setHours(h,m,0,0);return x.toISOString()};
  S.shifts=[{id:'s1',who:'chris',date:now,start:at(now,7,5),end:null,breaks:[]},{id:'s2',who:'david',date:now,start:at(now,6,45),end:null,breaks:[{s:at(now,11,30),e:at(now,12,0)}]},
   {id:'s3',who:'alex',date:now,start:at(now,7,30),end:at(now,15,40),breaks:[{s:at(now,12,0),e:at(now,12,30)}]},{id:'s4',who:'jordan',date:D(-1),start:at(D(-1),7,0),end:at(D(-1),16,10),breaks:[{s:at(D(-1),12,0),e:at(D(-1),12,30)}]}];
- try{S.price.payroll={};const t0=wkStart(today());for(let i=2;i<=8;i++){const a=addD(t0,-7*i),o={};payWeek(a).forEach(r=>{if(r.pay>0)o[r.p.id]={amt:+r.pay.toFixed(2),on:addD(a,8),by:'daniel'}});S.price.payroll[a]=o}}catch(e){}
  const ph=c=>'data:image/svg+xml;base64,'+btoa(`<svg xmlns="http://www.w3.org/2000/svg" width="320" height="240"><rect width="320" height="240" fill="#556270"/><rect x="40" y="50" width="240" height="140" rx="10" fill="#8a96a3"/><circle cx="160" cy="120" r="46" fill="#c9d1d9"/><text x="160" y="226" font-family="Arial" font-size="16" fill="#fff" text-anchor="middle">${c} (sample photo)</text></svg>`);
  WK('d11').checks['rfp-EF3'].photo=ph('EF-3 belt');
  {const at=D(-2)+'T10:20:00',pp=(t,i)=>({id:'dph'+i,src:ph(t),by:'chris',at});const w=WK('d11');w.tasks=[{t:'Replaced the belt on EF-3',u:['rfp-EF3'],done:true,pics:[pp('EF-3 old belt',1),pp('EF-3 new belt',2)]},{t:'Cleaned the fan housing on EF-4',u:['rfp-EF4'],done:true,pics:[pp('EF-4 before',3),pp('EF-4 after',4)]},{t:'Power washed the roof curb',u:[],done:true,pics:[pp('Roof curb after',5)]}];w.checks['rfp-EF3'].pics=[pp('EF-3 pulley',6)]}
