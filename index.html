@@ -2341,7 +2341,7 @@ function shBuy(){
  ${p.for==='job'?`<select id="puj" data-pu="job" aria-label="Which job"><option value="">Pick the job</option>${jobsForPick().map(w=>`<option value="${w.id}"${p.job===w.id?' selected':''}>${esc(L(w.loc).name)}: ${esc(w.title)}${w.status==='done'?' (done '+short(w.doneOn)+')':''}</option>`).join('')}</select><div class="meta">The parts go on that job with their real cost, so the order shows true profit.</div>`:''}
  ${p.for==='biz'||p.for==='shop'?`<label class="f">What kind<select id="pucat" data-pu="cat">${PCAT.map(c=>`<option${(p.cat||(p.for==='shop'?'Tools':''))===c?' selected':''}>${c}</option>`).join('')}</select></label><div class="meta">${p.for==='biz'?'Fuel, rent, insurance, phone and anything else the business pays for that is not for one job.':'Shop supplies and tools are business expenses too.'}</div>`:''}
  ${p.for==='stock'?`<select id="pupl" data-pu="place" aria-label="Where it is kept">${places().map(x=>`<option${p.place===x?' selected':''}>${esc(x)}</option>`).join('')}</select><div class="meta">The items are added to inventory at that place.</div>`:''}
- ${msg?`<div class="err">${msg}</div>`:''}<div class="row">${B('close','Cancel','grow')}${B('puSave','Send to accounting','primary grow')}</div>`;
+ ${msg?`<div class="err">${msg}</div>`:''}<div class="row">${B('close','Cancel','grow')}${B('puSave',sp_()?'Save':'Send to accounting','primary grow')}</div>`;
 }
 function puSave(){
  const p=ui.pu;p.lines=p.lines.filter(l=>l.desc.trim()||+l.amt);
@@ -2353,7 +2353,7 @@ function puSave(){
  if(p.for==='job'){const w=WK(p.job);p.loc=w.loc;p.lines.filter(l=>!l.mine).forEach(l=>{notePart(l.desc);w.parts.push({name:l.desc,qty:l.qty,cost:+(l.amt*k/l.qty).toFixed(2),purchase:p.id})})}
  if(p.for==='stock')p.lines.filter(l=>!l.mine).forEach(l=>{const s=S.stock.find(x=>x.place===p.place&&x.name.toLowerCase()===l.desc.toLowerCase());const cost=+(l.amt*k/l.qty).toFixed(2);if(s){s.qty+=l.qty;s.cost=cost}else S.stock.push({id:uid(),name:l.desc,qty:l.qty,place:p.place,min:0,cost})});
  if(p.req){const r=S.partreq.find(x=>x.id===p.req);if(r){r.status='ready';r.place=p.for==='stock'?p.place:'Truck: '+me().name.split(' ')[0];(r.log=r.log||[]).push({s:'ready',by:S.me,at:new Date().toISOString()})}}
- delete p.req;S.purchases.push(p);ui.pu=null;sheet=null;msg='';toast(p.pay==='me'?'Sent. '+money(p.company)+' to be paid back.':'Sent to accounting');return true;
+ delete p.req;S.purchases.push(p);ui.pu=null;sheet=null;msg='';toast(p.pay==='me'?(sp_()?'Saved. ':'Sent. ')+money(p.company)+' to be paid back.':sp_()?'Saved':'Sent to accounting');return true;
 }
 const VENDORS=[[/HOME\s*DEPOT/i,'Home Depot'],[/LOWE'?S/i,"Lowe's"],[/JOHNSTONE/i,'Johnstone Supply'],[/FERGUSON/i,'Ferguson'],[/GRAINGER/i,'Grainger'],[/WINSUPPLY|WIN SUPPLY/i,'Winsupply'],[/CARRIER/i,'Carrier Enterprise'],[/AMAZON/i,'Amazon'],[/WALMART/i,'Walmart'],[/AUTOZONE/i,'AutoZone']];
 function parseReceipt(text){
