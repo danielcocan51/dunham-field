@@ -1,0 +1,6 @@
+<!doctype html><meta name=viewport content="width=device-width"><title>phone view</title>
+<style>body{margin:0;background:#888}iframe{border:0;display:block;background:#fff}</style>
+<iframe id=f></iframe>
+<script>const P=new URLSearchParams(location.search),f=document.getElementById('f');f.style.width=(P.get('w')||393)+'px';f.style.height=(P.get('h')||760)+'px';
+const src=P.get('src');if(/^\/danielcocan51\/dunham-field\/[0-9a-f]{7,40}\/index\.html$/.test(src))f.src=src+'#demo';
+f.onload=()=>{try{const w=f.contentWindow;if(P.get('theme'))w.localStorage.setItem('theme',P.get('theme'))}catch(e){}};</script>
