@@ -403,6 +403,14 @@ html{overflow-x:hidden}@supports (overflow:clip){body{overflow-x:clip}}
 /* Contact row on a location, link styled as a button */
 .placecontact{display:flex;flex-direction:column;gap:4px}.placecontact .cacts{margin:0}
 a.btnlink{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:8px 14px;box-sizing:border-box;line-height:1.2;border:1px solid var(--line2);border-radius:12px;background:var(--surface);color:var(--ink);font-weight:600;font-size:17px;text-decoration:none;text-align:center}
+/* Pop-up top tabs and bottom buttons: solid bar with a thin line, full width, nothing shows through */
+.sheet{--sxl:max(16px,env(safe-area-inset-left));--sxr:max(16px,env(safe-area-inset-right))}
+.sheet>.utabs{position:sticky;top:-6px;z-index:3;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;flex-wrap:nowrap;align-items:stretch;background:var(--bg);margin:0 calc(-1*var(--sxr)) 0 calc(-1*var(--sxl));padding:8px var(--sxr) 10px var(--sxl);border-bottom:1px solid var(--line)}
+.sheet>.utabs .chip{min-height:42px;padding:6px 4px;justify-content:center;font-size:15px;white-space:nowrap;min-width:0}
+@media (max-width:380px){.sheet>.utabs{gap:4px}.sheet>.utabs .chip{font-size:14px;padding:6px 2px}}
+.sheet>.row:last-child:has(button.primary){background:var(--bg);border-top:1px solid var(--line);margin-left:calc(-1*var(--sxl));margin-right:calc(-1*var(--sxr));padding-left:var(--sxl);padding-right:var(--sxr);z-index:3}
+.sheet>.wlgroup .wladd{padding:10px 12px}
+.sheet>.wlgroup .wlrow+.wladd{border-top:1px solid var(--line)}
 </style>
 
 <nav class="tabs" id="nav"></nav>
@@ -1606,7 +1614,7 @@ function shUnit(id){
   ${st.lbs>=5?`<div class="hint" style="background:var(--warn-soft);color:var(--warn)">${st.lbs} lb of refrigerant added over time. Likely a leak.</div>`:''}
   <h2>Service</h2><dl>${[['Last maintenance',['Maintenance']],['Last repair',['Repair','Diagnosis']],['Last filter change',['Filter change','Maintenance']],['Last belt change',['Belt change']]].map(([x,ks])=>{const hh=lastOf(u,ks);return `<dt>${x}</dt><dd>${hh?longDate(hh.date)+' · '+esc(hh.by):'Not recorded'}</dd>`}).join('')}${dueList(u).map(d=>`<dt>Next ${d.kind.toLowerCase()}</dt><dd>${longDate(d.next)}${d.next<=D(14)?' '+pill(d.next<today()?'p-Down':'p-Needs',d.next<today()?'Overdue':'Due soon'):''}</dd>`).join('')}</dl>
   ${boss()?`<div class="grid2"><label class="f">Maintenance every (months)<input id="uf-pm" type="number" min="0" inputmode="numeric" data-uf="${id}|pmEvery" value="${every(u,'pm')}"></label><label class="f">Filters every (months)<input id="uf-fi" type="number" min="0" inputmode="numeric" data-uf="${id}|filterEvery" value="${every(u,'filter')}"></label></div><div class="meta">0 means no reminder.</div>`:''}
-  ${open.length||boss()?`<h2>Open work${open.length?' · '+open.length:''}</h2>`:''}${boss()?open.map(wlRow).join('')+`<div class="wladd"><input id="qt-${u.id}" placeholder="Add a task, like wipe down" aria-label="New task for ${esc(u.tag)}">${B('qtAdd','Add','',u.id)}</div>`+(open.some(w=>isSel(w.id))?`<div class="row">${B('bulk','Assign '+open.filter(w=>isSel(w.id)).length+' selected','primary grow')}${B('selClear','Clear','ghost')}</div>`:open.length>1?'<div class="meta">Check several to assign them together.</div>':''):open.map(w=>card(w,false)).join('')}
+  ${open.length||boss()?`<h2>Open work${open.length?' · '+open.length:''}</h2>`:''}${boss()?`<div class="wlgroup">${open.map(wlRow).join('')}<div class="wladd"><input id="qt-${u.id}" placeholder="Add a task, like wipe down" aria-label="New task for ${esc(u.tag)}">${B('qtAdd','Add','',u.id)}</div></div>`+(open.some(w=>isSel(w.id))?`<div class="row">${B('bulk','Assign '+open.filter(w=>isSel(w.id)).length+' selected','primary grow')}${B('selClear','Clear','ghost')}</div>`:open.length>1?'<div class="meta">Check several to assign them together.</div>':''):open.map(w=>card(w,false)).join('')}
   ${boss()?`<label class="f">Level<select id="uf-lv" data-uf="${id}|lv">${LV.map(x=>`<option${lvOf(u)===x?' selected':''}>${x}</option>`).join('')}</select></label>`:`<div class="meta">Level: ${lvOf(u)}</div>`}`;
  }
  if(t==='specs'){const ed=ui.uedit&&canEd;
