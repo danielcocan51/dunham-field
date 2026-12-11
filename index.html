@@ -2367,8 +2367,12 @@ function shSearch(){const q=(ui.gq||'').trim().toLowerCase(),has=x=>String(x||''
  const out=sec('Customers',locs.map(l=>R('place',l.id,l.name,[l.site,l.addr].filter(Boolean).join(' · ')||'Customer')))+sec('Units',units.map(u=>R('unit',u.id,u.tag+' · '+u.type,L(u.loc).name+(u.where?' · '+u.where:'')+' · '+SW[u.status])))+sec('Jobs',jobs.map(w=>R('work',w.id,w.title,(w.loc?L(w.loc).name+' · ':'')+(w.status==='done'?'Done '+short(w.doneOn||w.date):dayLabel(w.date))+(w.who?' · '+P(w.who).name.split(' ')[0]:''))))+sec('Orders',ords.map(r=>R('order',r.id,'Order '+(r.no||''),r.title)))+sec('Parts',reqs.map(r=>R('pqOpen',r.id,r.item,reqFor(r)+' · '+RQ[r.status])))+sec('People',ppl.map(p=>R('person',p.id,p.name,p.it?'Admin and IT':roleName(p.role))));
  return h+(out||`<div class="empty">Nothing found for “${esc(ui.gq)}”.</div>`)}
 /* ===== Flip between units ===== */
-function unitNav(id){const u=U(id),list=S.units.filter(x=>!x.retired&&x.loc===u.loc).sort((a,b)=>TN.indexOf(a.type)-TN.indexOf(b.type)||a.tag.localeCompare(b.tag,undefined,{numeric:true})),i=list.findIndex(x=>x.id===id);if(list.length<2)return '';
- const pv=list[(i-1+list.length)%list.length],nx=list[(i+1)%list.length];return `<div class="unav">${B('unitGo','‹ '+esc(pv.tag),'ghost sm',pv.id)}<span class="meta">${i+1} of ${list.length}</span>${B('unitGo',esc(nx.tag)+' ›','ghost sm',nx.id)}</div>`}
+function unitNav(id){const u=U(id);if(!u)return '';const c=cur(),job=c&&c.v==='work'?ix('w',S.work,c.a):null;
+ /* On a job: step through that job's units, in the job's order. Anywhere else: just the next unit of the same kind at this site, with no count and no wrap-around. */
+ let list,count='';if(job&&job.units.includes(id)){list=job.units.map(U).filter(Boolean);const i=list.findIndex(x=>x.id===id);count=`<span class="meta">${i+1} of ${list.length} on this job</span>`}
+ else list=S.units.filter(x=>!x.retired&&x.loc===u.loc&&x.type===u.type).sort((a,b)=>a.tag.localeCompare(b.tag,undefined,{numeric:true}));
+ const i=list.findIndex(x=>x.id===id);if(list.length<2||i<0)return '';const pv=list[i-1],nx=list[i+1];
+ return `<div class="unav">${pv?B('unitGo','‹ '+esc(pv.tag),'ghost sm',pv.id):'<span></span>'}${count||'<span></span>'}${nx?B('unitGo',esc(nx.tag)+' ›','ghost sm',nx.id):'<span></span>'}</div>`}
 /* ===== Pull down to refresh ===== */
 (()=>{let y0=null,pulled=0,ind=null;document.addEventListener('touchstart',e=>{if(sheet||scrollY>0||!S.me||S.demo||document.querySelector('.peek'))return;y0=e.touches[0].clientY;pulled=0},{passive:true});
  document.addEventListener('touchmove',e=>{if(y0==null)return;pulled=e.touches[0].clientY-y0;if(pulled>20){if(!ind){ind=document.createElement('div');ind.className='ptr';document.body.appendChild(ind)}ind.style.opacity=Math.min(1,pulled/90);ind.textContent=pulled>90?'Let go to refresh':'Pull to refresh'}},{passive:true});
