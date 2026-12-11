@@ -3376,7 +3376,7 @@ function sugPrep(){document.querySelectorAll('input[list]').forEach(t=>{t.datase
 function sugOpts(t){const dl=document.getElementById(t.dataset.sug||'');return dl?[...dl.options].map(o=>o.value).filter(Boolean):[]}
 function sugRank(q,opts){const k=nk(q);if(!k)return [];const ws=String(q).toLowerCase().split(/\s+/).map(nk).filter(Boolean),seen=new Set(),out=[];
  for(const o of opts){const ok=nk(o);if(!ok||seen.has(ok))continue;seen.add(ok);if(ok===k)return [];if(!ws.every(w=>ok.includes(w)))continue;const sc=ok.startsWith(k)?0:o.toLowerCase().split(/[\s\-\/,]+/).some(p=>nk(p).startsWith(ws[0]))?1:2;out.push([sc,o.length,o])}
- return out.sort((a,b)=>a[0]-b[0]||a[1]-b[1]).slice(0,6).map(x=>x[2])}
+ out.sort((a,b)=>a[0]-b[0]||a[1]-b[1]);const good=out.filter(x=>x[0]<2);return (good.length?good:out).slice(0,6).map(x=>x[2])}
 function sugHide(){sugEl.hidden=true;sugEl.innerHTML='';sugId=null;sugItems=[]}
 function sugPlace(t){const r=t.getBoundingClientRect(),vv=window.visualViewport,vh=vv?vv.height+vv.offsetTop:innerHeight,w=Math.max(r.width,240),left=Math.min(r.left,innerWidth-w-8);
  sugEl.style.left=Math.max(8,left)+'px';sugEl.style.width=w+'px';const below=vh-r.bottom-8;
