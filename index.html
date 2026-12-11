@@ -653,7 +653,7 @@ const vendorNames=base=>{const seen=new Map();[...base,...S.purchases.map(p=>p.v
 const notePart=n=>{if(!S.partnames.some(x=>nk(x)===nk(n)))S.partnames.push(n)};
 const roleLabel=()=>role()==='office'&&(me().acct_admin||me().it)?'Accounting admin':roleName(role());
 const viewing=()=>!S.demo&&S.real&&S.me!==S.real;
-const save=()=>{if(S.demo&&!viewing()){clearTimeout(saveT);saveT=setTimeout(track,400);return}if(S.demo||viewing())return;try{localStorage.setItem('dunham-field-notes',JSON.stringify(S.dn))}catch(e){}clearTimeout(saveT);saveT=setTimeout(sync,500)};
+const save=()=>{if(S.demo&&!viewing()){clearTimeout(saveT);saveT=setTimeout(()=>{track();if(cur().v==='edits'||document.querySelector('[data-a="edits"]'))later()},400);return}if(S.demo||viewing())return;try{localStorage.setItem('dunham-field-notes',JSON.stringify(S.dn))}catch(e){}clearTimeout(saveT);saveT=setTimeout(sync,500)};
 function setSync(t){const el=document.getElementById('sync');if(el)el.textContent=t}
 const SUPD={};
 /* ===== Edit history: who changed what, when, from what to what ===== */
@@ -727,6 +727,7 @@ const edVerb=e=>e.k==='add'?'added':e.k==='del'?'removed':e.t==='team'&&e.k==='a
 function edTime(at){const d=new Date(at);return isNaN(d)?'':d.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'})}
 function edDay(at){const d=new Date(at);if(isNaN(d))return '';const k=d.toLocaleDateString('en-CA'),t=new Date().toLocaleDateString('en-CA'),y=new Date(Date.now()-864e5).toLocaleDateString('en-CA');return k===t?'Today':k===y?'Yesterday':d.toLocaleDateString('en-US',{weekday:'long',month:'short',day:'numeric',year:d.getFullYear()===new Date().getFullYear()?undefined:'numeric'})}
 function edOpenable(e){if(e.k==='del'||e.t==='settings'||e.t==='team')return false;const o=(S[e.t]||[]).find(x=>x.id===e.id);if(!o)return false;return ['work','locs','quotes','units'].includes(e.t)}
+const edNone=l=>/assign|who|tech|person/i.test(l)?'Nobody':'empty';
 function vEdits(a,inMoney){
  const [ft,fid]=a?String(a).split('|'):[];let all=allEdits();
  if(fid)all=all.filter(e=>ft==='locs'?e.loc===fid||(e.t==='locs'&&e.id===fid):e.t===ft&&e.id===fid);
@@ -739,7 +740,7 @@ function vEdits(a,inMoney){
  shown.forEach(e=>{const dl=edDay(e.at);if(dl!==day){day=dl;h+=`<h3 style="margin:14px 2px 4px">${esc(dl)}</h3>`}
   const p=P(e.by),nm=e.auto?'Set by the app':(p?p.name:'Someone'),label=(ED_T[e.t]?ED_T[e.t]+': ':'')+(e.name||'');
   const name=edOpenable(e)?`<button type="button" class="linkish" data-a="edopen" data-v="${esc(e.t+'|'+e.id)}">${esc(label)}</button>`:`<b>${esc(label)}</b>`;
-  const lines=(e.ch||[]).map(c=>`<div class="edl"><span class="meta">${esc(c[0])}:</span> ${c[3]==='add'?'added <b>'+esc(c[2]||'')+'</b>':c[3]==='rm'?'removed <s>'+esc(c[1]||'')+'</s>':`<s>${esc(c[1]||'blank')}</s> → <b>${esc(c[2]||'blank')}</b>`}</div>`).join('');
+  const lines=(e.ch||[]).map(c=>`<div class="edl"><span class="meta">${esc(c[0])}:</span> ${c[3]==='add'?'added <b>'+esc(c[2]||'')+'</b>':c[3]==='rm'?'removed <s>'+esc(c[1]||'')+'</s>':`<s>${esc(c[1]||edNone(c[0]))}</s> → <b>${esc(c[2]||edNone(c[0]))}</b>`}</div>`).join('');
   h+=`<div class="card edc"><div class="wtop"><div><b>${esc(nm)}</b> ${edVerb(e)} ${name}</div><span class="meta" style="white-space:nowrap">${edTime(e.at)}</span></div>${e.auto&&p?`<div class="meta">On ${esc(p.name)}'s phone</div>`:''}${lines}${e.more?`<div class="meta">and ${e.more} more changes</div>`:''}</div>`});
  if(list.length>n)h+=B('edmore','Show more ('+(list.length-n)+' left)','ghost');
  return h}
