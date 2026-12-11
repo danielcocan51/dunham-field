@@ -2357,7 +2357,7 @@ function complete(w,stay){
 }
 
 const pageEl=document.getElementById('page'),sheetEl=document.getElementById('sheet'),toastEl=document.getElementById('toastbox'),navEl=document.getElementById('nav'),whoEl=document.getElementById('who');
-const UNDO=/^(ivPaySave|ivPayRm|projBill|projJob|chgRm|remRm|qst|qdel|qlrm|rmPart|archLoc|qjob|swSave|invRecvSave|invCountSave|stAdj|stQ|uselSet|walkRest|oAllGood|addMany|bulkSave|bulkDel|complete|del|pqSt|pqReadyGo|pqStock|pqDel|stUseGo|stMoveGo|stDel|puDel|qtAdd|setWho|dgSave|puSave|prSave|retire)$/;
+const UNDO=/^(picRm|ivPaySave|ivPayRm|projBill|projJob|chgRm|remRm|qst|qdel|qlrm|rmPart|archLoc|qjob|swSave|invRecvSave|invCountSave|stAdj|stQ|uselSet|walkRest|oAllGood|addMany|bulkSave|bulkDel|complete|del|pqSt|pqReadyGo|pqStock|pqDel|stUseGo|stMoveGo|stDel|puDel|qtAdd|setWho|dgSave|puSave|prSave|retire)$/;
 function toast(t){clearTimeout(toastT);const u=!!ui.undoSnap;toastEl.innerHTML=`<div class="toast${u?' hasundo':''}" role="status"><span>${esc(t)}</span>${u?'<button type="button" class="undo" data-a="undo">Undo</button>':''}</div>`;toastT=setTimeout(()=>{toastEl.innerHTML='';ui.undoSnap=null},u?6000:2800)}
 function copy(t,b){navigator.clipboard.writeText(t).then(()=>{b.textContent='Copied'}).catch(()=>{b.textContent='Press and hold the text to copy'})}
 /* ===== Diagnose mode ===== */
@@ -2658,7 +2658,7 @@ function shBchk(id){
  const edits=canAudit()?allEdits().filter(e=>(e.t==='bills'&&e.id===b.id)||(e.t==='reports'&&e.id===b.rep)||(e.t==='work'&&(b.jobs||[]).includes(e.id))||(e.t==='purchases'&&ps.some(p=>p.id===e.id))):[];
  const ed=b.status==='draft';
  return `<div class="wtop"><div><h1>Review: ${esc(L(b.loc).name)}</h1><div class="meta">${rp?'Order '+esc(rp.no||rp.title)+' · sent by '+esc(pName(rp.by))+' · ':''}${dayLabel(b.date,true)} · ${BILLN[BL(b.loc).bill||'hourly']}</div></div>${B('close','Close','ghost')}</div>
- <div class="hint${nw?' warnh':' okh'}">${nw?`${nw} thing${nw>1?'s':''} to look at. ${nw>1?'They are':'It is'} marked in orange below.`:'Every charge lines up with the jobs, stock and receipts.'}</div>
+ <div class="hint${nw?' warnh':' okh'}">${nw?`${nw} thing${nw>1?'s':''} to look at. ${nw>1?'They are':'It is'} marked in orange below.`:'Every charge lines up with the jobs, stock and receipts.'+(nf?' Read the '+(nf>1?'notes':'note')+' below too.':'')}</div>
  ${nf?(b.flags||[]).map(f=>`<div class="hint warnh">${esc(f)}</div>`).join(''):''}
  <div class="totals"><div><span>Our cost</span><b>${money(c.cost)}</b></div><div><span>We charge</span><b>${money(c.charge)}</b></div><div><span>Profit</span><b class="${c.margin<20?'lowm':''}">${money(c.profit)} · ${c.margin}%</b></div></div>
  <h2>Each charge and where it comes from</h2>
