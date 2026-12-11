@@ -410,7 +410,9 @@ a.btnlink{display:inline-flex;align-items:center;justify-content:center;min-heig
 @media (max-width:380px){.sheet>.utabs{gap:4px}.sheet>.utabs .chip{font-size:14px;padding:6px 2px}}
 .sheet>.row:last-child:has(button.primary){background:var(--bg);border-top:1px solid var(--line);margin-left:calc(-1*var(--sxl));margin-right:calc(-1*var(--sxr));padding-left:var(--sxl);padding-right:var(--sxr);z-index:3}
 .sheet>.utabs,.sheet>.row:last-child:has(button.primary){max-width:none}
-.sheet>.wlgroup .wladd{padding:10px 12px}
+.sheet>.wlgroup .wladd{padding:8px}
+/* Side-by-side fields: line up the boxes even when one label wraps */
+.grid2>label.f{justify-content:space-between}
 .sheet>.wlgroup .wlrow+.wladd{border-top:1px solid var(--line)}
 </style>
 
