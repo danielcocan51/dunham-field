@@ -399,6 +399,7 @@ html{overflow-x:hidden}@supports (overflow:clip){body{overflow-x:clip}}
  #who.as>button.ghost:not(.icon):not(.hcontacts){padding-left:6px;padding-right:6px}
 }
 @media (max-width:430px){#who.as .chip.icon svg{display:none}}
+@media (max-width:380px){#who.as>button{font-size:14px}#who.as>button.ghost:not(.icon):not(.hcontacts){overflow:hidden;text-overflow:ellipsis}#who.as .hcontacts .hl{font-size:12px}}
 /* Contact row on a location, link styled as a button */
 .placecontact{display:flex;flex-direction:column;gap:4px}.placecontact .cacts{margin:0}
 a.btnlink{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:8px 14px;box-sizing:border-box;line-height:1.2;border:1px solid var(--line2);border-radius:12px;background:var(--surface);color:var(--ink);font-weight:600;font-size:17px;text-decoration:none;text-align:center}
