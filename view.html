@@ -18,3 +18,22 @@ f.onload=async()=>{await W(900);const w=f.contentWindow,d=w.document;let out=[];
   if((e.scrollWidth>e.clientWidth+1)&&cs.overflowX!=='visible'&&!/INPUT|SELECT|TEXTAREA/.test(e.tagName)&&e.clientWidth>0){if(n++<14)out.push('CLIP '+e.tagName+'.'+e.className+' sw '+e.scrollWidth+' cw '+e.clientWidth+' "'+(e.textContent||'').trim().slice(0,30)+'"')}}
  out.push('issues '+n);}catch(e){out.push('err '+e.message)}o.textContent=out.join('\n')};
 </script>
+<script>
+if(P.get('seq'))f.onload=async()=>{await W(900);const w=f.contentWindow,d=w.document,out=[];
+ if(P.get('theme'))d.documentElement.dataset.theme=P.get('theme');
+ const uid=w.eval(`(S.units.find(x=>x.tag==='EF-11')||{}).id`);
+ for(const sq of P.get('seq').split('~')){let line=sq+': ';try{w.eval('sheet=null;render()');await W(150);
+  for(const step of sq.split(',')){const i=step.indexOf(':'),a=i<0?step:step.slice(0,i);let v=i<0?'':step.slice(i+1);v=v.replace(/\bUID\b/g,JSON.stringify(uid));if(v.startsWith('='))v=String(w.eval(v.slice(1)));
+   if(a==='ev'){w.eval(v);continue}
+   const b=d.createElement('button');b.dataset.a=a;b.dataset.v=v;b.style.display='none';d.body.appendChild(b);b.click();b.remove();await W(250)}
+  await W(200);const s=d.querySelector('.sheet');if(!s){out.push(line+'NO SHEET');continue}
+  const probs=[];for(const pos of ['top','mid','end']){s.scrollTop=pos==='top'?0:pos==='mid'?(s.scrollHeight-s.clientHeight)/2:s.scrollHeight;await W(120);const R=s.getBoundingClientRect();
+   const ft=s.querySelector(':scope>.row:last-child:has(button.primary)');if(ft){const r=ft.getBoundingClientRect();if(Math.abs(r.bottom-R.bottom)>2&&r.bottom<R.bottom-2&&pos!=='end')probs.push(pos+' foot gap '+Math.round(R.bottom-r.bottom));if(r.left>R.left+1||r.right<R.right-(s.offsetWidth-s.clientWidth)-1)probs.push('foot narrow '+Math.round(r.left)+'..'+Math.round(r.right))}
+   if(pos!=='top')continue;
+   for(const e of s.querySelectorAll('*')){const r=e.getBoundingClientRect();if(!r.width||!r.height)continue;const cs=w.getComputedStyle(e);
+    if((r.right>R.right-(s.offsetWidth-s.clientWidth)+1||r.left<R.left-1)&&!e.closest('.utabs,.sheet>.row:last-child'))probs.push('OUT '+e.tagName+'.'+e.className+' "'+(e.textContent||'').trim().slice(0,24)+'"');
+    if(e.scrollWidth>e.clientWidth+1&&cs.overflowX!=='visible'&&!/INPUT|SELECT|TEXTAREA/.test(e.tagName)&&e.clientWidth>0)probs.push('CLIP '+e.tagName+'.'+e.className+' '+e.scrollWidth+'>'+e.clientWidth+' "'+(e.textContent||'').trim().slice(0,24)+'"');
+    if(e.children.length===0&&/\S/.test(e.textContent)&&cs.whiteSpace!=='nowrap'&&r.width<40&&e.textContent.trim().length>6&&!/INPUT|SELECT|OPTION/.test(e.tagName))probs.push('SQZ '+e.tagName+'.'+e.className+' w'+Math.round(r.width)+' "'+e.textContent.trim().slice(0,24)+'"')}}
+  const h=s.querySelector('h1,h2');line+=(h?h.textContent.trim().slice(0,24):'?')+' | '+(probs.length?[...new Set(probs)].slice(0,8).join(' ; '):'ok');}catch(e){line+='err '+e.message}out.push(line);o.textContent=out.join('\n')}
+ out.push('DONE');o.textContent=out.join('\n')};
+</script>
