@@ -429,6 +429,7 @@ a.btnlink{display:inline-flex;align-items:center;justify-content:center;min-heig
 .ustat b{font-size:clamp(19px,5.6vw,26px)}
 .ustat div{padding:10px 4px;font-size:13px;line-height:1.3}
 .mkrow{gap:8px;align-items:center;margin:6px 0 2px}.mkrow .chip{min-height:40px;padding:6px 12px;font-size:15px}
+.sugbox{position:fixed;z-index:9999;background:var(--surface);color:var(--ink);border:1px solid var(--line2);border-radius:12px;box-shadow:0 10px 28px rgba(0,0,0,.28);overflow:auto;max-height:244px;padding:4px}.sugbox[hidden]{display:none}.sugbox button{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;text-align:left;background:none;border:0;padding:10px 12px;border-radius:8px;min-height:44px;color:var(--ink);font:inherit;font-size:16px}.sugbox button:hover,.sugbox button:focus-visible{background:var(--blue-soft)}.sugbox .meta{white-space:nowrap}
 </style>
 
 <nav class="tabs" id="nav"></nav>
@@ -641,8 +642,11 @@ const canPrice=()=>acctAdmin();
 const priceRead=()=>role()==='admin'||role()==='office'||(role()==='foreman'&&me().can_price);
 const canWriteSet=k=>k==='prefs'?role()==='admin':k==='partnames'?true:k==='book'?priceRead():acctAdmin();
 const BL=lid=>S.billing[lid]||(S.billing[lid]={bill:'hourly',flat:0,billto:''});
-const bookCost=n=>{const b=S.book.find(q=>q.name.toLowerCase()===String(n).toLowerCase());return b?b.cost:null};
-const notePart=n=>{if(!S.partnames.some(x=>x.toLowerCase()===n.toLowerCase()))S.partnames.push(n)};
+const bookCost=n=>{const b=S.book.find(q=>nk(q.name)===nk(n));return b?b.cost:null};
+const nk=n=>String(n||'').toLowerCase().replace(/[^a-z0-9\/.]+/g,'');
+const canonPart=n=>{n=String(n||'').trim().replace(/\s+/g,' ');const k=nk(n);if(!k)return n;const hit=[...S.stock.map(x=>x.name),...S.partnames,...S.book.map(b=>b.name),...CAT_ALL.map(x=>x.n)].find(x=>nk(x)===k);return hit||n};
+const vendorNames=base=>{const seen=new Map();[...base,...S.purchases.map(p=>p.vendor),...S.partreq.map(r=>r.vendor)].forEach(v=>{v=String(v||'').trim();if(v&&!seen.has(nk(v)))seen.set(nk(v),v)});return [...seen.values()]};
+const notePart=n=>{if(!S.partnames.some(x=>nk(x)===nk(n)))S.partnames.push(n)};
 const roleLabel=()=>role()==='office'&&(me().acct_admin||me().it)?'Accounting admin':roleName(role());
 const viewing=()=>!S.demo&&S.real&&S.me!==S.real;
 const save=()=>{if(S.demo||viewing())return;try{localStorage.setItem('dunham-field-notes',JSON.stringify(S.dn))}catch(e){}clearTimeout(saveT);saveT=setTimeout(sync,500)};
@@ -792,7 +796,7 @@ function vPlaces(){
  ${ls.map(l=>{const us=S.units.filter(u=>!u.retired&&u.loc===l.id),bad=us.filter(u=>u.status!=='Good').length,down=us.some(u=>u.status==='Down'),open=S.work.filter(w=>w.loc===l.id&&w.status!=='done').length;
   return `<button type="button" class="card place" data-a="place" data-v="${l.id}"><span class="wtop"><span class="ttl">${esc(l.name)}</span>${bad?pill(down?'p-Down':'p-Needs',bad+' need attention'):pill('p-Good','All good')}</span><span class="meta">${esc(l.site)}</span><span class="meta">${TN.map(t=>{const n=us.filter(u=>u.type===t).length;return n?n+' '+TYPES[t][0]:''}).filter(Boolean).join(' · ')||'No units yet'}${open?' · '+open+' open job'+(open>1?'s':''):''}</span></button>`}).join('')}
  ${ls.length?'':'<div class="empty">No location matches that search.</div>'}
- ${role()==='admin'?`<div class="card"><h3>Add a location</h3><input id="ln" placeholder="Customer or building name" aria-label="Location name"><input id="ls" placeholder="Site, like Main plant" aria-label="Site"><input id="lnad" placeholder="Address (optional)" aria-label="Address" autocomplete="off">${msg?`<div class="err">${msg}</div>`:''}${B('addLoc','Add location')}</div>`:''}`;
+ ${role()==='admin'?`<div class="card"><h3>Add a location</h3><input id="ln" list="locn" autocomplete="off" placeholder="Customer or building name" aria-label="Location name"><datalist id="locn">${[...new Map(S.locs.map(l=>[nk(l.name),l.name])).values()].map(n=>`<option value="${esc(n)}">`).join('')}</datalist><input id="ls" placeholder="Site, like Main plant" aria-label="Site"><input id="lnad" placeholder="Address (optional)" aria-label="Address" autocomplete="off">${msg?`<div class="err">${msg}</div>`:''}${B('addLoc','Add location')}</div>`:''}`;
 }
 
 const LV=['Roof','Inside','Outside'];
@@ -1719,7 +1723,7 @@ function moneyClick(a,v,btn){
  case 'qmore':(ui.qmore=ui.qmore||{})[v]=1;return 1;
  case 'qoOpen':ui.qo={q:x,u:y,name:'',h:''};setTimeout(()=>{const e=document.getElementById('qo-name');if(e)e.focus()},60);return 1;
  case 'qoX':ui.qo=null;msg='';return 1;
- case 'qoAdd':{const o=ui.qo;if(!o)return 1;const q=QQ(o.q),nm=(o.name||'').trim();if(!nm){toast('Type what the work is.');return 1}const ex=Object.entries(q.cust||{}).find(([,c])=>c.name.toLowerCase()===nm.toLowerCase());const cid=ex?ex[0]:uid();q.cust=q.cust||{};q.cust[cid]={name:nm.charAt(0).toUpperCase()+nm.slice(1),h:+o.h>0?+o.h:1};const k='c:'+cid;
+ case 'qoAdd':{const o=ui.qo;if(!o)return 1;const q=QQ(o.q),nm=(o.name||'').trim();if(!nm){toast('Type what the work is.');return 1}const ex=Object.entries(q.cust||{}).find(([,c])=>nk(c.name)===nk(nm));const cid=ex?ex[0]:uid();q.cust=q.cust||{};q.cust[cid]={name:nm.charAt(0).toUpperCase()+nm.slice(1),h:+o.h>0?+o.h:1};const k='c:'+cid;
   if(o.u==='gen'){q.gen=q.gen||[];if(!q.gen.includes(k))q.gen.push(k)}else{q.svc=q.svc||{};const ks=q.svc[o.u]=q.svc[o.u]||[];if(!ks.includes(k))ks.push(k)}ui.qo=null;qRebuild(q,false);toast('Added. You can tap it on other units too.');return 1}
  case 'qsvcAll':{const q=QQ(x),u=U(y),ks=(q.svc[y]||[]).slice();q.units.filter(i=>U(i)&&U(i).type===u.type).forEach(i=>{const ok=svcFor(U(i)).map(s=>s[0]);q.svc[i]=ks.filter(k=>ok.includes(k)||/^c:/.test(k))});qRebuild(q);toast('Same work set for every '+u.type.toLowerCase());return 1}
  case 'qbuild':{const q=QQ(v);qRebuild(q,true);toast('Lines rebuilt from the work picked. Check the prices.');return 1}
@@ -2309,7 +2313,7 @@ function vParts(){
  if(t==='need'){const f=ui.pqf||'open',rs=S.partreq.filter(r=>f==='open'?['requested','ordered','ready'].includes(r.status):!['requested','ordered','ready'].includes(r.status)).sort((a,b)=>Object.keys(RQ).indexOf(a.status)-Object.keys(RQ).indexOf(b.status)||a.date.localeCompare(b.date));
   h+=`<div class="meta">Anything someone needs. Start one from a diagnosis or tap Request. It stays here, and on the foreman's board, until it is installed.</div>
   <div class="row">${B('pqf','Open','chip'+(f==='open'?' on':''),'open')}${B('pqf','Done and canceled','chip'+(f==='closed'?' on':''),'closed')}</div>
-  <div class="repgrid">${rs.map(r=>{const inStock=S.stock.filter(s=>s.qty>0&&s.name.toLowerCase()===r.item.toLowerCase());return `<div class="card"><button type="button" class="wtop pqhead" data-a="pqOpen" data-v="${r.id}"><span><span class="wtitle">${esc(r.item)}${r.qty>1?' × '+r.qty:''}</span><span class="meta" style="display:block">${esc(reqFor(r))}${U(r.unit)?' · unit '+SW[U(r.unit).status].toLowerCase():''} · ${esc(P(r.by)?.name||'')} · ${longDate(r.date)}${r.status==='requested'&&daysAgo(r.date)>=2?' · <b>waiting '+daysAgo(r.date)+' days</b>':''}${r.eta&&r.status==='ordered'?' · due '+short(r.eta):''}</span></span><span class="pills">${U(r.unit)?.status==='Down'?pill('p-Down','Unit down'):''}${pill(RQC[r.status],RQ[r.status])}</span></button>
+  <div class="repgrid">${rs.map(r=>{const inStock=S.stock.filter(s=>s.qty>0&&nk(s.name)===nk(r.item));return `<div class="card"><button type="button" class="wtop pqhead" data-a="pqOpen" data-v="${r.id}"><span><span class="wtitle">${esc(r.item)}${r.qty>1?' × '+r.qty:''}</span><span class="meta" style="display:block">${esc(reqFor(r))}${U(r.unit)?' · unit '+SW[U(r.unit).status].toLowerCase():''} · ${esc(P(r.by)?.name||'')} · ${longDate(r.date)}${r.status==='requested'&&daysAgo(r.date)>=2?' · <b>waiting '+daysAgo(r.date)+' days</b>':''}${r.eta&&r.status==='ordered'?' · due '+short(r.eta):''}</span></span><span class="pills">${U(r.unit)?.status==='Down'?pill('p-Down','Unit down'):''}${pill(RQC[r.status],RQ[r.status])}</span></button>
    ${r.note?`<div class="meta">${esc(r.note)}</div>`:''}${r.place?`<div>Where it is: <b>${esc(r.place)}</b></div>`:''}${r.job&&WK(r.job)?`<button type="button" class="ghost" data-a="work" data-v="${r.job}">Job: ${esc(WK(r.job).title)}</button>`:''}
    ${inStock.length&&r.status==='requested'?`<div class="hint">${inStock.reduce((a,s)=>a+s.qty,0)} in stock at ${esc(inStock.map(s=>s.place).join(', '))}.</div>`:''}
    ${['requested','ordered','ready'].includes(r.status)?`<div class="row">${r.status==='requested'?B('pqSt','Mark ordered','primary',r.id+'|ordered'):''}${r.status!=='ready'?B('pqReady','It is here',r.status==='ordered'?'primary':'',r.id):''}${r.status==='ready'?B('pqSt','Installed','primary',r.id+'|installed'):''}${B('pqBuy','Bought it','',r.id)}${inStock.length&&r.status!=='ready'?B('pqStock','Take from stock','',r.id):''}${B('pqSt','Cancel','ghost',r.id+'|canceled')}</div>
@@ -2350,7 +2354,7 @@ function shBuy(){
  <label class="f">${p.receipt?'Retake':'Receipt photo'}<input id="purc" type="file" accept="image/*" data-purc="1"></label>
  ${ui.ocr?`<div class="hint">${esc(ui.ocr)}</div>`:''}
  <div class="grid2"><label class="f">Store<input id="puv" data-pu="vendor" value="${esc(p.vendor)}" placeholder="Like Home Depot" list="vendors"></label><label class="f">Date<input id="pud" type="date" data-pu="date" value="${p.date}"></label></div>
- <datalist id="vendors">${['Home Depot',"Lowe's",'Johnstone Supply','Ferguson','Grainger','Winsupply','Carrier Enterprise','Trane Supply','RSD','Amazon','Gas station'].map(v=>`<option value="${v}">`).join('')}</datalist>
+ <datalist id="vendors">${vendorNames(['Home Depot',"Lowe's",'Johnstone Supply','Ferguson','Grainger','Winsupply','Carrier Enterprise','Trane Supply','RSD','Amazon','Gas station']).map(v=>`<option value="${esc(v)}">`).join('')}</datalist>
  <h2>Items</h2><div class="meta">Check the box on anything that was for work. Uncheck your own stuff.</div>
  ${p.lines.map((l,i)=>`<div class="pul${l.mine?' mine':''}"><input type="checkbox" id="pul-${i}" data-pulc="${i}"${l.mine?'':' checked'} aria-label="For work"><input id="puld-${i}" data-pul="${i}|desc" value="${esc(l.desc)}" aria-label="Item"><input id="pulq-${i}" data-pul="${i}|qty" type="number" min="1" value="${l.qty||1}" aria-label="Qty" style="width:54px"><input id="pula-${i}" data-pul="${i}|amt" type="number" inputmode="decimal" step="0.01" value="${l.amt}" aria-label="Amount" style="width:90px">${B('pulRm','×','ghost',i)}</div>`).join('')}
  <div class="row">${B('pulAdd',I.plus+'Add an item','ghost icon')}${B('catOpen','Pick from the parts list','ghost','pur')}</div>
@@ -2371,7 +2375,7 @@ function puSave(){
  if(p.pay==='me')p.reimb='owed';
  const all=p.lines.reduce((a,l)=>a+l.amt,0),k=all?1+p.tax/all:1;
  if(p.for==='job'){const w=WK(p.job);p.loc=w.loc;p.lines.filter(l=>!l.mine).forEach(l=>{notePart(l.desc);w.parts.push({name:l.desc,qty:l.qty,cost:+(l.amt*k/l.qty).toFixed(2),purchase:p.id})})}
- if(p.for==='stock')p.lines.filter(l=>!l.mine).forEach(l=>{const s=S.stock.find(x=>x.place===p.place&&x.name.toLowerCase()===l.desc.toLowerCase());const cost=+(l.amt*k/l.qty).toFixed(2);if(s){s.qty+=l.qty;s.cost=cost}else S.stock.push({id:uid(),name:l.desc,qty:l.qty,place:p.place,min:0,cost})});
+ if(p.for==='stock')p.lines.filter(l=>!l.mine).forEach(l=>{const s=S.stock.find(x=>x.place===p.place&&nk(x.name)===nk(l.desc));const cost=+(l.amt*k/l.qty).toFixed(2);if(s){s.qty+=l.qty;s.cost=cost}else S.stock.push({id:uid(),name:l.desc,qty:l.qty,place:p.place,min:0,cost})});
  if(p.req){const r=S.partreq.find(x=>x.id===p.req);if(r){r.status='ready';r.place=p.for==='stock'?p.place:'Truck: '+me().name.split(' ')[0];(r.log=r.log||[]).push({s:'ready',by:S.me,at:new Date().toISOString()})}}
  delete p.req;S.purchases.push(p);ui.pu=null;sheet=null;msg='';toast(p.pay==='me'?(sp_()?'Saved. ':'Sent. ')+money(p.company)+' to be paid back.':sp_()?'Saved':'Sent to accounting');return true;
 }
@@ -2438,7 +2442,7 @@ function shPq(id){
  const u=r.unit&&U(r.unit),l=r.loc&&L(r.loc),j=r.job&&WK(r.job),ins=r.install&&WK(r.install),c=j&&u&&j.checks[u.id],live=['requested','ordered','ready'].includes(r.status);
  const stepAt=s=>(r.log||[]).filter(x=>x.s===s).slice(-1)[0];
  const h0=u&&u.history[0],openW=u?S.work.filter(w=>w.status!=='done'&&w.units.includes(u.id)):[],others=u?S.partreq.filter(q=>q.unit===u.id&&q.id!==r.id&&['requested','ordered','ready'].includes(q.status)):[];
- const inStock=S.stock.filter(s=>s.qty>0&&s.name.toLowerCase()===r.item.toLowerCase());
+ const inStock=S.stock.filter(s=>s.qty>0&&nk(s.name)===nk(r.item));
  const ppl=S.people.filter(p=>p.role==='tech'||p.role==='foreman'||p.it);
  const ed=role()!=='office'||acctAdmin();
  return `<div class="wtop"><div><h1>${esc(r.item)}${r.qty>1?' × '+r.qty:''}</h1><div class="meta">${esc(reqFor(r))} · asked by ${esc(P(r.by)?.name||'')} ${longDate(r.date)}</div></div>${B('close','Close','ghost')}</div>
@@ -2469,7 +2473,7 @@ function shPq(id){
   <label class="f">Part or model number<input id="pqe-pn" data-pqe="${r.id}|pn" value="${esc(r.pn||'')}" placeholder="From the nameplate or old part"${ed?'':' disabled'}></label>
   ${priceRead()?`<label class="f">Our cost each<input id="pqe-c" type="number" inputmode="decimal" data-pqe="${r.id}|cost" value="${r.cost??''}"></label>`:''}
   <label class="f">Urgency<select id="pqe-u" data-pqe="${r.id}|urgency"${ed?'':' disabled'}>${['Normal','Soon','Unit is down, ASAP'].map(x=>`<option${(r.urgency||'Normal')===x?' selected':''}>${x}</option>`).join('')}</select></label></div>
- <datalist id="vendors">${['Home Depot',"Lowe's",'Johnstone Supply','Ferguson','Grainger','Winsupply','Carrier Enterprise','Trane Supply','RSD','Amazon'].map(v=>`<option value="${v}">`).join('')}</datalist>
+ <datalist id="vendors">${vendorNames(['Home Depot',"Lowe's",'Johnstone Supply','Ferguson','Grainger','Winsupply','Carrier Enterprise','Trane Supply','RSD','Amazon']).map(v=>`<option value="${esc(v)}">`).join('')}</datalist>
  ${r.note?`<div class="meta">${esc(r.note)}</div>`:''}
  <h2>Activity</h2><div class="tl">${(r.log||[]).slice().reverse().map(x=>`<div class="tli"><b>${esc(P(x.by)?.name||'')}</b> ${x.s==='note'?'': x.s==='edit'?'changed '+esc(x.f)+' to '+esc(x.v):'marked it '+RQ[x.s].toLowerCase()}${x.place?' at '+esc(x.place):''}${x.text?'<div>'+esc(x.text)+'</div>':''}<small>${when(x.at)}</small></div>`).join('')}<div class="tli"><b>${esc(P(r.by)?.name||'')}</b> asked for it<small>${longDate(r.date)}</small></div></div>
  <div class="row" style="flex-wrap:nowrap"><input id="pqnote" placeholder="Add an update, like called supplier" aria-label="Update" class="grow">${B('pqNote','Post','',r.id)}</div>
@@ -2477,8 +2481,8 @@ function shPq(id){
 }
 function shStd(id){
  const s=S.stock.find(q=>q.id===id);if(!s)return `<div class="empty">That item was removed.</div>${B('close','Close')}`;
- const same=S.stock.filter(q=>q.name.toLowerCase()===s.name.toLowerCase()),tot=same.reduce((a,q)=>a+q.qty,0);
- const reqs=S.partreq.filter(r=>['requested','ordered'].includes(r.status)&&r.item.toLowerCase()===s.name.toLowerCase());
+ const same=S.stock.filter(q=>nk(q.name)===nk(s.name)),tot=same.reduce((a,q)=>a+q.qty,0);
+ const reqs=S.partreq.filter(r=>['requested','ordered'].includes(r.status)&&nk(r.item)===nk(s.name));
  return `<div class="wtop"><div><h1>${esc(s.name)}</h1><div class="meta">${tot} total across ${same.length} place${same.length>1?'s':''}</div></div>${B('close','Close','ghost')}</div>
  <div class="seg places">${same.map(q=>`<button type="button" class="${q.id===s.id?'on':''}" data-a="stOpenD" data-v="${q.id}">${esc(q.place.replace(/^At /,''))}<small>${q.qty}${q.min&&q.qty<=q.min?' · low':''}</small></button>`).join('')}</div>
  <div class="invact"><div class="row between"><b style="font-size:20px">${s.qty} ${/^(Truck|At) /.test(s.place)?'on '+esc(s.place.replace(/^At /,'site: ')):'at '+esc(s.place)}</b><span class="qtyctl">${B('stQ','−','',s.id+'|-1')}${B('stQ','+','',s.id+'|1')}</span></div>
@@ -2774,7 +2778,7 @@ function dayClick(a,v){switch(a){
  case 'unitGo':ui.utab=ui.utab||'over';ui.uedit=false;ui.uopen={};sheet={k:'unit',id:v,fresh:0};return 1;
  case 'swNew':ui.swf=ui.swf?null:{dir:'took',item:'',qty:1,note:''};return 1;
  case 'swDir':ui.swf.dir=v;return 1;
- case 'swSave':{const f=ui.swf,l=L(v);if(!f.item.trim()){toast('Which part?');return 1}notePart(f.item.trim());(l.swap=l.swap||[]).push({id:uid(),dir:f.dir,item:f.item.trim(),qty:Math.max(1,parseInt(f.qty)||1),note:f.note,date:today(),by:S.me});ui.swf=null;const b=swapBal(v).find(x=>invKey(x.item)===invKey(f.item));toast('Logged. '+f.item.trim()+': '+oweTxt(b?b.owe:0)+'.');return 1}
+ case 'swSave':{const f=ui.swf,l=L(v);f.item=canonPart(f.item);if(!f.item.trim()){toast('Which part?');return 1}notePart(f.item.trim());(l.swap=l.swap||[]).push({id:uid(),dir:f.dir,item:f.item.trim(),qty:Math.max(1,parseInt(f.qty)||1),note:f.note,date:today(),by:S.me});ui.swf=null;const b=swapBal(v).find(x=>invKey(x.item)===invKey(f.item));toast('Logged. '+f.item.trim()+': '+oweTxt(b?b.owe:0)+'.');return 1}
  case 'prOpen':ui.prOpen=!ui.prOpen;return 1;
  case 'oAllGood':{const w=WK(v);w.units.forEach(i=>{const c=ck(w,i);if(!c.result)c.result='Good'});if(w.status==='todo')w.status='doing';return 1}
  case 'odone':{const w=WK(v),m=complete(w,true);ui.omsg=m?[v,m]:null;if(!m){ui.unsel=ui.unsel.filter(x=>x!==v);toast('Done. It is on this order now.')}return 1}
@@ -2937,7 +2941,7 @@ function peekUnit(id,fromEl){const u=ix('u',S.units,id);if(!u)return;const old=d
  document.body.appendChild(o);try{navigator.vibrate&&navigator.vibrate(12)}catch(_){}}
 
 /* ===== Inventory: by item, by place, my truck, reorder, count, value ===== */
-const invKey=n=>String(n||'').trim().toLowerCase();
+const invKey=n=>nk(n);
 const invItems=()=>{const m=new Map();S.stock.forEach(s=>{const k=invKey(s.name);if(!m.has(k))m.set(k,{key:k,name:s.name,rows:[],qty:0,min:0,cost:null,cat:s.cat||catOf(s.name),pn:s.pn||''});const it=m.get(k);it.rows.push(s);it.qty+=s.qty;it.min+=(+s.min||0);if(s.cost!=null&&it.cost==null)it.cost=+s.cost;if(s.pn&&!it.pn)it.pn=s.pn});return [...m.values()].sort((a,b)=>a.name.localeCompare(b.name))};
 const catOf=n=>{const x=CAT_ALL.find(c=>invKey(c.n)===invKey(n));if(x)return x.c;const t=invKey(n);return /belt/.test(t)?'Belts':/filter/.test(t)?'Filters':/cap|µf/.test(t)?'Capacitors':/contactor|relay/.test(t)?'Contactors and relays':/motor/.test(t)?'Motors':/r-?\d{2,3}|refrigerant/.test(t)?'Refrigerant and refrigeration':'Other'};
 const myTruck=()=>'Truck: '+(me()?.name||'').split(' ')[0];
@@ -2947,7 +2951,7 @@ function vInv(){
  const mode=(ui.imr||{})[role()]||(role()==='tech'?'truck':'item'),items=invItems(),low=items.filter(it=>it.rows.some(s=>s.min&&s.qty<=s.min)),val=S.stock.reduce((a,s)=>a+(+s.cost||0)*s.qty,0),q=(ui.iq||'').toLowerCase();
  const modes=[['truck','My truck'],['item','By item'],['place','By place'],['reorder','Reorder'+(low.length?' · '+low.length:'')],['count','Count'],...(priceRead()?[['value','Value']]:[])];
  let h=`<div class="row">${modes.map(([k,t])=>B('imode',t,'chip sm'+(mode===k?' on':''),k)).join('')}</div>
- <div class="row" style="flex-wrap:nowrap"><input id="iq" type="search" data-iq="1" value="${esc(ui.iq||'')}" placeholder="Find an item or part number" aria-label="Find in inventory" class="grow">${B('stNew',I.plus+'Add','icon',)}${B('invRecv','Receive','primary')}</div>`;
+ <div class="row" style="flex-wrap:nowrap"><input id="iq" type="search" data-iq="1" list="invn" autocomplete="off" value="${esc(ui.iq||'')}" placeholder="Find an item or part number" aria-label="Find in inventory" class="grow"><datalist id="invn">${[...new Map(S.stock.map(x=>[nk(x.name),x.name])).values()].map(n=>`<option value="${esc(n)}">`).join('')}</datalist>${B('stNew',I.plus+'Add','icon',)}${B('invRecv','Receive','primary')}</div>`;
  const fil=it=>!q||invKey(it.name).includes(q)||invKey(it.pn).includes(q);
  const row=(it,place)=>{const rows=place?it.rows.filter(s=>s.place===place):it.rows,qty=rows.reduce((a,s)=>a+s.qty,0),lowR=rows.some(s=>s.min&&s.qty<=s.min);
   return `<div class="invrow${lowR?' low':''}"><button type="button" class="invmain" data-a="stOpenD" data-v="${rows[0].id}"><b>${esc(it.name)}</b><span class="meta">${esc(it.cat)}${it.pn?' · '+esc(it.pn):''}${place?'':' · '+rows.map(s=>esc(s.place.replace(/^At /,''))+' '+s.qty).join(', ')}${priceRead()&&it.cost!=null?' · '+money(it.cost)+' ea':''}</span></button>
@@ -2980,13 +2984,13 @@ function shRecv(){const r=ui.rv;return `<div class="wtop"><h1>Receive stock</h1>
  <div class="grid2"><label class="f">How many<input id="rvq" type="number" min="1" inputmode="numeric" data-rv="qty" value="${r.qty}"></label>${priceRead()?`<label class="f">Cost each<input id="rvc" type="number" inputmode="decimal" data-rv="cost" value="${r.cost}"></label>`:''}</div>
  <label class="f">Where it goes<select id="rvp" data-rv="place">${places().map(p=>`<option${r.place===p?' selected':''}>${esc(p)}</option>`).join('')}</select></label>
  <label class="f">From<input id="rvv" data-rv="vendor" value="${esc(r.vendor)}" list="vendors" placeholder="Supplier or where it came from"></label>
- <datalist id="vendors">${['Home Depot',"Lowe's",'Johnstone Supply','Ferguson','Grainger','Winsupply','Carrier Enterprise','Trane Supply','Amazon','Found in the shop'].map(v=>`<option value="${v}">`).join('')}</datalist>
+ <datalist id="vendors">${vendorNames(['Home Depot',"Lowe's",'Johnstone Supply','Ferguson','Grainger','Winsupply','Carrier Enterprise','Trane Supply','Amazon','Found in the shop']).map(v=>`<option value="${esc(v)}">`).join('')}</datalist>
  ${msg?`<div class="err">${msg}</div>`:''}<div class="row">${B('close','Cancel','grow')}${B('invRecvSave','Add to stock','primary grow')}</div>`}
 function invDownload(name,rows){const csv=rows.map(r=>r.map(x=>{const t=String(x??'');return /[",\n]/.test(t)?'"'+t.replace(/"/g,'""')+'"':t}).join(',')).join('\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)}
 function invClick(a,v){switch(a){
  case 'imode':(ui.imr=ui.imr||{})[role()]=v;return 1;
  case 'invRecv':ui.rv={name:'',qty:1,cost:'',place:role()==='tech'?myTruck():'Shop',vendor:''};msg='';sheet={k:'recv',fresh:1};return 1;
- case 'invRecvSave':{const r=ui.rv,n=Math.max(1,parseInt(r.qty)||1),name=(r.name||'').trim();if(!name){msg='What came in?';return 1}notePart(name);let s=S.stock.find(x=>x.place===r.place&&invKey(x.name)===invKey(name));if(!s){s={id:uid(),name,qty:0,place:r.place,min:0,cost:null,cat:catOf(name)};S.stock.push(s)}s.qty+=n;if(priceRead()&&r.cost!=='')s.cost=+r.cost;invLog(s,{d:n,kind:'recv',from:r.vendor||''});sheet=null;msg='';toast(n+' × '+name+' added to '+r.place);return 1}
+ case 'invRecvSave':{const r=ui.rv,n=Math.max(1,parseInt(r.qty)||1),name=canonPart(r.name);if(!name){msg='What came in?';return 1}notePart(name);let s=S.stock.find(x=>x.place===r.place&&invKey(x.name)===invKey(name));if(!s){s={id:uid(),name,qty:0,place:r.place,min:0,cost:null,cat:catOf(name)};S.stock.push(s)}s.qty+=n;if(priceRead()&&r.cost!=='')s.cost=+r.cost;invLog(s,{d:n,kind:'recv',from:r.vendor||''});sheet=null;msg='';toast(n+' × '+name+' added to '+r.place);return 1}
  case 'invReqAll':{let n=0;invItems().filter(it=>it.rows.some(s=>s.min&&s.qty<=s.min)).forEach(it=>it.rows.filter(s=>s.min&&s.qty<=s.min).forEach(s=>{if(S.partreq.some(r=>invKey(r.item)===invKey(s.name)&&['requested','ordered'].includes(r.status)))return;S.partreq.push({id:uid(),item:s.name,qty:Math.max(1,s.min*2-s.qty),loc:null,unit:null,job:null,by:S.me,date:today(),status:'requested',note:'Restock '+s.place,pn:s.pn||'',log:[{s:'requested',by:S.me,at:new Date().toISOString()}]});n++}));toast(n?n+' request'+(n>1?'s':'')+' started':'Already requested');return 1}
  case 'invCopy':{const t=invItems().filter(it=>it.rows.some(s=>s.min&&s.qty<=s.min)).map(it=>`${it.rows.filter(s=>s.min&&s.qty<=s.min).reduce((a,s)=>a+Math.max(1,s.min*2-s.qty),0)} × ${it.name}${it.pn?' ('+it.pn+')':''}`).join('\n');navigator.clipboard?.writeText('Dunham HVAC order\n'+t).then(()=>toast('Copied. Paste it into a text or email to the supplier.'),()=>toast('Could not copy'));return 0}
  case 'invCountSave':{let ch=0;for(const[id,val] of Object.entries(ui.icnt||{})){if(val===''||val==null)continue;const s=S.stock.find(x=>x.id===id);if(!s)continue;const n=Math.max(0,parseInt(val)||0);if(n!==s.qty){invLog(s,{d:n-s.qty,kind:'count',why:'Count'});s.qty=n;ch++}}ui.icnt={};toast(ch?ch+' item'+(ch>1?'s':'')+' corrected':'Count matched. Nothing changed.');return 1}
@@ -3039,11 +3043,11 @@ function partsClick(a,v,b,e){
  case 'puOpen':ui.puOpen=ui.puOpen===v?null:v;return 1;
  case 'pqNew':ui.pr={item:'',qty:1,loc:v.startsWith('u:')?U(v.slice(2)).loc:'',unit:v.startsWith('u:')?v.slice(2):'',note:''};msg='';sheet={k:'preq',fresh:1};return 1;
  case 'prUnitX':ui.pr.unit='';return 1;
- case 'prSave':{const r=ui.pr;if(!r.item.trim()){msg='Say what part you need.';return 1}notePart(r.item.trim());S.partreq.push({id:uid(),item:r.item.trim(),qty:Math.max(1,parseInt(r.qty)||1),loc:r.loc||null,unit:r.unit||null,job:null,by:S.me,date:today(),status:'requested',note:r.note,log:[{s:'requested',by:S.me,at:new Date().toISOString()}]});sheet=null;msg='';toast('Request sent');return 1}
+ case 'prSave':{const r=ui.pr;r.item=canonPart(r.item);if(!r.item.trim()){msg='Say what part you need.';return 1}notePart(r.item.trim());S.partreq.push({id:uid(),item:r.item.trim(),qty:Math.max(1,parseInt(r.qty)||1),loc:r.loc||null,unit:r.unit||null,job:null,by:S.me,date:today(),status:'requested',note:r.note,log:[{s:'requested',by:S.me,at:new Date().toISOString()}]});sheet=null;msg='';toast('Request sent');return 1}
  case 'pqSt':{const r=S.partreq.find(q=>q.id===x);r.status=y;rqLog(r,y);if(y==='installed'&&!r.install&&r.job){const j=WK(r.job);if(j&&j.status!=='done'&&!j.parts.some(p=>p.req===r.id))j.parts.push({name:r.item,qty:r.qty||1,cost:r.cost??undefined,stock:r.stock||undefined,req:r.id,unit:r.unit||undefined})}if(y==='ordered'&&!r.eta)ui.pqReady=null;toast(RQ[y]);return 1}
  case 'pqReady':ui.pqReady=ui.pqReady===v?null:v;return 1;
  case 'pqReadyGo':{const r=S.partreq.find(q=>q.id===v);r.status='ready';r.place=val('pqpl');rqLog(r,'ready',{place:r.place});ui.pqReady=null;toast('Marked ready at '+r.place);return 1}
- case 'pqStock':{const r=S.partreq.find(q=>q.id===v),s=S.stock.filter(q=>q.qty>0&&q.name.toLowerCase()===r.item.toLowerCase()).sort((a,b)=>(a.place==='Shop')-(b.place==='Shop'))[0];if(!s)return 1;const n=Math.min(s.qty,r.qty||1);s.qty-=n;(s.log=s.log||[]).push({d:-n,req:r.id,by:S.me,at:today()});
+ case 'pqStock':{const r=S.partreq.find(q=>q.id===v),s=S.stock.filter(q=>q.qty>0&&nk(q.name)===nk(r.item)).sort((a,b)=>(a.place==='Shop')-(b.place==='Shop'))[0];if(!s)return 1;const n=Math.min(s.qty,r.qty||1);s.qty-=n;(s.log=s.log||[]).push({d:-n,req:r.id,by:S.me,at:today()});
   r.status='ready';r.place=s.place;r.stock=s.id;r.cost=s.cost;(r.log=r.log||[]).push({s:'ready',by:S.me,at:new Date().toISOString()});toast('Taken from '+s.place+'. Add it to the job when you install it.');return 1}
  case 'pqBuy':{const r=S.partreq.find(q=>q.id===v);ui.pu=puBlank({lines:[{desc:r.item,qty:r.qty||1,amt:'',mine:false}],for:r.job?'job':'stock',job:r.job&&WK(r.job)&&WK(r.job).status!=='done'?r.job:'',req:r.id});ui.ocr='';msg='';sheet={k:'buy',fresh:1};return 1}
  case 'puNew':ui.pu=puBlank();ui.ocr='';msg='';sheet={k:'buy',fresh:1};return 1;
@@ -3057,13 +3061,13 @@ function partsClick(a,v,b,e){
  case 'puDel':if(ui.puDel!==v){ui.puDel=v;return 1}S.purchases=S.purchases.filter(p=>p.id!==v);ui.puDel=null;toast('Deleted');return 1;
  case 'puLines':{const bl=S.bills.find(q=>q.id===v),used=new Set(bl.lines.map(l=>l.purchase).filter(Boolean));S.purchases.filter(p=>(p.order===bl.rep||(p.job&&(bl.jobs||[]).includes(p.job)))&&!used.has(p.id)&&p.for!=='stock').forEach(p=>{const all=p.lines.reduce((a,l)=>a+l.amt,0),k=all?1+(+p.tax||0)/all:1;p.lines.filter(l=>!l.mine).forEach(l=>{const c=+(l.amt*k/l.qty).toFixed(2);bl.lines.push({desc:l.desc,qty:l.qty,cost:c,price:+(c*(1+PR().markup/100)).toFixed(2),purchase:p.id})})});toast('Added');return 1}
  case 'stNew':ui.st={name:'',qty:1,place:'Shop',min:'',cost:''};msg='';sheet={k:'stock',fresh:1};return 1;
- case 'stSave':{const s=ui.st,place=s.place==='__new'?(s.placeNew||'').trim():s.place;if(!s.name.trim()||!place){msg='Add the item and where it is.';return 1}notePart(s.name.trim());
-  const ex=S.stock.find(q=>q.place===place&&q.name.toLowerCase()===s.name.trim().toLowerCase());if(ex){ex.qty+=Math.max(0,parseInt(s.qty)||0)}else S.stock.push({id:uid(),name:s.name.trim(),qty:Math.max(0,parseInt(s.qty)||0),place,min:+s.min||0,cost:priceRead()&&s.cost!==''?+s.cost:null});sheet=null;msg='';toast('Added to '+place);return 1}
+ case 'stSave':{const s=ui.st;s.name=canonPart(s.name);const place=s.place==='__new'?(s.placeNew||'').trim():s.place;if(!s.name.trim()||!place){msg='Add the item and where it is.';return 1}notePart(s.name.trim());
+  const ex=S.stock.find(q=>q.place===place&&nk(q.name)===nk(s.name));if(ex){ex.qty+=Math.max(0,parseInt(s.qty)||0)}else S.stock.push({id:uid(),name:s.name.trim(),qty:Math.max(0,parseInt(s.qty)||0),place,min:+s.min||0,cost:priceRead()&&s.cost!==''?+s.cost:null});sheet=null;msg='';toast(ex?'Already had '+ex.name+' in '+place+', so I added to it. Now '+ex.qty+'.':'Added to '+place);return 1}
  case 'stQ':{const s=S.stock.find(q=>q.id===x);if(+y<0&&!s.qty)return 1;s.qty=Math.max(0,s.qty+(+y));invLog(s,{d:+y,kind:'adj',why:'Quick change'});return 1}
  case 'stUse':ui.stOpen=ui.stOpen===v&&ui.stMode==='use'?null:v;ui.stMode='use';return 1;
  case 'stMove':ui.stOpen=ui.stOpen===v&&ui.stMode==='move'?null:v;ui.stMode='move';return 1;
  case 'stUseGo':{const s=S.stock.find(q=>q.id===v),j=WK(val('stj')),n=Math.min(s.qty,Math.max(1,parseInt(val('stjq'))||1));if(!j){toast('Pick the job');return 1}s.qty-=n;invLog(s,{d:-n,job:j.id,kind:'use'});j.parts.push({name:s.name,qty:n,cost:s.cost??undefined,sell:s.sell??undefined,stock:s.id});ui.stOpen=null;toast(n+' × '+s.name+' added to '+j.title);return 1}
- case 'stMoveGo':{const s=S.stock.find(q=>q.id===v),to=val('stpl'),n=Math.min(s.qty,Math.max(1,parseInt(val('stmq'))||1));const t=S.stock.find(q=>q.place===to&&q.name.toLowerCase()===s.name.toLowerCase());
+ case 'stMoveGo':{const s=S.stock.find(q=>q.id===v),to=val('stpl'),n=Math.min(s.qty,Math.max(1,parseInt(val('stmq'))||1));const t=S.stock.find(q=>q.place===to&&nk(q.name)===nk(s.name));
   if(t){t.qty+=n;(t.log=t.log||[]).push({d:n,by:S.me,at:today(),from:s.place})}else S.stock.push({id:uid(),name:s.name,qty:n,place:to,min:0,cost:s.cost,log:[{d:n,by:S.me,at:today(),from:s.place}]});s.qty-=n;(s.log=s.log||[]).push({d:-n,by:S.me,at:today(),to});if(!s.qty&&!s.min)S.stock=S.stock.filter(q=>q!==s);ui.stOpen=null;toast('Moved to '+to);return 1}
  case 'stReq':{const s=S.stock.find(q=>q.id===v);S.partreq.push({id:uid(),item:s.name,qty:Math.max(1,s.min*2-s.qty),loc:null,unit:null,job:null,by:S.me,date:today(),status:'requested',note:'Restock '+s.place,log:[{s:'requested',by:S.me,at:new Date().toISOString()}]});toast('Request sent');return 1}
  }
@@ -3098,7 +3102,7 @@ function partsChange(t){
 }
 
 let rendering=false;
-function render(){if(rendering){setTimeout(render,0);return}rendering=true;try{render_();syncHist();savePlace();if(ui.scrollNext){ui.scrollNext=0;const nx=[...document.querySelectorAll('main .card.unit')].find(e=>!/\b(Good|Needs|Down)\b/.test(e.className));if(nx){const r=nx.getBoundingClientRect();if(r.top>innerHeight-120)nx.scrollIntoView({behavior:'smooth',block:'center'})}}}catch(e){console.error(e);try{sheet=null;sheetEl.innerHTML='';document.body.style.overflow='';pageEl.innerHTML=`<div class="card" style="margin-top:20px"><h2>This screen hit a problem</h2><div class="meta">Your work is saved. Go back and try again. If it keeps happening, tell Daniel: ${esc(String(e&&e.message||e))}</div><button type="button" class="primary" data-a="home">Back to home</button></div>`}catch(_){}}finally{rendering=false}}
+function render(){if(rendering){setTimeout(render,0);return}rendering=true;try{render_();try{sugPrep();const st=sugId&&document.getElementById(sugId);if(st&&document.activeElement===st)sugShow(st);else sugHide()}catch(_){}syncHist();savePlace();if(ui.scrollNext){ui.scrollNext=0;const nx=[...document.querySelectorAll('main .card.unit')].find(e=>!/\b(Good|Needs|Down)\b/.test(e.className));if(nx){const r=nx.getBoundingClientRect();if(r.top>innerHeight-120)nx.scrollIntoView({behavior:'smooth',block:'center'})}}}catch(e){console.error(e);try{sheet=null;sheetEl.innerHTML='';document.body.style.overflow='';pageEl.innerHTML=`<div class="card" style="margin-top:20px"><h2>This screen hit a problem</h2><div class="meta">Your work is saved. Go back and try again. If it keeps happening, tell Daniel: ${esc(String(e&&e.message||e))}</div><button type="button" class="primary" data-a="home">Back to home</button></div>`}catch(_){}}finally{rendering=false}}
 function render_(){
  IXV++;
  if(!S.me||!me())return;
@@ -3234,11 +3238,11 @@ document.addEventListener('click',e=>{
   case 'res':{const w=WK(x);ck(w,y).result=z;if(w.status==='todo')w.status='doing';break}
   case 'more':ck(WK(x),y).open=1;break;
   case 'allGood':{const w=WK(v);w.units.forEach(i=>{const c=ck(w,i);c.result=c.result||'Good'});if(w.status==='todo')w.status='doing';break}
-  case 'addPart':{const n=val('pn');if(!n)break;const part={name:n,qty:Math.max(1,parseInt(val('pq'))||1)};notePart(n);if(ui.partCust){part.owner='cust';part.cost=0;WK(v).parts.push(part);break}
+  case 'addPart':{const n=canonPart(val('pn'));if(!n)break;const part={name:n,qty:Math.max(1,parseInt(val('pq'))||1)};notePart(n);if(ui.partCust){part.owner='cust';part.cost=0;WK(v).parts.push(part);break}
    if(priceRead()&&val('pp')!==''){part.cost=Math.max(0,+val('pp')||0);if(bookCost(n)==null)S.book.push({name:n,cost:part.cost})}WK(v).parts.push(part);break}
   case 'rmPart':WK(x).parts.splice(+y,1);toast('Part removed');break;
   case 'complete':msg=complete(WK(v));break;
-  case 'addLoc':{const n=val('ln');if(!n){msg='Type a location name.';break}S.locs.push({id:uid(),name:n,site:val('ls'),addr:val('lnad')});msg='';toast('Location added');break}
+  case 'addLoc':{let n=val('ln');if(!n){msg='Type a location name.';break}const sameN=S.locs.find(l=>nk(l.name)===nk(n));if(sameN)n=sameN.name;const dup=S.locs.find(l=>nk(l.name)===nk(n)&&nk(l.site)===nk(val('ls')));if(dup){msg='';toast('That location is already here, so I opened it.');stack.push({v:'place',a:dup.id});break}S.locs.push({id:uid(),name:n,site:val('ls'),addr:val('lnad')});msg='';toast('Location added');break}
   case 'addUnits':{const t=val('at'),pre=TYPES[t][0],n=Math.min(50,Math.max(1,parseInt(val('an'))||1));
    let last=Math.max(0,...S.units.filter(u=>!u.retired&&u.loc===v&&u.type===t).map(u=>parseInt(u.tag.split('-').pop())||0));
    for(let i=0;i<n;i++){last++;S.units.push({id:v+'-'+pre+last+'-'+uid().slice(0,4),loc:v,tag:pre+'-'+last,type:t,where:'',size:'',belt:'',make:'',model:'',serial:'',status:'Good',history:[]})}
@@ -3254,7 +3258,7 @@ document.addEventListener('click',e=>{
   case 'qlrm':QQ(x).lines.splice(+y,1);toast('Line removed');break;
   case 'qadd':{const q=QQ(x),bl=BL(q.loc);if(y==='part'){ui.qpart=x;break}
    q.lines.push(y==='labor'?{desc:'Labor',qty:1,cost:PR().cost,price:bl.bill==='contract'?0:PR().bill}:y==='ref'?{desc:'Refrigerant (estimate)',qty:1,cost:PR().refCost,price:PR().refPrice}:y==='trip'?{desc:'Trip charge',qty:1,cost:0,price:PR().trip}:{desc:'',qty:1,cost:0,price:0});break}
-  case 'qpadd':{const n=val('qpn');if(!n)break;const c=bookCost(n)??0;QQ(v).lines.push({desc:n,qty:Math.max(1,parseInt(val('qpq'))||1),cost:c,price:+(c*(1+PR().markup/100)).toFixed(2)});ui.qpart=null;break}
+  case 'qpadd':{const n=canonPart(val('qpn'));if(!n)break;const c=bookCost(n)??0;QQ(v).lines.push({desc:n,qty:Math.max(1,parseInt(val('qpq'))||1),cost:c,price:+(c*(1+PR().markup/100)).toFixed(2)});ui.qpart=null;break}
   case 'qst':{const q=QQ(x);q.status=y;toast('Quote '+QST[y].toLowerCase());break}
   case 'qjob':{const q=QQ(v),w={id:uid(),title:(q.title||'Quoted work')+' (quote '+q.no+')',loc:q.loc||null,units:q.units.slice(),date:D(1),who:null,urgent:false,status:'todo',checks:{},hours:'',parts:[],notes:q.scope};if(q.install){w.proj=q.id;w.title='Install: '+(q.title||'project')}S.work.push(w);q.job=w.id;toast('Job created on the board, unassigned for tomorrow.');break}
   case 'qcopy':return copy(quoteText(QQ(v)),b);
@@ -3272,7 +3276,7 @@ document.addEventListener('click',e=>{
   case 'sendRep':submitOrders(b);return;
   case 'qxu':{const q=ui.qx;if(q.units[v])delete q.units[v];else q.units[v]={result:'Good',kind:'Maintenance'};break}
   case 'qxr':ui.qx.units[x].result=y;break;
-  case 'qxpart':{const n=val('qx-part');if(n){notePart(n);ui.qx.parts.push({name:n,qty:1})}break}
+  case 'qxpart':{const n=canonPart(val('qx-part'));if(n){notePart(n);ui.qx.parts.push({name:n,qty:1})}break}
   case 'qxrm':ui.qx.parts.splice(+v,1);break;
   case 'qxadd':{const q=ui.qx;ui.qmsg='';if(!q.loc){ui.qmsg='Pick the customer.';break}if(!q.title.trim()){ui.qmsg='Say what you did.';break}if(perJob()&&!(+q.hours>0)){ui.qmsg='Enter your hours.';break}
    const ids=Object.keys(q.units),w={id:uid(),title:q.title.trim(),loc:q.loc,units:ids,date:today(),who:S.me,urgent:false,status:'doing',checks:{},hours:q.hours,parts:q.parts,notes:q.note,quick:true};
@@ -3363,6 +3367,33 @@ document.addEventListener('change',e=>{
 if(sb)sb.auth.onAuthStateChange(ev=>{if(ev==='SIGNED_IN'&&!S.me)setTimeout(boot,0)});
 boot();
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
+
+/* Suggestions under typing boxes: matches what is already saved so names stay the same */
+const sugEl=document.createElement('div');sugEl.className='sugbox';sugEl.hidden=true;sugEl.setAttribute('role','listbox');document.body.appendChild(sugEl);
+let sugId=null,sugItems=[];
+function sugPrep(){document.querySelectorAll('input[list]').forEach(t=>{t.dataset.sug=t.getAttribute('list');t.removeAttribute('list');t.setAttribute('autocomplete','off')})}
+function sugOpts(t){const dl=document.getElementById(t.dataset.sug||'');return dl?[...dl.options].map(o=>o.value).filter(Boolean):[]}
+function sugRank(q,opts){const k=nk(q);if(!k)return [];const ws=String(q).toLowerCase().split(/\s+/).map(nk).filter(Boolean),seen=new Set(),out=[];
+ for(const o of opts){const ok=nk(o);if(!ok||seen.has(ok))continue;seen.add(ok);if(ok===k)return [];if(!ws.every(w=>ok.includes(w)))continue;const sc=ok.startsWith(k)?0:o.toLowerCase().split(/[\s\-\/,]+/).some(p=>nk(p).startsWith(ws[0]))?1:2;out.push([sc,o.length,o])}
+ return out.sort((a,b)=>a[0]-b[0]||a[1]-b[1]).slice(0,6).map(x=>x[2])}
+function sugHide(){sugEl.hidden=true;sugEl.innerHTML='';sugId=null;sugItems=[]}
+function sugPlace(t){const r=t.getBoundingClientRect(),vv=window.visualViewport,vh=vv?vv.height+vv.offsetTop:innerHeight,w=Math.max(r.width,240),left=Math.min(r.left,innerWidth-w-8);
+ sugEl.style.left=Math.max(8,left)+'px';sugEl.style.width=w+'px';const below=vh-r.bottom-8;
+ if(below>=150||below>r.top){sugEl.style.top=(r.bottom+4)+'px';sugEl.style.bottom='';sugEl.style.maxHeight=Math.max(120,Math.min(244,below))+'px'}else{sugEl.style.top='';sugEl.style.bottom=(innerHeight-r.top+4)+'px';sugEl.style.maxHeight=Math.min(244,r.top-8)+'px'}}
+function sugShow(t){if(!t||!t.dataset||!t.dataset.sug||t.disabled||document.activeElement!==t){sugHide();return}const items=sugRank(t.value,sugOpts(t));if(!items.length){sugHide();return}
+ sugId=t.id;sugItems=items;const parts=t.dataset.sug==='pb'||t.dataset.sug==='invn';
+ sugEl.innerHTML=items.map((o,i)=>{const have=parts?S.stock.filter(x=>nk(x.name)===nk(o)).reduce((a,x)=>a+(+x.qty||0),0):0;return `<button type="button" role="option" data-sugi="${i}"><span>${esc(o)}</span>${have?`<span class="meta">${have} in stock</span>`:''}</button>`}).join('');
+ sugEl.hidden=false;sugPlace(t)}
+function sugFill(t,v){t.value=v;t.dispatchEvent(new Event('input',{bubbles:true}));t.dispatchEvent(new Event('change',{bubbles:true}))}
+sugEl.addEventListener('pointerdown',e=>e.preventDefault());
+sugEl.addEventListener('click',e=>{const b=e.target.closest('[data-sugi]');if(!b)return;const v=sugItems[+b.dataset.sugi],t=document.getElementById(sugId);sugHide();if(t&&v!=null){sugFill(t,v);const t2=document.getElementById(t.id)||t;try{t2.focus();t2.setSelectionRange(t2.value.length,t2.value.length)}catch(_){}}});
+document.addEventListener('input',e=>{const t=e.target;if(t.dataset&&t.dataset.sug)setTimeout(()=>sugShow(document.getElementById(t.id)||t),0)});
+document.addEventListener('focusin',e=>{const t=e.target;if(t.dataset&&t.dataset.sug&&t.value)setTimeout(()=>sugShow(t),0)});
+document.addEventListener('focusout',e=>{if(e.target.dataset&&e.target.dataset.sug)setTimeout(()=>{if(!document.activeElement||document.activeElement.id!==sugId)sugHide()},150)});
+document.addEventListener('keydown',e=>{if(sugEl.hidden)return;if(e.key==='Escape')sugHide()},true);
+document.addEventListener('change',e=>{const t=e.target;if(!t.dataset||!t.dataset.sug||!t.value)return;const k=nk(t.value),hit=sugOpts(t).find(o=>nk(o)===k);if(hit&&hit!==t.value){t.value=hit;t.dispatchEvent(new Event('input',{bubbles:true}))}},true);
+addEventListener('scroll',()=>{const t=sugId&&document.getElementById(sugId);if(t&&!sugEl.hidden)sugPlace(t)},{passive:true});
+if(window.visualViewport)visualViewport.addEventListener('resize',()=>{const t=sugId&&document.getElementById(sugId);if(t&&!sugEl.hidden)sugPlace(t)});
 </script>
 </body>
 </html>
