@@ -867,7 +867,8 @@ const openLoad=pid=>S.work.filter(w=>w.who===pid&&w.status!=='done').length;
 
 function card(w,assign){
  const l=w.loc&&L(w.loc),n=w.units.filter(id=>w.checks[id]?.result).length;
- const bits=[l?esc(l.name):'To-do',w.units.length?(w.status==='todo'?w.units.length+' unit'+(w.units.length>1?'s':''):n+' of '+w.units.length+' checked'):'',dayLabel(w.date,w.status==='done'),w.tasks&&w.tasks.length?w.tasks.filter(x=>x.done).length+' of '+w.tasks.length+' tasks':'',w.repeatWk?'Repeats '+everyTxt(w.repeatWk,'w'):w.repeat?'Repeats '+everyTxt(w.repeat,'m'):''].filter(Boolean).join(' · ');
+ const pw=w.status!=='done'&&(w.parts||[]).some(p=>{const r=p.req&&S.partreq.find(q=>q.id===p.req);return r&&!['ready','installed','canceled'].includes(r.status)});
+ const bits=[l?esc(l.name):'To-do',pw?'Part not here yet':'',w.units.length?(w.status==='todo'?w.units.length+' unit'+(w.units.length>1?'s':''):n+' of '+w.units.length+' checked'):'',dayLabel(w.date,w.status==='done'),w.tasks&&w.tasks.length?w.tasks.filter(x=>x.done).length+' of '+w.tasks.length+' tasks':'',w.repeatWk?'Repeats '+everyTxt(w.repeatWk,'w'):w.repeat?'Repeats '+everyTxt(w.repeat,'m'):''].filter(Boolean).join(' · ');
  return `<article class="wcard ${w.status}${w.urgent?' urgent':''}"><button type="button" class="wmain" data-a="work" data-v="${w.id}"><span class="wtop"><span class="wtitle">${esc(w.title)}</span><span class="pills">${stPill(w)}</span></span><span class="meta">${bits}</span></button>${assign&&w.status!=='done'?`<button type="button" class="assignbtn" data-a="assign" data-v="${w.id}">${w.who?'Move or change day':'+ Assign someone'}</button>`:''}</article>`;
 }
 
@@ -3791,6 +3792,7 @@ document.addEventListener('click',e=>{const b=hBox(e.target);if(!b)return;const 
 document.addEventListener('input',e=>{const t=e.target,b=hBox(t);if(!b)return;
  if(t.classList.contains('hrange')){e.stopPropagation();if(viewing()){hSync(b);return}hSet(b,+t.value);return}
  if(t.classList.contains('hnum'))setTimeout(()=>hSync(b),0)},true);
+document.addEventListener('change',e=>{const t=e.target;if(!t.classList||!t.classList.contains('hnum'))return;const b=hBox(t);if(!b||viewing())return;const raw=t.value.trim();if(raw==='')return;const v=+raw;if(!isFinite(v)||v<0){hSet(b,0);toast('Hours can not be below zero');return}if(v>24){hSet(b,0);toast('That is more than a day. Type the hours again, like 8 or 9.5');return}const r=Math.round(v*4)/4;if(r!==v)hSet(b,r)},true);
 document.addEventListener('change',e=>{const t=e.target,b=hBox(t);if(!b||t.classList.contains('hnum'))return;e.stopPropagation();if(viewing()){toast('View only. Tap Back to me to make changes.');return}
  if(t.classList.contains('hst')||t.classList.contains('hen'))hTime(b)},true);
 document.addEventListener('input',e=>{
