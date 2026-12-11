@@ -3243,7 +3243,7 @@ document.addEventListener('click',e=>{
    if(priceRead()&&val('pp')!==''){part.cost=Math.max(0,+val('pp')||0);if(bookCost(n)==null)S.book.push({name:n,cost:part.cost})}WK(v).parts.push(part);break}
   case 'rmPart':WK(x).parts.splice(+y,1);toast('Part removed');break;
   case 'complete':msg=complete(WK(v));break;
-  case 'addLoc':{let n=val('ln');if(!n){msg='Type a location name.';break}const sameN=S.locs.find(l=>nk(l.name)===nk(n));if(sameN)n=sameN.name;const dup=S.locs.find(l=>nk(l.name)===nk(n)&&nk(l.site)===nk(val('ls')));if(dup){msg='';toast('That location is already here, so I opened it.');stack.push({v:'place',a:dup.id});break}S.locs.push({id:uid(),name:n,site:val('ls'),addr:val('lnad')});msg='';toast('Location added');break}
+  case 'addLoc':{let n=val('ln');if(!n){msg='Type a location name.';break}const sameN=S.locs.find(l=>nk(l.name)===nk(n));if(sameN)n=sameN.name;const dup=S.locs.find(l=>nk(l.name)===nk(n)&&nk(l.site)===nk(val('ls')));if(dup){msg='';toast('That location is already here, so I opened it.');['ln','ls','lnad'].forEach(i=>{const e=document.getElementById(i);if(e)e.value=''});go('place',dup.id);break}S.locs.push({id:uid(),name:n,site:val('ls'),addr:val('lnad')});msg='';toast('Location added');break}
   case 'addUnits':{const t=val('at'),pre=TYPES[t][0],n=Math.min(50,Math.max(1,parseInt(val('an'))||1));
    let last=Math.max(0,...S.units.filter(u=>!u.retired&&u.loc===v&&u.type===t).map(u=>parseInt(u.tag.split('-').pop())||0));
    for(let i=0;i<n;i++){last++;S.units.push({id:v+'-'+pre+last+'-'+uid().slice(0,4),loc:v,tag:pre+'-'+last,type:t,where:'',size:'',belt:'',make:'',model:'',serial:'',status:'Good',history:[]})}
