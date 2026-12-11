@@ -417,6 +417,7 @@ a.btnlink{display:inline-flex;align-items:center;justify-content:center;min-heig
 /* Four small boxes in a row on a unit: keep words like None inside the box on phones */
 .ustat b{font-size:clamp(19px,5.6vw,26px)}
 .ustat div{padding:10px 4px;font-size:13px;line-height:1.3}
+.mkrow{gap:8px;align-items:center;margin:6px 0 2px}.mkrow .chip{min-height:40px;padding:6px 12px;font-size:15px}
 </style>
 
 <nav class="tabs" id="nav"></nav>
@@ -1264,7 +1265,7 @@ function makeBill(loc,ws,r){
  ws.forEach(w=>{const h=+w.hours||0,ot=w.ot?PR().ot:1,tags=w.units.length?' ('+w.units.map(i=>U(i).tag).join(', ')+')':'';
   if(mode==='flat')lines.push({desc:'Flat rate visit: '+w.title+tags,qty:1,cost:+(h*PR().cost*ot).toFixed(2),price:+((bl.flat||0)*(w.ot?PR().ot:1)).toFixed(2)});
   else if(h)lines.push({desc:'Labor'+(w.ot?' (after hours)':'')+(mode==='contract'?' (covered)':'')+': '+w.title+tags+(w.tasks&&w.tasks.length?' · '+w.tasks.filter(x=>x.done).map(x=>x.t).join(', '):''),qty:h,cost:+(PR().cost*ot).toFixed(2),price:mode==='contract'?0:+(PR().bill*ot).toFixed(2)});
-  w.parts.forEach(p=>{if(p.owner==='cust'){lines.push({desc:'Customer supplied: '+p.name,qty:p.qty||1,cost:0,price:0,cust:1});return}const known=p.cost??p.price??bookCost(p.name);if(known==null)flags.push('Set a price for '+p.name+'. It is not in the parts list yet.');const c=+known||0;lines.push({desc:p.name,qty:p.qty||1,cost:c,price:+(c*(1+PR().markup/100)).toFixed(2),purchase:p.purchase||undefined})});
+  w.parts.forEach(p=>{if(p.owner==='cust'){lines.push({desc:'Customer supplied: '+p.name,qty:p.qty||1,cost:0,price:0,cust:1});return}const known=p.cost??p.price??bookCost(p.name);if(known==null)flags.push('Set a price for '+p.name+'. It is not in the parts list yet.');const c=+known||0,sp=p.sell!=null&&p.sell!==''&&!isNaN(+p.sell)?+p.sell:null;lines.push({desc:p.name,qty:p.qty||1,cost:c,price:sp??+(c*(1+PR().markup/100)).toFixed(2),purchase:p.purchase||undefined,part:1})});
   w.units.forEach(i=>{const c=w.checks[i]||{},u=U(i);if(+c.lbs>0)lines.push({desc:'Refrigerant '+(c.ref||u.ref||'')+' for '+u.tag,qty:+c.lbs,cost:PR().refCost,price:PR().refPrice});
    if(warr(u)&&(w.parts.length||+c.lbs>0))flags.push(u.tag+' is under warranty until '+u.warranty+'. Check if parts should go to the manufacturer.')});
   if(w.ot)flags.push(w.title+' was after hours. Overtime rate applied.');
@@ -1274,11 +1275,15 @@ function makeBill(loc,ws,r){
 const calc=b=>{const cost=b.lines.reduce((a,l)=>a+l.qty*l.cost,0),charge=b.lines.reduce((a,l)=>a+l.qty*l.price,0);return {cost,charge,profit:charge-cost,margin:charge?Math.round((charge-cost)/charge*100):0}};
 const billText=b=>{const c=calc(b);return `Dunham HVAC · (951) 312-5767 · Lic. #993612\nInvoice for ${L(b.loc).name}, ${b.date}\n${b.title}\n\n`+b.lines.map(l=>`${l.desc}  ${l.qty} x ${money(l.price)} = ${money(l.qty*l.price)}`).join('\n')+`\n\nTotal ${money(c.charge)}`};
 function priceBills(){let n=0;S.bills.forEach(b=>{if(b.priced===false&&b.jobs&&b.jobs.every(WK)){const nb=makeBill(b.loc,b.jobs.map(WK),{id:b.rep,by:b.by});b.lines=nb.lines;b.flags=nb.flags;b.priced=true;n++}});if(n)save()}
+const isPartLine=l=>+l.cost>0&&(l.part||!/^(Labor|Flat rate|Trip charge)/.test(l.desc||''));
+const mkPrice=c=>+((+c||0)*(1+PR().markup/100)).toFixed(2);
+const mkLabel=l=>{const p=Math.round((l.price-l.cost)/l.cost*100);return Math.abs(l.price-l.cost)<0.005?'at our cost':p>0?p+'% over cost':'below our cost'};
+const lnMk=(b,l,i)=>isPartLine(l)?`<div class="row mkrow"><span class="meta">Charge</span>${B('blPrice','At our cost','chip'+(Math.abs(l.price-l.cost)<0.005?' on':''),b.id+'|'+i+'|cost')}${B('blPrice','Usual +'+PR().markup+'%','chip'+(Math.abs(l.price-mkPrice(l.cost))<0.005?' on':''),b.id+'|'+i+'|mk')}</div>`:'';
 const billCard=b=>{const ed=b=>b.status==='draft'&&acctAdmin(),dr=b=>b.status==='draft';return (b=>{const c=calc(b),rp=S.reports.find(r=>r.id===b.rep);return `<div class="card"><div class="wtop"><div><h2>${esc(L(b.loc).name)}</h2><div class="meta">${dayLabel(b.date,true)}${rp?' · '+esc(P(rp.by).name)+' · order '+esc(rp.no||rp.title):''}</div></div>${dr(b)?pill('p-Needs','To verify'):pill('p-done','Verified')}</div>
-  <div class="meta">Billing: ${BILLN[BL(b.loc).bill||'hourly']}</div>${(b.flags||[]).map(f=>`<div class="hint" style="background:var(--warn-soft);color:var(--warn)">${esc(f)}</div>`).join('')}
+  <div class="meta">Billing: ${BILLN[BL(b.loc).bill||'hourly']}</div>${ed(b)&&b.lines.some(isPartLine)?'<div class="meta">Each part can be charged at our cost, at the usual markup, or any price you type in We charge. The customer only sees what we charge, never our cost.</div>':''}${(b.flags||[]).map(f=>`<div class="hint" style="background:var(--warn-soft);color:var(--warn)">${esc(f)}</div>`).join('')}
   ${b.lines.map((l,i)=>`<div class="line">${ed(b)?`<input id="bl-${b.id}-${i}-d" data-bl="${b.id}|${i}|desc" value="${esc(l.desc)}" aria-label="Line description">
    <div class="lgrid"><label class="f">Qty<input id="bl-${b.id}-${i}-q" type="number" inputmode="decimal" step="0.25" data-bl="${b.id}|${i}|qty" value="${l.qty}"></label><label class="f">Our cost<input id="bl-${b.id}-${i}-c" type="number" inputmode="decimal" data-bl="${b.id}|${i}|cost" value="${l.cost}"></label><label class="f">We charge<input id="bl-${b.id}-${i}-p" type="number" inputmode="decimal" data-bl="${b.id}|${i}|price" value="${l.price}"></label></div>
-   <div class="row between"><span class="meta">Line total ${money(l.qty*l.price)} · cost ${money(l.qty*l.cost)}</span>${B('rmLine','Remove','ghost',b.id+'|'+i)}</div>`
+   ${lnMk(b,l,i)}<div class="row between"><span class="meta">Line total ${money(l.qty*l.price)} · cost ${money(l.qty*l.cost)}${+l.cost>0?' · '+mkLabel(l):''}</span>${B('rmLine','Remove','ghost',b.id+'|'+i)}</div>`
    :`<div class="row between"><span>${esc(l.desc)}</span><span>${money(l.qty*l.price)}</span></div><div class="meta">${l.qty} × ${money(l.price)} · our cost ${money(l.qty*l.cost)}</div>`}</div>`).join('')}
   ${ed(b)?B('addLine',I.plus+'Add line','ghost icon',b.id):''}
   ${billPurch(b)}
@@ -1299,10 +1304,10 @@ function vBills(){
  ${(()=>{const dt=S.bills.filter(b=>b.status==='draft').reduce((a,b)=>a+calc(b).charge,0),vt=S.bills.filter(b=>b.status!=='draft').reduce((a,b)=>a+calc(b).charge,0),pf=S.bills.reduce((a,b)=>a+calc(b).profit,0);return `<div class="stat"><div><b>${money(dt)}</b>Waiting to verify</div><div><b>${money(vt)}</b>Verified</div><div><b>${money(pf)}</b>Profit on all</div></div>`})()}
  <div class="row">${B('bf','To verify '+nd,'chip'+(f==='draft'?' on':''),'draft')}${B('bf','Verified '+(S.bills.length-nd),'chip'+(f==='verified'?' on':''),'verified')}</div>
  <div class="billgrid">${bs.map(b=>{const c=calc(b),rp=S.reports.find(r=>r.id===b.rep);return `<div class="card"><div class="wtop"><div><h2>${esc(L(b.loc).name)}</h2><div class="meta">${dayLabel(b.date,true)}${rp?' · '+esc(P(rp.by).name)+' · order '+esc(rp.no||rp.title):''}</div></div>${dr(b)?pill('p-Needs','To verify'):pill('p-done','Verified')}</div>
-  <div class="meta">Billing: ${BILLN[BL(b.loc).bill||'hourly']}</div>${(b.flags||[]).map(f=>`<div class="hint" style="background:var(--warn-soft);color:var(--warn)">${esc(f)}</div>`).join('')}
+  <div class="meta">Billing: ${BILLN[BL(b.loc).bill||'hourly']}</div>${ed(b)&&b.lines.some(isPartLine)?'<div class="meta">Each part can be charged at our cost, at the usual markup, or any price you type in We charge. The customer only sees what we charge, never our cost.</div>':''}${(b.flags||[]).map(f=>`<div class="hint" style="background:var(--warn-soft);color:var(--warn)">${esc(f)}</div>`).join('')}
   ${b.lines.map((l,i)=>`<div class="line">${ed(b)?`<input id="bl-${b.id}-${i}-d" data-bl="${b.id}|${i}|desc" value="${esc(l.desc)}" aria-label="Line description">
    <div class="lgrid"><label class="f">Qty<input id="bl-${b.id}-${i}-q" type="number" inputmode="decimal" step="0.25" data-bl="${b.id}|${i}|qty" value="${l.qty}"></label><label class="f">Our cost<input id="bl-${b.id}-${i}-c" type="number" inputmode="decimal" data-bl="${b.id}|${i}|cost" value="${l.cost}"></label><label class="f">We charge<input id="bl-${b.id}-${i}-p" type="number" inputmode="decimal" data-bl="${b.id}|${i}|price" value="${l.price}"></label></div>
-   <div class="row between"><span class="meta">Line total ${money(l.qty*l.price)} · cost ${money(l.qty*l.cost)}</span>${B('rmLine','Remove','ghost',b.id+'|'+i)}</div>`
+   ${lnMk(b,l,i)}<div class="row between"><span class="meta">Line total ${money(l.qty*l.price)} · cost ${money(l.qty*l.cost)}${+l.cost>0?' · '+mkLabel(l):''}</span>${B('rmLine','Remove','ghost',b.id+'|'+i)}</div>`
    :`<div class="row between"><span>${esc(l.desc)}</span><span>${money(l.qty*l.price)}</span></div><div class="meta">${l.qty} × ${money(l.price)} · our cost ${money(l.qty*l.cost)}</div>`}</div>`).join('')}
   ${ed(b)?B('addLine',I.plus+'Add line','ghost icon',b.id):''}
   ${billPurch(b)}
@@ -1759,7 +1764,7 @@ function dgSave(){
  for(const [key,x] of Object.entries(d.comp)){if(x.applied||!(x.st==='bad'||x.st==='fixed')||!x.act||x.act==='none')continue;
   const name=(x.part||dgPart(u,key.split('::')[1])).trim();notePart(name);
   if(x.act==='need'){const r={id:uid(),item:name,qty:1,loc:w.loc,unit:u.id,job:w.id,by:S.me,date:today(),status:'requested',note:(d.sym.join(', ')||'')+(d.note?' · '+d.note:''),log:[{s:'requested',by:S.me,at:new Date().toISOString()}]};S.partreq.push(r);x.req=r.id;made.push('request for '+name)}
-  else if(x.act==='stock'){const s=S.stock.find(q=>q.id===x.stock);if(!s){msg='Pick which stock item you used for '+name+'.';return false}s.qty=Math.max(0,s.qty-1);(s.log=s.log||[]).push({d:-1,job:w.id,by:S.me,at:today()});w.parts.push({name:s.name,qty:1,cost:s.cost??undefined,stock:s.id,unit:u.id});x.part=s.name;made.push(s.name+' from stock')}
+  else if(x.act==='stock'){const s=S.stock.find(q=>q.id===x.stock);if(!s){msg='Pick which stock item you used for '+name+'.';return false}s.qty=Math.max(0,s.qty-1);(s.log=s.log||[]).push({d:-1,job:w.id,by:S.me,at:today()});w.parts.push({name:s.name,qty:1,cost:s.cost??undefined,sell:s.sell??undefined,stock:s.id,unit:u.id});x.part=s.name;made.push(s.name+' from stock')}
   else if(x.act==='bought'){const cost=+x.cost||0,p={id:uid(),by:S.me,date:today(),vendor:x.vendor||'',lines:[{desc:name,amt:cost,qty:1,mine:false}],tax:0,total:cost,company:cost,pay:'unknown',for:'job',job:w.id,loc:w.loc,unit:u.id,receipt:null,status:'new'};S.purchases.push(p);w.parts.push({name,qty:1,cost:cost||undefined,purchase:p.id,unit:u.id});made.push(name+' bought')}
   else if(x.act==='truck'){w.parts.push({name,qty:1,unit:u.id});made.push(name+' from truck')}
   else if(x.act==='cust'){w.parts.push({name,qty:1,unit:u.id,owner:'cust',cost:0});made.push(name+" from the customer's stock")}
@@ -1987,7 +1992,8 @@ function shStd(id){
   ${B('stReq','Request more','ghost sm',s.id)}</div>
  ${reqs.length?`<div class="hint">${reqs.length} open request${reqs.length>1?'s':''} for this: ${reqs.map(r=>esc(reqFor(r))).join(', ')}.</div>`:''}
  <h2>Details for ${esc(s.place.replace(/^At /,''))}</h2><div class="grid2"><label class="f">Reorder when down to<input id="ste-min" type="number" min="0" data-ste="${s.id}|min" value="${s.min||0}"></label>
- ${priceRead()?`<label class="f">Our cost each<input id="ste-c" type="number" inputmode="decimal" data-ste="${s.id}|cost" value="${s.cost??''}"></label>`:''}<label class="f">Part or model number<input id="ste-pn" data-ste="${s.id}|pn" value="${esc(s.pn||'')}"></label><label class="f">Note<input id="ste-n" data-ste="${s.id}|note" value="${esc(s.note||'')}" placeholder="Shelf, bin, which van"></label></div>
+ ${priceRead()?`<label class="f">Our cost each<input id="ste-c" type="number" inputmode="decimal" data-ste="${s.id}|cost" value="${s.cost??''}"></label><label class="f">We usually charge<input id="ste-s" type="number" inputmode="decimal" data-ste="${s.id}|sell" value="${s.sell??''}" placeholder="${s.cost!=null?mkPrice(s.cost).toFixed(2):'Usual markup'}"></label>`:''}<label class="f">Part or model number<input id="ste-pn" data-ste="${s.id}|pn" value="${esc(s.pn||'')}"></label><label class="f">Note<input id="ste-n" data-ste="${s.id}|note" value="${esc(s.note||'')}" placeholder="Shelf, bin, which van"></label></div>
+ ${priceRead()?`<div class="meta">Leave We usually charge empty to use the usual ${PR().markup}% markup. You can still change the price on each invoice, and the customer never sees our cost.</div>`:''}
  <h2>History · used ${usedSince([s],30)} in 30 days</h2><div class="tl">${(s.log||[]).slice().reverse().map(x=>{const w=x.job&&WK(x.job);return `<div class="tli"><b>${x.d>0?'+':''}${x.d}</b>${x.kind==='recv'?' received':x.kind==='count'?' after a count':x.kind==='adj'?' · '+esc(x.why||'adjusted'):''}${x.from?' from '+esc(x.from):''} · ${esc(P(x.by)?.name||'')}${w?' · used on '+esc(L(w.loc)?.name||'')+': '+esc(w.title):''}${x.to?' · moved to '+esc(x.to):''}<small>${longDate(x.at)}</small></div>`}).join('')||'<div class="meta">No changes yet.</div>'}</div>
  ${boss()?B('stDel',ui.stDel===s.id?'Tap again to remove':'Remove from inventory','danger',s.id):''}`;
 }
@@ -2560,7 +2566,7 @@ function partsClick(a,v,b,e){
  case 'stQ':{const s=S.stock.find(q=>q.id===x);if(+y<0&&!s.qty)return 1;s.qty=Math.max(0,s.qty+(+y));invLog(s,{d:+y,kind:'adj',why:'Quick change'});return 1}
  case 'stUse':ui.stOpen=ui.stOpen===v&&ui.stMode==='use'?null:v;ui.stMode='use';return 1;
  case 'stMove':ui.stOpen=ui.stOpen===v&&ui.stMode==='move'?null:v;ui.stMode='move';return 1;
- case 'stUseGo':{const s=S.stock.find(q=>q.id===v),j=WK(val('stj')),n=Math.min(s.qty,Math.max(1,parseInt(val('stjq'))||1));if(!j){toast('Pick the job');return 1}s.qty-=n;invLog(s,{d:-n,job:j.id,kind:'use'});j.parts.push({name:s.name,qty:n,cost:s.cost??undefined,stock:s.id});ui.stOpen=null;toast(n+' × '+s.name+' added to '+j.title);return 1}
+ case 'stUseGo':{const s=S.stock.find(q=>q.id===v),j=WK(val('stj')),n=Math.min(s.qty,Math.max(1,parseInt(val('stjq'))||1));if(!j){toast('Pick the job');return 1}s.qty-=n;invLog(s,{d:-n,job:j.id,kind:'use'});j.parts.push({name:s.name,qty:n,cost:s.cost??undefined,sell:s.sell??undefined,stock:s.id});ui.stOpen=null;toast(n+' × '+s.name+' added to '+j.title);return 1}
  case 'stMoveGo':{const s=S.stock.find(q=>q.id===v),to=val('stpl'),n=Math.min(s.qty,Math.max(1,parseInt(val('stmq'))||1));const t=S.stock.find(q=>q.place===to&&q.name.toLowerCase()===s.name.toLowerCase());
   if(t){t.qty+=n;(t.log=t.log||[]).push({d:n,by:S.me,at:today(),from:s.place})}else S.stock.push({id:uid(),name:s.name,qty:n,place:to,min:0,cost:s.cost,log:[{d:n,by:S.me,at:today(),from:s.place}]});s.qty-=n;(s.log=s.log||[]).push({d:-n,by:S.me,at:today(),to});if(!s.qty&&!s.min)S.stock=S.stock.filter(q=>q!==s);ui.stOpen=null;toast('Moved to '+to);return 1}
  case 'stReq':{const s=S.stock.find(q=>q.id===v);S.partreq.push({id:uid(),item:s.name,qty:Math.max(1,s.min*2-s.qty),loc:null,unit:null,job:null,by:S.me,date:today(),status:'requested',note:'Restock '+s.place,log:[{s:'requested',by:S.me,at:new Date().toISOString()}]});toast('Request sent');return 1}
@@ -2590,7 +2596,7 @@ function partsChange(t){
  if(t.dataset.stf&&ui.st){ui.st[t.dataset.stf]=t.value;rend(t);return 1}
  if(t.dataset.plate&&t.files[0]){const u=U(t.dataset.plate);busy('Adding photo…');imgSmart(t.files[0],1400,260000).then(d=>{u.plate=d;save();render();toast('Nameplate photo saved')}).catch(photoErr);return 1}
  if(t.dataset.pqe){const[id,k]=t.dataset.pqe.split('|'),r=S.partreq.find(q=>q.id===id);let v=t.value;if(k==='qty')v=Math.max(1,parseInt(v)||1);if(k==='cost')v=v===''?null:+v;if(r[k]!==v){r[k]=v;if(['vendor','po','eta','pick'].includes(k))rqLog(r,'edit',{f:{vendor:'supplier',po:'PO',eta:'expected date',pick:'pick up'}[k],v:k==='pick'?(P(v)?.name||'nobody'):k==='eta'?longDate(v):v})}if(k==='eta'&&v&&r.status==='requested'){r.status='ordered';rqLog(r,'ordered')}save();rend(t);return 1}
- if(t.dataset.ste){const[id,k]=t.dataset.ste.split('|'),q=S.stock.find(x=>x.id===id);q[k]=['min','cost'].includes(k)?(t.value===''?null:+t.value):t.value;save();rend(t);return 1}
+ if(t.dataset.ste){const[id,k]=t.dataset.ste.split('|'),q=S.stock.find(x=>x.id===id);q[k]=['min','cost','sell'].includes(k)?(t.value===''?null:+t.value):t.value;if(k==='sell')S.stock.forEach(x=>{if(invKey(x.name)===invKey(q.name))x.sell=q.sell});save();rend(t);return 1}
  if(t.dataset.pua){const[id,k]=t.dataset.pua.split('|'),p=S.purchases.find(q=>q.id===id);p[k]=t.value||null;if(k==='order'&&t.value&&p.for==='unsure')p.for='job';save();render();return 1}
  return 0;
 }
@@ -2762,6 +2768,7 @@ document.addEventListener('click',e=>{
   case 'unverify':S.bills.find(q=>q.id===v).status='draft';ui.bf='draft';break;
   case 'addLine':S.bills.find(q=>q.id===v).lines.push({desc:'',qty:1,cost:0,price:0});break;
   case 'rmLine':S.bills.find(q=>q.id===x).lines.splice(+y,1);break;
+  case 'blPrice':{const[bid,li,k]=v.split('|'),bl=S.bills.find(q=>q.id===bid),l=bl&&bl.lines[+li];if(!l||bl.status!=='draft'||!acctAdmin())break;l.price=k==='cost'?+l.cost:mkPrice(l.cost);break}
   case 'copyBill':return copy(billText(S.bills.find(q=>q.id===v)),b);
   case 'rall':{const free=S.work.filter(w=>w.status==='done'&&w.doneBy===S.me&&!w.rep).map(w=>w.id);ui.unsel=ui.unsel.length?[]:free;break}
   case 'sendRep':submitOrders(b);return;
