@@ -5,4 +5,4 @@
 const src=P.get('src');if(/^\/danielcocan51\/dunham-field\/[0-9a-f]{7,40}\/index\.html$/.test(src))f.src=src+'#demo';
 f.onload=()=>{setTimeout(()=>{try{const w=f.contentWindow,t=P.get('unit'),y=+(P.get('y')||0);
  if(t&&/^[A-Z]+-\d+$/.test(t)){w.eval(`(()=>{const u=S.units.find(x=>x.tag===${JSON.stringify(t)});if(u){sheet={k:'unit',id:u.id,fresh:0};render()}})()`);}
- if(y)setTimeout(()=>{const s=w.document.querySelector('.sheet');if(s)s.scrollTop=y},300);}catch(e){document.title='err '+e.message}},900)};</script>
+ if(y)setTimeout(()=>{const s=w.document.querySelector('.sheet');if(s){s.scrollTop=y;setTimeout(()=>{const r=s.getBoundingClientRect(),ft=s.querySelector(':scope>.row:last-child'),tb=s.querySelector(':scope>.utabs'),a=ft&&ft.getBoundingClientRect(),b=tb&&tb.getBoundingClientRect();document.title='sheet '+Math.round(r.top)+'-'+Math.round(r.bottom)+' client '+s.clientHeight+' foot '+(a?Math.round(a.top)+'-'+Math.round(a.bottom):'-')+' tabs '+(b?Math.round(b.top)+'-'+Math.round(b.bottom):'-')},200)}},300);}catch(e){document.title='err '+e.message}},900)};</script>
