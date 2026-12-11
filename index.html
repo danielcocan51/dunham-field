@@ -1838,7 +1838,7 @@ const PMETH={dd:'Direct deposit',check:'Check',cash:'Cash',app:'Zelle or Venmo'}
 const ADJK={bonus:['Bonus',1],exp:['Pay back an expense',1],adv:['Take out an advance',-1]};
 const jobPay=(w,r)=>r.rate?(+w.hours||0)*r.rate*(w.ot?PR().ot:1):0;
 function payWeek(a){const rg=[a,addD(a,7)],pl=PLW(a),aj=PADJ(a);return payRows(rg).map(r=>{const adj=aj[r.p.id]||[],adjT=adj.reduce((q,x)=>q+(+x.amt||0),0),js=S.work.filter(w=>w.status==='done'&&payWho(w)===r.p.id&&inPer(w.doneOn||w.date,rg)).sort((x,y)=>(x.doneOn||x.date)<(y.doneOn||y.date)?-1:1);return {...r,o:perfOf(r.p.id,rg),paid:pl[r.p.id]||null,adj,adjT,tot:r.pay+adjT,js,noH:js.filter(w=>!(+w.hours>0)).length}})}
-function payBrk(r){if(!r.rate)return '';if(r.useClk)return 'Clocked '+hrW(r.clk)+' × '+money(r.rate)+' = '+money(r.pay);const reg=r.hrs-r.otH,s=[];if(reg>0)s.push(hrW(reg)+' × '+money(r.rate));if(r.otH>0)s.push(hrW(r.otH)+' after hours × '+money(r.rate*PR().ot));return s.length?s.join(' + ')+' = '+money(r.pay):''}
+function payBrk(r){if(!r.rate)return '';if(r.useClk)return 'Clocked '+hrW(r.clk)+' × '+money(r.rate);const reg=r.hrs-r.otH,s=[];if(reg>0)s.push(hrW(reg)+' × '+money(r.rate));if(r.otH>0)s.push(hrW(r.otH)+' after hours × '+money(r.rate*PR().ot));return s.join(' + ')}
 function payYear(t0){const y0=today().slice(0,4)+'-01-01';return payRows([y0,addD(t0,7)]).map(r=>{let adjT=0,pd=0;Object.entries(S.price.payadj||{}).forEach(([w,o])=>{if(w>=y0)(o[r.p.id]||[]).forEach(x=>adjT+=+x.amt||0)});Object.entries(S.price.payroll||{}).forEach(([w,o])=>{if(w>=y0&&o[r.p.id])pd+=+o[r.p.id].amt||0});return {...r,tot:r.pay+adjT,adjT,pd}}).filter(r=>r.tot>0||r.pd>0)}
 function vPayroll(){
  if(priceRead())priceBills();
