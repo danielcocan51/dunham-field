@@ -428,7 +428,7 @@ const KEY='dunham-board-v2';
 const D=n=>{const d=new Date();d.setDate(d.getDate()+n);return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
 const today=()=>D(0);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const uid=()=>Math.random().toString(36).slice(2,9);
+let uidSeed=0;const uid=()=>uidSeed?'d'+(uidSeed++).toString(36):Math.random().toString(36).slice(2,9);
 const money=n=>'$'+(+n||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});const moneyK=n=>{n=+n||0;const a=Math.abs(n);return (n<0?'-$':'$')+(a>=1e5?Math.round(a/1e3)+'k':a>=1e4?(a/1e3).toFixed(1).replace(/\.0$/,'')+'k':Math.round(a).toLocaleString('en-US'))};
 const WD=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
 const dObj=s=>new Date(s+'T12:00');
@@ -652,7 +652,7 @@ async function bootCached(uid){const c=await idb.get('cache-'+uid);if(!c||!c.peo
  S.people=c.people;S.me=c.me;S.real=c.me;S.uid=uid;try{const m=localStorage.getItem('dunham-mode');S.mode=P(c.me)?.it&&['tech','foreman','office'].includes(m)?m:null}catch(e){}
  TABLES.forEach(t=>{S[t]=c[t]||[];snap[t]=(c.snap||{})[t]||{}});Object.assign(S,{price:Object.assign(S.price,c.settings.price||{}),book:c.settings.book||[],billing:c.settings.billing||{},partnames:c.settings.partnames||[],prefs:Object.assign({perJobHours:false},c.settings.prefs||{})});
  snap.settings={prefs:docOf(S.prefs),price:docOf(S.price),book:docOf(S.book),billing:docOf(S.billing),partnames:docOf(S.partnames)};
- await applyPending();S.offline=c.at;stack=[{v:home()}];anim=true;render();setSync('No signal. Showing your saved copy from '+new Date(c.at).toLocaleString('en-US',{weekday:'short',hour:'numeric',minute:'2-digit'})+'. Changes are kept on this phone and save when you reconnect.');return true}
+ await applyPending();S.offline=c.at;stack=[{v:home()}];anim=true;restorePlace();render();setSync('No signal. Showing your saved copy from '+new Date(c.at).toLocaleString('en-US',{weekday:'short',hour:'numeric',minute:'2-digit'})+'. Changes are kept on this phone and save when you reconnect.');return true}
 let refreshing=false;
 async function refreshAll(why){if(refreshing||!S.me||S.demo||viewing())return;refreshing=true;
  try{await keepPending(true);const me0=S.me,mode0=S.mode;const st=await withTimeout(load(),20000);if(st==='ok'){S.mode=mode0;const was=S.offline;S.offline=null;if(!S.me)S.me=me0;setSync('');if(was){toast('Back online. Everything is up to date.');live()}render();cacheSoon();save()}}
@@ -1457,9 +1457,9 @@ function demoLong(){
  S.quotes=S.quotes||[];
 }
 function startDemo(){
- S.demo=true;demoSeed();S.me=S.real='daniel';
+ S.demo=true;uidSeed=1;demoSeed();S.me=S.real='daniel';
  [['rfp',['rfp-EF3'],'Replace EF-3 belt and bearings','draft'],['rfp',['rfp-CH2'],'Replace CH-2 condenser fan motor','sent']].forEach(([loc,us,title,st])=>{const q={id:uid(),no:qNo(),qd:mdY(today()),date:today(),by:'david',loc,units:us,title,scope:'',lines:[],status:st,valid:D(30),notes:''};autoLines(q);S.quotes.push(q)});[['ivc-RTU1',150,'Replace RTU-1 (2007 Trane, compressor failed) with a new Carrier 10 ton'],['ivc-RTU4',120,'Replace RTU-4 (cracked heat exchanger) with a new Carrier 5 ton']].forEach(([u,d,title])=>{const q={id:uid(),no:qNo(),qd:mdY(D(-d)),date:D(-d),by:'david',loc:'ivc',units:[u],title,scope:'',lines:[],status:'accepted',valid:D(-d+30),notes:'Customer approved by email.'};autoLines(q);S.quotes.push(q)});S.mode=null;sheet=null;stack=[{v:home()}];anim=true;
- try{history.replaceState(null,'','#demo')}catch(e){}render();
+ uidSeed=0;restorePlace();try{history.replaceState(null,'','#demo')}catch(e){}render();
 }
 
 
@@ -1524,6 +1524,28 @@ function patch(el,html){TPL.innerHTML=html;morphKids(el,TPL.content);TPL.innerHT
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.querySelector('.thmenu')){e.stopImmediatePropagation();close()}},true);
  addEventListener('resize',close);
 })();
+/* Refresh keeps your place. Each browser tab remembers its own screen; a new tab starts on the home screen. */
+const PLACE_KEY='dunham-place-v1',PLACE_SHEETS=['unit','person','assign','pqd','std','contacts','search'];
+function savePlace(){if(!S.me)return;try{const sh=sheet&&PLACE_SHEETS.includes(sheet.k)?{k:sheet.k,id:sheet.id||null}:null;const se=sh&&document.querySelector('#sheet .sheet');
+ sessionStorage.setItem(PLACE_KEY,JSON.stringify({demo:!!S.demo,real:S.real,me:S.me,mode:S.mode||null,stack:stack.map(x=>({v:x.v,a:typeof x.a==='string'?x.a:undefined,y:x.y||0})),y:scrollY,sheet:sh,sy:se?se.scrollTop:0,
+  ui:{utab:ui.utab,ps:ui.ps,typeF:ui.typeF,pv:ui.pv,lv:ui.lv,range:ui.range}}))}catch(e){}}
+function restorePlace(){let p;try{p=JSON.parse(sessionStorage.getItem(PLACE_KEY)||'null')}catch(e){}
+ if(!p||p.demo!==!!S.demo||p.real!==S.real||!Array.isArray(p.stack))return false;
+ const has=(arr,id)=>!!id&&(arr||[]).some(o=>o.id===id);
+ if(p.me&&p.me!==S.me&&has(S.people,p.me))S.me=p.me;
+ if(S.demo&&['tech','foreman','office',null].includes(p.mode))S.mode=p.mode;
+ const ok=x=>x&&typeof x.v==='string'&&(x.v==='work'||x.v==='walk'?has(S.work,x.a):x.v==='place'?has(S.locs,x.a):x.v==='quote'?has(S.quotes,x.a):true);
+ const st=[];for(const x of p.stack){if(!ok(x))break;st.push(x.a?{v:x.v,a:x.a,y:x.y}:{v:x.v,y:x.y})}
+ if(!st.length)return false;stack=st;anim=false;
+ const u=p.ui||{};['utab','ps','typeF','pv','lv','range'].forEach(k=>{if(u[k]!=null)ui[k]=u[k]});
+ const sh=p.sheet,shOk=sh&&PLACE_SHEETS.includes(sh.k)&&({unit:has(S.units,sh.id),person:has(S.people,sh.id),assign:has(S.work,sh.id),pqd:has(S.partreq,sh.id),std:has(S.stock,sh.id)}[sh.k]??true);
+ if(shOk){if(sh.k==='unit'){ui.uopen={};ui.uedit=false;ui.uhf='All'}sheet={k:sh.k,id:sh.id||undefined,fresh:0}}
+ ui.restoreY=p.y||0;
+ if(shOk&&p.sy)setTimeout(()=>{const se=document.querySelector('#sheet .sheet');if(se)se.scrollTop=p.sy},80);
+ return true}
+{let pt;addEventListener('scroll',()=>{clearTimeout(pt);pt=setTimeout(savePlace,250)},{passive:true});
+ document.addEventListener('scroll',e=>{if(e.target&&e.target.classList&&e.target.classList.contains('sheet')){clearTimeout(pt);pt=setTimeout(savePlace,250)}},{capture:true,passive:true});
+ addEventListener('pagehide',savePlace);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')savePlace()})}
 let booting=false;
 async function boot(){
  if(booting||S.me)return;if(location.hash==='#demo'){startDemo();return}booting=true;
@@ -1534,7 +1556,7 @@ async function boot(){
   const ok=await bootCached(session.user.id);booting=false;if(ok)return;return showDown()}
  if(st==='notlisted'){await sb.auth.signOut();return showLogin('That email is not on the Dunham team list. Ask Mark or Daniel to add you.')}
  if(st!=='ok')return showLogin();
- stack=[{v:home()}];anim=true;render();live();cacheSoon();booting=false;
+ stack=[{v:home()}];anim=true;restorePlace();render();live();cacheSoon();booting=false;
 }
 function shViewAs(){
  const modes=[['admin','Admin','Board, schedule, invoices, team. Everything.'],['foreman','Foreman','Assign work, run the schedule, make reports.'],['tech','Tech','Your jobs, check units, send reports.'],['office','Accounting','Verify invoices and change prices.']];
@@ -2574,7 +2596,7 @@ function partsChange(t){
 }
 
 let rendering=false;
-function render(){if(rendering){setTimeout(render,0);return}rendering=true;try{render_();syncHist();if(ui.scrollNext){ui.scrollNext=0;const nx=[...document.querySelectorAll('main .card.unit')].find(e=>!/\b(Good|Needs|Down)\b/.test(e.className));if(nx){const r=nx.getBoundingClientRect();if(r.top>innerHeight-120)nx.scrollIntoView({behavior:'smooth',block:'center'})}}}catch(e){console.error(e);try{sheet=null;sheetEl.innerHTML='';document.body.style.overflow='';pageEl.innerHTML=`<div class="card" style="margin-top:20px"><h2>This screen hit a problem</h2><div class="meta">Your work is saved. Go back and try again. If it keeps happening, tell Daniel: ${esc(String(e&&e.message||e))}</div><button type="button" class="primary" data-a="home">Back to home</button></div>`}catch(_){}}finally{rendering=false}}
+function render(){if(rendering){setTimeout(render,0);return}rendering=true;try{render_();syncHist();savePlace();if(ui.scrollNext){ui.scrollNext=0;const nx=[...document.querySelectorAll('main .card.unit')].find(e=>!/\b(Good|Needs|Down)\b/.test(e.className));if(nx){const r=nx.getBoundingClientRect();if(r.top>innerHeight-120)nx.scrollIntoView({behavior:'smooth',block:'center'})}}}catch(e){console.error(e);try{sheet=null;sheetEl.innerHTML='';document.body.style.overflow='';pageEl.innerHTML=`<div class="card" style="margin-top:20px"><h2>This screen hit a problem</h2><div class="meta">Your work is saved. Go back and try again. If it keeps happening, tell Daniel: ${esc(String(e&&e.message||e))}</div><button type="button" class="primary" data-a="home">Back to home</button></div>`}catch(_){}}finally{rendering=false}}
 function render_(){
  IXV++;
  if(!S.me||!me())return;
