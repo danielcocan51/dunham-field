@@ -16,9 +16,11 @@ function measure(label){const d=fr.contentDocument,w=fr.contentWindow;const cw=d
  top.slice(0,12).forEach(b=>log(`  ${b.fx?'[fixed] ':''}${Math.round(b.r.left)}..${Math.round(b.r.right)} ${path(b.el)}`));}
 function click(txt){const d=fr.contentDocument;const b=[...d.querySelectorAll('button,a')].find(x=>x.textContent.trim().replace(/\s+/g,' ').startsWith(txt));if(!b){log('  (no button '+txt+')');return false}b.click();return true}
 async function run(){await sleep(2500);
- const steps=[['Board lanes',null],['Board list','List'],['Lanes again','Lanes'],['Schedule','Schedule'],['Locations','Locations'],['Parts','Parts'],['Orders','Orders'],['Quotes','Quotes'],['Board','Board'],['Team','Team'],['Board2','Board'],['Walk-through','Walk-through'],['close','Cancel'],['New work','New work'],['close','Cancel'],['Search','Search'],['close','Close'],['Phone','Phone'],['close','Close'],['Mode','Mode'],['Tech','Chris McSkimming'],['Tech list',null]];
+ const steps=[['Board lanes',null],['Board list','List'],['Lanes again','Lanes'],['Schedule','Schedule'],['Schedule next wk','›'],['Locations','Locations'],['Riverside','Riverside Foods Plant'],['Locations2','Locations'],['Parts','Parts'],['Orders','Orders'],['Quotes','Quotes'],['Quote A','Quote Q'],['Board','Board'],['Team','Team'],['Board2','Board'],['Walk-through','Walk-through'],['close','Cancel'],['New work','New work'],['close','Cancel'],['Search','Search'],['close','Close'],['Phone','Phone'],['close','Close'],['Mode','Mode'],['Tech','Chris McSkimming'],['Tech list',null]];
  for(const [l,t] of steps){if(t)click(t);await sleep(700);if(l!=='close')measure(l)}
  const d=fr.contentDocument;const a=[...d.querySelectorAll('button')].find(x=>/Monthly fan PM/.test(x.textContent));if(a){a.click();await sleep(700);measure('Job page (tech)')}
+ for(const [l,t] of [['My work tab','My work'],['Orders tech','Orders'],['Parts tech','Parts'],['Locations tech','Locations'],['Schedule tech','Schedule']]){click(t);await sleep(700);measure(l)}
+ d.documentElement.classList.add('dark');d.body.classList.add('dark');
  log('\nDONE')}
 fr.onload=()=>run();
 </script></body></html>
