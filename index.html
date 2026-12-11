@@ -353,6 +353,7 @@ input[type=file]::file-selector-button{min-height:44px}
 .pressing{transition:transform .35s cubic-bezier(.4,0,.6,1) .12s}
 .toast{transition:opacity .2s}
 .segrow{flex-wrap:wrap;gap:6px;margin:2px 0 6px;padding-bottom:2px}.segrow::-webkit-scrollbar{display:none}.segrow .chip{flex:0 0 auto}
+.payrow{display:grid;grid-template-columns:1fr 96px 84px;gap:8px;align-items:center;border-top:1px solid var(--line);padding:8px 0}.payrow .f{margin:0;font-size:13px}.payrow input{margin-top:2px}.payamt{text-align:right}
 .kv{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px solid var(--line);font-size:16px}.kv:last-child{border-bottom:0}.kv span{color:var(--muted);min-width:0}.kv b{white-space:nowrap;font-variant-numeric:tabular-nums}.kv.tot b,.kv.tot span{color:var(--ink);font-weight:700}.kv.neg b{color:var(--red)}.kv.pos b{color:var(--good)}
 .cmp{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(0,1fr);gap:0;font-size:15px}.cmp>*{padding:8px 4px;border-bottom:1px solid var(--line);min-width:0;overflow-wrap:anywhere}.cmp .h{font-weight:700;color:var(--muted);font-size:13px;text-transform:uppercase;letter-spacing:.03em}.cmp b{font-weight:600;font-variant-numeric:tabular-nums}.cmp b.win{color:var(--good)}.cmp b.win::after{content:' ✓'}
 .pgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px}.pgrid>div{background:var(--bg);border-radius:10px;padding:8px 10px;min-width:0}.pgrid span{display:block;color:var(--muted);font-size:13px}.pgrid b{font-size:17px;font-variant-numeric:tabular-nums}
@@ -921,7 +922,7 @@ function dueList(u){const out=[];[['pm','Maintenance',['Maintenance']],['filter'
 const defKind=w=>/pm|maint|inspect/i.test(w.title)||w.repeat||w.repeatWk?'Maintenance':/filter/i.test(w.title)?'Filter change':/belt/i.test(w.title)?'Belt change':/clean/i.test(w.title)?'Cleaning':'Repair';
 const REFS=['R-410A','R-454B','R-32','R-22','R-134a','R-407C','R-404A'];
 const warr=u=>u.warranty&&u.warranty>=today();
-const BILLN={hourly:'Hourly plus parts',flat:'Flat rate per visit',contract:'Service agreement (labor covered)'};
+const BILLN={hourly:'Hourly plus parts',flat:'Set price per visit',contract:'Service agreement (monthly price)'};
 const lvOf=u=>u.lv||(u.type==='Chiller'||u.type==='Swamp cooler'?'Outside':'Roof');
 const ST={Good:'#8fd3ff',Needs:'#ffc46b',Down:'#ff7b7b'};
 function spots(us,lv){
@@ -1033,7 +1034,7 @@ function vPlace_(id){
  ${custHist(id)}
  ${role()==='admin'?`<div class="card"><h2>Customer details</h2><div class="grid2"><label class="f">Name<input id="lnm" data-lf="${id}|name" value="${esc(l.name)}"></label><label class="f">Site<input id="lst" data-lf="${id}|site" value="${esc(l.site||'')}"></label></div><div class="row between" style="align-items:center"><span class="meta">Removing hides the customer and their units. Past orders stay.</span>${B('archLoc',ui.arch===id?'Tap again to remove':'Remove customer','danger sm',id)}</div></div>`:''}
  ${swapCard(id)}<div class="card"><h2>Site notes</h2>${boss()?`<label class="f">Address<input id="lad" data-lf="${id}|addr" value="${esc(l.addr||'')}" placeholder="Street, city" autocomplete="off"></label><label class="f">Access, keys, ladders, safety<textarea id="la" rows="2" data-lf="${id}|access">${esc(l.access)}</textarea></label><label class="check"><input type="checkbox" id="lshare" data-lshare="${id}"${l.shared?' checked':''}>Parts swap with their maintenance</label><div class="meta">Only for customers you trade parts with, like Gavina. Leave it off everywhere else: we bill every part we use there, as normal. When on, techs check their stock first, parts of theirs are not billed, and the swap card keeps score.</div><label class="f">On-site contact<input id="lc" data-lf="${id}|contact" value="${esc(l.contact)}" placeholder="Name and title"></label><div class="grid2"><label class="f">Contact phone<input id="lcp" type="tel" inputmode="tel" data-lf="${id}|cphone" value="${esc(l.cphone||'')}"></label><label class="f">Contact email<input id="lce" type="email" inputmode="email" data-lf="${id}|cemail" value="${esc(l.cemail||'')}"></label></div>`:`${l.addr?`<div>${esc(l.addr)}</div>`:''}<div>${esc(l.access)||'No notes yet.'}</div>${l.contact?`<div class="meta">Contact: ${esc(l.contact)}</div>`:''}`}<div class="meta">Techs see these notes at the top of every job here.</div></div>
- ${acctAdmin()?`<div class="card"><h2>Billing for this customer</h2><label class="f">Bill to (name and email for invoices)<input id="lbt" data-blf="${id}|billto" value="${esc(BL(id).billto||'')}" placeholder="Accounts payable, ap@customer.com"></label><select id="lb" data-lbill="${id}" aria-label="Billing type">${Object.entries(BILLN).map(([k,t])=>`<option value="${k}"${BL(id).bill===k?' selected':''}>${t}</option>`).join('')}</select>${BL(id).bill==='flat'?`<label class="f">Flat rate per visit<input id="lfl" type="number" inputmode="decimal" data-blf="${id}|flat" value="${BL(id).flat||0}"></label>`:''}<div class="meta">${BL(id).bill==='contract'?'Labor and trip charge show as covered. Parts and refrigerant are still billed.':BL(id).bill==='flat'?'One flat line per visit. Parts and refrigerant are billed on top.':'Trip charge, hours times the labor rate, then parts and refrigerant.'}</div><label class="f">Follow up on unpaid invoices after (days)<input id="lfu" type="number" min="1" inputmode="numeric" data-blf="${id}|fu" value="${esc(String(BL(id).fu||''))}" placeholder="${+PR().fuDays>0?PR().fuDays:30}, same as everyone"></label></div>`:''}
+ ${acctAdmin()?`<div class="card"><h2>Billing for this customer</h2><label class="f">Bill to (name and email for invoices)<input id="lbt" data-blf="${id}|billto" value="${esc(BL(id).billto||'')}" placeholder="Accounts payable, ap@customer.com"></label><select id="lb" data-lbill="${id}" aria-label="Billing type">${Object.entries(BILLN).map(([k,t])=>`<option value="${k}"${BL(id).bill===k?' selected':''}>${t}</option>`).join('')}</select>${BL(id).bill==='flat'?`<label class="f">Set price per visit<input id="lfl" type="number" inputmode="decimal" data-blf="${id}|flat" value="${BL(id).flat||0}"></label>`:''}${BL(id).bill==='contract'?agSetup(id):''}<div class="meta">${BL(id).bill==='contract'?'Each visit shows $0 on its invoice. Bill the monthly price once a month with the button above.'+(BL(id).partsIn?' Parts and refrigerant are included too.':' Parts and refrigerant are still billed on the visit.'):BL(id).bill==='flat'?'One set price per visit. Parts and refrigerant are billed on top. Work with no parts, like cleaning filters or power washing, is just the set price.':'Trip charge, hours times the labor rate, then parts and refrigerant.'}</div><label class="f">Follow up on unpaid invoices after (days)<input id="lfu" type="number" min="1" inputmode="numeric" data-blf="${id}|fu" value="${esc(String(BL(id).fu||''))}" placeholder="${+PR().fuDays>0?PR().fuDays:30}, same as everyone"></label></div>`:''}
  ${boss()&&S.units.some(u=>u.loc===id&&!u.retired)?addUnitsCard(id):''}`;
 }
 
@@ -1443,6 +1444,12 @@ function vOrders(){
  ${showPrice?pricingCard():''}`;
 }
 const PR=()=>S.price;
+const payOf=pid=>{const r=+((PR().pay||{})[pid]);return r>0?r:null};
+const payWho=w=>w.doneBy||w.who;
+const rateFor=w=>payOf(payWho(w))??(+PR().cost||0);
+const anyPay=()=>Object.values(PR().pay||{}).some(x=>+x>0);
+const AGPER={w:'a week',m:'a month'};
+const agVisits=bl=>(+bl.vn||0)?(+bl.vn)+' visit'+(+bl.vn>1?'s':'')+' '+AGPER[bl.vper||'w']:'';
 const orderLetter=n=>{let s='';n=n+1;while(n>0){n--;s=String.fromCharCode(65+n%26)+s;n=Math.floor(n/26)}return s};
 const letterNum=l=>[...l].reduce((a,c)=>a*26+(c.charCodeAt(0)-64),0)-1;
 const mdY=iso=>{const[y,m,d]=iso.split('-');return `${+m}/${+d}/${y}`};
@@ -1454,15 +1461,25 @@ function makeBill(loc,ws,r){
    lines.push({desc:'Install: '+(pq.title||'project')+(last?(prev?' (rest of the contract)':' (contract price)'):' (cost so far)'),qty:1,cost:jc,price:last?rest:0,proj:pq.id});
    if(!last)flags.push(w.title+' is part of an install that is not finished. Bill the customer from the install page, or on the last visit.');else if(prev)flags.push(money(prev)+' was already billed for this install. This invoice is the rest of the contract.');return}
   const h=+w.hours||0,ot=w.ot?PR().ot:1,tags=w.units.length?' ('+w.units.map(i=>U(i).tag).join(', ')+')':'';
-  if(mode==='flat')lines.push({desc:'Flat rate visit: '+w.title+tags,job:w.id,qty:1,cost:+(h*PR().cost*ot).toFixed(2),price:+((bl.flat||0)*(w.ot?PR().ot:1)).toFixed(2)});
-  else if(h)lines.push({desc:'Labor'+(w.ot?' (after hours)':'')+(mode==='contract'?' (covered)':'')+': '+w.title+tags+(w.tasks&&w.tasks.length?' · '+w.tasks.filter(x=>x.done).map(x=>x.t).join(', '):''),job:w.id,qty:h,cost:+(PR().cost*ot).toFixed(2),price:mode==='contract'?0:+(PR().bill*ot).toFixed(2)});
+  if(h&&anyPay()&&payWho(w)&&!payOf(payWho(w)))flags.push('Set '+pName(payWho(w))+"'s hourly pay in Team. Our labor cost uses the usual "+money(PR().cost)+' an hour for now.');
+  if(mode==='flat')lines.push({desc:'Flat rate visit: '+w.title+tags,job:w.id,qty:1,cost:+(h*rateFor(w)*ot).toFixed(2),price:+((bl.flat||0)*(w.ot?PR().ot:1)).toFixed(2)});
+  else if(h)lines.push({desc:'Labor'+(w.ot?' (after hours)':'')+(mode==='contract'?' (covered)':'')+': '+w.title+tags+(w.tasks&&w.tasks.length?' · '+w.tasks.filter(x=>x.done).map(x=>x.t).join(', '):''),job:w.id,qty:h,cost:+(rateFor(w)*ot).toFixed(2),price:mode==='contract'?0:+(PR().bill*ot).toFixed(2)});
   w.parts.forEach(p=>{if(p.owner==='cust'){lines.push({desc:'Customer supplied: '+p.name,qty:p.qty||1,cost:0,price:0,cust:1});return}const okN=x=>x!=null&&x!==''&&!isNaN(+x),same=x=>invKey(x.name)===invKey(p.name),sc=(S.stock||[]).find(x=>okN(x.cost)&&same(x)),known=p.cost??p.price??(sc?+sc.cost:bookCost(p.name));if(known==null)flags.push('Set a price for '+p.name+'. It is not in the parts list yet.');const c=+known||0,st=p.purchase?null:(S.stock||[]).find(x=>okN(x.sell)&&same(x)),sp=okN(p.sell)?+p.sell:st?+st.sell:null;lines.push({desc:p.name,qty:p.qty||1,cost:c,price:sp??+(c*(1+PR().markup/100)).toFixed(2),purchase:p.purchase||undefined,part:1,job:w.id})});
   w.units.forEach(i=>{const c=w.checks[i]||{},u=U(i);if(+c.lbs>0)lines.push({desc:'Refrigerant '+(c.ref||u.ref||'')+' for '+u.tag,job:w.id,unit:i,qty:+c.lbs,cost:PR().refCost,price:PR().refPrice});
    if(warr(u)&&(w.parts.length||+c.lbs>0))flags.push(u.tag+' is under warranty until '+u.warranty+'. Check if parts should go to the manufacturer.')});
   if(w.ot)flags.push(w.title+' was after hours. Overtime rate applied.');
   if(!h&&mode!=='flat')flags.push(w.title+' has no hours entered.')});
+ if(mode==='contract'&&bl.partsIn&&!allProj)lines.forEach(l=>{if(!l.proj&&!l.cust&&l.price>0){l.price=0;l.incl=1}});
  return {id:uid(),loc,rep:r.id,by:r.by,date:today(),title:ws.map(w=>w.title).join('; '),jobs:ws.map(w=>w.id),lines,flags,status:'draft',priced:true};
 }
+function visitText(b){const ws=(b.jobs||[]).map(WK).filter(Boolean),l=L(b.loc),bl=BL(b.loc),who=[...new Set(ws.map(payWho).filter(Boolean))].map(pName).join(' and ');
+ const out=['Dunham HVAC · (951) 312-5767','Visit report for '+(l?.name||'')+(l?.site?', '+l.site:''),longDate(ws[0]?.doneOn||b.date)+(who?' · '+who:''),''];
+ ws.forEach(w=>{out.push(w.title);(w.tasks||[]).filter(x=>x.done).forEach(x=>out.push('  Done: '+x.t));w.units.forEach(i=>{const u=U(i),c=w.checks[i]||{};if(!u)return;out.push('  '+u.tag+' ('+String(u.type||'').toLowerCase()+'): '+SW[c.result||'Good']+((c.done||[]).length?'. '+c.done.join(', '):'')+(c.note?'. '+c.note:'')+(+c.lbs>0?'. Added '+c.lbs+' lb '+(c.ref||u.ref||'refrigerant'):''))});
+  if(w.parts.length)out.push('  Parts used: '+w.parts.map(p=>(p.qty>1?p.qty+' × ':'')+p.name).join(', '));if(w.notes)out.push('  Notes: '+w.notes);out.push('')});
+ const np=ws.reduce((a,w)=>a+(w.tasks||[]).reduce((x,t)=>x+picsOf(t).length,0)+w.units.reduce((x,i)=>x+picsOf(w.checks[i]||{}).length,0)+picsOf({pics:w.pics}).length,0);
+ if(np)out.push(np+' photo'+(np>1?'s':'')+' taken. Ask us if you would like copies.');
+ if(bl.bill==='contract'){const m=(ws[0]?.doneOn||b.date).slice(0,7);out.push('This visit is part of your service agreement'+(agVisits(bl)?' ('+agVisits(bl)+')':'')+'. Visits in '+monName(m)+' so far: '+agDone(b.loc,m)+'.')}
+ out.push('','Thank you,','Dunham HVAC');return out.join('\n')}
 const calc=b=>{const cost=b.lines.reduce((a,l)=>a+l.qty*l.cost,0),charge=b.lines.reduce((a,l)=>a+l.qty*l.price,0);return {cost,charge,profit:charge-cost,margin:charge?Math.round((charge-cost)/charge*100):0}};
 const billText=b=>{const c=calc(b);return `Dunham HVAC · (951) 312-5767 · Lic. #993612\nInvoice for ${L(b.loc).name}, ${b.date}\n${b.title}\n\n`+b.lines.map(l=>`${l.desc}  ${l.qty} x ${money(l.price)} = ${money(l.qty*l.price)}`).join('\n')+`\n\nTotal ${money(c.charge)}`};
 function priceBills(){let n=0;S.bills.forEach(b=>{if(b.priced===false&&b.jobs&&b.jobs.every(WK)){const nb=makeBill(b.loc,b.jobs.map(WK),{id:b.rep,by:b.by});b.lines=nb.lines;b.flags=nb.flags;b.priced=true;n++}});if(n)save()}
@@ -1480,11 +1497,11 @@ const billCard=b=>{const ed=b=>b.status==='draft'&&acctAdmin(),dr=b=>b.status===
   ${billPurch(b)}
   <div class="totals"><div><span>Our cost</span><b>${money(c.cost)}</b></div><div><span>We charge</span><b>${money(c.charge)}</b></div><div><span>Profit</span><b class="${c.margin<20?'lowm':''}">${money(c.profit)} · ${c.margin}%</b></div></div>
   ${(()=>{const n=billIssues(b);return B('bchk',(dr(b)?'Review everything before you verify':'See everything on this invoice')+(n?' · '+n+' to check':''),(dr(b)?'primary ':'')+'grow',b.id)})()}
-  <div class="row">${B('copyBill','Copy','grow',b.id)}${dr(b)?B('verify','Looks right, verify','grow',b.id):acctAdmin()?B('unverify','Reopen','grow',b.id):''}</div></div>`})(b)};
+  <div class="row">${B('copyBill','Copy invoice','grow',b.id)}${(b.jobs||[]).length?B('copyVisit','Copy visit report','grow',b.id):''}${dr(b)?B('verify','Looks right, verify','grow',b.id):acctAdmin()?B('unverify','Reopen','grow',b.id):''}</div></div>`})(b)};
 const pricingCard=()=>` ${sp_()?`<div class="hint">The app keeps the books: invoices, payments and spending are in Invoices and Books above. Download them there for your accountant.</div>`:''}
  ${acctAdmin()?'':'<div class="hint">You can review and verify invoices. Changing prices or amounts needs an accounting admin.</div>'}
  <div class="card prcard${ui.prOpen?' open':''}"><button type="button" class="dgh" data-a="prOpen"><b>Pricing used for drafts</b><span class="meta">${ui.prOpen?'Hide':'Show'}</span></button><div class="meta">Sample numbers. Changes apply to new drafts.${acctAdmin()?'':' Only an accounting admin can change these.'}</div>
-  <div class="grid2"${acctAdmin()?'':' style="pointer-events:none;opacity:.7"'}><label class="f">Labor charge per hour<input id="pr-bill" data-pr="bill" type="number" inputmode="decimal" value="${PR().bill}"></label><label class="f">Labor cost per hour<input id="pr-cost" data-pr="cost" type="number" inputmode="decimal" value="${PR().cost}"></label>
+  <div class="grid2"${acctAdmin()?'':' style="pointer-events:none;opacity:.7"'}><label class="f">Labor charge per hour<input id="pr-bill" data-pr="bill" type="number" inputmode="decimal" value="${PR().bill}"></label><label class="f">Labor cost per hour if pay is not set<input id="pr-cost" data-pr="cost" type="number" inputmode="decimal" value="${PR().cost}"></label>
   <label class="f">Parts markup %<input id="pr-markup" data-pr="markup" type="number" inputmode="decimal" value="${PR().markup}"></label><label class="f">Trip charge<input id="pr-trip" data-pr="trip" type="number" inputmode="decimal" value="${PR().trip}"></label>
   <label class="f">After-hours multiplier<input id="pr-ot" data-pr="ot" type="number" inputmode="decimal" step="0.25" value="${PR().ot}"></label><label class="f">Refrigerant charge per lb<input id="pr-rp" data-pr="refPrice" type="number" inputmode="decimal" value="${PR().refPrice}"></label>
   <label class="f">Refrigerant cost per lb<input id="pr-rc" data-pr="refCost" type="number" inputmode="decimal" value="${PR().refCost}"></label><label class="f">Follow up on unpaid invoices after (days)<input id="pr-fu" data-pr="fuDays" type="number" inputmode="numeric" value="${+PR().fuDays>0?PR().fuDays:30}"></label></div></div>`;
@@ -1504,11 +1521,11 @@ function vBills(){
   ${ed(b)?B('addLine',I.plus+'Add line','ghost icon',b.id):''}
   ${billPurch(b)}
   <div class="totals"><div><span>Our cost</span><b>${money(c.cost)}</b></div><div><span>We charge</span><b>${money(c.charge)}</b></div><div><span>Profit</span><b class="${c.margin<20?'lowm':''}">${money(c.profit)} · ${c.margin}%</b></div></div>
-  <div class="row">${B('copyBill','Copy','grow',b.id)}${dr(b)?B('verify','Looks right, verify','primary grow',b.id):acctAdmin()?B('unverify','Reopen','grow',b.id):''}</div></div>`}).join('')||`<div class="empty">${f==='draft'?'Nothing to verify. When a tech sends a report, the priced draft shows up here.':'No verified invoices yet.'}</div>`}</div>
+  <div class="row">${B('copyBill','Copy invoice','grow',b.id)}${(b.jobs||[]).length?B('copyVisit','Copy visit report','grow',b.id):''}${dr(b)?B('verify','Looks right, verify','primary grow',b.id):acctAdmin()?B('unverify','Reopen','grow',b.id):''}</div></div>`}).join('')||`<div class="empty">${f==='draft'?'Nothing to verify. When a tech sends a report, the priced draft shows up here.':'No verified invoices yet.'}</div>`}</div>
  <div class="hint">QuickBooks is not connected yet. Once it is, verified invoices can go over as QuickBooks drafts with one tap.</div>
  ${acctAdmin()?'':'<div class="hint">You can review and verify invoices. Changing prices or amounts needs an accounting admin.</div>'}
  <div class="card prcard${ui.prOpen?' open':''}"><button type="button" class="dgh" data-a="prOpen"><b>Pricing used for drafts</b><span class="meta">${ui.prOpen?'Hide':'Show'}</span></button><div class="meta">Sample numbers. Changes apply to new drafts.${acctAdmin()?'':' Only an accounting admin can change these.'}</div>
-  <div class="grid2"${acctAdmin()?'':' style="pointer-events:none;opacity:.7"'}><label class="f">Labor charge per hour<input id="pr-bill" data-pr="bill" type="number" inputmode="decimal" value="${PR().bill}"></label><label class="f">Labor cost per hour<input id="pr-cost" data-pr="cost" type="number" inputmode="decimal" value="${PR().cost}"></label>
+  <div class="grid2"${acctAdmin()?'':' style="pointer-events:none;opacity:.7"'}><label class="f">Labor charge per hour<input id="pr-bill" data-pr="bill" type="number" inputmode="decimal" value="${PR().bill}"></label><label class="f">Labor cost per hour if pay is not set<input id="pr-cost" data-pr="cost" type="number" inputmode="decimal" value="${PR().cost}"></label>
   <label class="f">Parts markup %<input id="pr-markup" data-pr="markup" type="number" inputmode="decimal" value="${PR().markup}"></label><label class="f">Trip charge<input id="pr-trip" data-pr="trip" type="number" inputmode="decimal" value="${PR().trip}"></label>
   <label class="f">After-hours multiplier<input id="pr-ot" data-pr="ot" type="number" inputmode="decimal" step="0.25" value="${PR().ot}"></label><label class="f">Refrigerant charge per lb<input id="pr-rp" data-pr="refPrice" type="number" inputmode="decimal" value="${PR().refPrice}"></label>
   <label class="f">Refrigerant cost per lb<input id="pr-rc" data-pr="refCost" type="number" inputmode="decimal" value="${PR().refCost}"></label><label class="f">Follow up on unpaid invoices after (days)<input id="pr-fu" data-pr="fuDays" type="number" inputmode="numeric" value="${+PR().fuDays>0?PR().fuDays:30}"></label></div></div>`;
@@ -1617,7 +1634,7 @@ function vBooks(){
  <div class="card"><h2>Profit · ${PERN[k].toLowerCase()}</h2>
   ${kv('Sales invoiced',money(d.sales))}${kv('Job costs (labor, parts, refrigerant)','- '+money(d.jc))}${kv('Profit on jobs',money(d.jp))}${kv('Business expenses','- '+money(d.overT))}${kv('Profit after expenses',money(d.net),'tot'+(d.net<0?' neg':''))}
   ${d.stockT?`<div class="meta">Inventory bought: ${money(d.stockT)}. It counts as a job cost when it is used on a job.</div>`:''}
-  <div class="meta">Labor cost uses ${money(PR().cost)} an hour from Pricing.</div></div>
+  <div class="meta">${anyPay()?"Labor cost uses each person's hourly pay from Team"+(S.people.some(p=>['tech','foreman'].includes(p.role)&&!payOf(p.id))?', or '+money(PR().cost)+' an hour from Pricing when it is not set':'')+'.':'Labor cost uses '+money(PR().cost)+' an hour from Pricing. Set each person\'s hourly pay in Team to use their real pay.'}</div></div>
  <div class="card"><h2>Money in and out · ${PERN[k].toLowerCase()}</h2>${kv('Payments received',money(d.pin))}${kv('Spent (every receipt reported)',money(d.out))}${kv('Difference',money(d.pin-d.out),'tot'+(d.pin-d.out<0?' neg':''))}</div>
  <div class="card"><div class="wtop"><h2>Owed to us · ${money(owed)}</h2>${B('ot','See invoices','ghost sm','inv')}</div>${kv('Not sent yet',money(ag.ns))}${kv('Sent in the last 30 days',money(ag.a))}${kv('31 to 60 days',money(ag.b))}${kv('61 to 90 days',money(ag.c))}${kv('Over 90 days',money(ag.d),ag.d>0?'neg':'')}</div>
  ${Object.keys(re).length?`<div class="card"><h2>Owed back to the team</h2><div class="meta">People who paid with their own money. Mark it paid back on the receipt in Parts.</div>${Object.entries(re).map(([p,v])=>kv(esc(P(p)?.name||'Someone'),money(v))).join('')}</div>`:''}
@@ -1637,7 +1654,7 @@ function booksDownload(kind){
 
 /* ----- Installs ----- */
 const qJobs=q=>[...new Set([q.job,...(q.jobs||[])].filter(Boolean))].map(WK).filter(Boolean);
-const laborCostOf=w=>(+w.hours||0)*PR().cost*(w.ot?PR().ot:1);
+const laborCostOf=w=>(+w.hours||0)*rateFor(w)*(w.ot?PR().ot:1);
 const partsCostOf=w=>(w.parts||[]).filter(p=>p.owner!=='cust').reduce((a,p)=>{const c=p.cost??p.price??bookCost(p.name)??0;return a+(+c||0)*(+p.qty||1)},0);
 const qLaborHrs=q=>(q.lines||[]).filter(l=>/^Labor/.test(l.desc||'')).reduce((a,l)=>a+(+l.qty||0),0);
 function projOf(q){
@@ -1680,6 +1697,21 @@ function projCard(q){
   <div class="row" style="flex-wrap:nowrap"><input id="pbamt" type="number" inputmode="decimal" placeholder="Other amount" aria-label="Other amount to bill" data-pbamt="1" value="${esc(ui.pbAmt||'')}">${B('projBill','Bill it','',q.id+'|amt')}</div>`:''}`:''}
  </div>`;
 }
+const agBills=lid=>S.bills.filter(b=>b.kind==='agreement'&&b.loc===lid);
+const monName=m=>new Date(m+'-15T12:00:00').toLocaleDateString('en-US',{month:'long',year:'numeric'});
+const agDone=(lid,m)=>S.work.filter(w=>w.loc===lid&&w.status==='done'&&(w.doneOn||w.date||'').startsWith(m)).length;
+const agExpect=bl=>{const n=+bl.vn||0;return n?(bl.vper==='m'?n:Math.round(n*52/12)):0};
+function agSetup(id){const bl=BL(id),m=today().slice(0,7),done=agBills(id).find(b=>b.agm===m),n=agDone(id,m),ex=agExpect(bl);
+ return `<div class="grid2"><label class="f">Monthly price<input id="lfee" type="number" inputmode="decimal" data-blf="${id}|fee" value="${bl.fee||''}" placeholder="0"></label><label class="f">Visits<span class="row" style="flex-wrap:nowrap;gap:6px"><input id="lvn" type="number" min="0" inputmode="numeric" data-blf="${id}|vn" value="${bl.vn||''}" placeholder="2" aria-label="Number of visits"><select id="lvp" data-blsel="${id}|vper" aria-label="Visits per">${Object.entries(AGPER).map(([k,t])=>`<option value="${k}"${(bl.vper||'w')===k?' selected':''}>${t}</option>`).join('')}</select></span></label></div>
+ <label class="check"><input id="lpin" type="checkbox" data-blchk="${id}|partsIn"${bl.partsIn?' checked':''}>Parts and refrigerant are included in the monthly price</label>
+ <div class="meta">${monName(m)}: ${n} visit${n===1?'':'s'} done${ex?' of about '+ex:''}.</div>
+ ${done?`<div class="hint okh">${monName(m)} is billed on invoice ${esc(invNo(done))}, ${INVST[invState(done)][1].toLowerCase()}.</div>`:+bl.fee>0?B('agBill',"Bill "+monName(m)+"'s agreement: "+money(+bl.fee),'primary',id):'<div class="meta">Type the monthly price to bill it.</div>'}`}
+function agBill(lid){const bl=BL(lid),m=today().slice(0,7),fee=+bl.fee||0;
+ if(!(fee>0)){toast('Type the monthly price first.');return}
+ if(agBills(lid).some(b=>b.agm===m)){toast(monName(m)+' is already billed.');return}
+ const dn=mdY(today()),no='I '+dn+' '+orderLetter(S.bills.filter(x=>x.no&&x.no.startsWith('I '+dn+' ')).length);
+ S.bills.unshift({id:uid(),no,loc:lid,kind:'agreement',agm:m,rep:null,by:S.me,date:today(),title:'Service agreement · '+monName(m),jobs:[],lines:[{desc:'Service agreement for '+monName(m)+(agVisits(bl)?' ('+agVisits(bl)+')':''),qty:1,cost:0,price:fee}],flags:[],status:'verified',priced:true});
+ toast('Invoice '+no+' for '+money(fee)+' made. Send it from Invoices.')}
 function projBill(q,kind){
  const p=projOf(q),left=+(p.contract-p.billed).toFixed(2);
  let amt=kind==='25'?p.contract*.25:kind==='50'?p.contract*.5:kind==='rest'?left:+ui.pbAmt;amt=+Math.min(left,+amt||0).toFixed(2);
@@ -1694,7 +1726,7 @@ function projBill(q,kind){
 const qFor=js=>S.quotes.find(q=>!q.install&&js.some(w=>w.id===q.job||(q.jobs||[]).includes(w.id)));
 function jobRows(k){
  const rows=[];
- S.bills.filter(b=>!b.proj&&inPer(b.date,k)).forEach(b=>{const js=(b.jobs||[]).map(WK).filter(Boolean);if(js.some(pjQ))return;
+ S.bills.filter(b=>!b.proj&&b.kind!=='agreement'&&inPer(b.date,k)).forEach(b=>{const js=(b.jobs||[]).map(WK).filter(Boolean);if(js.some(pjQ))return;
   const c=calc(b),q=qFor(js),lab=b.lines.filter(l=>/^(Labor|Flat rate)/.test(l.desc||'')).reduce((a,l)=>a+l.qty*l.cost,0),parts=b.lines.filter(isPartLine).reduce((a,l)=>a+l.qty*l.cost,0),hrs=js.reduce((a,w)=>a+(+w.hours||0),0),cov=BL(b.loc).bill==='contract';
   rows.push({id:b.id,rep:b.rep,title:b.title,loc:b.loc,date:b.date,who:js[0]?.doneBy||b.by,charge:c.charge,cost:c.cost,profit:c.profit,margin:c.margin,lab,parts,other:c.cost-lab-parts,hrs,q,qt:q?qTotal(q):null,qh:q?qLaborHrs(q):0,kind:js[0]?defKind(js[0]):'Other',cov})});
  S.quotes.filter(q=>q.install&&q.status==='accepted').forEach(q=>{const p=projOf(q);if(!p.js.length)return;const d=p.js.filter(w=>w.status==='done').map(w=>w.doneOn||w.date).sort().pop()||today();if(!inPer(d,k))return;
@@ -1714,10 +1746,18 @@ function vJobProfit(){
  <div class="stat glance"><div><b>${all.length}</b>Jobs</div><div class="${avg<20&&billed.length?'warnv':''}"><b>${avg}%</b>Average profit</div><div class="${lost.length?'warnv':''}"><b>${lost.length}</b>Lost money</div></div>
  <div class="row">${[['all','All'],['lost','Lost money '+lost.length],['over','Over the quote '+over.length],['low','Under 20%']].map(([x,t])=>B('jpf',t,'chip'+(f===x?' on':''),x)).join('')}</div>
  <div class="row"><span class="meta">Show</span>${[['job','Each job'],['kind','By type of work'],['loc','By customer']].map(([x,t])=>B('jpg',t,'chip'+(g===x?' on':''),x)).join('')}</div>
+ ${agCard(k,all)}
  ${rs.length?`<div class="repgrid">${body}</div>`:`<div class="empty">${all.length?'No jobs match.':'No billed jobs for this time yet.'}</div>`}
  ${g==='job'&&rs.length>30&&!ui.jpAll?B('jpAll','Show all '+rs.length,'ghost'):''}
- ${all.some(r=>r.cov)?'<div class="meta">Service agreement visits only charge for parts and refrigerant, because the agreement covers the labor. They are listed last and not counted as lost money.</div>':''}`;
+ ${all.some(r=>r.cov)?'<div class="meta">Service agreement visits are paid by the monthly price, so each visit shows $0 or only parts. They are listed last and not counted as lost money. See what each agreement earns above.</div>':''}`;
 }
+function agCard(k,all){const xs=S.locs.filter(l=>BL(l.id).bill==='contract').map(l=>{const ab=agBills(l.id).filter(b=>inPer(b.date,k)),fee=ab.reduce((a,b)=>a+calc(b).charge,0),rs=all.filter(r=>r.loc===l.id),parts=rs.reduce((a,r)=>a+r.charge,0),co=rs.reduce((a,r)=>a+r.cost,0),hrs=rs.reduce((a,r)=>a+(r.hrs||0),0);return {l,fee,parts,co,hrs,n:rs.length,nb:ab.length,pf:fee+parts-co}}).filter(x=>x.fee||x.n);
+ if(!xs.length)return '';
+ return `<div class="card"><h2>Service agreements · ${PERN[k].toLowerCase()}</h2><div class="meta">What each monthly price brought in against what the visits really cost us: our team's pay for the hours, plus parts.</div>
+ ${xs.map(x=>`<div class="srcjob"><div class="row between" style="flex-wrap:nowrap"><b>${esc(x.l.name)}</b>${pill(x.pf<0?'p-Down':'p-done',(x.pf<0?'Lost ':'Made ')+money(Math.abs(x.pf)))}</div>
+ <div class="meta">${x.n} visit${x.n===1?'':'s'}${x.hrs?' · '+hrW(x.hrs):''}${agVisits(BL(x.l.id))?' · agreement is '+agVisits(BL(x.l.id)):''}</div>
+ <div class="totals"><div><span>Monthly price billed</span><b>${money(x.fee)}</b></div><div><span>Visit cost</span><b>${money(x.co)}</b></div><div><span>${x.parts>0.005?'Plus parts billed':'Profit'}</span><b class="${x.pf<0?'lowm':''}">${money(x.parts>0.005?x.parts:x.pf)}</b></div></div>
+ ${x.nb?'':`<div class="hint warnh">No monthly price billed for this time yet.${PERN[k]==='This month'?' Bill it from the customer page.':''}</div>`}</div>`).join('')}</div>`}
 function jpCard(r){
  const bad=!r.cov&&r.profit<0,low=!r.cov&&r.margin<20,oq=overQ(r);
  return `<div class="card"><div class="wtop"><span class="wtitle">${esc(r.title||'Job')}</span>${r.cov?pill('p-todo','Agreement'):pill(bad?'p-Down':low?'p-Needs':'p-done',r.margin+'%')}</div>
@@ -1745,6 +1785,19 @@ function perfOf(pid,k){
  o.pf=o.ch-o.co;o.pph=o.hrs?o.pf/o.hrs:0;o.hpj=o.n?o.hrs/o.n:0;o.cbr=o.rep?o.cb/o.rep:0;o.otr=o.n?o.ot/o.n:0;return o;
 }
 const PM_=[['n','Jobs done',x=>x.n,1],['hrs','Hours on jobs',x=>+x.hrs.toFixed(1),1],['ch','Billed',x=>money(x.ch),1,x=>x.ch],['pph','Profit an hour',x=>money(x.pph),1,x=>x.pph],['hpj','Hours a job',x=>+x.hpj.toFixed(1),0],['cb','Came back in 30 days',x=>x.rep?x.cb+' of '+x.rep+' repairs':'No repairs',0,x=>x.cbr],['otr','Done on the planned day',x=>x.n?pct(x.otr):'n/a',1,x=>x.otr],['found','Problems found on PMs',x=>x.found,1]];
+function payRows(k){const dn=w=>w.status==='done'&&inPer(w.doneOn||w.date,k);
+ return S.people.filter(p=>p.role==='tech'||p.role==='foreman'||S.work.some(w=>dn(w)&&payWho(w)===p.id&&+w.hours>0)).map(p=>{const js=S.work.filter(w=>dn(w)&&payWho(w)===p.id),hrs=js.reduce((a,w)=>a+(+w.hours||0),0),otH=js.filter(w=>w.ot).reduce((a,w)=>a+(+w.hours||0),0),rate=payOf(p.id),
+  clk=clockOn()?(S.shifts||[]).filter(x=>x.who===p.id&&inPer(x.date,k)).reduce((a,x)=>a+workedMs(x),0)/36e5:null,useClk=clk!=null&&clk>0,pay=rate?(useClk?clk*rate:(hrs-otH)*rate+otH*rate*PR().ot):0;
+  return {p,n:js.length,hrs,otH,rate,clk,useClk,pay}})}
+function payCard(k){const rs=payRows(k),tot=rs.reduce((a,r)=>a+r.pay,0),miss=rs.filter(r=>!r.rate&&r.hrs>0);
+ return `<div class="card"><div class="wtop"><h2>Pay for the team · ${PERN[k].toLowerCase()}</h2></div>
+ <div class="meta">Type each person's hourly pay. It becomes their labor cost on every job, so job profit is real. Only accounting admins see pay.</div>
+ ${rs.map(r=>`<div class="payrow"><div><b>${esc(r.p.name)}</b><br><span class="meta">${r.n?hrW(r.hrs)+' on '+r.n+' job'+(r.n>1?'s':''):'No jobs'}${r.otH?' · '+hrW(r.otH)+' after hours':''}${r.clk!=null?' · clocked '+hrW(r.clk):''}</span></div><label class="f">Pay an hour<input id="pay-${r.p.id}" type="number" min="0" inputmode="decimal" data-payrate="${r.p.id}" value="${r.rate||''}" placeholder="Not set"></label><b class="payamt">${r.rate?money(r.pay):'<span class="meta">Set pay</span>'}</b></div>`).join('')||'<div class="meta">No one on the team yet.</div>'}
+ ${kv('Total pay',money(tot),'tot')}
+ <div class="meta">${clockOn()?'Pay uses clocked hours. If someone did not clock in, it uses their hours on jobs.':'Pay uses the hours on each job. After-hours jobs are paid at '+PR().ot+' times.'}</div>
+ ${miss.length?`<div class="hint warnh">Set pay for ${miss.map(r=>esc(r.p.name)).join(', ')}. Until then their jobs use ${money(PR().cost)} an hour as the cost.</div>`:''}
+ <div class="row">${B('payDl','Download for payroll','grow')}</div></div>`}
+function payDownload(k){invDownload('team-pay-'+PERN[k].toLowerCase().replace(/\s+/g,'-')+'.csv',[['Name','Jobs','Hours on jobs','After-hours hours','Clocked hours','Pay an hour','Pay'],...payRows(k).map(r=>[r.p.name,r.n,r.hrs.toFixed(2),r.otH.toFixed(2),r.clk==null?'':r.clk.toFixed(2),r.rate?r.rate.toFixed(2):'',r.pay.toFixed(2)])])}
 function vPerf(){
  if(priceRead())priceBills();
  const k=ui.pfp||'y',ppl=S.people.filter(p=>p.role==='tech'||p.role==='foreman'),rows=ppl.map(p=>({p,o:perfOf(p.id,k)})).filter(r=>r.o.n||ui.pfZero);
@@ -1757,6 +1810,7 @@ function vPerf(){
  return `<h1>Team</h1>${segRow()}
  <div class="meta">How each tech and foreman is doing, from their finished jobs and the invoices for them. Use it to see who to promote, who to train and who to pair up.</div>
  ${perChips('pfp',k)}
+ ${acctAdmin()?payCard(k):''}
  <div class="card"><h2>Techs vs foremen</h2><div class="meta">Average for one person in each group.</div>
   <div class="cmp"><span></span><b class="h">Techs (${T.cnt})</b><b class="h">Foremen (${F.cnt})</b>
   ${cmpRow('Jobs done',T.n,F.n,x=>+x.toFixed(1),1)}${cmpRow('Hours on jobs',T.hrs,F.hrs,x=>+x.toFixed(1),1)}${cmpRow('Billed',T.ch,F.ch,x=>moneyK(x),1)}${cmpRow('Profit an hour',T.pph,F.pph,money,1)}${cmpRow('Hours a job',T.hpj,F.hpj,x=>+x.toFixed(1),0)}${cmpRow('Repairs that came back',T.cbr,F.cbr,pct,0)}${cmpRow('Done on the planned day',T.otr,F.otr,pct,1)}</div></div>
@@ -1878,6 +1932,8 @@ function moneyClick(a,v,btn){
  case 'projBuy':{const q=QQ(v),js=qJobs(q),w=js.find(j=>j.status!=='done')||js[js.length-1];ui.pu=puBlank({for:'job',job:w?w.id:''});ui.ocr='';msg='';sheet={k:'buy',fresh:1};return 1}
  case 'projJob':{const q=QQ(v),n=qJobs(q).length+1,w={id:uid(),title:'Install: '+(q.title||'project')+' (part '+n+')',loc:q.loc||null,units:q.units.slice(),date:D(1),who:null,urgent:false,status:'todo',checks:{},hours:'',parts:[],notes:q.scope||'',proj:q.id};S.work.push(w);(q.jobs=q.jobs||[]).push(w.id);toast('Job added for tomorrow, nobody assigned yet.');return 1}
  case 'projBill':projBill(QQ(x),y);return 1;
+ case 'agBill':agBill(v);return 1;
+ case 'payDl':payDownload(ui.pfp||'y');return 0;
  case 'chgNew':ui.chg={q:v,desc:'',cost:'',price:''};msg='';return 1;
  case 'chgX':ui.chg=null;msg='';return 1;
  case 'chgSave':{const q=QQ(v),c=ui.chg;if(!c.desc.trim()){msg='Say what changed.';return 1}if(!(+c.price>0)&&!(+c.cost>0)){msg='Add the cost or the price.';return 1}(q.changes=q.changes||[]).push({id:uid(),desc:c.desc.trim(),cost:+c.cost||0,price:+c.price||0,date:today(),by:S.me});ui.chg=null;msg='';toast('Change added to the install');return 1}
@@ -1928,7 +1984,7 @@ function moneyChange(t){
 function vTeam(){
  const foremen=S.people.filter(p=>p.role==='foreman');
  return `<h1>Team</h1><div class="meta">People who can sign in. Each one signs in with the email listed here.</div>
- ${S.people.map(p=>ui.tedit===p.id?teamEdit(p):`<div class="card"><div class="wtop"><div><h2><button type="button" class="linkish clink" data-a="person" data-v="${p.id}">${esc(p.name)}</button></h2><div class="meta">${esc(p.email)}${p.phone?' · <span style="white-space:nowrap">'+esc(p.phone)+'</span>':''}${p.crew&&P(p.crew)?' · crew of '+esc(P(p.crew).name):''}</div></div><span class="pills">${pill(p.user_id?'p-done':'p-todo',p.user_id?'Signed in':'Not signed in yet')}${pill('p-todo',p.role==='office'&&p.acct_admin?'Accounting admin':roleName(p.role))}</span></div>${p.role==='foreman'?`<label class="check"><input id="cp-${p.id}" type="checkbox" data-perm="${p.id}|can_price"${p.can_price?' checked':''}>Can see and set prices, quotes and install budgets</label>`:''}${p.role==='office'?`<label class="check"><input id="aa-${p.id}" type="checkbox" data-perm="${p.id}|acct_admin"${p.acct_admin?' checked':''}>Accounting admin: can change prices and invoice amounts</label>`:''}<div class="row">${p.role!=='super'?B('tEdit','Edit','ghost sm',p.id):''}${p.role!=='super'&&p.id!==S.me?B('rmPerson','Remove access','ghost sm',p.id):''}</div></div>`).join('')}
+ ${S.people.map(p=>ui.tedit===p.id?teamEdit(p):`<div class="card"><div class="wtop"><div><h2><button type="button" class="linkish clink" data-a="person" data-v="${p.id}">${esc(p.name)}</button></h2><div class="meta">${esc(p.email)}${p.phone?' · <span style="white-space:nowrap">'+esc(p.phone)+'</span>':''}${p.crew&&P(p.crew)?' · crew of '+esc(P(p.crew).name):''}${acctAdmin()&&payOf(p.id)?' · '+money(payOf(p.id))+' an hour':''}</div></div><span class="pills">${pill(p.user_id?'p-done':'p-todo',p.user_id?'Signed in':'Not signed in yet')}${pill('p-todo',p.role==='office'&&p.acct_admin?'Accounting admin':roleName(p.role))}</span></div>${p.role==='foreman'?`<label class="check"><input id="cp-${p.id}" type="checkbox" data-perm="${p.id}|can_price"${p.can_price?' checked':''}>Can see and set prices, quotes and install budgets</label>`:''}${p.role==='office'?`<label class="check"><input id="aa-${p.id}" type="checkbox" data-perm="${p.id}|acct_admin"${p.acct_admin?' checked':''}>Accounting admin: can change prices and invoice amounts</label>`:''}<div class="row">${p.role!=='super'?B('tEdit','Edit','ghost sm',p.id):''}${p.role!=='super'&&p.id!==S.me?B('rmPerson','Remove access','ghost sm',p.id):''}</div></div>`).join('')}
  <div class="card"><h2>Hours</h2><label class="check"><input id="pclk" type="checkbox" data-pref="clock"${clockOn()?' checked':''}>Use clock in and out</label><div class="meta">Off: nobody clocks in. Hours are typed on the order with quick buttons, rounded however you pay. On: shows a clock card and fills in the hours, rounded up to the half hour.</div><label class="check"><input id="pjh" type="checkbox" data-pref="perJobHours"${perJob()?' checked':''}>Ask for hours on each job</label><div class="meta">Off: techs put their hours on the order, and they are split across the jobs in it. Turn it on when people do 3 or more jobs a day.</div></div>
  <div class="card"><h2>Add someone</h2><input id="tn" placeholder="Full name" aria-label="Full name"><input id="te" type="email" placeholder="Email" aria-label="Email"><input id="tp" type="tel" placeholder="Phone" aria-label="Phone">
  <div class="row" style="flex-wrap:nowrap"><select id="tr" aria-label="Role"><option value="tech">Tech</option><option value="foreman">Foreman</option><option value="office">Accounting</option><option value="office-admin">Accounting admin</option><option value="admin">Admin</option></select><select id="tc" aria-label="Crew"><option value="">No crew</option>${foremen.map(f=>`<option value="${f.id}">Crew of ${esc(f.name)}</option>`).join('')}</select></div>
@@ -1937,6 +1993,7 @@ function vTeam(){
 function teamEdit(p){const foremen=S.people.filter(f=>f.role==='foreman'&&f.id!==p.id),self=p.id===S.me,rv=p.role==='office'&&p.acct_admin?'office-admin':p.role;
  return `<div class="card"><h2>Edit ${esc(p.name)}</h2><label class="f">Full name<input id="ten" value="${esc(p.name)}" autocomplete="off"></label><label class="f">Phone<input id="tep" type="tel" inputmode="tel" value="${esc(p.phone||'')}"></label>
  <div class="meta">Signs in with ${esc(p.email)}</div>
+ ${acctAdmin()?`<label class="f">Hourly pay (only accounting admins see this)<input id="tepay" type="number" min="0" inputmode="decimal" value="${payOf(p.id)||''}" placeholder="Not set"></label>`:''}
  <div class="row" style="flex-wrap:nowrap"><select id="ter" aria-label="Role"${self?' disabled':''}>${[['tech','Tech'],['foreman','Foreman'],['office','Accounting'],['office-admin','Accounting admin'],['admin','Admin']].map(([k,t])=>`<option value="${k}"${rv===k?' selected':''}>${t}</option>`).join('')}</select><select id="tec" aria-label="Crew"><option value="">No crew</option>${foremen.map(f=>`<option value="${f.id}"${p.crew===f.id?' selected':''}>Crew of ${esc(f.name)}</option>`).join('')}</select></div>
  ${self?'<div class="meta">You can not change your own role.</div>':''}${msg?`<div class="err">${msg}</div>`:''}
  <div class="row">${B('tSave','Save','primary grow',p.id)}${B('tEdit','Cancel','grow','')}</div></div>`}
@@ -2005,8 +2062,9 @@ function demoSeed(){
  S.people=ppl;S.locs=locs;S.units=units;S.work=work;S.book=[{name:'A42 belt',cost:12},{name:'BX48 belt',cost:17},{name:'20x20x2 pleated filter',cost:6},{name:'Run capacitor 45/5',cost:22},{name:'Contactor 2-pole 40A',cost:28},{name:'Swamp cooler pad set',cost:60},{name:'Fan motor bearing kit',cost:35}];S.partnames=S.book.map(b=>b.name);
  const reps=[R('r1','alex',D(-3),'Canyon Warehouse: RTU-2 not cooling',['d10'],true),R('r2','chris',D(-2),'Riverside Foods: Production roof fan check',['d11'],true),R('r3','jordan',D(-1),'Oak Street Medical: HP-4 noisy',['d12'],false)];
  S.reports=reps;reps.forEach(r=>{r.svc=mdY(r.date);r.no=r.svc+' '+orderLetter(reps.filter(x=>x.svc===r.svc&&reps.indexOf(x)<reps.indexOf(r)).length);r.text='Order '+r.no+'\n'+repText(r.title,r.jobs,'',r.by,r.date);r.jobs.forEach(j=>WK(j).rep=r.id)});
+ S.price={bill:150,cost:45,markup:35,trip:95,ot:1.5,refCost:30,refPrice:85,pay:{chris:30,daniel:25,david:38,alex:28,jordan:26}};Object.assign(S.billing.cwh,{fee:1850,vn:1,vper:'w'});
  S.bills=reps.map(r=>{const b=makeBill(WK(r.jobs[0]).loc,r.jobs.map(WK),r);b.date=r.date;return b});S.bills[0].status='verified';
- S.price={bill:150,cost:45,markup:35,trip:95,ot:1.5,refCost:30,refPrice:85};S.dn={};S.quotes=[];
+ S.dn={};S.quotes=[];
  setTimeout(()=>{},0);
  const at=(d,h,m)=>{const x=dObj(d);x.setHours(h,m,0,0);return x.toISOString()};
  S.shifts=[{id:'s1',who:'chris',date:now,start:at(now,7,5),end:null,breaks:[]},{id:'s2',who:'david',date:now,start:at(now,6,45),end:null,breaks:[{s:at(now,11,30),e:at(now,12,0)}]},
@@ -2025,7 +2083,7 @@ function demoSeed(){
   {id:'pu2',by:'alex',date:D(-3),vendor:'Johnstone Supply',lines:[{desc:'Run capacitor 45/5',qty:1,amt:21.5,mine:false}],tax:1.88,pay:'card',for:'job',job:'d10',loc:'cwh',receipt:rc('JOHNSTONE'),status:'reviewed'},
   {id:'pu3',by:'jordan',date:D(-1),vendor:"Lowe's",lines:[{desc:'Item',qty:1,amt:42.1,mine:false}],tax:0,pay:'card',for:'unsure',receipt:rc("LOWE'S"),status:'new'}];
  S.purchases.forEach(p=>{p.total=+(p.lines.reduce((a,l)=>a+l.amt,0)+p.tax).toFixed(2);p.company=purCompany(p)});WK('d10').checks['cwh-RTU2'].photo=ph('RTU-2 service valve');
- demoLong();demoMoney();
+ demoLong();demoMoney();demoTypes();
 }
 /* Demo: invoices, books, an install and the team view */
 function demoMoney(){
@@ -2082,6 +2140,47 @@ function demoMoney(){
  // Reminders that run weekly and every 2 months, and auto scheduling
  ['osm-HP1','osm-HP2','osm-HP3','osm-MS1','osm-MS2'].forEach(i=>{const u=U(i);u.history.unshift({date:D(-12),by:'Jordan Lee (sample)',kind:'Filter change',result:'Good',note:''});if(/MS/.test(i)){u.filterEvery=2;u.filterPer='w';u.auto=true}});
  const sc=U('rfp-SC1');sc.rems=[{id:'rm1',what:'Clean pads',n:2,per:'m',last:D(-58)}];sc.history.unshift({date:D(-58),by:'Chris McSkimming',kind:'Cleaning',result:'Good',note:'Cleaned pads'});
+}
+/* Demo: customers billed each way. Set price per visit, hourly, and monthly service agreements */
+function demoTypes(){
+ const ppl={chris:'Chris McSkimming',daniel:'Daniel Cocan',david:'David Muro',alex:'Alex Rivera (sample)',jordan:'Jordan Lee (sample)'};
+ const LOC=(id,name,site,addr,contact,access,bill)=>{S.locs.push({id,name,site,addr,access,contact,cphone:'951-555-02'+(20+S.locs.length),cemail:id+'@example.com'});S.billing[id]=Object.assign({flat:0,billto:'Accounts payable, '+id+'@example.com'},bill)};
+ const UN=(loc,tag,type,where,size,belt,ref)=>{const id=loc+'-'+tag.replace('-','');S.units.push({id,loc,tag,type,lv:/roof/i.test(where)?'Roof':/kitchen|inside|hall|room/i.test(where)?'Inside':'Outside',where,size,belt:belt||'',ref:ref||'',filters:['Rooftop unit','Heat pump'].includes(type)?'20x20x2 (4)':'',make:'',model:'',serial:'',installed:'',warranty:'',status:'Good',history:[]});return id};
+ let n=0;
+ const V=(loc,days,who,title,us,hrs,tasks,o={})=>{const id='dt'+(++n),date=D(-days),checks={};us.forEach(u=>{checks[u]=Object.assign({result:'Good',kind:o.kind||'Maintenance'},(o.checks||{})[u]||{});U(u).history.push({job:id,date,by:ppl[who],kind:o.kind||'Maintenance',result:checks[u].result,note:checks[u].note||''})});
+  const w={id,title,loc,units:us,date,who,urgent:false,status:'done',doneOn:date,doneBy:who,hours:String(hrs),checks,parts:o.parts||[],notes:o.notes||'',tasks:tasks.map(t=>({t,u:[],done:true}))};S.work.push(w);return w};
+ const BILL=(w,draft)=>{const d=w.doneOn,ln=L(w.loc).name,r={id:'r'+w.id,by:w.doneBy,date:d,time:'2:45 PM',title:ln+': '+w.title,jobs:[w.id],locs:ln,read:!draft,svc:mdY(d)};r.no=r.svc+' '+orderLetter(S.reports.filter(x=>x.svc===r.svc).length);r.text='Order '+r.no+'\n'+repText(r.title,r.jobs,'',r.by,r.date);w.rep=r.id;S.reports.push(r);
+  const b=makeBill(w.loc,[w],r);b.date=d;if(!draft){b.status='verified';if(calc(b).charge>0){b.sent=addD(d,1);if(daysAgo(d)>25)b.pays=[{id:uid(),date:addD(d,20),amt:+calc(b).charge.toFixed(2),how:'Check'}]}}S.bills.push(b);return b};
+ const AG=(lid,mOff,sent,paid)=>{const d0=dObj(today().slice(0,7)+'-01');d0.setMonth(d0.getMonth()-mOff);const ds=new Date(d0-d0.getTimezoneOffset()*6e4).toISOString().slice(0,10),m=ds.slice(0,7),bl=BL(lid),dn=mdY(ds);
+  const b={id:'ag'+lid+mOff,no:'I '+dn+' '+orderLetter(S.bills.filter(x=>x.no&&x.no.startsWith('I '+dn+' ')).length),loc:lid,kind:'agreement',agm:m,rep:null,by:'sarah',date:ds,title:'Service agreement · '+monName(m),jobs:[],lines:[{desc:'Service agreement for '+monName(m)+' ('+agVisits(bl)+')',qty:1,cost:0,price:+bl.fee}],flags:[],status:'verified',priced:true};if(sent)b.sent=ds;if(paid)b.pays=[{id:uid(),date:addD(ds,12),amt:+bl.fee,how:'Check'}];S.bills.push(b)};
+ // Set price per visit
+ LOC('sdc','Sunset Dental Care (sample)','Two-story office','310 Sample Ave, Riverside, CA','Office manager (sample)','Units are on the roof. Ladder is in the janitor closet.',{bill:'flat',flat:140});
+ const sd=[UN('sdc','RTU-1','Rooftop unit','Roof','3 ton, 208V','A38','R-410A'),UN('sdc','RTU-2','Rooftop unit','Roof','3 ton, 208V','A38','R-410A')];
+ BILL(V('sdc',40,'chris','Filter cleaning',sd,1,['Cleaned filters','Checked belts']));
+ BILL(V('sdc',12,'daniel','Filter cleaning',sd,1,['Cleaned filters','Rinsed the condenser coils']));
+ LOC('mgr','Mesa Grill (sample)','Restaurant','75 Sample St, Norco, CA','Kitchen manager (sample)','Come before 10am. Kitchen fans are reached from the back roof hatch.',{bill:'flat',flat:180});
+ const sc=UN('mgr','SC-1','Swamp cooler','Roof','1 HP, 120V','A46',''),mf=[UN('mgr','EF-1','Exhaust fan','Kitchen roof','1 HP, 208V','A42',''),UN('mgr','EF-2','Exhaust fan','Kitchen roof','1 HP, 208V','A42','')];
+ BILL(V('mgr',20,'daniel','Perimeter power wash and pad cleaning',[sc],2,['Power washed the unit perimeter','Cleaned pads','Flushed the pan']));
+ BILL(V('mgr',5,'chris','Kitchen exhaust fan cleaning',mf,1.5,['Cleaned the fan wheels','Replaced the belt on EF-2'],{parts:[{name:'A42 belt',qty:1,cost:12}]}),true);
+ // Hourly plus parts
+ LOC('cab','Corona Auto Body (sample)','Shop and office','1450 Sample Rd, Corona, CA','Owner (sample)','Park by the paint booth. Ask for the owner.',{bill:'hourly'});
+ const cr=UN('cab','RTU-1','Rooftop unit','Roof','5 ton, 208V','A40','R-410A'),ch=UN('cab','HP-1','Heat pump','Behind the office','2 ton, 208V','','R-410A');
+ BILL(V('cab',26,'alex','RTU-1 not cooling',[cr],2,['Replaced the run capacitor','Checked it runs right'],{kind:'Repair',checks:{[cr]:{note:'Weak capacitor, replaced. Cooling well now.'}},parts:[{name:'Run capacitor 45/5',qty:1,cost:22}]}));
+ BILL(V('cab',4,'daniel','Heat pump PM',[ch],1.5,['Cleaned the outdoor coil','Checked refrigerant pressures']),true);
+ // Service agreements (monthly price)
+ LOC('vfm','Valley Fresh Market (sample)','Grocery store','900 Sample Blvd, Eastvale, CA','Store manager (sample)','Check in at customer service. Roof ladder behind the loading dock.',{bill:'contract',fee:2400,vn:2,vper:'w',partsIn:true});
+ const vr=[UN('vfm','RTU-1','Rooftop unit','Roof','10 ton, 208V','BX48','R-410A'),UN('vfm','RTU-2','Rooftop unit','Roof','10 ton, 208V','BX48','R-410A'),UN('vfm','RTU-3','Rooftop unit','Roof','7.5 ton, 208V','BX48','R-410A')],vs=UN('vfm','SC-1','Swamp cooler','Loading dock wall','1 HP, 120V','A46','');
+ const vt=[['Cleaned filters','Checked belts'],['Power washed the unit perimeter','Cleared the drains'],['Cleaned the swamp cooler pads','Checked the float'],['Checked refrigerant pressures','Tightened electrical']];
+ [33,30,26,23,19,16,12,9,5,2].forEach((d,i)=>{const t=vt[i%4],us=i%4===2?[vs]:vr,w=V('vfm',d,i%2?'daniel':'chris','Twice a week service',us,1.5,d===16?t.concat('Replaced the belt on RTU-2'):t,d===16?{parts:[{name:'BX48 belt',qty:1,cost:17}]}:{});BILL(w,d===2)});
+ AG('vfm',1,true,true);AG('vfm',0,true,false);
+ LOC('hsl','Hillside Senior Living (sample)','Main building','2200 Sample Hill Dr, Riverside, CA','Maintenance lead (sample)','Sign in at the front desk. Quiet hours 1 to 3pm in the halls.',{bill:'contract',fee:950,vn:1,vper:'w'});
+ const hh=[1,2,3,4].map(i=>UN('hsl','HP-'+i,'Heat pump','Behind the dining hall','3 ton, 208V','','R-410A')),hm=UN('hsl','MS-1','Mini split','Nurse station room','1 ton, 230V','','R-410A');
+ [38,31,24,17,10,3].forEach(d=>BILL(V('hsl',d,'jordan','Weekly service',hh.concat(hm),2,d===17?['Changed filters','Checked thermostats']:['Checked filters','Checked thermostats'],d===17?{parts:[{name:'20x20x2 pleated filter',qty:4,cost:6}]}:{})));
+ AG('hsl',1,true,true);
+ // Canyon Warehouse: weekly check under its agreement
+ const cw=['cwh-RTU1','cwh-RTU3','cwh-RTU4'];[24,17,10].forEach(d=>BILL(V('cwh',d,'alex','Weekly check',cw,1,['Checked filters','Walked the roof'])));
+ AG('cwh',1,true,true);AG('cwh',0,true,false);
+ S.units.forEach(u=>u.history.sort((a,b)=>b.date.localeCompare(a.date)));
 }
 /* A long-time customer for the demo: two years of visits, and units replaced recently */
 function demoLong(){
@@ -2357,7 +2456,7 @@ function complete(w,stay){
 }
 
 const pageEl=document.getElementById('page'),sheetEl=document.getElementById('sheet'),toastEl=document.getElementById('toastbox'),navEl=document.getElementById('nav'),whoEl=document.getElementById('who');
-const UNDO=/^(picRm|ivPaySave|ivPayRm|projBill|projJob|chgRm|remRm|qst|qdel|qlrm|rmPart|archLoc|qjob|swSave|invRecvSave|invCountSave|stAdj|stQ|uselSet|walkRest|oAllGood|addMany|bulkSave|bulkDel|complete|del|pqSt|pqReadyGo|pqStock|pqDel|stUseGo|stMoveGo|stDel|puDel|qtAdd|setWho|dgSave|puSave|prSave|retire)$/;
+const UNDO=/^(agBill|picRm|ivPaySave|ivPayRm|projBill|projJob|chgRm|remRm|qst|qdel|qlrm|rmPart|archLoc|qjob|swSave|invRecvSave|invCountSave|stAdj|stQ|uselSet|walkRest|oAllGood|addMany|bulkSave|bulkDel|complete|del|pqSt|pqReadyGo|pqStock|pqDel|stUseGo|stMoveGo|stDel|puDel|qtAdd|setWho|dgSave|puSave|prSave|retire)$/;
 function toast(t){clearTimeout(toastT);const u=!!ui.undoSnap;toastEl.innerHTML=`<div class="toast${u?' hasundo':''}" role="status"><span>${esc(t)}</span>${u?'<button type="button" class="undo" data-a="undo">Undo</button>':''}</div>`;toastT=setTimeout(()=>{toastEl.innerHTML='';ui.undoSnap=null},u?6000:2800)}
 function copy(t,b){navigator.clipboard.writeText(t).then(()=>{b.textContent='Copied'}).catch(()=>{b.textContent='Press and hold the text to copy'})}
 /* ===== Diagnose mode ===== */
@@ -2634,6 +2733,7 @@ function billSrc(b){
    if(!flat){const h=+w.hours||0;near(l.qty,h)?r.ok.push('Hours match the job: '+h+' hr.'):r.warn.push('The job says '+h+' hr. This line bills '+l.qty+' hr.');
     const rate=mode==='contract'?0:+(PR().bill*ot).toFixed(2);near(l.price,rate)?r.ok.push(mode==='contract'?'Covered by the service agreement.':'Rate from your price list'+(w.ot?', after hours':'')+': '+money(rate)+' an hour.'):r.warn.push('Your price list rate is '+money(rate)+' an hour. This line charges '+money(l.price)+'.')}
    else{const f=+((BL(b.loc).flat||0)*ot).toFixed(2);near(l.price,f)?r.ok.push('Flat rate from the billing setup: '+money(f)+'.'):r.warn.push('The billing setup says '+money(f)+'. This line charges '+money(l.price)+'.')}
+   {const pr=payOf(who),want=+(rateFor(w)*ot).toFixed(2),per=flat?(+w.hours||0):1;if(acctAdmin()&&pr)r.ok.push(pName(who)+"'s pay: "+money(pr)+' an hour'+(w.ot?' × '+PR().ot+' after hours':'')+'. That is our labor cost.');else if(anyPay()&&who)r.note.push(pName(who)+"'s hourly pay is not set, so our cost uses the usual "+money(PR().cost)+' an hour.');if(acctAdmin()&&!near(l.cost,+(want*per).toFixed(2)))r.note.push('Our cost on this line was figured at '+money(l.cost)+(flat?'':' an hour')+'. With the pay set now it would be '+money(want*per)+(flat?'':' an hour')+'.')}
    if(sh)r.note.push(pName(who)+' was on the clock '+fmtT(sh.start)+' to '+(sh.end?fmtT(sh.end):'now')+' that day, '+dur(workedMs(sh))+' worked.');
    if(w.tasks&&w.tasks.length){const nd=w.tasks.filter(x=>x.done).length;(nd===w.tasks.length?r.ok:r.note).push(nd===w.tasks.length?'All '+nd+' tasks checked off.':'Only '+nd+' of '+w.tasks.length+' tasks checked off.')}
    return r}
@@ -2641,10 +2741,10 @@ function billSrc(b){
    if(!hit){r.warn.push('No unit on this order logged refrigerant for this line.');return r}
    r.ok.push(hit.c.lbs+' lb of '+(hit.c.ref||hit.u.ref||'refrigerant')+' logged on '+hit.u.tag+' by '+pName(hit.w.doneBy||hit.w.who)+'.');
    if(!near(l.qty,+hit.c.lbs))r.warn.push('The unit says '+hit.c.lbs+' lb. This line bills '+l.qty+' lb.');
-   near(l.price,PR().refPrice)?r.ok.push('Price per lb from your price list: '+money(PR().refPrice)+'.'):r.warn.push('Your price list says '+money(PR().refPrice)+' a lb. This line charges '+money(l.price)+'.');
+   l.incl?r.ok.push('Included in the service agreement, so no charge.'):near(l.price,PR().refPrice)?r.ok.push('Price per lb from your price list: '+money(PR().refPrice)+'.'):r.warn.push('Your price list says '+money(PR().refPrice)+' a lb. This line charges '+money(l.price)+'.');
    r.pics=picsOf(hit.c).map(p=>({...p,cap:hit.u.tag}));return r}
   if(l.cust||/^Customer supplied/.test(d)){r.ok.push("The customer's own part. No charge.");return r}
-  if(l.part||isPartLine(l)||ws.some(w=>w.parts.some(p=>invKey(p.name)===invKey(d)))){srcPart(r,l,ws,used);return r}
+  if(l.part||isPartLine(l)||ws.some(w=>w.parts.some(p=>invKey(p.name)===invKey(d)))){srcPart(r,l,ws,used);if(l.incl)r.ok.push('Included in the service agreement, so no charge.');return r}
   if(near(l.price,0)&&near(l.cost,0)){r.note.push('No charge.');return r}
   r.warn.push('Typed in by hand. Nothing on the order backs this line.');return r})}
 function billLoose(b){const ws=(b.jobs||[]).map(WK).filter(Boolean),ps=S.purchases.filter(p=>p.order===b.rep||(p.job&&(b.jobs||[]).includes(p.job))),inL=new Set([...b.lines.map(l=>l.purchase),...ws.flatMap(w=>w.parts.map(p=>p.purchase))].filter(Boolean));return {ps,inL,loose:ps.filter(p=>!inL.has(p.id)&&p.for!=='stock')}}
@@ -2676,7 +2776,7 @@ function shBchk(id){
   ${inLines.has(p.id)||p.for==='stock'?'':`<div class="meta" style="color:var(--warn)">Not on this invoice yet.${ed&&acctAdmin()&&!b.lines.some(l=>l.proj)?' '+B('puLines','Add as lines','sm',b.id):''}</div>`}</div>`).join('')}`:''}
  <h2>Who did what</h2>${facts.length?`<div class="srcjob">${facts.sort((a,b)=>String(a.k).localeCompare(String(b.k))).map(f=>`<div class="edrow"><span>${esc(f.t)}</span><span class="meta">${longDate(String(f.k).slice(0,10))}</span></div>`).join('')}</div>`:''}
  ${canAudit()&&edits.length?`<div class="f">Changes made after</div><div class="srcjob">${edits.slice(0,ui.bchkAll?200:8).map(e=>`<div class="edrow"><span><b>${esc(pName(e.by))}</b> ${edVerb(e)} ${esc(e.name||'')}${e.k==='edit'&&(e.ch||[]).length?': '+esc(e.ch.slice(0,3).map(x=>x[0]+(x[2]?' to '+x[2]:'')).join('; '))+(e.ch.length>3?' and '+(e.ch.length-3)+' more':''):''}</span><span class="meta">${edDay(e.at)} ${edTime(e.at)}</span></div>`).join('')}${edits.length>8&&!ui.bchkAll?B('bchkAll','Show all '+edits.length,'ghost'):''}</div>`:''}${edLink('bills',b.id)}
- <div class="row stick">${B('copyBill','Copy','grow',b.id)}${ed?B('verify','Looks right, verify','primary grow',b.id):acctAdmin()?B('unverify','Reopen','grow',b.id):''}</div>`}
+ <div class="row stick">${B('copyBill','Copy invoice','grow',b.id)}${(b.jobs||[]).length?B('copyVisit','Copy visit report','grow',b.id):''}${ed?B('verify','Looks right, verify','primary grow',b.id):acctAdmin()?B('unverify','Reopen','grow',b.id):''}</div>`}
 /* ===== Part request detail, stock detail, unit parts ===== */
 const dgSysD=()=>{const s=dgSys(U(ui.dg.u).type);return ui.dg.extra&&ui.dg.extra.length?[...s,['Not listed',ui.dg.extra]]:s};
 const STEPS=['requested','ordered','ready','installed'];
@@ -3413,6 +3513,7 @@ document.addEventListener('click',e=>{
   sb.from('people').insert({id:n.toLowerCase().replace(/[^a-z]+/g,'-').replace(/^-|-$/g,'')+'-'+uid().slice(0,3),name:n,email:em,phone:val('tp'),role:val('tr').replace('-admin',''),acct_admin:val('tr')==='office-admin',crew:val('tc')||null}).then(({error})=>{msg=error?(error.code==='23505'?'That email is already on the team.':'Could not add: '+error.message):'';if(!error){toast(n+' added. They can sign in now.');edTeam({name:n},null,'addp')}reloadPeople().then(render)});return}
  if(a==='tEdit'){ui.tedit=v||null;msg='';render();return}
  if(a==='tSave'){const p=P(v),n=val('ten'),r=document.getElementById('ter'),self=v===S.me;if(!p)return;if(!n){msg='Add a name.';render();return}
+  {const pe=document.getElementById('tepay');if(pe&&acctAdmin()){const nv=+pe.value||0,pay=(S.price.pay=S.price.pay||{});if(nv>0)pay[v]=nv;else delete pay[v];save()}}
   const ch={name:n,phone:val('tep'),crew:val('tec')||null};if(!self&&r){ch.role=r.value.replace('-admin','');ch.acct_admin=r.value==='office-admin'}
   if(S.demo){edTeam(p,ch);Object.assign(p,ch);ui.tedit=null;msg='';toast('Saved');render();return}
   sb.from('people').update(ch).eq('id',v).then(({error})=>{if(error){msg='Could not save: '+error.message;render();return}edTeam(p,ch);ui.tedit=null;msg='';toast('Saved');reloadPeople().then(render)});return}
@@ -3526,6 +3627,7 @@ document.addEventListener('click',e=>{
   case 'rmLine':S.bills.find(q=>q.id===x).lines.splice(+y,1);break;
   case 'blPrice':{const[bid,li,k]=v.split('|'),bl=S.bills.find(q=>q.id===bid),l=bl&&bl.lines[+li];if(!l||bl.status!=='draft'||!acctAdmin())break;l.price=k==='cost'?+l.cost:mkPrice(l.cost);break}
   case 'copyBill':return copy(billText(S.bills.find(q=>q.id===v)),b);
+  case 'copyVisit':return copy(visitText(S.bills.find(q=>q.id===v)),b);
   case 'rall':{const free=S.work.filter(w=>w.status==='done'&&w.doneBy===S.me&&!w.rep).map(w=>w.id);ui.unsel=ui.unsel.length?[]:free;break}
   case 'sendRep':submitOrders(b);return;
   case 'qxu':{const q=ui.qx;if(q.units[v])delete q.units[v];else q.units[v]={result:'Good',kind:'Maintenance'};break}
@@ -3564,7 +3666,8 @@ document.addEventListener('input',e=>{
  if(t.dataset.d==='date'){draft.date=t.value;return}
  if(t.dataset.arl){const[l,a]=t.dataset.arl.split('|');const ar=(L(l).plan[ui.lv]||[]).find(x=>x.id===a);if(ar){ar.label=t.value;const g=document.querySelector(`[data-area="${a}"] text`);if(g)g.textContent=t.value.toUpperCase()}save();return}
  if(t.dataset.lbs){const[w,u]=t.dataset.lbs.split('|'),c=ck(WK(w),u);c.lbs=t.value;if(!c.ref)c.ref=U(u).ref||REFS[0]}
- else if(t.dataset.blf){const[l,k]=t.dataset.blf.split('|');BL(l)[k]=k==='flat'?+t.value||0:t.value}
+ else if(t.dataset.blf){const[l,k]=t.dataset.blf.split('|');BL(l)[k]=['flat','fee','vn'].includes(k)?+t.value||0:t.value}
+ else if(t.dataset.payrate){const pay=(S.price.pay=S.price.pay||{}),nv=+t.value||0;if(nv>0)pay[t.dataset.payrate]=nv;else delete pay[t.dataset.payrate]}
  else if(t.dataset.lf){const[l,k]=t.dataset.lf.split('|');L(l)[k]=k==='flat'?+t.value||0:t.value}
  else if(t.dataset.note){const[w,u]=t.dataset.note.split('|');ck(WK(w),u).note=t.value}
  else if(t.dataset.w){const[w,k]=t.dataset.w.split('|');WK(w)[k]=t.value}
@@ -3608,6 +3711,9 @@ document.addEventListener('change',e=>{
  if(t.dataset.kind){const[w,u]=t.dataset.kind.split('|');ck(WK(w),u).kind=t.value;save();return}
  if(t.dataset.rtype){const[w,u]=t.dataset.rtype.split('|');ck(WK(w),u).ref=t.value;save();return}
  if(t.dataset.lbill){BL(t.dataset.lbill).bill=t.value;save();render();return}
+ if(t.dataset.blsel){const[l,k]=t.dataset.blsel.split('|');BL(l)[k]=t.value;save();render();return}
+ if(t.dataset.blchk){const[l,k]=t.dataset.blchk.split('|');BL(l)[k]=t.checked;save();render();return}
+ if(t.dataset.payrate||(t.dataset.blf&&/\|(fee|vn)$/.test(t.dataset.blf))){render();return}
  if(t.dataset.aw){const[w,k]=t.dataset.aw.split('|');if(k==='urgent')WK(w).urgent=t.checked;else if(t.value)WK(w).date=t.value;render();return}
  if(t.dataset.bl){render();return}
  if(t.id==='qx-loc'){ui.qx.loc=t.value;ui.qx.units={};ui.qx.type='';render();return}
