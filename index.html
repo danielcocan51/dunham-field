@@ -1625,6 +1625,8 @@ function qRebuild(q,force){
  const any=q.units.some(id=>((q.svc||{})[id]||[]).length);if(!any)return;
  if(force||q.linesAuto!==false){q.lines=svcLines(q);q.linesAuto=true}
  const sc=svcScope(q);if(!q.scope||q.scope===q.autoScope){q.scope=sc;q.autoScope=sc}
+ const ws=q.units.map(id=>{const u=U(id),ks=(q.svc||{})[id]||[];if(!u||!ks.length)return '';const t=ks.map(k=>((QSVC.find(x=>x[0]===k)||[])[1]||'').toLowerCase());return u.tag+': '+(t.length>1?t.slice(0,-1).join(', ')+' and '+t[t.length-1]:t[0])}).filter(Boolean);
+ let tt=ws.join(' · ');if(tt.length>70)tt='Work on '+ws.length+' units';if(!q.title||q.title===q.autoTitle){q.title=tt;q.autoTitle=tt}
 }
 function qPicker(q,ro){
  const all=S.units.filter(u=>u.loc===q.loc&&(!u.retired||q.units.includes(u.id)));
