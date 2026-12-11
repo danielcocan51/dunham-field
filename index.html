@@ -401,7 +401,7 @@ html{overflow-x:hidden}@supports (overflow:clip){body{overflow-x:clip}}
 @media (max-width:430px){#who.as .chip.icon svg{display:none}}
 /* Contact row on a location, link styled as a button */
 .placecontact{display:flex;flex-direction:column;gap:4px}.placecontact .cacts{margin:0}
-a.btnlink{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:8px 14px;border:1px solid var(--line2);border-radius:12px;background:var(--surface);color:var(--ink);font-weight:600;font-size:17px;text-decoration:none;text-align:center}
+a.btnlink{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:8px 14px;box-sizing:border-box;line-height:1.2;border:1px solid var(--line2);border-radius:12px;background:var(--surface);color:var(--ink);font-weight:600;font-size:17px;text-decoration:none;text-align:center}
 </style>
 
 <nav class="tabs" id="nav"></nav>
@@ -2242,7 +2242,7 @@ function dayClick(a,v){switch(a){
  }return 0}
 
 /* ===== Small touches ===== */
-function navBadge(k){let n=0;if(k==='parts'&&boss())n=S.partreq.filter(r=>r.status==='requested'||r.status==='ready').length;else if(k==='mine')n=S.work.filter(w=>w.who===S.me&&w.status!=='done'&&w.date<=today()).length;else if(k==='board')n=S.work.filter(w=>!w.who&&w.status!=='done'&&w.date<=today()).length;return n?`<span class="nb">${n>99?'99+':n}</span>`:''}
+function navBadge(k){let n=0;if(k==='parts'&&boss())n=S.partreq.filter(r=>r.status==='requested'||r.status==='ready').length;else if(k==='mine')n=S.work.filter(w=>w.who===S.me&&w.status!=='done'&&w.date<=today()).length;else if(k==='board')n=S.work.filter(w=>!w.who&&w.status!=='done'&&w.date<=today()).length;else if(k==='reports')n=unread();return n?`<span class="nb">${n>99?'99+':n}</span>`:''}
 const HAPT=/^(res|wres|rjr|complete|odone|catPick|dgSt|bulkSave|sendRep|qtAdd|wtAdd|setWho|bkWho|nx|rhq)$/;
 const ENTER={'qt-':['qtAdd',1],'wta-':['wtAdd',1],'pqnote':['pqNote'],'dgsymx':['dgSymAdd'],'dgaddx':['dgAdd'],'pn':['addPart'],'qx-part':['qxpart'],'ucv':null};
 document.addEventListener('keydown',e=>{if(e.key!=='Enter'||e.target.tagName!=='INPUT'||e.isComposing)return;const id=e.target.id||'';for(const k in ENTER){const m=ENTER[k];if(!m)continue;if(id===k||(m[1]&&id.startsWith(k))){const sel=m[1]?`[data-a="${m[0]}"][data-v="${id.slice(k.length)}"]`:`[data-a="${m[0]}"]`;const b=document.querySelector(sel);if(b){e.preventDefault();b.click()}return}}});
@@ -2565,7 +2565,7 @@ function render_(){
  const real=P(S.real);
  whoEl.innerHTML=B('search',(I.search||'')+'<span class="hl">Search</span>','icon ghost hcontacts')+B('contacts',I.phone+'<span class="hl">Phone</span>','icon ghost hcontacts')+(real&&real.it?`${B('viewpick',I.board+(S.me!==S.real?(S.demo?'As ':'Viewing ')+esc(me().name.split(' ')[0]):'Mode: '+roleLabel()),'chip icon'+(S.me!==S.real?' on':''))}${S.demo?B('exitdemo','Exit demo','ghost'):viewing()?'':B('signout','Sign out','ghost')}`:`<span>${esc(me().name.split(' ')[0])} · ${roleName(me().role)}</span>${B('signout','Sign out','ghost')}`);
  const sy=document.getElementById('sync');if(S.demo)sy.innerHTML=`<div class="hint" style="margin-top:6px;background:var(--warn-soft);color:var(--warn)"><b>Demo</b> · sample data, nothing is saved${S.me!==S.real?' · acting as '+esc(me().name.split(' ')[0]):''}</div>`;else if(viewing())sy.innerHTML=`<div class="hint" style="margin-top:6px">Viewing as ${esc(me().name)} (${roleName(me().role)}). View only: nothing you tap is saved. <button type="button" class="ghost" data-a="backme">Back to me</button></div>`;else if(sy.querySelector('[data-a=backme]'))sy.innerHTML='';
- patch(navEl,'<div class="tabsin">'+tabs.map(([k,t,i])=>`<button type="button" class="tab${stack[0].v===k?' on':''}" data-a="tab" data-v="${k}"${stack[0].v===k?' aria-current="page"':''}>${I[i]}${t}${k==='reports'&&unread()?' ('+unread()+')':''}${navBadge(k)}</button>`).join('')+'</div>');
+ patch(navEl,'<div class="tabsin">'+tabs.map(([k,t,i])=>`<button type="button" class="tab${stack[0].v===k?' on':''}" data-a="tab" data-v="${k}"${stack[0].v===k?' aria-current="page"':''}>${I[i]}${t}${navBadge(k)}</button>`).join('')+'</div>');
  const prev=stack[stack.length-2];
  const body={parts:vParts,quotes:vQuotes,quote:()=>vQuote(c.a),walk:()=>vWalk(c.a),team:vTeam,reports:vReports,board:vBoard,sched:vSched,places:vPlaces,bills:vBills,mine:vMine,day:vDay,work:()=>vWork(c.a),place:()=>vPlace(c.a)}[c.v]();
  patch(pageEl,(prev?`<button type="button" class="backbtn" data-a="back">${I.back}${prev.v==='place'?esc(L(prev.a).name):NAMES[prev.v]}</button>`:'')+body);
@@ -2714,7 +2714,7 @@ document.addEventListener('click',e=>{
   case 'qjob':{const q=QQ(v),w={id:uid(),title:(q.title||'Quoted work')+' (quote '+q.no+')',loc:q.loc||null,units:q.units.slice(),date:D(1),who:null,urgent:false,status:'todo',checks:{},hours:'',parts:[],notes:q.scope};S.work.push(w);q.job=w.id;toast('Job created on the board, unassigned for tomorrow.');break}
   case 'qcopy':return copy(quoteText(QQ(v)),b);
   case 'qdel':if(ui.qdel!==v){ui.qdel=v;break}S.quotes=S.quotes.filter(q=>q.id!==v);ui.qdel=null;if(cur().v==='quote')back();toast('Quote deleted');break;
-  case 'qdup':{const o=QQ(v),q=JSON.parse(JSON.stringify(o));Object.assign(q,{id:uid(),no:qNo(),qd:mdY(today()),date:today(),by:S.me,status:'draft',valid:D(30)});delete q.job;S.quotes.unshift(q);go('quote',q.id);toast('Copied as quote '+q.no);break}
+  case 'qdup':{const o=QQ(v),q=JSON.parse(JSON.stringify(o));Object.assign(q,{id:uid(),no:qNo(),qd:mdY(today()),date:today(),by:S.me,status:'draft',valid:D(30)});delete q.job;S.quotes.unshift(q);stack[stack.length-1]={v:'quote',a:q.id};anim=true;scrollTo(0,0);toast('Copied as quote '+q.no);break}
   case 'qprint':{const q=QQ(v),pq=document.getElementById('printq');pq.innerHTML=`<div class="qdoc"><img src="logo-light.svg" alt="Dunham HVAC" style="width:200px"><pre>${esc(quoteText(q))}</pre></div>`;document.body.classList.add('pq');setTimeout(()=>{try{window.print()}catch(e){}document.body.classList.remove('pq')},50);return}
   case 'quotes':go('quotes');break;
   case 'verify':S.bills.find(q=>q.id===v).status='verified';toast('Verified');break;
