@@ -1050,6 +1050,8 @@ ${lock&&(c.done||[]).length?`<div class="meta">Done: ${esc(c.done.join(', '))}</
  </div>`;
 }
 
+function jobParts(w,done){if(done)return '';const us=new Set(w.units||[]);const rs=S.partreq.filter(r=>(r.job===w.id||(r.unit&&us.has(r.unit)))&&['ordered','ready'].includes(r.status));if(!rs.length)return '';
+ return `<div class="hint">${rs.length>1?'Parts for this job':'Part for this job'}: ${rs.map(r=>`<button type="button" class="linkish" data-a="pqOpen" data-v="${r.id}">${esc(r.item)}${r.qty>1?' × '+r.qty:''}</button>${U(r.unit)?' for '+esc(U(r.unit).tag):''} · ${r.status==='ready'?(r.place?'ready at '+esc(r.place):'ready'):'ordered'+(r.eta?', due '+short(r.eta):', not here yet')}`).join('; ')}.</div>`}
 function vWork(id){
  const w=WK(id);if(!w)return '<div class="empty">This job was removed.</div>';
  const l=w.loc&&L(w.loc),done=w.status==='done',can=boss()||w.who===S.me,lock=done||!can;
@@ -1057,6 +1059,7 @@ function vWork(id){
  <dl><dt>Where</dt><dd>${l?[l.name,l.site].filter(Boolean).map(esc).join(', ')+(l.addr?`<br><a href="https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(l.addr)}" target="_blank" rel="noopener">${esc(l.addr)} · Directions</a>`:''):'No location'}</dd><dt>Day</dt><dd>${dayLabel(w.date,done)}</dd><dt>Assigned</dt><dd>${w.who?`<button type="button" class="linkish clink" data-a="person" data-v="${w.who}">${esc(P(w.who).name)}</button>`:'Nobody yet'}</dd>${w.ot?'<dt>Rate</dt><dd>After hours / emergency</dd>':''}</dl>
  ${pjQ(w)?`<div class="hint">Part of the install: ${esc(pjQ(w).title||'project')}. Report every buy here so the budget stays right. ${B('projBuy','Report a buy','primary sm',w.proj)}</div>`:''}
  ${l&&(l.access||l.contact)?`<div class="hint">Before you go: ${esc(l.access)}${l.contact?' Contact: '+esc(l.contact)+'.'+` <button type="button" class="linkish clink" data-a="person" data-v="loc:${l.id}">Call or text</button>`:''}</div>`:''}
+ ${jobParts(w,done)}
  ${w.tasks&&w.tasks.length?`<h2>Tasks · ${w.tasks.filter(x=>x.done).length} of ${w.tasks.length} done</h2>${w.tasks.map((x,i)=>`<label class="check task${x.done?' done':''}"><input type="checkbox" id="wt-${i}" data-wt="${id}|${i}"${x.done?' checked':''}${lock?' disabled':''}><span>${esc(x.t)}${x.u&&x.u.length&&w.units.length>1&&!x.u.every(q=>x.t.includes(U(q)?.tag))?` <span class="meta">${x.u.map(q=>esc(U(q)?.tag||'')).join(', ')}</span>`:''}</span></label>`).join('')}`:''}
  ${!lock?(w.tasks&&w.tasks.length||ui.wtShow===id?`<div class="wladd" style="padding:0"><input id="wta-${id}" placeholder="Add a task to this job" aria-label="New task">${B('wtAdd','Add','',id)}</div>`:B('wtNew','+ Split into tasks','ghost',id)):''}
  ${boss()&&!lock?B('assign','Assign, move or change day','',id):''}${priceRead()&&w.loc?B('mkquote','Make a quote','','w:'+id):''}${!lock&&w.status==='todo'?B('start','Start job','primary',id):''}</div>`;
@@ -1167,7 +1170,8 @@ function vMine(){
  const next=mine.filter(w=>w.status!=='done'&&w.date>today()).sort((a,b)=>a.date.localeCompare(b.date));
  const done=mine.filter(w=>w.doneOn===today()),hr=new Date().getHours();
  return `${walkBanner()}${clockCard()}<div class="row between" style="align-items:flex-start"><div><h1>Good ${hr<12?'morning':hr<17?'afternoon':'evening'}, ${esc(me().name.split(' ')[0])}</h1><div class="meta">${new Date().toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'})} · ${now.length} job${now.length===1?'':'s'} to go${done.length?', '+done.length+' done':''}</div>${now.length+done.length?`<div class="prog" aria-label="${done.length} of ${now.length+done.length} done today"><i style="width:${Math.round(done.length/(now.length+done.length)*100)}%"></i></div>`:''}</div><span class="row" style="flex-wrap:nowrap">${B('task',I.plus+'New task','icon')}${B('walk',I.check+'Walk-through','icon')}</span></div>
- ${myPartsCard()}<h2>Today</h2>${now.map(w=>card(w,false)).join('')||'<div class="empty">Nothing assigned for today. Check with your foreman.</div>'}
+ <h2>Today</h2>${now.map(w=>card(w,false)).join('')||'<div class="empty">Nothing assigned for today. Check with your foreman.</div>'}
+ ${myPartsCard()}
  ${next.length?'<h2>Coming up</h2>'+next.map(w=>card(w,false)).join(''):''}
  ${done.length?'<h2>Done today</h2>'+done.map(w=>card(w,false)).join(''):''}`;
 }
@@ -1236,7 +1240,7 @@ function vDay(){
  return `<h1>Today's order</h1>
  <div class="ostep"><div class="onum">1</div><div class="obody"><h2>Customer</h2>
   ${custs.length?`<div class="row">${custs.map(c=>B('ocust',esc(L(c).name)+' · '+[...free,...openMine].filter(w=>w.loc===c).length,'chip'+(cu===c?' on':''),c)).join('')}</div>`:''}
-  <select id="ocs" data-ocs="1" aria-label="Customer"><option value="">${custs.length?'Somewhere else…':'Pick the customer'}</option>${S.locs.filter(x=>!x.archived&&!custs.includes(x.id)).map(x=>`<option value="${x.id}"${cu===x.id?' selected':''}>${esc(x.name)}</option>`).join('')}</select>
+  <select id="ocs" data-ocs="1" aria-label="Customer"><option value="">${custs.length?'Different customer…':'Pick the customer'}</option>${S.locs.filter(x=>!x.archived&&!custs.includes(x.id)).map(x=>`<option value="${x.id}"${cu===x.id?' selected':''}>${esc(x.name)}</option>`).join('')}</select>
   ${l?`<div class="ocust"><b>${esc(l.name)}</b><span class="meta">${[l.site,l.addr].filter(Boolean).map(esc).join(' · ')}</span></div>`:''}</div></div>
  ${cu?`<div class="ostep"><div class="onum">2</div><div class="obody"><h2>What you did today</h2><div class="meta">Check what goes on this order. Finish anything still open right here.</div>
   ${freeC.map(doneCard).join('')}${openC.map(openCard).join('')}
