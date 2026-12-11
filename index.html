@@ -2054,7 +2054,7 @@ function shViewAs(){
  const modes=[['admin','Admin','Board, schedule, invoices, team. Everything.'],['foreman','Foreman','Assign work, run the schedule, make reports.'],['tech','Tech','Your jobs, check units, send reports.'],['office','Accounting','Verify invoices and change prices.']];
  const curMode=viewing()?'':(S.mode||'admin');
  const groups=[['super','Owner'],['admin','Admin'],['foreman','Foreman'],['tech','Tech'],['office','Accounting']];
- return `<h1>My mode</h1><div class="meta">Work as any role. Everything you do here is real and saved as you.</div>
+ return `<h1>My mode</h1><div class="meta">Work as any role. ${S.demo?'This is the demo, so nothing is saved.':'Everything you do here is real and saved as you.'}</div>
  <div class="people">${modes.map(([m,t,d])=>`<button type="button" class="person${curMode===m?' on':''}" data-a="mymode" data-v="${m}"><b>${t}</b><span class="meta">${d}</span></button>`).join('')}</div>
  <h1 style="margin-top:8px">${S.demo?'Act as someone':'View as someone'}</h1><div class="meta">${S.demo?'In the demo you can act as anyone, tech up to owner.':'See exactly what another person sees. View only, nothing changes for them.'}</div>
  ${groups.map(([r,t])=>{const ps=S.people.filter(p=>p.role===r&&p.id!==S.real);return ps.length?`<h3>${t}</h3><div class="people">${ps.map(p=>`<button type="button" class="person${p.id===S.me?' on':''}" data-a="viewas" data-v="${p.id}"><b>${esc(p.name)}</b><span class="meta">${p.role==='office'&&p.acct_admin?'Accounting admin':t} view</span></button>`).join('')}</div>`:''}).join('')}
@@ -2298,7 +2298,7 @@ function myPartsCard(){
  const rcpt=S.purchases.filter(p=>p.by===S.me&&!p.receipt).length;
  if(!rs.length&&!rcpt)return '';
  return `<div class="card"><div class="wtop"><h2>My parts</h2>${B('tab','Parts','ghost','parts')}</div>
- ${rs.map(r=>`<button type="button" class="pqrow" data-a="pqOpen" data-v="${r.id}"><span>${esc(r.item)} · <span class="meta">${esc(reqFor(r))}${r.place?' · at '+esc(r.place):''}</span></span>${pill(RQC[r.status],RQ[r.status])}</button>`).join('')}
+ ${rs.map(r=>`<button type="button" class="pqrow" data-a="pqOpen" data-v="${r.id}"><span>${esc(r.item)}${r.qty>1?' × '+r.qty:''} · <span class="meta">${esc(reqFor(r))}${r.place?' · at '+esc(r.place):''}</span></span>${pill(RQC[r.status],RQ[r.status])}</button>`).join('')}
  ${rcpt?`<div class="hint">${rcpt} purchase${rcpt>1?'s need':' needs'} a receipt photo. ${B('psTab','Add receipts','primary','buy')}</div>`:''}</div>`;
 }
 function vParts(){
