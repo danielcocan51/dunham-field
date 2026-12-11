@@ -702,7 +702,7 @@ function edSeg(s){s=String(s);if(s[0]==='\u0001')return s.slice(1);if(ED_L[s])re
 function edDiff(a,b,path,out){if(out.length>80||a===b)return;if(docOf(a)===docOf(b))return;
  const key=path.length?String(path[path.length-1]):'',lab=()=>path.map(edSeg).join(' › ')||'Details';
  if(a==null&&edIsO(b))a={};if(b==null&&edIsO(a))b={};if(a==null&&Array.isArray(b))a=[];if(b==null&&Array.isArray(a))b=[];
- if(edIsO(a)&&edIsO(b)){for(const k of new Set([...Object.keys(a),...Object.keys(b)]))if(k[0]!=='_'&&k!=='log')edDiff(a[k],b[k],path.concat(k),out);return}
+ if(edIsO(a)&&edIsO(b)){for(const k of new Set([...Object.keys(a),...Object.keys(b)]))if(k[0]!=='_'&&k!=='log'&&!(!path.length&&k==='read'&&!edIsO(b[k])&&!edIsO(a[k])))edDiff(a[k],b[k],path.concat(k),out);return}
  if(Array.isArray(a)&&Array.isArray(b)){
   const allId=x=>x.every(i=>edIsO(i)&&i.id!=null),seg=i=>'\u0001'+(edItem(i)||'item');
   if(allId(a)&&allId(b)){const ma=new Map(a.map(i=>[i.id,i])),mb=new Map(b.map(i=>[i.id,i]));
@@ -1474,9 +1474,9 @@ function makeBill(loc,ws,r){
 }
 function visitText(b){const ws=(b.jobs||[]).map(WK).filter(Boolean),l=L(b.loc),bl=BL(b.loc),who=[...new Set(ws.map(payWho).filter(Boolean))].map(pName).join(' and ');
  const out=['Dunham HVAC · (951) 312-5767','Visit report for '+(l?.name||'')+(l?.site?', '+l.site:''),longDate(ws[0]?.doneOn||b.date)+(who?' · '+who:''),''];
- ws.forEach(w=>{out.push(w.title);(w.tasks||[]).filter(x=>x.done).forEach(x=>out.push('  Done: '+x.t));w.units.forEach(i=>{const u=U(i),c=w.checks[i]||{};if(!u)return;out.push('  '+u.tag+' ('+String(u.type||'').toLowerCase()+'): '+SW[c.result||'Good']+((c.done||[]).length?'. '+c.done.join(', '):'')+(c.note?'. '+c.note:'')+(+c.lbs>0?'. Added '+c.lbs+' lb '+(c.ref||u.ref||'refrigerant'):''))});
-  if(w.parts.length)out.push('  Parts used: '+w.parts.map(p=>(p.qty>1?p.qty+' × ':'')+p.name).join(', '));if(w.notes)out.push('  Notes: '+w.notes);out.push('')});
- const np=ws.reduce((a,w)=>a+(w.tasks||[]).reduce((x,t)=>x+picsOf(t).length,0)+w.units.reduce((x,i)=>x+picsOf(w.checks[i]||{}).length,0)+picsOf({pics:w.pics}).length,0);
+ ws.forEach(w=>{out.push(w.title);(w.tasks||[]).filter(x=>x.done).forEach(x=>out.push('  Done: '+x.t));(w.units||[]).forEach(i=>{const u=U(i),c=(w.checks||{})[i]||{};if(!u)return;out.push('  '+u.tag+' ('+String(u.type||'').toLowerCase()+'): '+SW[c.result||'Good']+((c.done||[]).length?'. '+c.done.join(', '):'')+(c.note?'. '+c.note:'')+(+c.lbs>0?'. Added '+c.lbs+' lb '+(c.ref||u.ref||'refrigerant'):''))});
+  if((w.parts||[]).length)out.push('  Parts used: '+w.parts.map(p=>(p.qty>1?p.qty+' × ':'')+p.name).join(', '));if(w.notes)out.push('  Notes: '+w.notes);out.push('')});
+ const np=ws.reduce((a,w)=>a+(w.tasks||[]).reduce((x,t)=>x+picsOf(t).length,0)+(w.units||[]).reduce((x,i)=>x+picsOf((w.checks||{})[i]||{}).length,0)+picsOf({pics:w.pics}).length,0);
  if(np)out.push(np+' photo'+(np>1?'s':'')+' taken. Ask us if you would like copies.');
  if(bl.bill==='contract'){const m=(ws[0]?.doneOn||b.date).slice(0,7);out.push('This visit is part of your service agreement'+(agVisits(bl)?' ('+agVisits(bl)+')':'')+'. Visits in '+monName(m)+' so far: '+agDone(b.loc,m)+'.')}
  out.push('','Thank you,','Dunham HVAC');return out.join('\n')}
@@ -1491,7 +1491,7 @@ const billCard=b=>{const ed=b=>b.status==='draft'&&acctAdmin(),dr=b=>b.status===
   <div class="meta">Billing: ${BILLN[BL(b.loc).bill||'hourly']}</div>${ed(b)&&b.lines.some(isPartLine)?'<div class="meta">Each part can be charged at our cost, at the usual markup, or any price you type in We charge. The customer only sees what we charge, never our cost.</div>':''}${(b.flags||[]).map(f=>`<div class="hint" style="background:var(--warn-soft);color:var(--warn)">${esc(f)}</div>`).join('')}
   ${b.lines.map((l,i)=>`<div class="line">${ed(b)?`<input id="bl-${b.id}-${i}-d" data-bl="${b.id}|${i}|desc" value="${esc(l.desc)}" aria-label="Line description">
    <div class="lgrid"><label class="f">Qty<input id="bl-${b.id}-${i}-q" type="number" inputmode="decimal" step="0.25" data-bl="${b.id}|${i}|qty" value="${l.qty}"></label><label class="f">Our cost<input id="bl-${b.id}-${i}-c" type="number" inputmode="decimal" data-bl="${b.id}|${i}|cost" value="${l.cost}"></label><label class="f">We charge<input id="bl-${b.id}-${i}-p" type="number" inputmode="decimal" data-bl="${b.id}|${i}|price" value="${l.price}"></label></div>
-   ${lnMk(b,l,i)}<div class="row between"><span class="meta">Line total ${money(l.qty*l.price)} · cost ${money(l.qty*l.cost)}${+l.cost>0?' · '+mkLabel(l):''}</span>${B('rmLine','Remove','ghost',b.id+'|'+i)}</div>`
+   ${lnMk(b,l,i)}<div class="row between"><span class="meta">Line total ${money(l.qty*l.price)} · cost ${money(l.qty*l.cost)}${+l.cost>0?' · '+(BL(b.loc).bill==='contract'&&!(+l.price>0)?'paid by the monthly price':mkLabel(l)):''}</span>${B('rmLine','Remove','ghost',b.id+'|'+i)}</div>`
    :`<div class="row between"><span>${esc(l.desc)}</span><span>${money(l.qty*l.price)}</span></div><div class="meta">${l.qty} × ${money(l.price)} · our cost ${money(l.qty*l.cost)}</div>`}</div>`).join('')}
   ${ed(b)?B('addLine',I.plus+'Add line','ghost icon',b.id):''}
   ${billPurch(b)}
@@ -1516,7 +1516,7 @@ function vBills(){
   <div class="meta">Billing: ${BILLN[BL(b.loc).bill||'hourly']}</div>${ed(b)&&b.lines.some(isPartLine)?'<div class="meta">Each part can be charged at our cost, at the usual markup, or any price you type in We charge. The customer only sees what we charge, never our cost.</div>':''}${(b.flags||[]).map(f=>`<div class="hint" style="background:var(--warn-soft);color:var(--warn)">${esc(f)}</div>`).join('')}
   ${b.lines.map((l,i)=>`<div class="line">${ed(b)?`<input id="bl-${b.id}-${i}-d" data-bl="${b.id}|${i}|desc" value="${esc(l.desc)}" aria-label="Line description">
    <div class="lgrid"><label class="f">Qty<input id="bl-${b.id}-${i}-q" type="number" inputmode="decimal" step="0.25" data-bl="${b.id}|${i}|qty" value="${l.qty}"></label><label class="f">Our cost<input id="bl-${b.id}-${i}-c" type="number" inputmode="decimal" data-bl="${b.id}|${i}|cost" value="${l.cost}"></label><label class="f">We charge<input id="bl-${b.id}-${i}-p" type="number" inputmode="decimal" data-bl="${b.id}|${i}|price" value="${l.price}"></label></div>
-   ${lnMk(b,l,i)}<div class="row between"><span class="meta">Line total ${money(l.qty*l.price)} · cost ${money(l.qty*l.cost)}${+l.cost>0?' · '+mkLabel(l):''}</span>${B('rmLine','Remove','ghost',b.id+'|'+i)}</div>`
+   ${lnMk(b,l,i)}<div class="row between"><span class="meta">Line total ${money(l.qty*l.price)} · cost ${money(l.qty*l.cost)}${+l.cost>0?' · '+(BL(b.loc).bill==='contract'&&!(+l.price>0)?'paid by the monthly price':mkLabel(l)):''}</span>${B('rmLine','Remove','ghost',b.id+'|'+i)}</div>`
    :`<div class="row between"><span>${esc(l.desc)}</span><span>${money(l.qty*l.price)}</span></div><div class="meta">${l.qty} × ${money(l.price)} · our cost ${money(l.qty*l.cost)}</div>`}</div>`).join('')}
   ${ed(b)?B('addLine',I.plus+'Add line','ghost icon',b.id):''}
   ${billPurch(b)}
