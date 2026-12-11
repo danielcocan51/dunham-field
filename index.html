@@ -1370,10 +1370,10 @@ const pct=n=>Math.round(n*100)+'%';
 function moneySegs(){const s=[['orders','Orders']];if(sp_())s.push(['inv','Invoices'],['books','Books']);if(priceRead())s.push(['inst','Installs']);if(sp_())s.push(['jobs','Job profit']);if(role()==='admin')s.push(['team','Team']);return s}
 const curSeg=()=>{const s=moneySegs().map(x=>x[0]);return s.includes(ui.ot)?ui.ot:'orders'};
 function segRow(){const s=moneySegs();if(s.length<2)return '';const k=curSeg(),nl=lateInvs().length;return `<div class="row segrow" role="tablist">${s.map(([x,t])=>B('ot',t+(x==='inv'&&nl?' · '+nl:''),'chip'+(k===x?' on':''),x)).join('')}</div>`}
-function vReports(){const k=curSeg();if(k==='orders')return vOrders();return {inv:vInv,books:vBooks,inst:vInst,jobs:vJobProfit,team:vPerf}[k]()}
+function vReports(){const k=curSeg();if(k==='orders')return vOrders();return {inv:vInvoices,books:vBooks,inst:vInst,jobs:vJobProfit,team:vPerf}[k]()}
 
 /* ----- Invoices ----- */
-function vInv(){
+function vInvoices(){
  if(priceRead())priceBills();
  const all=invs(),cnt=k=>all.filter(b=>invState(b)===k).length;
  let f=ui.ivf;if(!f)f=cnt('late')?'late':cnt('unsent')?'unsent':'wait';
