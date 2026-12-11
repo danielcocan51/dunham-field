@@ -720,7 +720,7 @@ function dueCard(){
  if(!items.length)return '';
  const late=items.filter(it=>it.next<today()).length;
  return `<div class="card"><div class="wtop"><h2>Coming due · ${items.length}</h2><span class="meta">${late?`<b style="color:var(--red)">${late} overdue</b> · `:''}next 3 weeks</span></div>
- ${items.slice(0,ui.dueAll?99:2).map(it=>`<div class="row between" style="flex-wrap:nowrap;border-top:1px solid var(--line);padding-top:8px"><span><b>${esc(L(it.u.loc).name)} <span style="white-space:nowrap">${esc(it.u.tag)}</span></b> · ${esc(it.kind)}<br><span class="meta">Due ${longDate(it.next)} · last done ${longDate(it.last)}</span></span><span class="row" style="flex-wrap:nowrap">${pill(it.next<today()?'p-Down':'p-Needs',it.next<today()?'Overdue':'Due')}${B('dueNew','Schedule','',it.u.id+'|'+it.kind+'|'+(it.next<today()?today():it.next))}</span></div>`).join('')}
+ ${items.slice(0,ui.dueAll?99:2).map(it=>`<div class="row between" style="flex-wrap:wrap;gap:6px 8px;border-top:1px solid var(--line);padding-top:8px"><span style="flex:1 1 170px;min-width:0"><b>${esc(L(it.u.loc).name)} <span style="white-space:nowrap">${esc(it.u.tag)}</span></b> · ${esc(it.kind)}<br><span class="meta">Due ${longDate(it.next)} · last done ${longDate(it.last)}</span></span><span class="row" style="flex-wrap:nowrap;margin-left:auto">${pill(it.next<today()?'p-Down':'p-Needs',it.next<today()?'Overdue':'Due')}${B('dueNew','Schedule','',it.u.id+'|'+it.kind+'|'+(it.next<today()?today():it.next))}</span></div>`).join('')}
  ${items.length>2?B('dueAll',ui.dueAll?'Show less':'Show all '+items.length,'ghost'):''}</div>`;
 }
 function vBoard(){
