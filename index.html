@@ -653,7 +653,7 @@ const vendorNames=base=>{const seen=new Map();[...base,...S.purchases.map(p=>p.v
 const notePart=n=>{if(!S.partnames.some(x=>nk(x)===nk(n)))S.partnames.push(n)};
 const roleLabel=()=>role()==='office'&&(me().acct_admin||me().it)?'Accounting admin':roleName(role());
 const viewing=()=>!S.demo&&S.real&&S.me!==S.real;
-const save=()=>{if(S.demo&&!viewing()){clearTimeout(saveT);saveT=setTimeout(()=>{track();if(cur().v==='edits'||document.querySelector('[data-a="edits"]'))later()},400);return}if(S.demo||viewing())return;try{localStorage.setItem('dunham-field-notes',JSON.stringify(S.dn))}catch(e){}clearTimeout(saveT);saveT=setTimeout(sync,500)};
+const save=()=>{if(S.demo&&!viewing()){clearTimeout(saveT);saveT=setTimeout(()=>{const n=edN;track();if(edN!==n&&(cur().v==='edits'||document.querySelector('[data-a="edits"]')))later()},400);return}if(S.demo||viewing())return;try{localStorage.setItem('dunham-field-notes',JSON.stringify(S.dn))}catch(e){}clearTimeout(saveT);saveT=setTimeout(sync,500)};
 function setSync(t){const el=document.getElementById('sync');if(el)el.textContent=t}
 const SUPD={};
 /* ===== Edit history: who changed what, when, from what to what ===== */
@@ -702,18 +702,19 @@ function edMerge(last,ch,at){const m=new Map();(last.ch||[]).forEach(c=>m.set(ed
  ch.forEach(c=>{if(c[3]){const opp=(c[3]==='add'?'rm':'add')+'|'+c[0]+'|'+(c[1]||c[2]);if(m.has(opp)){m.delete(opp);return}m.set(edKey(c),c);return}const k=edKey(c),p=m.get(k);if(p){p[2]=c[2]}else m.set(k,c.slice())});
  last.ch=[...m.values()].filter(c=>c[3]||c[1]!==c[2]);last.u=at}
 function edAud(e){if(!canAudit())return;S.audit.push(e);audMine.push(e);if(S.audit.length>AUD_MAX)S.audit=S.audit.slice(-AUD_MAX)}
+let edN=0;
 function track(auto){if(!S.me||viewing()||!ix('p',S.people,S.me))return;const at=new Date().toISOString(),by=S.me,now=Date.parse(at);
  TABLES.forEach(t=>{const base=lsnap[t]||(lsnap[t]={}),seen=new Set();
   S[t].forEach(o=>{if(!o||o.ghost||o.id==null)return;seen.add(o.id);const d=docOf(o);if(base[o.id]===d)return;
    const log=Array.isArray(o._log)?o._log:[];
-   if(base[o.id]==null){log.push(Object.assign({at,by,k:'add'},auto?{auto:1}:{}));o._log=log.slice(-ED_MAX);base[o.id]=docOf(o);return}
-   const ch=[];edDiff(JSON.parse(base[o.id]),o,[],ch);if(!ch.length){base[o.id]=d;return}
+   if(base[o.id]==null){edN++;log.push(Object.assign({at,by,k:'add'},auto?{auto:1}:{}));o._log=log.slice(-ED_MAX);base[o.id]=docOf(o);return}
+   const ch=[];edDiff(JSON.parse(base[o.id]),o,[],ch);if(!ch.length){base[o.id]=d;return}edN++;
    const last=log[log.length-1];
    if(last&&!auto&&!last.auto&&last.by===by&&now-Date.parse(last.u||last.at)<180e3){if(last.k==='add'){last.u=at}else if(last.k==='edit'){edMerge(last,ch,at);if(!last.ch.length)log.pop()}else log.push({at,by,k:'edit',ch:ch.slice(0,60)})}
    else{const e={at,by,k:'edit',ch:ch.slice(0,60)};if(ch.length>60)e.more=ch.length-60;if(auto)e.auto=1;log.push(e)}
    if(log.length)o._log=log.slice(-ED_MAX);else delete o._log;base[o.id]=docOf(o)});
-  for(const id of Object.keys(base))if(!seen.has(id)){let old={};try{old=JSON.parse(base[id])}catch(e){}edAud({at,by,k:'del',t,id,name:recName(t,old),loc:old.loc||''});delete base[id]}});
- ED_SETK.forEach(k=>{const d=docOf(S[k]);if(lsnap.settings[k]===d)return;if(lsnap.settings[k]!=null&&canAudit()){const ch=[];edDiff(JSON.parse(lsnap.settings[k]),S[k],[],ch);if(ch.length){const l=S.audit[S.audit.length-1];if(l&&l.t==='settings'&&l.id===k&&l.by===by&&now-Date.parse(l.u||l.at)<180e3){edMerge(l,ch,at);if(!audMine.includes(l))audMine.push(l)}else edAud({at,by,k:'edit',t:'settings',id:k,name:ED_SETN[k],ch:ch.slice(0,60)})}}lsnap.settings[k]=d})}
+  for(const id of Object.keys(base))if(!seen.has(id)){edN++;let old={};try{old=JSON.parse(base[id])}catch(e){}edAud({at,by,k:'del',t,id,name:recName(t,old),loc:old.loc||''});delete base[id]}});
+ ED_SETK.forEach(k=>{const d=docOf(S[k]);if(lsnap.settings[k]===d)return;if(lsnap.settings[k]!=null&&canAudit()){const ch=[];edDiff(JSON.parse(lsnap.settings[k]),S[k],[],ch);if(ch.length){edN++;const l=S.audit[S.audit.length-1];if(l&&l.t==='settings'&&l.id===k&&l.by===by&&now-Date.parse(l.u||l.at)<180e3){edMerge(l,ch,at);if(!audMine.includes(l))audMine.push(l)}else edAud({at,by,k:'edit',t:'settings',id:k,name:ED_SETN[k],ch:ch.slice(0,60)})}}lsnap.settings[k]=d})}
 function edTeam(p,ch0,verb){if(!canAudit())return;const ch=[];if(ch0)Object.keys(ch0).forEach(k=>{const o=edV(k,p&&p[k]),n=edV(k,ch0[k]);if(o!==n)ch.push([ED_L[k]||edSeg(k),o,n])});if(ch0&&!ch.length&&!verb)return;edAud({at:new Date().toISOString(),by:S.me,k:verb||'edit',t:'team',id:p?p.id:'',name:p?p.name:'',ch})}
 function recName(t,o){if(!o)return '';const ln=id=>{const l=id&&ix('l',S.locs,id);return l?l.name:''};
  switch(t){case 'locs':return (o.name||'Location')+(o.site?' · '+o.site:'');case 'units':return (o.tag||'Unit')+(ln(o.loc)?' at '+ln(o.loc):'');case 'work':return o.title||'Job';case 'reports':return 'Order '+(o.no||'');
