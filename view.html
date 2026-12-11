@@ -1,8 +1,20 @@
 <!doctype html><meta name=viewport content="width=device-width"><title>phone view</title>
-<style>body{margin:0;background:#888}iframe{border:0;display:block;background:#fff}</style>
-<iframe id=f></iframe>
-<script>const P=new URLSearchParams(location.search),f=document.getElementById('f');f.style.width=(P.get('w')||393)+'px';f.style.height=(P.get('h')||760)+'px';
+<style>body{margin:0;background:#888;display:flex;gap:10px;font:12px monospace}iframe{border:0;display:block;background:#fff;flex:none}#o{white-space:pre-wrap;max-width:600px}</style>
+<iframe id=f></iframe><div id=o>loading</div>
+<script>const P=new URLSearchParams(location.search),f=document.getElementById('f'),o=document.getElementById('o');f.style.width=(P.get('w')||393)+'px';f.style.height=(P.get('h')||760)+'px';
 const src=P.get('src');if(/^\/danielcocan51\/dunham-field\/[0-9a-f]{7,40}\/index\.html$/.test(src))f.src=src+'#demo';
-f.onload=()=>{setTimeout(()=>{try{const w=f.contentWindow,t=P.get('unit'),y=+(P.get('y')||0);
- if(t&&/^[A-Z]+-\d+$/.test(t)){w.eval(`(()=>{const u=S.units.find(x=>x.tag===${JSON.stringify(t)});if(u){sheet={k:'unit',id:u.id,fresh:0};render()}})()`);}
- if(y)setTimeout(()=>{const s=w.document.querySelector('.sheet');if(s){s.scrollTop=y;setTimeout(()=>{const r=s.getBoundingClientRect(),ft=s.querySelector(':scope>.row:last-child'),tb=s.querySelector(':scope>.utabs'),a=ft&&ft.getBoundingClientRect(),b=tb&&tb.getBoundingClientRect();document.title='sheet '+Math.round(r.top)+'-'+Math.round(r.bottom)+' client '+s.clientHeight+' foot '+(a?Math.round(a.top)+'-'+Math.round(a.bottom):'-')+' tabs '+(b?Math.round(b.top)+'-'+Math.round(b.bottom):'-')},200)}},300);}catch(e){document.title='err '+e.message}},900)};</script>
+const W=ms=>new Promise(r=>setTimeout(r,ms));
+f.onload=async()=>{await W(900);const w=f.contentWindow,d=w.document;let out=[];try{
+ if(P.get('theme')){w.eval(`document.documentElement.dataset.theme=${JSON.stringify(P.get('theme'))}`)}
+ if(P.get('tech'))w.eval(`(()=>{const p=S.people.find(x=>x.role==='tech');if(p){viewAs=p.id}})()`);
+ const t=P.get('unit');let uid='';if(t&&/^[A-Z]+-\d+$/.test(t))uid=w.eval(`(S.units.find(x=>x.tag===${JSON.stringify(t)})||{}).id||''`);
+ if(t&&!P.get('a')&&uid){w.eval(`sheet={k:'unit',id:${JSON.stringify(uid)},fresh:0};render()`)}
+ for(const step of (P.get('a')||'').split(',').filter(Boolean)){const [a,v='']=step.split(':');const b=d.createElement('button');b.dataset.a=a;b.dataset.v=v.replace('U',uid);b.style.display='none';d.body.appendChild(b);b.click();b.remove();await W(400)}
+ await W(300);const s=d.querySelector('.sheet');if(s&&P.get('y')){s.scrollTop=+P.get('y');await W(250)}
+ const root=s||d.querySelector('main'),R=root.getBoundingClientRect();out.push((s?'sheet ':'main ')+'w '+Math.round(R.width)+' client '+root.clientWidth+' scrollW '+root.scrollWidth+' docScrollW '+d.documentElement.scrollWidth);
+ if(s){const ft=s.querySelector(':scope>.row:last-child:has(button.primary)'),tb=s.querySelector(':scope>.utabs');for(const [n,e] of [['foot',ft],['tabs',tb]])if(e){const r=e.getBoundingClientRect();out.push(n+' '+Math.round(r.left)+'..'+Math.round(r.right)+' y '+Math.round(r.top)+'..'+Math.round(r.bottom)+' sheet y '+Math.round(R.top)+'..'+Math.round(R.bottom)+' bg '+w.getComputedStyle(e).backgroundColor)}}
+ let n=0;for(const e of root.querySelectorAll('*')){const r=e.getBoundingClientRect();if(!r.width||!r.height)continue;const cs=w.getComputedStyle(e);if(cs.position==='fixed')continue;
+  if(r.right>R.right+1||r.left<R.left-1){if(e.closest('.utabs,.row:last-child'))continue;if(n++<8)out.push('OUT '+e.tagName+'.'+e.className+' '+Math.round(r.left)+'..'+Math.round(r.right)+' "'+(e.textContent||'').trim().slice(0,30)+'"')}
+  if((e.scrollWidth>e.clientWidth+1)&&cs.overflowX!=='visible'&&!/INPUT|SELECT|TEXTAREA/.test(e.tagName)&&e.clientWidth>0){if(n++<14)out.push('CLIP '+e.tagName+'.'+e.className+' sw '+e.scrollWidth+' cw '+e.clientWidth+' "'+(e.textContent||'').trim().slice(0,30)+'"')}}
+ out.push('issues '+n);}catch(e){out.push('err '+e.message)}o.textContent=out.join('\n')};
+</script>
