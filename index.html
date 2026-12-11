@@ -1357,7 +1357,7 @@ async function splitBill(b,btn){
   const r2={id:uid(),no,svc,by:r.by,date:r.date,time:r.time,title,jobs:xs.map(w=>w.id),locs:r.locs,read:r.read,by_user:r.by_user,followups:[]};
   r2.text='Order '+no+'\n'+repText(title,r2.jobs,'',r.by,r.date);
   r.jobs=(r.jobs||[]).filter(i=>!xs.some(w=>w.id===i));if((r.title||'').startsWith(ln+': '))r.title=(ln+': '+keep.map(WK).filter(Boolean).map(w=>w.title).join(', ')).slice(0,90);
-  xs.forEach(w=>w.rep=r2.id);S.reports.splice(S.reports.indexOf(r),0,r2);rid=r2.id}
+  xs.forEach(w=>w.rep=r2.id);S.reports.splice(S.reports.indexOf(r)+1,0,r2);rid=r2.id}
  const nb={id:uid(),loc:b.loc,rep:rid,by:b.by,date:b.date,title:xs.map(w=>w.title).join('; '),jobs:xs.map(w=>w.id),lines:[],flags:[],status:'draft'};
  b.jobs=keep;b.title=keep.map(WK).filter(Boolean).map(w=>w.title).join('; ');rebill(b);rebill(nb);S.bills.splice(S.bills.indexOf(b)+1,0,nb);
  save();render();toast(r?'The extra work is on its own order and invoice now: '+S.reports.find(x=>x.id===rid).no+'.':'The extra work is on its own invoice now.');
