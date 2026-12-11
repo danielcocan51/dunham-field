@@ -239,6 +239,19 @@ input[type=file]{padding:6px;font-size:16px;color:var(--muted)}input[type=file]:
 .cmini{display:grid;place-items:center;width:42px;height:42px;border-radius:50%;background:var(--blue-soft);color:var(--blue)}.cmini svg,.hcontacts svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round}
 .clink{color:var(--blue);font-weight:600}.hcontacts{padding:6px 10px}
 .phwrap{display:grid;gap:4px;justify-items:start}img.ph{cursor:zoom-in}
+.hint.okh{background:var(--good-soft);color:var(--good)}
+.pstrip{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:4px 0}.pthumb{position:relative;width:76px;height:76px}.pthumb img.ph{width:76px;height:76px;max-width:none;object-fit:cover;border-radius:10px;border:1px solid var(--line);display:block}
+.prm{position:absolute;top:-8px;right:-8px;width:30px;height:30px;min-height:0;padding:0;border-radius:50%;background:var(--surface);color:var(--ink);border:1px solid var(--line2);font-size:18px;line-height:1;display:grid;place-items:center;box-shadow:var(--shadow)}
+.padd{position:relative;display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 14px;border:1.5px dashed var(--line2);border-radius:12px;color:var(--blue);font-weight:600;font-size:15px;cursor:pointer;background:var(--surface)}.padd svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8}
+.padd input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
+.pstrip.sm{margin:0 0 6px 34px}.pstrip.sm .padd{min-height:36px;padding:0 10px;font-size:14px}.pstrip.sm .pthumb,.pstrip.sm .pthumb img.ph{width:60px;height:60px}
+.photos img.ph{max-width:none}.pgroup{display:grid;gap:6px;margin-bottom:8px}
+.srcline,.srcjob{border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:grid;gap:6px;background:var(--surface)}.srcline.bad,.srcjob.bad{border-color:var(--warn);background:var(--warn-soft)}
+.srcl{margin:0;padding:0;list-style:none;display:grid;gap:4px;font-size:15px}.srcl li{padding-left:22px;position:relative}.srcl li:before{position:absolute;left:2px;top:0;font-weight:700}
+.srcl li.ok:before{content:'✓';color:var(--good)}.srcl li.nt:before{content:'•';color:var(--muted)}.srcl li.bad{color:var(--warn);font-weight:600}.srcl li.bad:before{content:'!';color:var(--warn)}
+.srctask{border-top:1px solid var(--line);padding-top:6px;display:grid;gap:4px}
+.sk-bchk .edrow{display:flex;justify-content:space-between;gap:10px;font-size:15px;padding:4px 0;border-top:1px solid var(--line)}.sk-bchk .edrow:first-child{border-top:0}.sk-bchk .edrow .meta{white-space:nowrap}
+.sk-bchk .sheet>h2{margin-top:6px}.row.stick{position:sticky;bottom:0;background:var(--surface);padding:10px 0 calc(6px + env(safe-area-inset-bottom));margin-top:6px;border-top:1px solid var(--line)}
 .lightbox{position:fixed;inset:0;z-index:80;background:rgba(5,10,18,.92);display:grid;place-items:center;padding:16px;animation:up .2s}.lightbox img{max-width:100%;max-height:90vh;border-radius:10px}.lbx{position:absolute;top:calc(12px + env(safe-area-inset-top));right:14px;width:44px;height:44px;border-radius:50%;font-size:26px;background:rgba(255,255,255,.15);color:#fff;border:0}
 .spin{width:16px;height:16px;border-radius:50%;border:2px solid rgba(255,255,255,.35);border-top-color:#fff;animation:sp .8s linear infinite;flex:none}@keyframes sp{to{transform:rotate(360deg)}}.toast{display:flex;gap:10px;align-items:center}
 .unit.compact{padding:8px 10px 8px 14px}.ucrow{display:flex;align-items:center;gap:8px}.ucname{flex:1;min-width:0;display:grid;gap:1px;border:0;background:none;padding:4px 0;text-align:left;min-height:44px}.ucname .meta{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -451,6 +464,7 @@ const hrW=n=>{const v=+(+n).toFixed(2);return v+(v===1?' hr':' hrs')};
 const short=s=>{const d=dObj(s);return WD[d.getDay()]+' '+(d.getMonth()+1)+'/'+d.getDate()+(d.getFullYear()!==new Date().getFullYear()?'/'+d.getFullYear():'')};
 const dayLabel=(s,done)=>s===today()?'Today':s===D(1)?'Tomorrow':s<today()&&!done?'Overdue · '+short(s):short(s);
 const I={
+ cam:'<svg viewBox="0 0 24 24"><path d="M4 8h3.2l1.8-2.5h6L16.8 8H20v11H4z"/><circle cx="12" cy="13.2" r="3.4"/></svg>',
  board:'<svg viewBox="0 0 24 24"><rect x="3" y="4" width="5" height="16" rx="1.5"/><rect x="10" y="4" width="5" height="11" rx="1.5"/><rect x="17" y="4" width="4" height="7" rx="1.5"/></svg>',
  cal:'<svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>',
  pin:'<svg viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>',
@@ -659,7 +673,7 @@ const SUPD={};
 /* ===== Edit history: who changed what, when, from what to what ===== */
 const ED_MAX=200,AUD_MAX=3000,ED_SETK=['price','book','billing','prefs'],ED_SETN={price:'Prices and rates',book:'Parts price list',billing:'Customer billing',prefs:'Company settings'};
 const ED_T={locs:'Location',units:'Unit',work:'Job',reports:'Order',bills:'Invoice',shifts:'Hours',quotes:'Quote',purchases:'Receipt',partreq:'Part request',stock:'Stock',settings:'Settings',team:'Team'};
-const ED_L={fuDays:'Follow up every (days)',fu:'Follow up every (days)',pays:'Payments',paidOn:'Paid on',doneBy:'Done by',lastDiag:'Last diagnosis',linesAuto:'Lines made from work picked',autoSkip:'Skipped visits',applied:'Logged',req:'Part request',cust:'Customer',plate:'Nameplate photo',priced:'Priced',proj:'Install project',rep:'Order',sell:'Sell price',shared:'Parts swap',specs:'Specs',stock:'Stock part',install:'Install project',gen:'Work picked',part:'Part',how:'How',act:'Action',owner:'Whose part',purchase:'Bought for this job',addr:'Address',loc:'Location',who:'Assigned to',by:'By',doneOn:'Done on',qty:'Qty',pn:'Part number',cat:'Category',desc:'Description',amt:'Amount',lbs:'Refrigerant lbs',ref:'Refrigerant',lv:'Level',rems:'Reminders',svc:'Work picked',qd:'Quote date',reimb:'Pay back',pay:'Paid with',checks:'Units',diag:'Diagnosis',comp:'Parts checked',sym:'Symptoms',read:'Readings',st:'Status',ot:'Overtime',min:'Low stock alert at',place:'Kept at',item:'Part',hours:'Hours',notes:'Notes',note:'Note',status:'Status',result:'Result',kind:'Work type',title:'Title',scope:'Scope',lines:'Lines',valid:'Good until',date:'Date',due:'Due',warranty:'Warranty ends',installed:'Installed',serial:'Serial',model:'Model',make:'Make',size:'Size',belt:'Belt',filters:'Filters',where:'Where',tag:'Tag',type:'Type',name:'Name',site:'Site',contact:'Contact',access:'Access',plan:'Plan',history:'History',photo:'Photo',start:'Clocked in',end:'Clocked out',breaks:'Breaks',vendor:'Store',receipt:'Receipt',parts:'Parts',units:'Units',jobs:'Jobs',total:'Total',tax:'Tax',cost:'Cost',price:'Price',urgent:'Urgent',tasks:'Checklist',done:'Done',archived:'Archived',retired:'Retired',auto:'Schedule by itself',phone:'Phone',email:'Email',role:'Role',crew:'Crew',bill:'Billing',flat:'Flat rate',billto:'Bill to',trip:'Trip charge',markup:'Markup %',refCost:'Refrigerant cost',refPrice:'Refrigerant price',sent:'Sent',paid:'Paid',text:'Order text',company:'Company',mine:'Personal',for:'For',job:'Job',unit:'Unit',every:'Every',per:'Weeks or months',what:'Reminder',n:'How often',filterEvery:'Filter every',filterPer:'Filter weeks or months',pmEvery:'Maintenance every',pmPer:'Maintenance weeks or months',since:'Customer since',x:'Map spot',y:'Map spot',acct_admin:'Accounting admin',can_price:'Can see prices',active:'Can sign in'};
+const ED_L={pics:'Photos',fuDays:'Follow up every (days)',fu:'Follow up every (days)',pays:'Payments',paidOn:'Paid on',doneBy:'Done by',lastDiag:'Last diagnosis',linesAuto:'Lines made from work picked',autoSkip:'Skipped visits',applied:'Logged',req:'Part request',cust:'Customer',plate:'Nameplate photo',priced:'Priced',proj:'Install project',rep:'Order',sell:'Sell price',shared:'Parts swap',specs:'Specs',stock:'Stock part',install:'Install project',gen:'Work picked',part:'Part',how:'How',act:'Action',owner:'Whose part',purchase:'Bought for this job',addr:'Address',loc:'Location',who:'Assigned to',by:'By',doneOn:'Done on',qty:'Qty',pn:'Part number',cat:'Category',desc:'Description',amt:'Amount',lbs:'Refrigerant lbs',ref:'Refrigerant',lv:'Level',rems:'Reminders',svc:'Work picked',qd:'Quote date',reimb:'Pay back',pay:'Paid with',checks:'Units',diag:'Diagnosis',comp:'Parts checked',sym:'Symptoms',read:'Readings',st:'Status',ot:'Overtime',min:'Low stock alert at',place:'Kept at',item:'Part',hours:'Hours',notes:'Notes',note:'Note',status:'Status',result:'Result',kind:'Work type',title:'Title',scope:'Scope',lines:'Lines',valid:'Good until',date:'Date',due:'Due',warranty:'Warranty ends',installed:'Installed',serial:'Serial',model:'Model',make:'Make',size:'Size',belt:'Belt',filters:'Filters',where:'Where',tag:'Tag',type:'Type',name:'Name',site:'Site',contact:'Contact',access:'Access',plan:'Plan',history:'History',photo:'Photo',start:'Clocked in',end:'Clocked out',breaks:'Breaks',vendor:'Store',receipt:'Receipt',parts:'Parts',units:'Units',jobs:'Jobs',total:'Total',tax:'Tax',cost:'Cost',price:'Price',urgent:'Urgent',tasks:'Checklist',done:'Done',archived:'Archived',retired:'Retired',auto:'Schedule by itself',phone:'Phone',email:'Email',role:'Role',crew:'Crew',bill:'Billing',flat:'Flat rate',billto:'Bill to',trip:'Trip charge',markup:'Markup %',refCost:'Refrigerant cost',refPrice:'Refrigerant price',sent:'Sent',paid:'Paid',text:'Order text',company:'Company',mine:'Personal',for:'For',job:'Job',unit:'Unit',every:'Every',per:'Weeks or months',what:'Reminder',n:'How often',filterEvery:'Filter every',filterPer:'Filter weeks or months',pmEvery:'Maintenance every',pmPer:'Maintenance weeks or months',since:'Customer since',x:'Map spot',y:'Map spot',acct_admin:'Accounting admin',can_price:'Can see prices',active:'Can sign in'};
 const lsnap={settings:{}};let audMine=[];S.audit=[];
 const edIsO=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
 const canAudit=()=>{const p=ix('p',S.people,S.demo?S.me:(S.real||S.me));return !!p&&!!(p.acct_admin||p.it||p.role==='admin'||p.role==='super')};
@@ -667,7 +681,7 @@ function lsInit(){TABLES.forEach(t=>{lsnap[t]={};S[t].forEach(o=>lsnap[t][o.id]=
 const lsSet=(t,o)=>{(lsnap[t]||(lsnap[t]={}))[o.id]=docOf(o)},lsDel=(t,id)=>{if(lsnap[t])delete lsnap[t][id]};
 const edClip=s=>{s=String(s).replace(/\s+/g,' ').trim();return s.length>140?s.slice(0,137)+'…':s};
 const edDate=v=>{try{return longDate(v)}catch(e){return v}};
-function edItem(o){if(!edIsO(o))return '';const n=o.desc||o.name||o.item||o.what||o.tag||o.title;if(n)return String(n)+(+o.qty>1?' x'+o.qty:'');
+function edItem(o){if(!edIsO(o))return '';if(typeof o.src==='string'&&o.src.startsWith('data:'))return 'a photo';if(typeof o.t==='string'&&o.t)return o.t;const n=o.desc||o.name||o.item||o.what||o.tag||o.title;if(n)return String(n)+(+o.qty>1?' x'+o.qty:'');
  if(o.kind||o.result)return [o.kind,o.result&&(typeof SW!=='undefined'&&SW[o.result]||o.result),/^\d{4}-\d\d-\d\d/.test(o.date||'')&&edDate(o.date),o.note].filter(Boolean).join(' · ');
  if(o.s)return 'Break '+edV('s',o.s)+(o.e?' to '+edV('e',o.e):'');if(o.text)return String(o.text);if(/^\d{4}-\d\d-\d\d/.test(o.date||''))return edDate(o.date);return ''}
 function edV(k,v){if(v==null||v==='')return '';if(typeof v==='boolean')return v?'Yes':'No';
@@ -1033,20 +1047,19 @@ function addUnitsCard(id){const qa=ui.qa||{},tot=Object.values(qa).reduce((a,n)=
 
 function unitCard(w,id,lock){
  const u=U(id),c=w.checks[id]||{},list=TYPES[u.type][1],show=c.open||c.result==='Needs'||c.result==='Down',k=w.id+'|'+id;
- if(!lock&&(!c.result||c.result==='Good')&&!c.open&&!(ui.uexp||{})[k])return `<div id="u-${id}" class="card unit Good compact"><div class="ucrow"><button type="button" class="ucname" data-a="uexp" data-v="${k}"><b>${esc(u.tag)}</b><span class="meta">${esc(u.where||u.type)} · ${esc((c.done||[]).length?c.done.join(', '):(c.kind||defKind(w)))}${c.diag?' · diagnosed':''}${c.photo?' · photo':''}${c.note?' · note':''}</span></button><div class="seg mini">${['Good','Needs','Down'].map(r=>B('res',r,r+(c.result===r?' on':''),k+'|'+r)).join('')}</div></div></div>`;
+ if(!lock&&(!c.result||c.result==='Good')&&!c.open&&!(ui.uexp||{})[k])return `<div id="u-${id}" class="card unit Good compact"><div class="ucrow"><button type="button" class="ucname" data-a="uexp" data-v="${k}"><b>${esc(u.tag)}</b><span class="meta">${esc(u.where||u.type)} · ${esc((c.done||[]).length?c.done.join(', '):(c.kind||defKind(w)))}${c.diag?' · diagnosed':''}${picsOf(c).length?' · '+(picsOf(c).length>1?picsOf(c).length+' photos':'photo'):''}${c.note?' · note':''}</span></button><div class="seg mini">${['Good','Needs','Down'].map(r=>B('res',r,r+(c.result===r?' on':''),k+'|'+r)).join('')}</div></div></div>`;
  return `<div id="u-${id}" class="card unit ${c.result||''}"><div class="wtop"><div><h2>${esc(u.tag)}${u.where?' · '+esc(u.where):''}</h2><div class="meta">${esc(u.type)}${u.size?' · '+esc(u.size):''}${u.belt?' · belt '+esc(u.belt):''}${u.filters?' · filters '+esc(u.filters):''}${u.ref?' · '+esc(u.ref):''}</div></div><span class="pills">${warr(u)?pill('p-todo','Warranty'):''}${c.result?pill('p-'+c.result,SW[c.result]):''}</span></div>
  ${u.history[0]?`<div class="meta">Last visit ${longDate(u.history[0].date)}${u.history[0].kind?' ('+esc(u.history[0].kind.toLowerCase())+')':''}: ${esc(u.history[0].note||SW[u.history[0].result])}</div>`:''}
  ${lock?(c.kind?`<div class="meta">Work done: ${esc(c.kind)}</div>`:''):`<label class="f">Work done on this unit<select id="kd-${id}" data-kind="${k}">${KINDS.map(x=>`<option${(c.kind||defKind(w))===x?' selected':''}>${x}</option>`).join('')}</select></label>${tdChips('ck',w.id,id,u,c.kind||defKind(w),c.done)}`}
 ${lock&&(c.done||[]).length?`<div class="meta">Done: ${esc(c.done.join(', '))}</div>`:''}
  ${lock?(c.note?`<div>${esc(c.note)}</div>`:'')+(c.lbs?`<div class="meta">Refrigerant added: ${c.lbs} lb ${esc(c.ref||u.ref)}</div>`:''):`<div class="seg">${['Good','Needs','Down'].map(r=>B('res',SW[r],r+(c.result===r?' on':''),k+'|'+r)).join('')}</div>`}
  ${c.diag&&dgText(c)?`<div class="dgsum">${esc(dgText(c))}</div>`:''}
- ${c.photo?`<div class="phwrap"><img class="ph" src="${c.photo}" alt="Photo of ${esc(u.tag)}">${lock?'':B('phRm','Remove photo','ghost sm',k)}</div>`:''}
+ ${picStrip('c|'+k,c,{lock,add:!!show,label:u.tag})}
  ${lock?'':show?`<textarea id="n-${id}" data-note="${k}" rows="2" placeholder="What did you find? Tap the mic on your keyboard to talk.">${esc(c.note||'')}</textarea>
   ${u.ref||u.type!=='Exhaust fan'?`<div class="row" style="flex-wrap:nowrap"><label class="f grow">Refrigerant added (lb)<input id="r-${id}" type="number" inputmode="decimal" step="0.1" min="0" data-lbs="${k}" value="${esc(c.lbs||'')}"></label><label class="f grow">Type<select id="rt-${id}" data-rtype="${k}">${REFS.map(x=>`<option${(c.ref||u.ref)===x?' selected':''}>${x}</option>`).join('')}</select></label></div>`:''}
   ${(c.result==='Needs'||c.result==='Down')&&!w.walk&&w.loc?nextBlock(w,id,c,k):''}
-  <label class="f">Add a photo<input id="p-${id}" type="file" accept="image/*" data-photo="${k}"></label>
   ${list.length?`<details class="pmlist"><summary>Maintenance checklist</summary>${list.map((t,i)=>`<label class="check"><input id="k-${id}-${i}" type="checkbox" data-item="${k}|${i}"${c.items?.[i]?' checked':''}>${t}</label>`).join('')}</details>`:''}`:''}
- ${lock?'':`<div class="row">${B('diag',c.diag?'Edit diagnosis':'Diagnose','grow'+(c.result==='Needs'||c.result==='Down'?' primary':''),k)}${show?'':B('more','Notes and photo','ghost grow',k)}</div>`}
+ ${lock?'':`<div class="row">${B('diag',c.diag?'Edit diagnosis':'Diagnose','grow'+(c.result==='Needs'||c.result==='Down'?' primary':''),k)}${show?'':B('more','Notes and photos','ghost grow',k)}</div>`}
  </div>`;
 }
 
@@ -1060,8 +1073,9 @@ function vWork(id){
  ${pjQ(w)?`<div class="hint">Part of the install: ${esc(pjQ(w).title||'project')}. Report every buy here so the budget stays right. ${B('projBuy','Report a buy','primary sm',w.proj)}</div>`:''}
  ${l&&(l.access||l.contact)?`<div class="hint">Before you go: ${esc(l.access)}${l.contact?' Contact: '+esc(l.contact)+'.'+` <button type="button" class="linkish clink" data-a="person" data-v="loc:${l.id}">Call or text</button>`:''}</div>`:''}
  ${jobParts(w,done)}
- ${w.tasks&&w.tasks.length?`<h2>Tasks · ${w.tasks.filter(x=>x.done).length} of ${w.tasks.length} done</h2>${w.tasks.map((x,i)=>`<label class="check task${x.done?' done':''}"><input type="checkbox" id="wt-${i}" data-wt="${id}|${i}"${x.done?' checked':''}${lock?' disabled':''}><span>${esc(x.t)}${x.u&&x.u.length&&w.units.length>1&&!x.u.every(q=>x.t.includes(U(q)?.tag))?` <span class="meta">${x.u.map(q=>esc(U(q)?.tag||'')).join(', ')}</span>`:''}</span></label>`).join('')}`:''}
+ ${w.tasks&&w.tasks.length?`<h2>Tasks · ${w.tasks.filter(x=>x.done).length} of ${w.tasks.length} done</h2>${w.tasks.map((x,i)=>`<label class="check task${x.done?' done':''}"><input type="checkbox" id="wt-${i}" data-wt="${id}|${i}"${x.done?' checked':''}${lock?' disabled':''}><span>${esc(x.t)}${x.u&&x.u.length&&w.units.length>1&&!x.u.every(q=>x.t.includes(U(q)?.tag))?` <span class="meta">${x.u.map(q=>esc(U(q)?.tag||'')).join(', ')}</span>`:''}</span></label>${picStrip('t|'+id+'|'+i,x,{lock,label:x.t,addText:'Photos',sm:1})}`).join('')}`:''}
  ${!lock?(w.tasks&&w.tasks.length||ui.wtShow===id?`<div class="wladd" style="padding:0"><input id="wta-${id}" placeholder="Add a task to this job" aria-label="New task">${B('wtAdd','Add','',id)}</div>`:B('wtNew','+ Split into tasks','ghost',id)):''}
+ ${!lock||picsOf(w).length?`<div class="f">${w.tasks&&w.tasks.length?'Other photos for this job':'Photos for this job'}</div>${picStrip('j|'+id,w,{lock,label:w.title})}`:''}
  ${boss()&&!lock?B('assign','Assign, move or change day','',id):''}${priceRead()&&w.loc?B('mkquote','Make a quote','','w:'+id):''}${!lock&&w.status==='todo'?B('start','Start job','primary',id):''}</div>`;
  if(w.units.length){
   h+=`<div class="tiles">${w.units.map(x=>{const r=w.checks[x]?.result;return `<button type="button" class="tile${r?' chk '+r:''}" data-a="jump" data-v="${x}" data-lp="peek">${esc(U(x).tag)}<small>${r?SW[r]:'Good'}</small>${tileMore(U(x))}</button>`}).join('')}</div>`;
@@ -1104,7 +1118,7 @@ function vWalk(id){
   <div class="seg">${['Good','Needs','Down'].map(r=>B('wres',SW[r],r+(c.result===r?' on':''),k+'|'+r)).join('')}</div>
   ${B('diag',c.diag?'Edit diagnosis':'Diagnose',bad?'primary':'',k)}${c.diag&&dgText(c)?`<div class="dgsum">${esc(dgText(c))}</div>`:''}
   ${c.result?`<textarea id="wn-${sel}" data-note="${k}" rows="2" placeholder="${bad?'What is wrong? Tap the mic to talk.':'Notes (optional)'}">${esc(c.note||'')}</textarea>
-  <label class="f">Add a photo<input id="wp-${sel}" type="file" accept="image/*" data-photo="${k}"></label>${c.photo?`<img class="ph" src="${c.photo}" alt="Photo of ${esc(u.tag)}">`:''}`:''}
+  ${picStrip('c|'+k,c,{label:u.tag})}`:''}
   ${bad?`<div class="f">What now?</div><div class="seg">${Object.entries(WPLAN).map(([p,t])=>B('wplan',t,(c.plan===p?'on Good':''),k+'|'+p)).join('')}</div>
    ${c.plan==='now'?`<div class="meta">It will be logged as a repair done on the spot. Add parts at the end of the walk.</div>`:''}
    ${c.plan==='today'?`<div class="meta">A job goes on your list for today so you can come back to it.</div>`:''}
@@ -1307,8 +1321,26 @@ function quickForm(has){
  <textarea id="qx-note" rows="2" placeholder="Notes for the office (optional)" autocomplete="off">${esc(q.note)}</textarea>
  ${ui.qmsg?`<div class="err">${esc(ui.qmsg)}</div>`:''}${B('qxadd','Add to my order','primary')}</div>`;
 }
-function repPhotos(ids){const ph=(ids||[]).map(WK).filter(Boolean).flatMap(w=>Object.entries(w.checks||{}).filter(([i,c])=>c.photo).map(([i,c])=>({src:c.photo,tag:U(i)?.tag||'',note:c.note||''})));
- return ph.length?`<div class="f">Photos · ${ph.length}</div><div class="photos">${ph.map(p=>`<figure><img src="${p.src}" alt="Photo of ${esc(p.tag)}" loading="lazy"><figcaption><b>${esc(p.tag)}</b>${p.note?' · '+esc(p.note):''}</figcaption></figure>`).join('')}</div>`:''}
+/* ===== Photos: several per unit, per task and per job ===== */
+const PIC_MAX=8;
+const picsOf=o=>o?[...(o.photo?[{src:o.photo}]:[]),...(Array.isArray(o.pics)?o.pics:[])].filter(p=>p&&p.src):[];
+function picObj(key){const[k,w,x]=String(key).split('|'),j=WK(w);if(!j)return null;if(k==='c')return ck(j,x);if(k==='t')return (j.tasks||[])[+x]||null;return j}
+function picStrip(key,o,opt){opt=opt||{};const ps=picsOf(o),lock=opt.lock,add=!lock&&opt.add!==false&&ps.length<PIC_MAX,lab=opt.label||'this';if(!ps.length&&!add)return '';
+ return `<div class="pstrip${opt.sm?' sm':''}">${ps.map((p,i)=>`<div class="pthumb"><img class="ph" src="${p.src}" alt="Photo ${i+1} of ${esc(lab)}" loading="lazy">${lock?'':`<button type="button" class="prm" data-a="picRm" data-v="${esc(key)}|${i}" aria-label="Remove photo ${i+1} of ${esc(lab)}">×</button>`}</div>`).join('')}${add?`<label class="padd">${I.cam}<span>${ps.length?'Add more':esc(opt.addText||'Add photos')}</span><input type="file" accept="image/*" multiple data-pics="${esc(key)}" aria-label="Add photos of ${esc(lab)}"></label>`:''}</div>`}
+async function addPics(key,files){const o=picObj(key);if(!o)return;const room=PIC_MAX-picsOf(o).length;if(room<=0){toast('Up to '+PIC_MAX+' photos each. Remove one to add another.');return}
+ const fs=files.slice(0,room);busy(fs.length>1?'Adding '+fs.length+' photos…':'Adding photo…');let n=0,err=null;
+ for(const f of fs){try{const src=await imgSmart(f,1000,130000);(o.pics=o.pics||[]).push({id:uid(),src,by:S.me,at:new Date().toISOString()});n++}catch(e){err=e}}
+ if(key.startsWith('c|'))o.open=1;if(n){save();render()}
+ if(err&&!n){photoErr(err);return}toast((n>1?n+' photos added':'Photo added')+(files.length>room?'. Kept '+room+', up to '+PIC_MAX+' each.':err?'. One could not be added.':''))}
+function picRm(v){const a=String(v).split('|'),i=+a.pop(),o=picObj(a.join('|'));if(!o)return;if(o.photo){if(i===0){delete o.photo;return}o.pics&&o.pics.splice(i-1,1)}else o.pics&&o.pics.splice(i,1);if(o.pics&&!o.pics.length)delete o.pics}
+function jobPicGroups(w){const g=[];if(!w)return g;
+ (w.tasks||[]).forEach(x=>{const ps=picsOf(x);if(ps.length)g.push({cap:x.t,sub:x.done?'':'not done',ps})});
+ w.units.forEach(i=>{const c=w.checks[i],ps=picsOf(c);if(ps.length)g.push({cap:U(i)?.tag||'Unit',sub:c.note||'',ps})});
+ const jp=picsOf({pics:w.pics});if(jp.length)g.push({cap:w.title,sub:'',ps:jp});return g}
+const picCount=ids=>(ids||[]).map(WK).filter(Boolean).reduce((a,w)=>a+jobPicGroups(w).reduce((b,x)=>b+x.ps.length,0),0);
+function picFigs(x){return `<div class="photos">${x.ps.map((p,i)=>`<figure><img class="ph" src="${p.src}" alt="Photo ${i+1} of ${esc(x.cap)}" loading="lazy">${p.by&&P(p.by)?`<figcaption>${esc(P(p.by).name)}${p.at?' · '+when(p.at):''}</figcaption>`:''}</figure>`).join('')}</div>`}
+function repPhotos(ids){const js=(ids||[]).map(WK).filter(Boolean),gs=js.flatMap(w=>jobPicGroups(w).map(x=>({...x,job:js.length>1&&x.cap!==w.title?w.title:''}))),n=gs.reduce((a,x)=>a+x.ps.length,0);
+ return n?`<div class="f">Photos · ${n}</div>${gs.map(x=>`<div class="pgroup"><div class="meta"><b>${esc(x.cap)}</b>${x.job?' · '+esc(x.job):''}${x.sub?' · '+esc(x.sub):''}</div>${picFigs(x)}</div>`).join('')}`:''}
 async function submitOrders(btn){
  if(!ui.sel.length){msg='Check at least one job for this order.';render();return}
  btn.disabled=true;btn.textContent='Submitting…';
@@ -1422,10 +1454,10 @@ function makeBill(loc,ws,r){
    lines.push({desc:'Install: '+(pq.title||'project')+(last?(prev?' (rest of the contract)':' (contract price)'):' (cost so far)'),qty:1,cost:jc,price:last?rest:0,proj:pq.id});
    if(!last)flags.push(w.title+' is part of an install that is not finished. Bill the customer from the install page, or on the last visit.');else if(prev)flags.push(money(prev)+' was already billed for this install. This invoice is the rest of the contract.');return}
   const h=+w.hours||0,ot=w.ot?PR().ot:1,tags=w.units.length?' ('+w.units.map(i=>U(i).tag).join(', ')+')':'';
-  if(mode==='flat')lines.push({desc:'Flat rate visit: '+w.title+tags,qty:1,cost:+(h*PR().cost*ot).toFixed(2),price:+((bl.flat||0)*(w.ot?PR().ot:1)).toFixed(2)});
-  else if(h)lines.push({desc:'Labor'+(w.ot?' (after hours)':'')+(mode==='contract'?' (covered)':'')+': '+w.title+tags+(w.tasks&&w.tasks.length?' · '+w.tasks.filter(x=>x.done).map(x=>x.t).join(', '):''),qty:h,cost:+(PR().cost*ot).toFixed(2),price:mode==='contract'?0:+(PR().bill*ot).toFixed(2)});
-  w.parts.forEach(p=>{if(p.owner==='cust'){lines.push({desc:'Customer supplied: '+p.name,qty:p.qty||1,cost:0,price:0,cust:1});return}const okN=x=>x!=null&&x!==''&&!isNaN(+x),same=x=>invKey(x.name)===invKey(p.name),sc=(S.stock||[]).find(x=>okN(x.cost)&&same(x)),known=p.cost??p.price??(sc?+sc.cost:bookCost(p.name));if(known==null)flags.push('Set a price for '+p.name+'. It is not in the parts list yet.');const c=+known||0,st=p.purchase?null:(S.stock||[]).find(x=>okN(x.sell)&&same(x)),sp=okN(p.sell)?+p.sell:st?+st.sell:null;lines.push({desc:p.name,qty:p.qty||1,cost:c,price:sp??+(c*(1+PR().markup/100)).toFixed(2),purchase:p.purchase||undefined,part:1})});
-  w.units.forEach(i=>{const c=w.checks[i]||{},u=U(i);if(+c.lbs>0)lines.push({desc:'Refrigerant '+(c.ref||u.ref||'')+' for '+u.tag,qty:+c.lbs,cost:PR().refCost,price:PR().refPrice});
+  if(mode==='flat')lines.push({desc:'Flat rate visit: '+w.title+tags,job:w.id,qty:1,cost:+(h*PR().cost*ot).toFixed(2),price:+((bl.flat||0)*(w.ot?PR().ot:1)).toFixed(2)});
+  else if(h)lines.push({desc:'Labor'+(w.ot?' (after hours)':'')+(mode==='contract'?' (covered)':'')+': '+w.title+tags+(w.tasks&&w.tasks.length?' · '+w.tasks.filter(x=>x.done).map(x=>x.t).join(', '):''),job:w.id,qty:h,cost:+(PR().cost*ot).toFixed(2),price:mode==='contract'?0:+(PR().bill*ot).toFixed(2)});
+  w.parts.forEach(p=>{if(p.owner==='cust'){lines.push({desc:'Customer supplied: '+p.name,qty:p.qty||1,cost:0,price:0,cust:1});return}const okN=x=>x!=null&&x!==''&&!isNaN(+x),same=x=>invKey(x.name)===invKey(p.name),sc=(S.stock||[]).find(x=>okN(x.cost)&&same(x)),known=p.cost??p.price??(sc?+sc.cost:bookCost(p.name));if(known==null)flags.push('Set a price for '+p.name+'. It is not in the parts list yet.');const c=+known||0,st=p.purchase?null:(S.stock||[]).find(x=>okN(x.sell)&&same(x)),sp=okN(p.sell)?+p.sell:st?+st.sell:null;lines.push({desc:p.name,qty:p.qty||1,cost:c,price:sp??+(c*(1+PR().markup/100)).toFixed(2),purchase:p.purchase||undefined,part:1,job:w.id})});
+  w.units.forEach(i=>{const c=w.checks[i]||{},u=U(i);if(+c.lbs>0)lines.push({desc:'Refrigerant '+(c.ref||u.ref||'')+' for '+u.tag,job:w.id,unit:i,qty:+c.lbs,cost:PR().refCost,price:PR().refPrice});
    if(warr(u)&&(w.parts.length||+c.lbs>0))flags.push(u.tag+' is under warranty until '+u.warranty+'. Check if parts should go to the manufacturer.')});
   if(w.ot)flags.push(w.title+' was after hours. Overtime rate applied.');
   if(!h&&mode!=='flat')flags.push(w.title+' has no hours entered.')});
@@ -1447,7 +1479,8 @@ const billCard=b=>{const ed=b=>b.status==='draft'&&acctAdmin(),dr=b=>b.status===
   ${ed(b)?B('addLine',I.plus+'Add line','ghost icon',b.id):''}
   ${billPurch(b)}
   <div class="totals"><div><span>Our cost</span><b>${money(c.cost)}</b></div><div><span>We charge</span><b>${money(c.charge)}</b></div><div><span>Profit</span><b class="${c.margin<20?'lowm':''}">${money(c.profit)} · ${c.margin}%</b></div></div>
-  <div class="row">${B('copyBill','Copy','grow',b.id)}${dr(b)?B('verify','Looks right, verify','primary grow',b.id):acctAdmin()?B('unverify','Reopen','grow',b.id):''}</div></div>`})(b)};
+  ${(()=>{const n=billSrc(b).reduce((a,r)=>a+r.warn.length,0);return B('bchk',(dr(b)?'Review everything before you verify':'See everything on this invoice')+(n?' · '+n+' to check':''),(dr(b)?'primary ':'')+'grow',b.id)})()}
+  <div class="row">${B('copyBill','Copy','grow',b.id)}${dr(b)?B('verify','Looks right, verify','grow',b.id):acctAdmin()?B('unverify','Reopen','grow',b.id):''}</div></div>`})(b)};
 const pricingCard=()=>` ${sp_()?`<div class="hint">The app keeps the books: invoices, payments and spending are in Invoices and Books above. Download them there for your accountant.</div>`:''}
  ${acctAdmin()?'':'<div class="hint">You can review and verify invoices. Changing prices or amounts needs an accounting admin.</div>'}
  <div class="card prcard${ui.prOpen?' open':''}"><button type="button" class="dgh" data-a="prOpen"><b>Pricing used for drafts</b><span class="meta">${ui.prOpen?'Hide':'Show'}</span></button><div class="meta">Sample numbers. Changes apply to new drafts.${acctAdmin()?'':' Only an accounting admin can change these.'}</div>
@@ -1980,6 +2013,7 @@ function demoSeed(){
   {id:'s3',who:'alex',date:now,start:at(now,7,30),end:at(now,15,40),breaks:[{s:at(now,12,0),e:at(now,12,30)}]},{id:'s4',who:'jordan',date:D(-1),start:at(D(-1),7,0),end:at(D(-1),16,10),breaks:[{s:at(D(-1),12,0),e:at(D(-1),12,30)}]}];
  const ph=c=>'data:image/svg+xml;base64,'+btoa(`<svg xmlns="http://www.w3.org/2000/svg" width="320" height="240"><rect width="320" height="240" fill="#556270"/><rect x="40" y="50" width="240" height="140" rx="10" fill="#8a96a3"/><circle cx="160" cy="120" r="46" fill="#c9d1d9"/><text x="160" y="226" font-family="Arial" font-size="16" fill="#fff" text-anchor="middle">${c} (sample photo)</text></svg>`);
  WK('d11').checks['rfp-EF3'].photo=ph('EF-3 belt');
+ {const at=D(-2)+'T10:20:00',pp=(t,i)=>({id:'dph'+i,src:ph(t),by:'chris',at});const w=WK('d11');w.tasks=[{t:'Replaced the belt on EF-3',u:['rfp-EF3'],done:true,pics:[pp('EF-3 old belt',1),pp('EF-3 new belt',2)]},{t:'Cleaned the fan housing on EF-4',u:['rfp-EF4'],done:true,pics:[pp('EF-4 before',3),pp('EF-4 after',4)]},{t:'Power washed the roof curb',u:[],done:true,pics:[pp('Roof curb after',5)]}];w.checks['rfp-EF3'].pics=[pp('EF-3 pulley',6)]}
  WK('d2').checks['rfp-CH2']={result:'Down',kind:'Diagnosis',note:'Fan seized, will not spin by hand.',diag:{sym:['High head pressure','Alarm or lockout'],read:{'Cond pressure psi':'265','Compressor amps':'61'},comp:{'Condenser side::Condenser fan motors':{st:'bad',part:'Condenser fan motor 1 HP 1140 RPM',act:'need',applied:1,req:'pr1'},'Electrical::Contactor':{st:'ok'}}}};WK('d2').status='doing';
  S.partreq=[{id:'pr1',item:'Condenser fan motor 1 HP 1140 RPM',qty:1,loc:'rfp',unit:'rfp-CH2',job:'d2',by:'david',date:D(-1),status:'ordered',note:'High head pressure, alarm. Fan seized.',log:[]},
   {id:'pr2',item:'A42 belt',qty:2,loc:'rfp',unit:'rfp-EF3',job:null,by:'chris',date:D(-3),status:'requested',note:'Belt glazed',log:[]},
@@ -2156,7 +2190,7 @@ function patch(el,html){TPL.innerHTML=html;morphKids(el,TPL.content);TPL.innerHT
  addEventListener('resize',close);
 })();
 /* Refresh keeps your place. Each browser tab remembers its own screen; a new tab starts on the home screen. */
-const PLACE_KEY='dunham-place-v1',PLACE_SHEETS=['unit','person','assign','pqd','std','contacts','search'];
+const PLACE_KEY='dunham-place-v1',PLACE_SHEETS=['unit','person','assign','pqd','bchk','std','contacts','search'];
 function savePlace(){if(!S.me)return;try{const sh=sheet&&PLACE_SHEETS.includes(sheet.k)?{k:sheet.k,id:sheet.id||null}:null;const se=sh&&document.querySelector('#sheet .sheet');
  sessionStorage.setItem(PLACE_KEY,JSON.stringify({demo:!!S.demo,real:S.real,me:S.me,mode:S.mode||null,stack:stack.map(x=>({v:x.v,a:typeof x.a==='string'?x.a:undefined,y:x.y||0})),y:scrollY,sheet:sh,sy:se?se.scrollTop:0,
   ui:{utab:ui.utab,ps:ui.ps,typeF:ui.typeF,pv:ui.pv,lv:ui.lv,range:ui.range,ot:ui.ot}}))}catch(e){}}
@@ -2294,7 +2328,7 @@ function shUnit(id){
   ${list.map(x=>{const w=x.job&&WK(x.job),ps=w?w.parts.filter(p=>p.unit===id||(!p.unit&&w.units.length===1)):[],c=w&&w.checks[id];
    return `<div class="hist"><div class="row between" style="flex-wrap:nowrap"><b>${longDate(x.date)}</b>${pill('p-'+x.result,SW[x.result])}</div><div class="meta">${esc(x.by)}${x.kind?' · '+esc(x.kind):''}${w&&w.rep&&S.reports.find(r=>r.id===w.rep)?' · order '+esc(S.reports.find(r=>r.id===w.rep).no||''):''}</div>
    ${x.note?`<div>${esc(x.note)}</div>`:''}${c&&dgText(c)&&!(x.note||'').includes(dgText(c))?`<div class="dgsum">${esc(dgText(c))}</div>`:''}${x.lbs?`<div class="meta">Refrigerant added: ${x.lbs} lb ${esc(x.ref||'')}</div>`:''}
-   ${ps.length?`<div class="meta">Parts: ${ps.map(p=>(p.qty>1?p.qty+' × ':'')+esc(p.name)).join(', ')}</div>`:''}${c&&c.photo?`<img class="ph" src="${c.photo}" alt="Photo from ${longDate(x.date)}">`:''}
+   ${ps.length?`<div class="meta">Parts: ${ps.map(p=>(p.qty>1?p.qty+' × ':'')+esc(p.name)).join(', ')}</div>`:''}${c&&picsOf(c).length?`<img class="ph" src="${picsOf(c)[0].src}" alt="Photo from ${longDate(x.date)}">`:''}
    ${w?`<button type="button" class="linkish meta" data-a="work" data-v="${w.id}" style="color:var(--blue)">Open the job</button>`:''}</div>`}).join('')||'<div class="meta">No visits logged yet.</div>'}`;
  }
  if(t==='parts'){h+=unitParts(id);if(st.parts.length)h+=`<h2>Parts used</h2>${st.parts.map(p=>`<div class="row between"><span>${p.qty>1?p.qty+' × ':''}${esc(p.name)}</span><span class="meta">${short(p.date)}</span></div>`).join('')}`}
@@ -2564,6 +2598,81 @@ function billPurch(b){
  return `<div class="line"><b>Receipts on this order</b>${ps.map(p=>`<div class="row between"><span>${esc(p.vendor||'Purchase')} · ${esc(P(p.by)?.name||'')}${p.receipt?'':' · no receipt'}</span><span>${money(purCompany(p))}${used.has(p.id)?' · in lines':''}</span></div>`).join('')}
  ${loose.length&&b.status==='draft'&&acctAdmin()&&!b.lines.some(l=>l.proj)?`<div class="hint">${loose.length} receipt${loose.length>1?'s are':' is'} not in the lines yet. ${B('puLines','Add as lines','primary',b.id)}</div>`:''}</div>`;
 }
+/* ===== Review everything on an invoice: where each charge comes from ===== */
+const near=(a,b)=>Math.abs((+a||0)-(+b||0))<0.005;
+const pName=id=>P(id)?.name||'Someone';
+function srcPur(r,pu,where){r.ok.push('Bought at '+(pu.vendor||'a store')+(where||'')+' by '+pName(pu.by)+' on '+longDate(pu.date)+'. Receipt shows '+money(purCompany(pu))+' for the company.');
+ if(pu.receipt)r.pics.push({src:pu.receipt,cap:'Receipt'});else r.warn.push('No receipt photo yet.');
+ if(pu.status!=='reviewed')r.note.push('Nobody has reviewed this receipt yet.')}
+function srcPart(r,l,ws,used){
+ const all=ws.flatMap(w=>w.parts.map((p,k)=>({w,p,key:w.id+'|'+k}))),free=x=>!used.has(x.key),same=x=>invKey(x.p.name)===invKey(l.desc),mine=x=>!l.job||x.w.id===l.job;
+ let m=l.purchase?(all.find(x=>free(x)&&x.p.purchase===l.purchase&&same(x))||all.find(x=>free(x)&&x.p.purchase===l.purchase)):null;
+ if(!m)m=all.find(x=>free(x)&&same(x)&&mine(x))||all.find(x=>free(x)&&same(x));
+ if(!m){const pu=l.purchase&&S.purchases.find(x=>x.id===l.purchase);if(pu){srcPur(r,pu);return}r.warn.push('No job on this order logged this part. It may have been typed in by hand.');return}
+ used.add(m.key);const{w,p}=m,u=p.unit&&U(p.unit),where=u?' for '+u.tag:'',q=+p.qty||1;
+ if(!near(l.qty,q))r.warn.push('The job logged '+q+'. This line bills '+l.qty+'.');
+ if(p.purchase){const pu=S.purchases.find(x=>x.id===p.purchase);if(!pu){r.warn.push('It was marked as bought, but that receipt was removed.');return}srcPur(r,pu,where);if(p.cost!=null&&!near(l.cost,p.cost))r.warn.push('The receipt works out to '+money(p.cost)+' each. This line uses '+money(l.cost)+'.');return}
+ if(p.stock){const st=S.stock.find(x=>x.id===p.stock);if(!st){r.warn.push('Taken from stock, but that stock item was removed.');return}
+  const lg=(st.log||[]).filter(x=>x.job===w.id&&+x.d<0),took=lg.reduce((a,x)=>a-(+x.d||0),0);
+  r.ok.push('From stock at '+st.place+where+(lg.length?'. Taken out by '+pName(lg[0].by)+' on '+longDate(lg[0].at):'')+'. '+st.qty+' left there now.');
+  if(!lg.length)r.warn.push('The stock count was not lowered for this job.');else if(took<q)r.warn.push('Stock went down by '+took+', but the job used '+q+'.');
+  if(st.cost!=null){near(l.cost,st.cost)?r.ok.push('Cost matches stock: '+money(st.cost)+' each.'):r.warn.push('Stock cost is '+money(st.cost)+' each. This line uses '+money(l.cost)+'.')}return}
+ if(p.req){const rq=S.partreq.find(x=>x.id===p.req);if(rq)r.ok.push('Part request by '+pName(rq.by)+' on '+longDate(rq.date)+where+'. Now '+RQ[rq.status].toLowerCase()+'.')}
+ r.note.push('Used from the truck'+where+' on '+w.title+'. No receipt or stock count backs it.');
+ const bc=bookCost(p.name);if(p.cost!=null)r.note.push('Cost typed on the job: '+money(p.cost)+' each.');else if(bc!=null)r.note.push('Cost from your parts price list: '+money(bc)+' each.')}
+function billSrc(b){
+ const ws=(b.jobs||[]).map(WK).filter(Boolean),mode=BL(b.loc).bill||'hourly',used=new Set();
+ const jobOf=l=>l.job&&WK(l.job)||ws.slice().sort((x,y)=>y.title.length-x.title.length).find(w=>(l.desc||'').includes(w.title));
+ return b.lines.map((l,i)=>{const d=l.desc||'',r={l,i,ok:[],note:[],warn:[],pics:[]};
+  if(/^Trip charge/.test(d)){const t=mode==='contract'?0:PR().trip;near(l.price,t)?r.ok.push(mode==='contract'?'Covered by the service agreement.':'Trip charge from your price list: '+money(t)+'.'):r.warn.push('Your price list says '+money(t)+'. This line charges '+money(l.price)+'.');return r}
+  if(l.proj){const q=(S.quotes||[]).find(x=>x.id===l.proj);r.ok.push('Install'+(q?': '+(q.title||'project')+(q.no?', quote '+q.no:''):'')+'. Our cost is the labor and parts logged on it.');return r}
+  if(/^(Labor|Flat rate)/.test(d)){const w=jobOf(l);if(!w){r.warn.push('No job on this order matches this line. It may have been typed in by hand.');return r}
+   const ot=w.ot?PR().ot:1,flat=/^Flat rate/.test(d),who=w.doneBy||w.who,sh=who&&w.doneOn&&typeof shiftOf==='function'&&clockOn()?shiftOf(who,w.doneOn):null;
+   r.ok.push(w.title+': done by '+pName(who)+(w.doneOn?' on '+longDate(w.doneOn):'')+'.');
+   if(!flat){const h=+w.hours||0;near(l.qty,h)?r.ok.push('Hours match the job: '+h+' hr.'):r.warn.push('The job says '+h+' hr. This line bills '+l.qty+' hr.');
+    const rate=mode==='contract'?0:+(PR().bill*ot).toFixed(2);near(l.price,rate)?r.ok.push(mode==='contract'?'Covered by the service agreement.':'Rate from your price list'+(w.ot?', after hours':'')+': '+money(rate)+' an hour.'):r.warn.push('Your price list rate is '+money(rate)+' an hour. This line charges '+money(l.price)+'.')}
+   else{const f=+((BL(b.loc).flat||0)*ot).toFixed(2);near(l.price,f)?r.ok.push('Flat rate from the billing setup: '+money(f)+'.'):r.warn.push('The billing setup says '+money(f)+'. This line charges '+money(l.price)+'.')}
+   if(sh)r.note.push(pName(who)+' was on the clock '+fmtT(sh.start)+' to '+(sh.end?fmtT(sh.end):'now')+' that day, '+dur(workedMs(sh))+' worked.');
+   if(w.tasks&&w.tasks.length){const nd=w.tasks.filter(x=>x.done).length;r.note.push(nd+' of '+w.tasks.length+' tasks checked off.')}
+   return r}
+  if(/^Refrigerant/.test(d)){const hit=ws.flatMap(w=>w.units.map(id=>({w,u:U(id),c:w.checks[id]||{}}))).find(x=>x.u&&(l.unit?x.u.id===l.unit:d.endsWith(' '+x.u.tag))&&+x.c.lbs>0);
+   if(!hit){r.warn.push('No unit on this order logged refrigerant for this line.');return r}
+   r.ok.push(hit.c.lbs+' lb of '+(hit.c.ref||hit.u.ref||'refrigerant')+' logged on '+hit.u.tag+' by '+pName(hit.w.doneBy||hit.w.who)+'.');
+   if(!near(l.qty,+hit.c.lbs))r.warn.push('The unit says '+hit.c.lbs+' lb. This line bills '+l.qty+' lb.');
+   near(l.price,PR().refPrice)?r.ok.push('Price per lb from your price list: '+money(PR().refPrice)+'.'):r.warn.push('Your price list says '+money(PR().refPrice)+' a lb. This line charges '+money(l.price)+'.');
+   r.pics=picsOf(hit.c).map(p=>({...p,cap:hit.u.tag}));return r}
+  if(l.cust||/^Customer supplied/.test(d)){r.ok.push("The customer's own part. No charge.");return r}
+  if(l.part||isPartLine(l)||ws.some(w=>w.parts.some(p=>invKey(p.name)===invKey(d)))){srcPart(r,l,ws,used);return r}
+  if(near(l.price,0)&&near(l.cost,0)){r.note.push('No charge.');return r}
+  r.warn.push('Typed in by hand. Nothing on the order backs this line.');return r})}
+const srcLis=r=>`<ul class="srcl">${r.ok.map(t=>`<li class="ok">${esc(t)}</li>`).join('')}${r.note.map(t=>`<li class="nt">${esc(t)}</li>`).join('')}${r.warn.map(t=>`<li class="bad">${esc(t)}</li>`).join('')}</ul>`;
+function shBchk(id){
+ const b=S.bills.find(x=>x.id===id);if(!b)return `<div class="empty">That invoice was removed.</div>${B('close','Close')}`;
+ const c=calc(b),rp=S.reports.find(r=>r.id===b.rep),ws=(b.jobs||[]).map(WK).filter(Boolean),src=billSrc(b);
+ const ps=S.purchases.filter(p=>p.order===b.rep||(p.job&&(b.jobs||[]).includes(p.job))),inLines=new Set([...b.lines.map(l=>l.purchase),...ws.flatMap(w=>w.parts.map(p=>p.purchase))].filter(Boolean));
+ const loose=ps.filter(p=>!inLines.has(p.id)&&p.for!=='stock'),nw=src.reduce((a,r)=>a+r.warn.length,0)+loose.length,nf=(b.flags||[]).length;
+ const tot=src.reduce((a,r)=>a+(r.warn.length?1:0),0);
+ const edits=canAudit()?allEdits().filter(e=>(e.t==='bills'&&e.id===b.id)||(e.t==='reports'&&e.id===b.rep)||(e.t==='work'&&(b.jobs||[]).includes(e.id))||(e.t==='purchases'&&ps.some(p=>p.id===e.id))):[];
+ const ed=b.status==='draft';
+ return `<div class="wtop"><div><h1>Review: ${esc(L(b.loc).name)}</h1><div class="meta">${rp?'Order '+esc(rp.no||rp.title)+' · sent by '+esc(pName(rp.by))+' · ':''}${dayLabel(b.date,true)} · ${BILLN[BL(b.loc).bill||'hourly']}</div></div>${B('close','Close','ghost')}</div>
+ <div class="hint${nw?' warnh':' okh'}">${nw?`${nw} thing${nw>1?'s':''} to look at${tot?', on '+tot+' line'+(tot>1?'s':''):''}. ${nw>1?'They are':'It is'} marked in orange below.`:'Every charge lines up with the jobs, stock and receipts.'}</div>
+ ${nf?(b.flags||[]).map(f=>`<div class="hint warnh">${esc(f)}</div>`).join(''):''}
+ <div class="totals"><div><span>Our cost</span><b>${money(c.cost)}</b></div><div><span>We charge</span><b>${money(c.charge)}</b></div><div><span>Profit</span><b class="${c.margin<20?'lowm':''}">${money(c.profit)} · ${c.margin}%</b></div></div>
+ <h2>Each charge and where it comes from</h2>
+ ${src.map(r=>`<div class="srcline${r.warn.length?' bad':''}"><div class="row between" style="flex-wrap:nowrap;align-items:flex-start"><b>${esc(r.l.desc)}</b><b>${money(r.l.qty*r.l.price)}</b></div><div class="meta">${r.l.qty} × ${money(r.l.price)} · our cost ${money(r.l.qty*r.l.cost)}</div>${srcLis(r)}${r.pics.length?`<div class="pstrip">${r.pics.map((p,k)=>`<div class="pthumb"><img class="ph" src="${p.src}" alt="${esc(p.cap||'Photo')} ${k+1}" loading="lazy"></div>`).join('')}</div>`:''}</div>`).join('')||'<div class="empty">This invoice has no lines.</div>'}
+ <h2>The work, task by task</h2>
+ ${ws.map(w=>{const gs=jobPicGroups(w),tg=new Map(gs.map(x=>[x.cap,x]));return `<div class="srcjob"><div class="row between" style="flex-wrap:nowrap;align-items:flex-start"><b>${esc(w.title)}</b>${pill('p-'+w.status,w.status==='done'?'Done':w.status==='doing'?'In progress':'To do')}</div>
+  <div class="meta">${esc(pName(w.doneBy||w.who))}${w.doneOn?' · done '+longDate(w.doneOn):''}${w.hours?' · '+w.hours+' hr':''}${w.ot?' · after hours':''}</div>
+  ${(w.tasks||[]).map(x=>`<div class="srctask"><div>${x.done?'✓':'○'} ${esc(x.t)}${x.done?'':' <span class="meta">not done, not billed</span>'}</div>${picStrip('',x,{lock:1,label:x.t})}</div>`).join('')}
+  ${w.units.map(i=>{const u=U(i),ch=w.checks[i]||{};return u?`<div class="srctask"><div><b>${esc(u.tag)}</b> <span class="meta">${esc(ch.kind||defKind(w))} · ${SW[ch.result||'Good']}${(ch.done||[]).length?' · '+esc(ch.done.join(', ')):''}${+ch.lbs>0?' · '+ch.lbs+' lb '+esc(ch.ref||u.ref||''):''}</span></div>${ch.note?`<div>${esc(ch.note)}</div>`:''}${ch.diag&&dgText(ch)?`<div class="dgsum">${esc(dgText(ch))}</div>`:''}${picStrip('',ch,{lock:1,label:u.tag})}</div>`:''}).join('')}
+  ${w.parts.length?`<div class="meta">Parts: ${w.parts.map(p=>(p.qty>1?p.qty+' × ':'')+esc(p.name)+(p.owner==='cust'?' (theirs)':p.purchase?' (bought)':p.stock?' (stock)':' (truck)')).join(', ')}</div>`:''}
+  ${picsOf({pics:w.pics}).length?`<div class="f">Job photos</div>${picStrip('',{pics:w.pics},{lock:1,label:w.title})}`:''}
+  ${w.notes?`<div class="meta">Notes: ${esc(w.notes)}</div>`:''}</div>`}).join('')||'<div class="meta">No jobs are linked to this invoice.</div>'}
+ ${ps.length?`<h2>Receipts on this order</h2>${ps.map(p=>`<div class="srcjob${inLines.has(p.id)||p.for==='stock'?'':' bad'}"><div class="row between" style="flex-wrap:nowrap"><b>${esc(p.vendor||'Store')}</b><b>${money(purCompany(p))}</b></div><div class="meta">${esc(pName(p.by))} · ${longDate(p.date)} · ${p.status==='reviewed'?'reviewed':'not reviewed yet'}${p.for==='stock'?' · for stock':''}</div>
+  <div class="meta">${(p.lines||[]).map(x=>esc(x.desc)+' '+money(x.amt)+(x.mine?' (personal)':'')).join(' · ')}</div>${p.receipt?`<div class="pstrip"><div class="pthumb"><img class="ph" src="${p.receipt}" alt="Receipt from ${esc(p.vendor||'store')}" loading="lazy"></div></div>`:'<div class="meta" style="color:var(--warn)">No receipt photo.</div>'}
+  ${inLines.has(p.id)||p.for==='stock'?'':`<div class="meta" style="color:var(--warn)">Not on this invoice yet.${ed&&acctAdmin()&&!b.lines.some(l=>l.proj)?' '+B('puLines','Add as lines','sm',b.id):''}</div>`}</div>`).join('')}`:''}
+ ${canAudit()?`<h2>Who did what</h2>${edits.length?`<div class="srcjob">${edits.slice(0,ui.bchkAll?200:8).map(e=>`<div class="edrow"><span><b>${esc(pName(e.by))}</b> ${edVerb(e)} ${esc(e.name||'')}${e.k==='edit'&&(e.ch||[]).length?': '+esc(e.ch.slice(0,3).map(x=>x[0]+(x[2]?' to '+x[2]:'')).join('; '))+(e.ch.length>3?' and '+(e.ch.length-3)+' more':''):''}</span><span class="meta">${edDay(e.at)} ${edTime(e.at)}</span></div>`).join('')}${edits.length>8&&!ui.bchkAll?B('bchkAll','Show all '+edits.length,'ghost'):''}</div>`:'<div class="meta">No edits logged yet.</div>'}${edLink('bills',b.id)}`:''}
+ <div class="row stick">${B('copyBill','Copy','grow',b.id)}${ed?B('verify','Looks right, verify','primary grow',b.id):acctAdmin()?B('unverify','Reopen','grow',b.id):''}</div>`}
 /* ===== Part request detail, stock detail, unit parts ===== */
 const dgSysD=()=>{const s=dgSys(U(ui.dg.u).type);return ui.dg.extra&&ui.dg.extra.length?[...s,['Not listed',ui.dg.extra]]:s};
 const STEPS=['requested','ordered','ready','installed'];
@@ -2589,7 +2698,7 @@ function shPq(id){
   <div class="meta">${esc(l?.name||'')}${u.where?' · '+esc(u.where):''}${u.size?' · '+esc(u.size):''}${u.model?' · model '+esc(u.model):''}</div>
   ${h0?`<div class="meta">Last visit ${longDate(h0.date)} · ${esc(h0.by)} · ${esc(h0.kind||'')}: ${SW[h0.result]}${h0.note?' · '+esc(h0.note):''}</div>`:''}
   ${u.status==='Down'?`<div class="meta" style="color:var(--red)"><b>Unit is down${h0?' since '+longDate(h0.date):''}.</b></div>`:''}
-  ${c&&dgText(c)?`<div class="dgsum">${esc(dgText(c))}</div>`:''}${c&&c.photo?`<img class="ph" src="${c.photo}" alt="Photo of ${esc(u.tag)}">`:''}
+  ${c&&dgText(c)?`<div class="dgsum">${esc(dgText(c))}</div>`:''}${c?picStrip('c|'+j.id+'|'+u.id,c,{lock:1,label:u.tag}):''}
   ${openW.length?`<div class="meta">Open work on this unit:</div>${openW.map(w=>`<button type="button" class="pqrow" data-a="work" data-v="${w.id}"><span>${esc(w.title)}<br><span class="meta">${w.who?esc(P(w.who)?.name||''):'Not assigned'} · ${dayLabel(w.date)}</span></span>${pill('p-'+w.status,w.status==='doing'?'In progress':'To do')}</button>`).join('')}`:''}
   ${others.length?`<div class="meta">Also waiting on: ${others.map(q=>esc(q.item)+' ('+RQ[q.status].toLowerCase()+')').join(', ')}</div>`:''}
   </div>`:l?`<div class="meta">For ${esc(l.name)}, no unit picked.</div>`:''}
@@ -2640,6 +2749,8 @@ function parts2Click(a,v){
  case 'ugrp':{ui.uopen=ui.uopen||{};const u=U(sheet.id),have=SPEC[v][1].some(([k])=>sv(u,k));ui.uopen[v]=!((ui.uopen[v])??(have||v==='plate'));return 1}
  case 'ucAdd':{const u=U(v);(u.custom=u.custom||[]).push({k:'',v:''});return 1}
  case 'ucRm':{const[a_,i]=v.split('|');U(a_).custom.splice(+i,1);return 1}
+ case 'bchk':ui.bchkAll=false;sheet={k:'bchk',id:v,fresh:1};return 1;
+ case 'bchkAll':ui.bchkAll=true;return 1;
  case 'pqOpen':ui.pqReady=null;sheet={k:'pqd',id:v,fresh:sheet?0:1};return 1;
  case 'stOpenD':sheet={k:'std',id:v,fresh:1};return 1;
  case 'pqNote':{const r=S.partreq.find(q=>q.id===v),t=val('pqnote').trim();if(!t)return 1;rqLog(r,'note',{text:t});return 1}
@@ -2707,6 +2818,7 @@ function bulkClick(a,v){
  case 'wtAdd':{const w=WK(v),el=document.getElementById('wta-'+v),t=(el?.value||'').trim();if(!t){el?.focus();return 0}(w.tasks=w.tasks||[]).push({t,u:w.units.length===1?w.units.slice():[],done:false});return 1}
  case 'rhq':ui.rh=v;return 1;
  case 'phRm':{const[w,u]=v.split('|');delete ck(WK(w),u).photo;return 1}
+ case 'picRm':picRm(v);toast('Photo removed');return 1;
  case 'puRcRm':ui.pu.receipt=null;ui.ocr='';return 1;
  case 'contacts':ui.cq='';sheet={k:'contacts',fresh:1};return 1;
  case 'person':sheet={k:'person',id:v,fresh:sheet?0:1};return 1;
@@ -2879,7 +2991,7 @@ function dgCauses(t,sym){const sys=dgSys(t),all=new Map();sys.forEach(([sn,list]
 function uPills(w){if(!w.units.length)return '';const p=i=>`<span class="pill p-${w.checks[i]?.result||'todo'}">${esc(U(i).tag)} · ${SW[w.checks[i]?.result]||'Not checked'}</span>`;
  if(w.units.length<=4)return `<div class="row">${w.units.map(p).join('')}</div>`;const good=w.units.filter(i=>w.checks[i]?.result==='Good'),rest=w.units.filter(i=>w.checks[i]?.result!=='Good');
  return `<div class="row"><span class="pill p-Good">${good.length} of ${w.units.length} Good</span>${rest.map(p).join('')}</div>`}
-function shRev(){const l=L(ui.ocust),js=ui.sel.map(WK).filter(Boolean),svc=mdY(js.map(w=>w.doneOn||today()).sort().pop()),no=svc+' '+orderLetter(S.reports.filter(r=>r.svc===svc).length),hrs=ui.rh??defHours(),parts=js.flatMap(w=>w.parts),fu=(ui.fuIds||[]).map(WK).filter(Boolean),ph=js.reduce((a,w)=>a+Object.values(w.checks||{}).filter(c=>c.photo).length,0),notes=S.dn[S.me]||'';
+function shRev(){const l=L(ui.ocust),js=ui.sel.map(WK).filter(Boolean),svc=mdY(js.map(w=>w.doneOn||today()).sort().pop()),no=svc+' '+orderLetter(S.reports.filter(r=>r.svc===svc).length),hrs=ui.rh??defHours(),parts=js.flatMap(w=>w.parts),fu=(ui.fuIds||[]).map(WK).filter(Boolean),ph=picCount(js.map(w=>w.id)),notes=S.dn[S.me]||'';
  const wrongDay=js.some(w=>w.doneOn!==today());
  return `<h1>Is this right?</h1><div class="meta">Read it over before it goes to the office.</div>
  <div class="revcust"><span class="meta">Customer</span><b>${esc(l?.name||'No customer')}</b><span class="meta">${[l?.site,l?.addr].filter(Boolean).map(esc).join(' · ')}</span>${B('revCust','Wrong customer?','ghost')}</div>
@@ -3208,7 +3320,7 @@ function partsClick(a,v,b,e){
  }
  return 0;
 }
-const PARTS_MUT=/^(swSave|catOwn|invRecvSave|invReqAll|invCountSave|stAdj|uselSet|uselTask|walkRest|addMany|oAllGood|dgUnit|phRm|catPick|odone|nx|wtAdd|bulkSave|bulkDel|qtAdd|ucAdd|ucRm|pqNote|pqDel|stDel|pqInstall|dgSave|prSave|pqSt|pqReadyGo|pqStock|puSave|puRev|puUnrev|puPaid|puDel|puLines|stSave|stQ|stUseGo|stMoveGo|stReq)$/;
+const PARTS_MUT=/^(picRm|swSave|catOwn|invRecvSave|invReqAll|invCountSave|stAdj|uselSet|uselTask|walkRest|addMany|oAllGood|dgUnit|phRm|catPick|odone|nx|wtAdd|bulkSave|bulkDel|qtAdd|ucAdd|ucRm|pqNote|pqDel|stDel|pqInstall|dgSave|prSave|pqSt|pqReadyGo|pqStock|puSave|puRev|puUnrev|puPaid|puDel|puLines|stSave|stQ|stUseGo|stMoveGo|stReq)$/;
 function partsInput(t){
  if(t.dataset.dgp&&ui.dg){const[si,ci,k]=t.dataset.dgp.split('|'),[sn,list]=dgSysD()[+si],c=ui.dg.comp[sn+'::'+list[+ci]];if(c)c[k]=t.value;return 1}
  if(t.dataset.dgr&&ui.dg){ui.dg.read[dgInfo(U(ui.dg.u).type).read[+t.dataset.dgr]]=t.value;return 1}
@@ -3256,7 +3368,7 @@ function render_(){
  mountMap();
  if(anim){pageEl.classList.remove('enter');void pageEl.offsetWidth;pageEl.classList.add('enter');anim=false}
  const st=sheetEl.querySelector('.sheet')?.scrollTop||0;
- patch(sheetEl,sheet?`<div class="sheetwrap${sheet.fresh?' anim':''} sk-${sheet.k}" data-a="close"><div class="sheet" role="dialog" aria-modal="true"><div class="grab"></div>${sheet.k==='recv'?shRecv():sheet.k==='search'?shSearch():sheet.k==='person'?shPerson(sheet.id):sheet.k==='contacts'?shContacts():sheet.k==='cat'?shCat():sheet.k==='rev'?shRev():sheet.k==='bulk'?shBulk():sheet.k==='pqd'?shPq(sheet.id):sheet.k==='std'?shStd(sheet.id):sheet.k==='diag'?shDiag():sheet.k==='buy'?shBuy():sheet.k==='preq'?shReq():sheet.k==='stock'?shStock():sheet.k==='task'?shTask():sheet.k==='walk'?shWalk():sheet.k==='viewas'?shViewAs():sheet.k==='new'?shNew():sheet.k==='assign'?shAssign(sheet.id):shUnit(sheet.id)+edLink('units',sheet.id)}</div></div>`:'');
+ patch(sheetEl,sheet?`<div class="sheetwrap${sheet.fresh?' anim':''} sk-${sheet.k}" data-a="close"><div class="sheet" role="dialog" aria-modal="true"><div class="grab"></div>${sheet.k==='recv'?shRecv():sheet.k==='search'?shSearch():sheet.k==='person'?shPerson(sheet.id):sheet.k==='contacts'?shContacts():sheet.k==='cat'?shCat():sheet.k==='rev'?shRev():sheet.k==='bulk'?shBulk():sheet.k==='pqd'?shPq(sheet.id):sheet.k==='bchk'?shBchk(sheet.id):sheet.k==='std'?shStd(sheet.id):sheet.k==='diag'?shDiag():sheet.k==='buy'?shBuy():sheet.k==='preq'?shReq():sheet.k==='stock'?shStock():sheet.k==='task'?shTask():sheet.k==='walk'?shWalk():sheet.k==='viewas'?shViewAs():sheet.k==='new'?shNew():sheet.k==='assign'?shAssign(sheet.id):shUnit(sheet.id)+edLink('units',sheet.id)}</div></div>`:'');
  if(sheet){const se=sheetEl.querySelector('.sheet');if(!sheet.fresh)se.scrollTop=st;else se.scrollTop=0;sheet.fresh=0}
  if(ui.restoreY!=null){const y=ui.restoreY;ui.restoreY=null;requestAnimationFrame(()=>scrollTo(0,y))}
  document.body.style.overflow=sheet?'hidden':'';document.body.classList.toggle('sheet-open',!!sheet);document.body.classList.toggle('has-bar',!!document.querySelector('main .selbar, #page .selbar'));
@@ -3404,7 +3516,7 @@ document.addEventListener('click',e=>{
   case 'qdup':{const o=QQ(v),q=JSON.parse(JSON.stringify(o));delete q._log;Object.assign(q,{id:uid(),no:qNo(),qd:mdY(today()),date:today(),by:S.me,status:'draft',valid:D(30)});delete q.job;S.quotes.unshift(q);stack[stack.length-1]={v:'quote',a:q.id};anim=true;scrollTo(0,0);toast('Copied as quote '+q.no);break}
   case 'qprint':{const q=QQ(v),pq=document.getElementById('printq');pq.innerHTML=`<div class="qdoc"><img src="logo-light.svg" alt="Dunham HVAC" style="width:200px"><pre>${esc(quoteText(q))}</pre></div>`;document.body.classList.add('pq');setTimeout(()=>{try{window.print()}catch(e){}document.body.classList.remove('pq')},50);return}
   case 'quotes':go('quotes');break;
-  case 'verify':S.bills.find(q=>q.id===v).status='verified';toast('Verified');break;
+  case 'verify':S.bills.find(q=>q.id===v).status='verified';if(sheet&&sheet.k==='bchk')sheet=null;toast('Verified');break;
   case 'unverify':S.bills.find(q=>q.id===v).status='draft';ui.bf='draft';break;
   case 'addLine':S.bills.find(q=>q.id===v).lines.push({desc:'',qty:1,cost:0,price:0});break;
   case 'rmLine':S.bills.find(q=>q.id===x).lines.splice(+y,1);break;
@@ -3502,6 +3614,7 @@ document.addEventListener('change',e=>{
  if(t.dataset.perm){const[id,k]=t.dataset.perm.split('|');edTeam(P(id),{[k]:t.checked});if(S.demo){P(id)[k]=t.checked;render();return}sb.from('people').update({[k]:t.checked}).eq('id',id).then(({error})=>{toast(error?'Could not change that.':'Saved');reloadPeople()});return}
  if(t.dataset.rsel){const i=t.dataset.rsel;ui.unsel=t.checked?ui.unsel.filter(x=>x!==i):[...ui.unsel,i];msg='';render();return}
  if(t.dataset.item){const[w,u,i]=t.dataset.item.split('|');ck(WK(w),u).items[i]=t.checked;save();return}
+ if(t.dataset.pics&&t.files.length){const fs=[...t.files];t.value='';if(viewing()){toast('View only. Tap Back to me to make changes.');return}addPics(t.dataset.pics,fs);return}
  if(t.dataset.photo&&t.files[0]){const[w,u]=t.dataset.photo.split('|'),f=t.files[0];busy('Adding photo…');imgSmart(f,1000).then(d=>{const x=ck(WK(w),u);x.photo=d;x.open=1;save();render();toast('Photo added')}).catch(photoErr);t.value='';return}
 });
 if(sb)sb.auth.onAuthStateChange(ev=>{if(ev==='SIGNED_IN'&&!S.me)setTimeout(boot,0)});
