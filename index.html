@@ -1255,7 +1255,7 @@ function vOrders(){
  const nd=rs.filter(r=>{const b=billOf(r);return b&&b.status==='draft'}).length;
  if(showPrice&&f!=='all')rs=rs.filter(r=>{const b=billOf(r);return f==='draft'?b&&b.status==='draft':b&&b.status!=='draft'});
  if(q)rs=rs.filter(r=>(r.no+' '+r.title+' '+r.locs+' '+(P(r.by)?.name||'')).toLowerCase().includes(q));
- const days=[...new Set(rs.map(r=>r.date))].sort().reverse();
+ const days0=[...new Set(rs.map(r=>r.date))].sort().reverse(),cut=!q&&!ui.oAll&&days0.length>12,days=cut?days0.slice(0,10):days0;
  const myFree=S.work.filter(w=>w.status==='done'&&w.doneBy===S.me&&!w.rep).length;
  const tot=st=>S.bills.filter(b=>st==='draft'?b.status==='draft':b.status!=='draft').reduce((a,b)=>a+calc(b).charge,0);
  const nl=lateInvs().length;
@@ -1266,7 +1266,7 @@ function vOrders(){
  <div class="row">${B('of','All','chip'+(f==='all'?' on':''),'all')}${B('of','To verify '+nd,'chip'+(f==='draft'?' on':''),'draft')}${B('of','Verified','chip'+(f==='ok'?' on':''),'ok')}</div>`:''}
  <input id="oq" type="search" placeholder="Search by order number, customer or tech" value="${esc(ui.oq||'')}" aria-label="Search orders">
  ${days.map(d=>`<h2>${dayLabel(d,true)}</h2><div class="repgrid">`+rs.filter(r=>r.date===d).map(r=>{const b=billOf(r);return `<div class="card${ui.open===r.id?' open':''}"><button type="button" class="wmain" style="padding:0" data-a="rOpen" data-v="${r.id}"><span class="wtop"><span class="wtitle">Order ${esc(r.no||'(number coming)')}</span>${showPrice&&b?(b.status==='draft'?pill('p-Needs','To verify'):pill('p-done','Verified')):r.read?pill('p-done','Read'):pill('p-doing','New')}</span><span class="meta">${esc(r.locs||'No customer')} · ${esc(P(r.by)?.name||'')} · ${r.time}${showPrice&&b&&b.priced!==false?' · '+money(calc(b).charge):''}</span><span>${esc(r.title)}</span></button>
-  ${ui.open===r.id?`${showPrice&&b?`<details class="pmlist"><summary>What the tech sent</summary><pre>${esc(r.text)}</pre></details>`:`<pre>${esc(r.text)}</pre>`}${repPhotos(r.jobs)}${showPrice&&b?billCard(b):''}<div class="row">${B('copyRep','Copy order','grow',r.id)}</div>`:''}</div>`}).join('')+'</div>').join('')||`<div class="empty">${q||f!=='all'?'No orders match.':'No orders yet. When a tech submits one, it shows up here.'}</div>`}
+  ${ui.open===r.id?`${showPrice&&b?`<details class="pmlist"><summary>What the tech sent</summary><pre>${esc(r.text)}</pre></details>`:`<pre>${esc(r.text)}</pre>`}${repPhotos(r.jobs)}${showPrice&&b?billCard(b):''}<div class="row">${B('copyRep','Copy order','grow',r.id)}</div>`:''}</div>`}).join('')+'</div>').join('')+(cut?B('oAll','Show all '+rs.length+' orders','ghost'):'')||`<div class="empty">${q||f!=='all'?'No orders match.':'No orders yet. When a tech submits one, it shows up here.'}</div>`}
  ${timesheet()}
  ${showPrice?pricingCard():''}`;
 }
@@ -1640,7 +1640,7 @@ function qPicker(q,ro){
  const all=S.units.filter(u=>u.loc===q.loc&&(!u.retired||q.units.includes(u.id)));
  if(ro)return q.units.length||(q.gen||[]).length?`<div class="f">Units and work</div>${q.units.map(U).filter(Boolean).map(u=>kv(esc(u.tag)+' <span class="meta">'+esc(u.type)+'</span>',esc(((q.svc||{})[u.id]||[]).map(k=>svcNm(q,k)).join(', ')||'Not picked'))).join('')}${(q.gen||[]).length?kv('Other work',esc(q.gen.map(k=>svcNm(q,k)).join(', '))):''}`:'';
  const cks=Object.keys(q.cust||{}).map(c=>'c:'+c);
- const other=uid=>{const o=ui.qo;return o&&o.q===q.id&&o.u===uid?`<div class="qother"><input id="qo-name" data-qo="name" value="${esc(o.name)}" placeholder="What work, like: clean condensate pan" aria-label="What work"><input id="qo-h" data-qo="h" type="number" min="0" step="0.25" inputmode="decimal" value="${esc(String(o.h))}" placeholder="Hours" aria-label="Hours"><div class="row">${B('qoX','Cancel','ghost sm')}${B('qoAdd','Add','primary sm')}</div></div>`:''};
+ const other=uid=>{const o=ui.qo;return o&&o.q===q.id&&o.u===uid?`<div class="qother"><input id="qo-name" data-qo="name" value="${esc(o.name)}" placeholder="Like: clean condensate pan" aria-label="What work"><input id="qo-h" data-qo="h" type="number" min="0" step="0.25" inputmode="decimal" value="${esc(String(o.h))}" placeholder="Hours" aria-label="Hours"><div class="row">${B('qoX','Cancel','ghost sm')}${B('qoAdd','Add','primary sm')}</div></div>`:''};
  const genBox=`<div class="f">${!all.length?'Pick the work on this quote':q.units.length?'3. Other work on this quote, not on one unit':'Or pick work that is not on one unit'}</div><div class="qunit"><div class="row">${QGEN.concat(cks).map(k=>B('qgen',esc(svcNm(q,k)),'chip'+((q.gen||[]).includes(k)?' on':''),q.id+'|'+k)).join('')}${B('qoOpen','+ Something else','chip',q.id+'|gen')}</div>${other('gen')}</div>`;
  if(!all.length)return '<div class="meta">No units listed for this customer yet. You can add them on the customer page.</div>'+genBox;
  const types=TN.filter(t=>all.some(u=>u.type===t)),tg=(a,b)=>a.tag.localeCompare(b.tag,undefined,{numeric:true});
@@ -1682,6 +1682,7 @@ function moneyClick(a,v,btn){
  case 'ivGo':ui.ot='inv';ui.ivpay=null;if(v==='late'){ui.ivf='late';ui.ivopen=null}else{ui.ivf='open';ui.ivopen=v}stack=[{v:'reports'}];anim=true;scrollTo(0,0);return 1;
  case 'ivf':ui.ivf=v;ui.ivAll=0;return 1;
  case 'ivAll':ui.ivAll=1;return 1;
+ case 'oAll':ui.oAll=1;return 1;
  case 'ivopen':ui.ivopen=ui.ivopen===v?null:v;ui.ivpay=null;msg='';return 1;
  case 'ivSent':{const b=bl();b.sent=today();toast('Marked sent. Follow up on '+longDate(fuOn(b))+' if it is not paid.');return 1}
  case 'ivMail':{const b=bl(),em=invEmail(b);if(!b.sent)b.sent=today();const href='mailto:'+em+'?subject='+encodeURIComponent('Invoice '+invNo(b)+' from Dunham HVAC')+'&body='+encodeURIComponent(invText(b));setTimeout(()=>{location.href=href},50);toast('Opening your email. Marked sent.');return 1}
@@ -2781,7 +2782,7 @@ function dayClick(a,v){switch(a){
 /* ===== Small touches ===== */
 function navBadge(k){let n=0;if(k==='parts'&&boss())n=S.partreq.filter(r=>r.status==='requested'||r.status==='ready').length;else if(k==='mine')n=S.work.filter(w=>w.who===S.me&&w.status!=='done'&&w.date<=today()).length;else if(k==='board')n=S.work.filter(w=>!w.who&&w.status!=='done'&&w.date<=today()).length;else if(k==='reports')n=unread()+lateInvs().length;return n?`<span class="nb">${n>99?'99+':n}</span>`:''}
 const HAPT=/^(res|wres|rjr|complete|odone|catPick|dgSt|bulkSave|sendRep|qtAdd|wtAdd|setWho|bkWho|nx|rhq)$/;
-const ENTER={'qt-':['qtAdd',1],'wta-':['wtAdd',1],'pqnote':['pqNote'],'dgsymx':['dgSymAdd'],'dgaddx':['dgAdd'],'pn':['addPart'],'qx-part':['qxpart'],'ucv':null};
+const ENTER={'qt-':['qtAdd',1],'wta-':['wtAdd',1],'pqnote':['pqNote'],'dgsymx':['dgSymAdd'],'dgaddx':['dgAdd'],'pn':['addPart'],'qx-part':['qxpart'],'qo-name':['qoAdd'],'qo-h':['qoAdd'],'ucv':null};
 document.addEventListener('keydown',e=>{if(e.key!=='Enter'||e.target.tagName!=='INPUT'||e.isComposing)return;const id=e.target.id||'';for(const k in ENTER){const m=ENTER[k];if(!m)continue;if(id===k||(m[1]&&id.startsWith(k))){const sel=m[1]?`[data-a="${m[0]}"][data-v="${id.slice(k.length)}"]`:`[data-a="${m[0]}"]`;const b=document.querySelector(sel);if(b){e.preventDefault();b.click()}return}}});
 document.addEventListener('focusin',e=>{const t=e.target;if(t.tagName==='INPUT'&&t.type==='number')setTimeout(()=>{try{t.select()}catch(_){}},0)});
 (()=>{/* Swipe any pop-up down to close it, like iPhone sheets. Works from anywhere on it while it is scrolled to the top.
