@@ -1552,7 +1552,8 @@ const invText=b=>{const pd=paidOf(b);return billText(b).replace('Invoice for','I
 const remText=b=>`Hi,\n\nThis is a friendly reminder that invoice ${invNo(b)} from Dunham HVAC for ${money(balOf(b))} is still open. We sent it on ${mdY(b.sent)}. A copy is below. Please let us know if you have any questions.\n\nThank you,\nDunham HVAC · (951) 312-5767\n\n`+invText(b);
 const PAYHOW=['Check','Card','Bank transfer','Cash','Other'];
 const PERN={m:'This month',lm:'Last month',y:'This year',all:'All time'};
-const perRange=k=>{const t=today(),m=t.slice(0,7);if(k==='m')return [m+'-01','9999'];if(k==='lm'){const d=dObj(m+'-15');d.setMonth(d.getMonth()-1);const s=new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,7);return [s+'-01',s+'-32']}if(k==='y')return [t.slice(0,4)+'-01-01','9999'];return ['0','9999']};
+const PAYN={w:'This week',lw:'Last week',m:'This month',lm:'Last month'};
+const perRange=k=>{const t=today(),m=t.slice(0,7);if(k==='w'||k==='lw'){const d=dObj(t);d.setDate(d.getDate()-((d.getDay()+6)%7)-(k==='lw'?7:0));const a=new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10);return [a,k==='w'?'9999':addD(a,7)]}if(k==='m')return [m+'-01','9999'];if(k==='lm'){const d=dObj(m+'-15');d.setMonth(d.getMonth()-1);const s=new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,7);return [s+'-01',s+'-32']}if(k==='y')return [t.slice(0,4)+'-01-01','9999'];return ['0','9999']};
 const inPer=(d,k)=>{const[a,b]=perRange(k);return !!d&&d>=a&&d<b};
 const perChips=(a,k)=>`<div class="row">${Object.entries(PERN).map(([x,t])=>B(a,t,'chip'+(k===x?' on':''),x)).join('')}</div>`;
 const kv=(a,b,cls)=>`<div class="kv${cls?' '+cls:''}"><span>${a}</span><b>${b}</b></div>`;
@@ -1751,12 +1752,12 @@ function vJobProfit(){
  ${g==='job'&&rs.length>30&&!ui.jpAll?B('jpAll','Show all '+rs.length,'ghost'):''}
  ${all.some(r=>r.cov)?'<div class="meta">Service agreement visits are paid by the monthly price, so each visit shows $0 or only parts. They are listed last and not counted as lost money. See what each agreement earns above.</div>':''}`;
 }
-function agCard(k,all){const xs=S.locs.filter(l=>BL(l.id).bill==='contract').map(l=>{const ab=agBills(l.id).filter(b=>inPer(b.date,k)),fee=ab.reduce((a,b)=>a+calc(b).charge,0),rs=all.filter(r=>r.loc===l.id),parts=rs.reduce((a,r)=>a+r.charge,0),co=rs.reduce((a,r)=>a+r.cost,0),hrs=rs.reduce((a,r)=>a+(r.hrs||0),0);return {l,fee,parts,co,hrs,n:rs.length,nb:ab.length,pf:fee+parts-co}}).filter(x=>x.fee||x.n);
+function agCard(k,all){const xs=S.locs.filter(l=>BL(l.id).bill==='contract').map(l=>{const ab=agBills(l.id).filter(b=>inPer(b.date,k)),fee=ab.reduce((a,b)=>a+calc(b).charge,0),rs=all.filter(r=>r.loc===l.id&&!r.inst),parts=rs.reduce((a,r)=>a+r.charge,0),co=rs.reduce((a,r)=>a+r.cost,0),hrs=rs.reduce((a,r)=>a+(r.hrs||0),0);return {l,fee,parts,co,hrs,n:rs.length,nb:ab.length,pf:fee+parts-co}}).filter(x=>x.fee||x.n);
  if(!xs.length)return '';
  return `<div class="card"><h2>Service agreements · ${PERN[k].toLowerCase()}</h2><div class="meta">What each monthly price brought in against what the visits really cost us: our team's pay for the hours, plus parts.</div>
  ${xs.map(x=>`<div class="srcjob"><div class="row between" style="flex-wrap:nowrap"><b>${esc(x.l.name)}</b>${pill(x.pf<0?'p-Down':'p-done',(x.pf<0?'Lost ':'Made ')+money(Math.abs(x.pf)))}</div>
  <div class="meta">${x.n} visit${x.n===1?'':'s'}${x.hrs?' · '+hrW(x.hrs):''}${agVisits(BL(x.l.id))?' · agreement is '+agVisits(BL(x.l.id)):''}</div>
- <div class="totals"><div><span>Monthly price billed</span><b>${money(x.fee)}</b></div><div><span>Visit cost</span><b>${money(x.co)}</b></div><div><span>${x.parts>0.005?'Plus parts billed':'Profit'}</span><b class="${x.pf<0?'lowm':''}">${money(x.parts>0.005?x.parts:x.pf)}</b></div></div>
+ <div class="totals"><div><span>Monthly price billed</span><b>${money(x.fee)}</b></div><div><span>Visit cost</span><b>${money(x.co)}</b></div><div><span>Profit</span><b class="${x.pf<0?'lowm':''}">${money(x.pf)}</b></div></div>${x.parts>0.005?`<div class="meta">Parts and refrigerant billed on the visits: ${money(x.parts)}. It is in the profit.</div>`:''}
  ${x.nb?'':`<div class="hint warnh">No monthly price billed for this time yet.${PERN[k]==='This month'?' Bill it from the customer page.':''}</div>`}</div>`).join('')}</div>`}
 function jpCard(r){
  const bad=!r.cov&&r.profit<0,low=!r.cov&&r.margin<20,oq=overQ(r);
@@ -1790,14 +1791,14 @@ function payRows(k){const dn=w=>w.status==='done'&&inPer(w.doneOn||w.date,k);
   clk=clockOn()?(S.shifts||[]).filter(x=>x.who===p.id&&inPer(x.date,k)).reduce((a,x)=>a+workedMs(x),0)/36e5:null,useClk=clk!=null&&clk>0,pay=rate?(useClk?clk*rate:(hrs-otH)*rate+otH*rate*PR().ot):0;
   return {p,n:js.length,hrs,otH,rate,clk,useClk,pay}})}
 function payCard(k){const rs=payRows(k),tot=rs.reduce((a,r)=>a+r.pay,0),miss=rs.filter(r=>!r.rate&&r.hrs>0);
- return `<div class="card"><div class="wtop"><h2>Pay for the team · ${PERN[k].toLowerCase()}</h2></div>
+ return `<div class="card"><h2>Pay for the team</h2><div class="row">${Object.entries(PAYN).map(([x,t])=>B('payp',t,'chip'+(k===x?' on':''),x)).join('')}</div>
  <div class="meta">Type each person's hourly pay. It becomes their labor cost on every job, so job profit is real. Only accounting admins see pay.</div>
  ${rs.map(r=>`<div class="payrow"><div><b>${esc(r.p.name)}</b><br><span class="meta">${r.n?hrW(r.hrs)+' on '+r.n+' job'+(r.n>1?'s':''):'No jobs'}${r.otH?' · '+hrW(r.otH)+' after hours':''}${r.clk!=null?' · clocked '+hrW(r.clk):''}</span></div><label class="f">Pay an hour<input id="pay-${r.p.id}" type="number" min="0" inputmode="decimal" data-payrate="${r.p.id}" value="${r.rate||''}" placeholder="Not set"></label><b class="payamt">${r.rate?money(r.pay):'<span class="meta">Set pay</span>'}</b></div>`).join('')||'<div class="meta">No one on the team yet.</div>'}
  ${kv('Total pay',money(tot),'tot')}
  <div class="meta">${clockOn()?'Pay uses clocked hours. If someone did not clock in, it uses their hours on jobs.':'Pay uses the hours on each job. After-hours jobs are paid at '+PR().ot+' times.'}</div>
  ${miss.length?`<div class="hint warnh">Set pay for ${miss.map(r=>esc(r.p.name)).join(', ')}. Until then their jobs use ${money(PR().cost)} an hour as the cost.</div>`:''}
  <div class="row">${B('payDl','Download for payroll','grow')}</div></div>`}
-function payDownload(k){invDownload('team-pay-'+PERN[k].toLowerCase().replace(/\s+/g,'-')+'.csv',[['Name','Jobs','Hours on jobs','After-hours hours','Clocked hours','Pay an hour','Pay'],...payRows(k).map(r=>[r.p.name,r.n,r.hrs.toFixed(2),r.otH.toFixed(2),r.clk==null?'':r.clk.toFixed(2),r.rate?r.rate.toFixed(2):'',r.pay.toFixed(2)])])}
+function payDownload(k){invDownload('team-pay-'+PAYN[k].toLowerCase().replace(/\s+/g,'-')+'.csv',[['Name','Jobs','Hours on jobs','After-hours hours','Clocked hours','Pay an hour','Pay'],...payRows(k).map(r=>[r.p.name,r.n,r.hrs.toFixed(2),r.otH.toFixed(2),r.clk==null?'':r.clk.toFixed(2),r.rate?r.rate.toFixed(2):'',r.pay.toFixed(2)])])}
 function vPerf(){
  if(priceRead())priceBills();
  const k=ui.pfp||'y',ppl=S.people.filter(p=>p.role==='tech'||p.role==='foreman'),rows=ppl.map(p=>({p,o:perfOf(p.id,k)})).filter(r=>r.o.n||ui.pfZero);
@@ -1810,7 +1811,7 @@ function vPerf(){
  return `<h1>Team</h1>${segRow()}
  <div class="meta">How each tech and foreman is doing, from their finished jobs and the invoices for them. Use it to see who to promote, who to train and who to pair up.</div>
  ${perChips('pfp',k)}
- ${acctAdmin()?payCard(k):''}
+ ${acctAdmin()?payCard(ui.payp||'w'):''}
  <div class="card"><h2>Techs vs foremen</h2><div class="meta">Average for one person in each group.</div>
   <div class="cmp"><span></span><b class="h">Techs (${T.cnt})</b><b class="h">Foremen (${F.cnt})</b>
   ${cmpRow('Jobs done',T.n,F.n,x=>+x.toFixed(1),1)}${cmpRow('Hours on jobs',T.hrs,F.hrs,x=>+x.toFixed(1),1)}${cmpRow('Billed',T.ch,F.ch,x=>moneyK(x),1)}${cmpRow('Profit an hour',T.pph,F.pph,money,1)}${cmpRow('Hours a job',T.hpj,F.hpj,x=>+x.toFixed(1),0)}${cmpRow('Repairs that came back',T.cbr,F.cbr,pct,0)}${cmpRow('Done on the planned day',T.otr,F.otr,pct,1)}</div></div>
@@ -1933,7 +1934,8 @@ function moneyClick(a,v,btn){
  case 'projJob':{const q=QQ(v),n=qJobs(q).length+1,w={id:uid(),title:'Install: '+(q.title||'project')+' (part '+n+')',loc:q.loc||null,units:q.units.slice(),date:D(1),who:null,urgent:false,status:'todo',checks:{},hours:'',parts:[],notes:q.scope||'',proj:q.id};S.work.push(w);(q.jobs=q.jobs||[]).push(w.id);toast('Job added for tomorrow, nobody assigned yet.');return 1}
  case 'projBill':projBill(QQ(x),y);return 1;
  case 'agBill':agBill(v);return 1;
- case 'payDl':payDownload(ui.pfp||'y');return 0;
+ case 'payDl':payDownload(ui.payp||'w');return 0;
+ case 'payp':ui.payp=v;return 1;
  case 'chgNew':ui.chg={q:v,desc:'',cost:'',price:''};msg='';return 1;
  case 'chgX':ui.chg=null;msg='';return 1;
  case 'chgSave':{const q=QQ(v),c=ui.chg;if(!c.desc.trim()){msg='Say what changed.';return 1}if(!(+c.price>0)&&!(+c.cost>0)){msg='Add the cost or the price.';return 1}(q.changes=q.changes||[]).push({id:uid(),desc:c.desc.trim(),cost:+c.cost||0,price:+c.price||0,date:today(),by:S.me});ui.chg=null;msg='';toast('Change added to the install');return 1}
