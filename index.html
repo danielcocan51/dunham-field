@@ -644,6 +644,7 @@ const canWriteSet=k=>k==='prefs'?role()==='admin':k==='partnames'?true:k==='book
 const BL=lid=>S.billing[lid]||(S.billing[lid]={bill:'hourly',flat:0,billto:''});
 const bookCost=n=>{const b=S.book.find(q=>nk(q.name)===nk(n));return b?b.cost:null};
 const nk=n=>String(n||'').toLowerCase().replace(/[^a-z0-9\/.]+/g,'');
+const qmatch=(q,t)=>{const ws=String(q||'').trim().split(/\s+/).map(nk).filter(Boolean),x=nk(t);return ws.every(w=>x.includes(w))};
 const canonPart=n=>{n=String(n||'').trim().replace(/\s+/g,' ');const k=nk(n);if(!k)return n;const hit=[...S.stock.map(x=>x.name),...S.partnames,...S.book.map(b=>b.name),...CAT_ALL.map(x=>x.n)].find(x=>nk(x)===k);return hit||n};
 const vendorNames=base=>{const seen=new Map();[...base,...S.purchases.map(p=>p.vendor),...S.partreq.map(r=>r.vendor)].forEach(v=>{v=String(v||'').trim();if(v&&!seen.has(nk(v)))seen.set(nk(v),v)});return [...seen.values()]};
 const notePart=n=>{if(!S.partnames.some(x=>nk(x)===nk(n)))S.partnames.push(n)};
@@ -1259,7 +1260,7 @@ function vOrders(){
  let rs=S.reports.filter(r=>!crew||crew.includes(r.by));
  const nd=rs.filter(r=>{const b=billOf(r);return b&&b.status==='draft'}).length;
  if(showPrice&&f!=='all')rs=rs.filter(r=>{const b=billOf(r);return f==='draft'?b&&b.status==='draft':b&&b.status!=='draft'});
- if(q)rs=rs.filter(r=>(r.no+' '+r.title+' '+r.locs+' '+(P(r.by)?.name||'')).toLowerCase().includes(q));
+ if(q)rs=rs.filter(r=>qmatch(q,r.no+' '+r.title+' '+r.locs+' '+(P(r.by)?.name||'')));
  const days0=[...new Set(rs.map(r=>r.date))].sort().reverse(),cut=!q&&!ui.oAll&&days0.length>12,days=cut?days0.slice(0,10):days0;
  const myFree=S.work.filter(w=>w.status==='done'&&w.doneBy===S.me&&!w.rep).length;
  const tot=st=>S.bills.filter(b=>st==='draft'?b.status==='draft':b.status!=='draft').reduce((a,b)=>a+calc(b).charge,0);
@@ -1385,7 +1386,7 @@ function vInvoices(){
  let f=ui.ivf;if(!f)f=cnt('late')?'late':cnt('unsent')?'unsent':'wait';
  const q=(ui.ivq||'').trim().toLowerCase();
  let bs=all.filter(b=>f==='all'?true:invState(b)===f);
- if(q)bs=bs.filter(b=>(invNo(b)+' '+(L(b.loc)?.name||'')+' '+b.title).toLowerCase().includes(q));
+ if(q)bs=bs.filter(b=>qmatch(q,invNo(b)+' '+(L(b.loc)?.name||'')+' '+b.title));
  bs.sort((a,b)=>f==='late'?fuOn(a).localeCompare(fuOn(b)):b.date.localeCompare(a.date));
  const owed=all.reduce((a,b)=>a+(OWING.includes(invState(b))?balOf(b):0),0),m=today().slice(0,7);
  const inM=all.flatMap(b=>b.pays||[]).filter(p=>(p.date||'').startsWith(m)).reduce((a,p)=>a+(+p.amt||0),0);
@@ -2526,7 +2527,7 @@ function vList(){
  const f=ui.lf||(ui.lf={loc:'',who:'all',q:''});
  let ws=S.work.filter(w=>w.status!=='done');
  if(f.loc)ws=ws.filter(w=>w.loc===f.loc);if(f.who==='none')ws=ws.filter(w=>!w.who);else if(f.who!=='all')ws=ws.filter(w=>w.who===f.who);
- if(f.q){const q=f.q.toLowerCase();ws=ws.filter(w=>(w.title+' '+w.units.map(id=>{const u=U(id);return u?u.tag+' '+u.type:''}).join(' ')+' '+(L(w.loc)?.name||'')+' '+(P(w.who)?.name||'')).toLowerCase().includes(q))}
+ if(f.q){const q=f.q.toLowerCase();ws=ws.filter(w=>qmatch(q,w.title+' '+w.units.map(id=>{const u=U(id);return u?u.tag+' '+u.type:''}).join(' ')+' '+(L(w.loc)?.name||'')+' '+(P(w.who)?.name||'')))}
  ws.sort((a,b)=>b.urgent-a.urgent||a.date.localeCompare(b.date));const total=ws.length,lim=ui.wlLim||150;if(ws.length>lim)ws=ws.slice(0,lim);
  const byLoc=new Map();ws.forEach(w=>{const k=w.loc||'';if(!byLoc.has(k))byLoc.set(k,[]);byLoc.get(k).push(w)});
  let h=`<div class="wlfilters"><input id="wlq" type="search" placeholder="Search jobs, units, people" value="${esc(f.q)}" data-wlf="q" aria-label="Search" enterkeyhint="search">
@@ -2642,7 +2643,7 @@ function unitQuick(u){if(!u)return [];const s=u.specs||{},o=[];
  return [...new Set(o)].slice(0,12)}
 function catOpen(target){ui.cat={t:target,q:'',c:ui.cat?.c||null,g:null,added:{}};ui.catBack=sheet;sheet={k:'cat',fresh:1}}
 function shCat(){const c=ui.cat,t=c.t,u=t.unit&&U(t.unit),q=c.q.trim().toLowerCase();
- const quick=unitQuick(u),hits=q?[...new Set([...CAT_ALL.map(x=>x.n),...partNames()])].filter(n=>n.toLowerCase().includes(q)).slice(0,60):[];
+ const quick=unitQuick(u),hits=q?[...new Set([...CAT_ALL.map(x=>x.n),...partNames()])].filter(n=>qmatch(q,n)).slice(0,60):[];
  const cat=CATALOG.find(x=>x[0]===c.c),grp=cat&&(cat[1].find(x=>x[0]===c.g)||cat[1][0]);
  const chip=n=>`<button type="button" class="pchip${c.added[n]?' on':''}" data-a="catPick" data-v="${esc(n)}">${esc(n.replace(/ belt$/,'').replace(/ pleated filter$/,''))}${c.added[n]?' ×'+c.added[n]:''}</button>`;
  return `<div class="wtop"><div><h1>Pick a part</h1><div class="meta">${t.label?esc(t.label):''}${t.many?' · tap more than one, then Done':''}</div></div>${B('catDone',t.many?'Done':'Close','ghost')}</div>${t.kind==='job'?`<div class="segsm">${B('catOwn','Ours',ui.partCust?'':'on','')}${B('catOwn','Customer\'s',ui.partCust?'on':'','c')}</div>`:''}
@@ -2774,7 +2775,7 @@ function dayClick(a,v){switch(a){
  case 'uselTask':{const ids=ui.usel.slice(),us=ids.map(U),t={id:uid(),title:'Check '+us.map(u=>u.tag).slice(0,4).join(', ')+(us.length>4?' and '+(us.length-4)+' more':''),loc:v,units:ids,date:today(),who:S.me,urgent:false,ot:false,status:'todo',checks:{},hours:'',parts:[],notes:''};S.work.push(t);ui.usel=[];toast('Added to your list');go('work',t.id);return 1}
  case 'search':ui.gq='';sheet={k:'search',fresh:1};setTimeout(()=>document.getElementById('gq')?.focus(),80);return 1;
  case 'gopen':{const[a,id,t,s_]=v.split('|');ui.recent=[{a:'gopen',v,t,s:s_},...(ui.recent||[]).filter(r=>r.v!==v)].slice(0,8);try{localStorage.setItem('dunham-recent',JSON.stringify(ui.recent))}catch(e){}
-  sheet=null;if(a==='place'){stack=[{v:'places'},{v:'place',a:id}];anim=true}else if(a==='work'){go('work',id)}else if(a==='unit'){ui.utab='over';ui.uedit=false;ui.uopen={};sheet={k:'unit',id,fresh:1}}else if(a==='order'){stack=[{v:role()==='tech'?'day':'reports'}];ui.open=id;ui.rf='all';anim=true}else if(a==='pqOpen'){sheet={k:'pqd',id,fresh:1}}else if(a==='person'){sheet={k:'person',id,fresh:1}}return 1}
+  sheet=null;if(a==='place'){stack=[{v:'places'},{v:'place',a:id}];anim=true}else if(a==='work'){go('work',id)}else if(a==='unit'){ui.utab='over';ui.uedit=false;ui.uopen={};sheet={k:'unit',id,fresh:1}}else if(a==='order'){stack=[{v:role()==='tech'?'day':'reports'}];ui.open=id;ui.rf='all';anim=true}else if(a==='pqOpen'){sheet={k:'pqd',id,fresh:1}}else if(a==='stock'){sheet={k:'std',id,fresh:1}}else if(a==='person'){sheet={k:'person',id,fresh:1}}return 1}
  case 'unitGo':ui.utab=ui.utab||'over';ui.uedit=false;ui.uopen={};sheet={k:'unit',id:v,fresh:0};return 1;
  case 'swNew':ui.swf=ui.swf?null:{dir:'took',item:'',qty:1,note:''};return 1;
  case 'swDir':ui.swf.dir=v;return 1;
@@ -2842,7 +2843,7 @@ function shPerson(v){
  <dl class="specdl">${p.phone?`<dt>Phone</dt><dd><a href="tel:${telOf(p.phone)}">${esc(fmtPh(p.phone))}</a></dd>`:''}${p.email?`<dt>Email</dt><dd><a href="mailto:${esc(p.email)}">${esc(p.email)}</a></dd>`:''}${crew.length?`<dt>Crew</dt><dd>${crew.map(q=>`<button type="button" class="linkish clink" data-a="person" data-v="${q.id}">${esc(q.name)}</button>`).join(', ')}</dd>`:''}</dl>
  ${p.role!=='office'?`<h2>Today · ${todayW.length} open${done?', '+done+' done':''}</h2>${todayW.map(w=>card(w,false)).join('')||'<div class="meta">Nothing open today.</div>'}`:''}
  ${B('close','Close')}`}
-function shContacts(){const q=(ui.cq||'').toLowerCase(),m=x=>!q||x.toLowerCase().includes(q);
+function shContacts(){const q=(ui.cq||'').toLowerCase(),m=x=>!q||qmatch(q,x);
  const ppl=S.people.filter(p=>p.id!==S.me&&m(p.name+' '+(p.phone||'')+' '+(p.email||''))),locs=S.locs.filter(l=>!l.archived&&(l.contact||l.cphone||l.cemail)&&m(l.name+' '+(l.contact||'')+' '+(l.cphone||'')));
  const row=(id,name,sub,ph)=>`<div class="crow"><button type="button" class="crowmain" data-a="person" data-v="${id}"><span class="avatar sm${id.startsWith('loc:')?' alt':''}">${initials(name)}</span><span><b>${esc(name)}</b><span class="meta" style="display:block">${sub}</span></span></button>${ph?`<a class="cmini" href="tel:${telOf(ph)}" aria-label="Call ${esc(name)}">${I.phone}</a><a class="cmini" href="sms:${telOf(ph)}" aria-label="Text ${esc(name)}"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H8l-4 4z"/></svg></a>`:''}</div>`;
  return `<div class="wtop"><h1>Contacts</h1>${B('close','Close','ghost')}</div><input id="cq" type="search" data-cq="1" value="${esc(ui.cq||'')}" placeholder="Search names, numbers" aria-label="Search contacts">
@@ -2894,19 +2895,19 @@ function uselBar(lid){const sel=(ui.usel||[]).filter(id=>{const u=ix('u',S.units
  ${ui.uselSt?`<div class="ubarst">${['Good','Needs','Down'].map(r=>B('uselSet',SW[r],r,r)).join('')}</div>`:''}</div>`}
 
 /* ===== Search everything ===== */
-function shSearch(){const q=(ui.gq||'').trim().toLowerCase(),has=x=>String(x||'').toLowerCase().includes(q);
+function shSearch(){const q=(ui.gq||'').trim().toLowerCase(),qw=q.split(/\s+/).map(nk).filter(Boolean),has=(...x)=>{const t=nk(x.filter(Boolean).join(' '));return qw.length>0&&qw.every(w=>t.includes(w))};
  let h=`<div class="wtop"><h1>Search</h1>${B('close','Close','ghost')}</div><input id="gq" type="search" data-gq="1" value="${esc(ui.gq||'')}" placeholder="Customer, unit like RTU-2, job, order number, part" aria-label="Search everything" autocomplete="off">`;
  if(!ui.recent){try{ui.recent=JSON.parse(localStorage.getItem('dunham-recent')||'[]')}catch(e){ui.recent=[]}}
  if(!q){const rec=(ui.recent||[]).slice(0,6);return h+(rec.length?`<h2>Recent</h2>${rec.map(r=>`<button type="button" class="pqrow" data-a="${r.a}" data-v="${esc(r.v)}"><span><b>${esc(r.t)}</b><span class="meta" style="display:block">${esc(r.s)}</span></span></button>`).join('')}`:'<div class="meta">Type at least two letters.</div>')}
  if(q.length<2)return h+'<div class="meta">Keep typing…</div>';
  const R=(a,v,t,s_)=>`<button type="button" class="pqrow" data-a="gopen" data-v="${a}|${esc(v)}|${esc(t)}|${esc(s_)}"><span><b>${esc(t)}</b><span class="meta" style="display:block">${esc(s_)}</span></span></button>`;
- const locs=S.locs.filter(l=>!l.archived&&(has(l.name)||has(l.site)||has(l.addr)||has(l.contact))).slice(0,6);
- const units=S.units.filter(u=>!u.retired&&(has(u.tag)||has(u.type)||has(u.where)||has(u.model)||has(u.serial)||has(L(u.loc).name+' '+u.tag))).slice(0,10);
- const jobs=S.work.filter(w=>has(w.title)||has(w.notes)).sort((a,b)=>(a.status==='done')-(b.status==='done')||b.date.localeCompare(a.date)).slice(0,8);
- const ords=priceRead()||role()!=='tech'?S.reports.filter(r=>has(r.no)||has(r.title)||has(r.locs)).slice(0,6):S.reports.filter(r=>r.by===S.me&&(has(r.no)||has(r.title))).slice(0,6);
- const reqs=S.partreq.filter(r=>has(r.item)).slice(0,6),ppl=S.people.filter(p=>has(p.name)||has(p.phone)||has(p.email)).slice(0,5);
+ const locs=S.locs.filter(l=>!l.archived&&has(l.name,l.site,l.addr,l.contact)).slice(0,6);
+ const units=S.units.filter(u=>!u.retired&&has(L(u.loc)?.name,u.tag,u.type,u.where,u.model,u.serial)).slice(0,10);
+ const jobs=S.work.filter(w=>has(w.title,w.notes,w.loc?L(w.loc)?.name:'')).sort((a,b)=>(a.status==='done')-(b.status==='done')||b.date.localeCompare(a.date)).slice(0,8);
+ const ords=priceRead()||role()!=='tech'?S.reports.filter(r=>has(r.no,r.title,r.locs)).slice(0,6):S.reports.filter(r=>r.by===S.me&&has(r.no,r.title)).slice(0,6);
+ const reqs=S.partreq.filter(r=>has(r.item)).slice(0,6),ppl=S.people.filter(p=>has(p.name,p.phone,p.email)).slice(0,5),stk=invItems().filter(it=>has(it.name,it.pn,it.cat)).slice(0,6);
  const sec=(t,a)=>a.length?`<h2>${t}</h2>${a.join('')}`:'';
- const out=sec('Customers',locs.map(l=>R('place',l.id,l.name,[l.site,l.addr].filter(Boolean).join(' · ')||'Customer')))+sec('Units',units.map(u=>R('unit',u.id,u.tag+' · '+u.type,L(u.loc).name+(u.where?' · '+u.where:'')+' · '+SW[u.status])))+sec('Jobs',jobs.map(w=>R('work',w.id,w.title,(w.loc?L(w.loc).name+' · ':'')+(w.status==='done'?'Done '+short(w.doneOn||w.date):dayLabel(w.date))+(w.who?' · '+P(w.who).name.split(' ')[0]:''))))+sec('Orders',ords.map(r=>R('order',r.id,'Order '+(r.no||''),r.title)))+sec('Parts',reqs.map(r=>R('pqOpen',r.id,r.item,reqFor(r)+' · '+RQ[r.status])))+sec('People',ppl.map(p=>R('person',p.id,p.name,p.it?'Admin and IT':roleName(p.role))));
+ const out=sec('Customers',locs.map(l=>R('place',l.id,l.name,[l.site,l.addr].filter(Boolean).join(' · ')||'Customer')))+sec('Units',units.map(u=>R('unit',u.id,u.tag+' · '+u.type,L(u.loc).name+(u.where?' · '+u.where:'')+' · '+SW[u.status])))+sec('Jobs',jobs.map(w=>R('work',w.id,w.title,(w.loc?L(w.loc).name+' · ':'')+(w.status==='done'?'Done '+short(w.doneOn||w.date):dayLabel(w.date))+(w.who?' · '+P(w.who).name.split(' ')[0]:''))))+sec('Orders',ords.map(r=>R('order',r.id,'Order '+(r.no||''),r.title)))+sec('In stock',stk.map(it=>R('stock',it.rows[0].id,it.name,it.qty+' on hand · '+it.rows.map(x=>x.place.replace(/^At /,'')).join(', '))))+sec('Part requests',reqs.map(r=>R('pqOpen',r.id,r.item,reqFor(r)+' · '+RQ[r.status])))+sec('People',ppl.map(p=>R('person',p.id,p.name,p.it?'Admin and IT':roleName(p.role))));
  return h+(out||`<div class="empty">Nothing found for “${esc(ui.gq)}”.</div>`)}
 /* ===== Flip between units ===== */
 function unitNav(id){const u=U(id);if(!u)return '';const c=cur(),job=c&&c.v==='work'?ix('w',S.work,c.a):null;
@@ -2952,13 +2953,13 @@ function vInv(){
  const modes=[['truck','My truck'],['item','By item'],['place','By place'],['reorder','Reorder'+(low.length?' · '+low.length:'')],['count','Count'],...(priceRead()?[['value','Value']]:[])];
  let h=`<div class="row">${modes.map(([k,t])=>B('imode',t,'chip sm'+(mode===k?' on':''),k)).join('')}</div>
  <div class="row" style="flex-wrap:nowrap"><input id="iq" type="search" data-iq="1" list="invn" autocomplete="off" value="${esc(ui.iq||'')}" placeholder="Find an item or part number" aria-label="Find in inventory" class="grow"><datalist id="invn">${[...new Map(S.stock.map(x=>[nk(x.name),x.name])).values()].map(n=>`<option value="${esc(n)}">`).join('')}</datalist>${B('stNew',I.plus+'Add','icon',)}${B('invRecv','Receive','primary')}</div>`;
- const fil=it=>!q||invKey(it.name).includes(q)||invKey(it.pn).includes(q);
+ const fq=nk(q),fil=it=>!fq||invKey(it.name).includes(fq)||invKey(it.pn).includes(fq);
  const row=(it,place)=>{const rows=place?it.rows.filter(s=>s.place===place):it.rows,qty=rows.reduce((a,s)=>a+s.qty,0),lowR=rows.some(s=>s.min&&s.qty<=s.min);
   return `<div class="invrow${lowR?' low':''}"><button type="button" class="invmain" data-a="stOpenD" data-v="${rows[0].id}"><b>${esc(it.name)}</b><span class="meta">${esc(it.cat)}${it.pn?' · '+esc(it.pn):''}${place?'':' · '+rows.map(s=>esc(s.place.replace(/^At /,''))+' '+s.qty).join(', ')}${priceRead()&&it.cost!=null?' · '+money(it.cost)+' ea':''}</span></button>
   ${place?`<span class="qtyctl">${B('stQ','−','',rows[0].id+'|-1')}<b>${qty}</b>${B('stQ','+','',rows[0].id+'|1')}</span>`:`<b class="invq">${qty}</b>`}${lowR?pill('p-Needs','Low'):''}</div>`};
  if(mode==='truck'){const tp=myTruck(),its=items.filter(it=>it.rows.some(s=>s.place===tp)).filter(fil);
   h+=`<h2>${esc(tp)} · ${its.reduce((a,it)=>a+it.rows.filter(s=>s.place===tp).reduce((b,s)=>b+s.qty,0),0)} items</h2><div class="meta">What you carry. Use something on a job, or tap + and − after a count.</div>${its.map(it=>row(it,tp)).join('')||`<div class="empty">Nothing listed on your truck. Tap Receive or Add and pick ${esc(tp)}.</div>`}`}
- if(mode==='item'){const its=items.filter(fil);h+=`<div class="meta">${its.length} items · ${its.reduce((a,it)=>a+it.qty,0)} on hand across ${new Set(S.stock.map(s=>s.place)).size} places</div>${its.map(it=>row(it)).join('')||'<div class="empty">Nothing in inventory yet. Tap Receive to log what you have.</div>'}`}
+ if(mode==='item'){const its=items.filter(fil);h+=`<div class="meta">${its.length} item${its.length===1?'':'s'} · ${its.reduce((a,it)=>a+it.qty,0)} on hand${(()=>{const n=new Set(its.flatMap(it=>it.rows.map(r=>r.place))).size;return n?' across '+n+' place'+(n===1?'':'s'):''})()}</div>${its.map(it=>row(it)).join('')||(fq?'<div class="empty">Nothing matches. Tap Add to put it in.</div>':'<div class="empty">Nothing in inventory yet. Tap Receive to log what you have.</div>')}`}
  if(mode==='place'){const ps=[...new Set(S.stock.map(s=>s.place))].sort();h+=ps.map(p=>{const its=items.filter(it=>it.rows.some(s=>s.place===p)).filter(fil);return its.length?`<div class="invgroup"><div class="wtop"><h2>${esc(p)}</h2><span class="meta">${its.length} items${priceRead()?' · '+money(S.stock.filter(s=>s.place===p).reduce((a,s)=>a+(+s.cost||0)*s.qty,0)):''}</span></div>${its.map(it=>row(it,p)).join('')}</div>`:''}).join('')||'<div class="empty">Nothing in inventory yet.</div>'}
  if(mode==='reorder'){const its=low.filter(fil);h+=`<div class="meta">Items at or under their reorder point. One tap starts part requests so they get ordered.</div>${its.map(it=>{const need=it.rows.filter(s=>s.min&&s.qty<=s.min).map(s=>({s,n:Math.max(1,s.min*2-s.qty)}));return `<div class="invrow low"><button type="button" class="invmain" data-a="stOpenD" data-v="${it.rows[0].id}"><b>${esc(it.name)}</b><span class="meta">${need.map(x=>esc(x.s.place)+': '+x.s.qty+' left, reorder at '+x.s.min).join(' · ')}</span></button><b class="invq">+${need.reduce((a,x)=>a+x.n,0)}</b></div>`}).join('')||'<div class="empty">Nothing is low. Set a reorder point on an item to watch it.</div>'}
   ${its.length?`<div class="row">${B('invReqAll','Request all '+its.length,'primary grow')}${B('invCopy','Copy order list','grow')}</div>`:''}`}
