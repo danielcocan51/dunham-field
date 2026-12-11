@@ -337,7 +337,7 @@ input[type=file]::file-selector-button{min-height:44px}
 .selbar.ubar{max-width:min(560px,calc(100% - 20px))}
 .pressing{transition:transform .35s cubic-bezier(.4,0,.6,1) .12s}
 .toast{transition:opacity .2s}
-.segrow{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:2px 0 6px;padding-bottom:2px}.segrow::-webkit-scrollbar{display:none}.segrow .chip{flex:0 0 auto}
+.segrow{flex-wrap:wrap;gap:6px;margin:2px 0 6px;padding-bottom:2px}.segrow::-webkit-scrollbar{display:none}.segrow .chip{flex:0 0 auto}
 .kv{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px solid var(--line);font-size:16px}.kv:last-child{border-bottom:0}.kv span{color:var(--muted);min-width:0}.kv b{white-space:nowrap;font-variant-numeric:tabular-nums}.kv.tot b,.kv.tot span{color:var(--ink);font-weight:700}.kv.neg b{color:var(--red)}.kv.pos b{color:var(--good)}
 .cmp{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(0,1fr);gap:0;font-size:15px}.cmp>*{padding:8px 4px;border-bottom:1px solid var(--line);min-width:0;overflow-wrap:anywhere}.cmp .h{font-weight:700;color:var(--muted);font-size:13px;text-transform:uppercase;letter-spacing:.03em}.cmp b{font-weight:600;font-variant-numeric:tabular-nums}.cmp b.win{color:var(--good)}.cmp b.win::after{content:' ✓'}
 .pgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px}.pgrid>div{background:var(--bg);border-radius:10px;padding:8px 10px;min-width:0}.pgrid span{display:block;color:var(--muted);font-size:13px}.pgrid b{font-size:17px;font-variant-numeric:tabular-nums}
@@ -444,7 +444,7 @@ let uidSeed=0;const uid=()=>uidSeed?'d'+(uidSeed++).toString(36):Math.random().t
 const money=n=>{n=+n||0;return (n<-0.004?'-$':'$')+Math.abs(n).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})};const moneyK=n=>{n=+n||0;const a=Math.abs(n);return (n<0?'-$':'$')+(a>=1e5?Math.round(a/1e3)+'k':a>=1e4?(a/1e3).toFixed(1).replace(/\.0$/,'')+'k':Math.round(a).toLocaleString('en-US'))};
 const WD=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
 const dObj=s=>new Date(s+'T12:00');
-const short=s=>{const d=dObj(s);return WD[d.getDay()]+' '+(d.getMonth()+1)+'/'+d.getDate()};
+const short=s=>{const d=dObj(s);return WD[d.getDay()]+' '+(d.getMonth()+1)+'/'+d.getDate()+(d.getFullYear()!==new Date().getFullYear()?'/'+d.getFullYear():'')};
 const dayLabel=(s,done)=>s===today()?'Today':s===D(1)?'Tomorrow':s<today()&&!done?'Overdue · '+short(s):short(s);
 const I={
  board:'<svg viewBox="0 0 24 24"><rect x="3" y="4" width="5" height="16" rx="1.5"/><rect x="10" y="4" width="5" height="11" rx="1.5"/><rect x="17" y="4" width="4" height="7" rx="1.5"/></svg>',
