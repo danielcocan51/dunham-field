@@ -205,7 +205,14 @@ nav.tabs{position:fixed;bottom:0;left:0;right:0;z-index:6;background:color-mix(i
 @media(min-width:1024px){.selbar{bottom:24px;left:calc(50% + 52px)}}
 .wlpick{display:grid;gap:8px;max-height:30vh;overflow:auto}
 .toast.hasundo{display:flex;align-items:center;gap:14px;padding:6px 6px 6px 16px;pointer-events:auto}.toast .undo{background:transparent;border:1px solid color-mix(in srgb,var(--bg) 50%,transparent);color:var(--bg);min-height:36px;padding:4px 14px}
-.hchips .chip{min-height:38px}.task.done span{text-decoration:line-through;color:var(--muted)}
+.hchips .chip{min-height:38px}
+.hbox{display:flex;flex-direction:column;gap:10px;border:1px solid var(--line);border-radius:14px;padding:12px;background:var(--surface)}
+.hhead{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-weight:600}.hhead .hval{font-size:20px;color:var(--navy)}
+.hrow{display:flex;align-items:center;gap:10px}.hrow .hrange{flex:1;min-width:0;height:44px;accent-color:var(--blue);margin:0;padding:0;border:0;background:none}
+.hstep{width:48px;height:48px;min-width:48px;border-radius:50%;font-size:26px;line-height:1;padding:0;display:inline-flex;align-items:center;justify-content:center}
+.hbox .hchips{flex-wrap:wrap;gap:6px}.hrow2{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.hrow2 .hnum{width:110px;flex:0 0 110px}
+.htime .grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}.htime .grid3 input,.htime .grid3 select{width:100%;min-width:0}
+@media (max-width:380px){.htime .grid3{grid-template-columns:1fr 1fr}}.task.done span{text-decoration:line-through;color:var(--muted)}
 .nextbox{display:grid;gap:8px;background:var(--bg);border-radius:12px;padding:10px 12px}
 .pgrid{display:flex;flex-wrap:wrap;gap:6px}.pgrid.belts .pchip{min-width:64px;text-align:center}
 .pchip{border:1px solid var(--line2);background:var(--surface);border-radius:10px;padding:8px 10px;min-height:40px;font-size:16px;font-weight:600;color:var(--ink)}.pchip.on{background:var(--blue);border-color:var(--blue);color:var(--surface)}
@@ -848,6 +855,14 @@ const ck=(w,id)=>w.checks[id]||(w.checks[id]={items:{}});
 const pill=(c,t)=>`<span class="pill ${c}">${t}</span>`;
 const stPill=w=>(w.urgent&&w.status!=='done'?pill('p-urgent','Urgent'):'')+pill('p-'+w.status,{todo:'To do',doing:'In progress',done:'Done'}[w.status]);
 const B=(a,label,cls='',v='')=>`<button type="button" class="${cls}" data-a="${a}" data-v="${esc(v)}">${label}</button>`;
+/* Hours picker: quick taps, a slider, plus and minus, or start and end time. It fills the plain number box inside, so saving works the same everywhere. */
+const HQ_JOB=[0.5,1,1.5,2,3,4,6,8],HQ_DAY=[4,6,8,8.5,9,10,12];
+const hrsBox=(label,input,val,o={})=>{const q=o.day?HQ_DAY:HQ_JOB,mx=o.day?16:12,v=+val||0,k=o.k||'',t=(ui.ht||{})[k]||{};
+ return `<div class="hbox" data-hb="${esc(k)}"><div class="hhead"><span>${label}</span><b class="hval">${v?hrW(v):'Not set yet'}</b></div>
+ <div class="hrow"><button type="button" class="hstep" data-hs="-0.25" aria-label="15 minutes less">−</button><input type="range" class="hrange" min="0" max="${mx}" step="0.25" value="${Math.min(v,mx)}" aria-label="Slide to set ${esc(label.toLowerCase())}"><button type="button" class="hstep" data-hs="0.25" aria-label="15 minutes more">+</button></div>
+ <div class="row hchips">${q.map(h=>`<button type="button" class="chip${v===h?' on':''}" data-hq="${h}">${hrW(h)}</button>`).join('')}</div>
+ <div class="hrow2">${input.replace('<input ','<input class="hnum" aria-label="Or type the hours" placeholder="Or type" ')}<button type="button" class="ghost sm" data-ht="1">${t.open?'Hide start and end':'Use start and end time'}</button></div>
+ <div class="htime"${t.open?'':' hidden'}><div class="grid3"><label class="f">Started<input type="time" class="hst" value="${esc(t.s||'')}"></label><label class="f">Ended<input type="time" class="hen" value="${esc(t.e||'')}"></label><label class="f">Break<select class="hbk">${[0,15,30,45,60].map(m=>`<option value="${m}"${+(t.b||0)===m?' selected':''}>${m?m+' min':'None'}</option>`).join('')}</select></label></div><div class="meta hcalc">${t.msg||'Pick when you started and ended. The hours fill in, rounded to the nearest 15 minutes.'}</div></div></div>`};
 const groupT=us=>TN.map(t=>[t,us.filter(u=>u.type===t).sort((a,b)=>a.tag.localeCompare(b.tag,undefined,{numeric:true}))]).filter(g=>g[1].length);
 const openLoad=pid=>S.work.filter(w=>w.who===pid&&w.status!=='done').length;
 
@@ -1087,7 +1102,7 @@ function vWork(id){
  if(!done&&lock)return h+`<div class="hint">${w.who?'This job is assigned to '+esc(P(w.who)?.name||'someone else')+'.':'This job is not assigned yet.'} ${role()==='office'?'Accounting can view it here. The invoice shows up after the tech submits the order.':'Only that person or a foreman can update it.'}</div>`;
  if(lock)return h+`<div class="card"><h2>Completed</h2><div class="meta">${w.hours?w.hours+' hr on site':''}${w.parts.length?' · '+w.parts.map(p=>esc(p.name)).join(', '):''}</div>${w.notes?`<div>${esc(w.notes)}</div>`:''}</div>`;
  return h+`<div class="card"><h2>${w.loc?'Finish job':'Finish to-do'}</h2>${w.tasks&&w.tasks.some(x=>!x.done)&&w.tasks.some(x=>x.done)?`<div class="hint">${w.tasks.filter(x=>!x.done).length} task${w.tasks.filter(x=>!x.done).length>1?'s are':' is'} not checked off. Finishing bills only what is checked. The rest stays open as a new job for ${w.who?esc(P(w.who)?.name.split(' ')[0]||''):'the board'}.</div>`:''}
- ${w.loc?`${perJob()?`<label class="f">Hours on site<input id="hrs" type="number" inputmode="decimal" step="0.25" min="0" data-w="${id}|hours" value="${esc(w.hours)}"></label>`:''}
+ ${w.loc?`${perJob()?hrsBox('Hours on site',`<input id="hrs" type="number" inputmode="decimal" step="0.25" min="0" data-w="${id}|hours" value="${esc(w.hours)}">`,w.hours,{k:'w|'+id}):''}
  ${w.parts.map((p,i)=>`<div class="row between"><span>${p.qty||1} × ${esc(p.name)}${p.owner==='cust'?' <span class="pill p-todo">Theirs</span>':''}</span><span class="row">${priceRead()&&(p.cost??bookCost(p.name))!=null?money((p.cost??bookCost(p.name))*(p.qty||1)):''}${B('rmPart','Remove','ghost',id+'|'+i)}</span></div>`).join('')}
  <datalist id="pb">${partNames().map(n=>`<option value="${esc(n)}">`).join('')}</datalist>
  <div class="row between">${B('catOpen',I.plus+'Pick parts from the list','primary icon','job|'+id)}${l&&l.shared||ui.partCust?`<label class="check" style="margin:0"><input type="checkbox" id="pcust" data-pcust="1"${ui.partCust?' checked':''}>Theirs</label>`:''}</div>${l&&l.shared?`<div class="meta">${esc(l.name)} shares parts with their maintenance. Check their stock first. Switch to Theirs when you use one of their parts: it is not billed and counts in the parts swap.${(()=>{const o=swapBal(l.id).filter(b=>b.owe);return o.length?' Right now: '+o.map(b=>esc(b.item)+' '+oweTxt(b.owe)+(b.owe>0?' (take theirs first)':'')).join(', ')+'.':''})()}</div>`:''}<label class="f">Or type a part<input id="pn" list="pb" placeholder="Start typing, like A42 belt" autocomplete="off"></label>
@@ -1128,7 +1143,7 @@ function vWalk(id){
   <div class="row">${B('wnext',c.result?'Next unit':'Good, next unit','primary grow',w.id)}</div></div>`;}
  const fixed=w.units.filter(i=>w.checks[i]?.plan==='now'&&w.checks[i].result!=='Good').length,later=w.units.filter(i=>w.checks[i]?.result!=='Good'&&w.checks[i]?.plan&&w.checks[i].plan!=='now').length,undecided=w.units.filter(i=>w.checks[i]?.result!=='Good'&&!w.checks[i]?.plan).length;
  h+=`<div class="card"><h2>Finish walk-through</h2><div class="meta">${w.units.length} checked · ${fixed} fixed on the spot · ${later} for later${undecided?` · <b>${undecided} need a decision</b>`:''}</div>
- ${perJob()?`<label class="f">Hours on site<input id="whrs" type="number" inputmode="decimal" step="0.25" min="0" data-w="${w.id}|hours" value="${esc(w.hours)}"></label>`:''}
+ ${perJob()?hrsBox('Hours on site',`<input id="whrs" type="number" inputmode="decimal" step="0.25" min="0" data-w="${w.id}|hours" value="${esc(w.hours)}">`,w.hours,{k:'w|'+w.id}):''}
  ${w.parts.map((p,i)=>`<div class="row between"><span>${p.qty||1} × ${esc(p.name)}${p.owner==='cust'?' <span class="pill p-todo">Theirs</span>':''}</span>${B('rmPart','Remove','ghost',w.id+'|'+i)}</div>`).join('')}
  <datalist id="pb">${partNames().map(n=>`<option value="${esc(n)}">`).join('')}</datalist>
  ${B('catOpen',I.plus+'Pick parts used','icon',`job|${w.id}`)}<input id="pn" list="pb" placeholder="Or type a part" aria-label="Part used" autocomplete="off"><div class="row" style="flex-wrap:nowrap"><label class="f grow">Qty<input id="pq" type="number" value="1" min="1" aria-label="Qty"></label>${priceRead()?'<label class="f grow">Our cost each<input id="pp" type="number" inputmode="decimal" placeholder="$" aria-label="Our cost each"></label>':''}<span style="align-self:flex-end">${B('addPart','Add','',w.id)}</span></div>
@@ -1243,7 +1258,7 @@ function vDay(){
  if(ui.qx&&!ui.qx.title&&!Object.keys(ui.qx.units||{}).length&&cu)ui.qx.loc=cu;
  const sent=S.reports.filter(r=>r.by===S.me&&r.date===today()),others=custs.filter(c=>c!==cu);
  const tasksLine=w=>w.tasks&&w.tasks.length?`<div class="meta">${w.tasks.filter(x=>x.done).length} of ${w.tasks.length} tasks done</div>`:'';
- const isAg=cu&&BL(cu).bill==='contract',xbBox=w=>isAg&&w.loc===cu?`<label class="check"><input id="ox-${w.id}" type="checkbox" data-oxb="${w.id}"${w.xb?' checked':''}>Extra work, not covered by the agreement</label>${w.xb&&!perJob()?`<label class="f">Hours on this extra work<input id="oxh-${w.id}" type="number" inputmode="decimal" step="0.25" min="0" data-oxh="${w.id}" value="${esc(String(w.hours||''))}" placeholder="Like 1.5"></label>`:''}`:'';
+ const isAg=cu&&BL(cu).bill==='contract',xbBox=w=>isAg&&w.loc===cu?`<label class="check"><input id="ox-${w.id}" type="checkbox" data-oxb="${w.id}"${w.xb?' checked':''}>Extra work, not covered by the agreement</label>${w.xb&&!perJob()?hrsBox('Hours on this extra work',`<input id="oxh-${w.id}" type="number" inputmode="decimal" step="0.25" min="0" data-oxh="${w.id}" value="${esc(String(w.hours||''))}">`,w.hours,{k:'x|'+w.id}):''}`:'';
  const doneCard=w=>`<div class="ocard${ui.sel.includes(w.id)?' on':''}"><label class="ohead"><input id="rs-${w.id}" type="checkbox" data-rsel="${w.id}"${ui.sel.includes(w.id)?' checked':''}><span><span class="wtitle">${esc(w.title)}</span><span class="meta" style="display:block">${w.loc?'':'To-do · '}Done ${dayLabel(w.doneOn,true).toLowerCase()}${w.hours?' · '+w.hours+' hr':''}${w.parts.length?' · '+w.parts.map(p=>(p.qty>1?p.qty+' × ':'')+esc(p.name)).join(', '):''}</span></span>${pill('p-done','Done')}</label>
   ${w.tasks&&w.tasks.length?`<div class="otasks">${w.tasks.map(x=>`<span>✓ ${esc(x.t)}</span>`).join('')}</div>`:''}
   ${uPills(w)}${xbBox(w)}
@@ -1265,8 +1280,7 @@ function vDay(){
   ${isAg&&freeC.some(w=>ui.sel.includes(w.id)&&w.xb)&&freeC.some(w=>ui.sel.includes(w.id)&&!w.xb)?`<div class="meta">This sends 2 orders for ${esc(l.name)}: one for the agreement work and one for the extra work. Your hours are not counted twice: the hours on the extra work come out of the hours you type below.</div>`:''}
   ${quickForm(freeC.length||openC.length)}</div></div>
  <div class="ostep"><div class="onum">3</div><div class="obody"><h2>Hours and notes</h2>
-  <div class="row hchips">${[4,6,8,8.5,9,10,12].map(h=>B('rhq',h+' hr','chip'+(String(hrs)===String(h)?' on':''),String(h))).join('')}</div>
-  <label class="f">Hours worked <span class="meta">(optional, round how you like)</span><input id="rh" type="number" inputmode="decimal" step="0.25" min="0" value="${esc(hrs)}" placeholder="Like 8"></label>
+  ${hrsBox('Hours worked today',`<input id="rh" type="number" inputmode="decimal" step="0.25" min="0" value="${esc(hrs)}">`,hrs,{day:1,k:'day'})}
   <textarea id="dn" rows="2" placeholder="Anything else? Drive time, supply runs, problems" aria-label="Notes">${esc(S.dn[S.me]||'')}</textarea>
   ${ui.fuShow||(ui.fuIds||[]).length?fuForm():B('fuTog','+ Need to come back? Add a task for later','ghost')}
   <details class="pmlist"><summary>See the order text</summary><pre id="report">${esc(reportText())}</pre></details>
@@ -1319,7 +1333,8 @@ function quickForm(has){
  ${q.loc?(us.length?`<div class="f">Unit you worked on</div><div class="row" style="flex-wrap:nowrap"><select id="qx-type" aria-label="Unit type"><option value="">Type of unit</option>${TN.filter(t=>us.some(u=>u.type===t)).map(t=>`<option${q.type===t?' selected':''}>${t}</option>`).join('')}</select><select id="qx-unit" aria-label="Unit number"${q.type?'':' disabled'}><option value="">Unit number</option>${us.filter(u=>u.type===q.type&&!q.units[u.id]).sort((a,b)=>a.tag.localeCompare(b.tag,undefined,{numeric:true})).map(u=>`<option value="${u.id}">${esc(u.tag)}${u.where?' · '+esc(u.where):''}</option>`).join('')}</select></div>
   ${picked.map(id=>{const e=q.units[id],u=U(id),h=u.history[0];return `<div class="card" style="box-shadow:none;padding:10px;gap:6px"><div class="wtop"><b>${esc(u.tag)} <span class="meta">${esc(u.type)}</span></b>${B('qxu','Remove','ghost',id)}</div>${h?`<div class="meta">Last: ${longDate(h.date)}${h.kind?' · '+esc(h.kind):''} · ${esc(h.by)}</div>`:''}<select id="qk-${id}" data-qk="${id}" aria-label="Work done on ${esc(u.tag)}">${KINDS.map(x=>`<option${e.kind===x?' selected':''}>${x}</option>`).join('')}</select>${tdChips('qx',id,'',u,e.kind,e.done)}<div class="seg">${['Good','Needs','Down'].map(r=>B('qxr',SW[r],r+(e.result===r?' on':''),id+'|'+r)).join('')}</div></div>`}).join('')}`:'<div class="meta">No units listed for this customer yet. Just describe the work.</div>'):''}
  <input id="qx-title" value="${esc(q.title)}" placeholder="${picked.length?'Job name (optional), like: No cooling call':'What did you do? Like: Replaced belt, no cooling call'}" aria-label="${picked.length?'Job name':'What you did'}">
- <div class="row" style="flex-wrap:nowrap">${perJob()?`<label class="f grow">Hours<input id="qx-hours" type="number" inputmode="decimal" step="0.25" min="0" value="${esc(q.hours)}"></label>`:''}${B('catOpen','Pick','','qx')}<label class="f grow" style="flex:2">Part used (optional)<input id="qx-part" list="pb" placeholder="Like A42 belt" autocomplete="off"></label><span style="align-self:flex-end">${B('qxpart','Add')}</span></div>
+ ${perJob()?hrsBox('Hours on this job',`<input id="qx-hours" type="number" inputmode="decimal" step="0.25" min="0" value="${esc(q.hours)}">`,q.hours,{k:'qx'}):''}
+ <div class="row" style="flex-wrap:nowrap">${B('catOpen','Pick','','qx')}<label class="f grow" style="flex:2">Part used (optional)<input id="qx-part" list="pb" placeholder="Like A42 belt" autocomplete="off"></label><span style="align-self:flex-end">${B('qxpart','Add')}</span></div>
  <datalist id="pb">${partNames().map(n=>`<option value="${esc(n)}">`).join('')}</datalist>
  ${q.parts.map((p,i)=>`<div class="row between"><span>${esc(p.name)}</span>${B('qxrm','Remove','ghost',String(i))}</div>`).join('')}
  ${q.loc&&BL(q.loc).bill==='contract'?`<label class="check"><input id="qx-xb" type="checkbox" data-qxb="1"${q.xb?' checked':''}>Extra work, not covered by the agreement</label>`:''}
@@ -1381,7 +1396,7 @@ async function submitOrders(btn){
   ws.forEach(w=>w.rep=r.id);S.reports.unshift(r);made.push(r);
   if(k!=='_')S.bills.unshift(priceRead()?makeBill(k,ws,r):{id:uid(),loc:k,rep:r.id,by:r.by,date:today(),title:ws.map(w=>w.title).join('; '),jobs:ws.map(w=>w.id),lines:[],flags:[],status:'draft',priced:false});
  }
- ui.fuIds=[];S.dn[S.me]='';ui.sel=[];ui.unsel=[];ui.rh=undefined;ui.rt='';msg='';sheet=null;ui.ocust=undefined;
+ ui.fuIds=[];S.dn[S.me]='';ui.sel=[];ui.unsel=[];ui.rh=undefined;ui.ht={};ui.rt='';msg='';sheet=null;ui.ocust=undefined;
  toast((made.length>1?'Orders ':'Order ')+made.map(r=>r.no).join(' and ')+' submitted.');save();render();
 }
 const QST={draft:'Draft',sent:'Sent',accepted:'Accepted',declined:'Declined'};
@@ -3751,6 +3766,24 @@ document.addEventListener('click',e=>{
  render();
 });
 document.addEventListener('keydown',e=>{if(e.key!=='Enter')return;if(e.target.id==='le')document.querySelector('[data-a=login]')?.click();if(e.target.id==='lc6')document.querySelector('[data-a=verify6]')?.click()});
+/* Hours picker controls. They only change the number box inside, which the normal handlers save. */
+const hBox=el=>el&&el.closest&&el.closest('.hbox');
+function hSync(b){const n=b.querySelector('.hnum');if(!n)return;const v=+n.value||0,r=b.querySelector('.hrange');b.querySelector('.hval').textContent=v?hrW(v):'Not set yet';if(r)r.value=Math.min(v,+r.max);b.querySelectorAll('[data-hq]').forEach(x=>x.classList.toggle('on',+x.dataset.hq===v))}
+function hSet(b,h){const n=b.querySelector('.hnum');if(!n)return;h=Math.max(0,Math.round((+h||0)*4)/4);n.value=h?String(h):'';n.dispatchEvent(new Event('input',{bubbles:true}));hSync(b)}
+function hTime(b){const k=b.dataset.hb,a=(ui.ht=ui.ht||{}),t=a[k]=a[k]||{open:1};t.s=b.querySelector('.hst').value;t.e=b.querySelector('.hen').value;t.b=+b.querySelector('.hbk').value||0;const c=b.querySelector('.hcalc'),say=m=>{t.msg=m;c.textContent=m};
+ if(!t.s||!t.e){say(t.s?'Now pick when you ended.':'Pick when you started and ended. The hours fill in, rounded to the nearest 15 minutes.');return}
+ const mn=x=>{const[h,m]=x.split(':');return +h*60+ +m};let d=mn(t.e)-mn(t.s);if(d===0){say('Started and ended at the same time. Check the times.');return}const night=d<0;if(night)d+=1440;d-=t.b;
+ if(d<=0){say('The break is longer than the time worked.');return}const h=Math.round(d/15)/4;hSet(b,h);say(hrW(h)+(t.b?' after a '+t.b+' minute break':'')+(night?'. It went past midnight, so the end is the next day.':'.'))}
+document.addEventListener('click',e=>{const b=hBox(e.target);if(!b)return;const x=e.target.closest('[data-hq],[data-hs],[data-ht]');if(!x)return;e.stopPropagation();e.preventDefault();
+ if(viewing()){toast('View only. Tap Back to me to make changes.');return}
+ if(x.dataset.ht){const k=b.dataset.hb,a=(ui.ht=ui.ht||{}),t=a[k]=a[k]||{};t.open=!t.open;b.querySelector('.htime').hidden=!t.open;x.textContent=t.open?'Hide start and end':'Use start and end time';if(t.open){const s=b.querySelector('.hst');if(s&&!s.value)setTimeout(()=>s.focus(),0)}return}
+ const n=b.querySelector('.hnum');if(navigator.vibrate)try{navigator.vibrate(8)}catch(er){}
+ if(x.dataset.hq)hSet(b,+x.dataset.hq);else hSet(b,(+n.value||0)+ +x.dataset.hs)},true);
+document.addEventListener('input',e=>{const t=e.target,b=hBox(t);if(!b)return;
+ if(t.classList.contains('hrange')){e.stopPropagation();if(viewing()){hSync(b);return}hSet(b,+t.value);return}
+ if(t.classList.contains('hnum'))setTimeout(()=>hSync(b),0)},true);
+document.addEventListener('change',e=>{const t=e.target,b=hBox(t);if(!b||t.classList.contains('hnum'))return;e.stopPropagation();if(viewing()){toast('View only. Tap Back to me to make changes.');return}
+ if(t.classList.contains('hst')||t.classList.contains('hen')||t.classList.contains('hbk'))hTime(b)},true);
 document.addEventListener('input',e=>{
  const t=e.target;
  if(t.id==='edq'){ui.edQ=t.value;ui.edN=50;clearTimeout(ui.edT0);ui.edT0=setTimeout(()=>{render();const o=document.getElementById('edq');if(o){o.focus();try{o.setSelectionRange(o.value.length,o.value.length)}catch(err){}}},200);return}
