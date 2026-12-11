@@ -3389,7 +3389,7 @@ function sugFill(t,v){t.value=v;t.dispatchEvent(new Event('input',{bubbles:true}
 sugEl.addEventListener('pointerdown',e=>e.preventDefault());
 sugEl.addEventListener('click',e=>{const b=e.target.closest('[data-sugi]');if(!b)return;const v=sugItems[+b.dataset.sugi],t=document.getElementById(sugId);sugHide();if(t&&v!=null){sugFill(t,v);const t2=document.getElementById(t.id)||t;try{t2.focus();t2.setSelectionRange(t2.value.length,t2.value.length)}catch(_){}}});
 document.addEventListener('input',e=>{const t=e.target;if(t.dataset&&t.dataset.sug)setTimeout(()=>sugShow(document.getElementById(t.id)||t),0)});
-document.addEventListener('focusin',e=>{const t=e.target;if(t.dataset&&t.dataset.sug&&t.value)setTimeout(()=>sugShow(t),0)});
+document.addEventListener('focusin',e=>{const t=e.target;if(!t.dataset||!t.dataset.sug)return;setTimeout(()=>{if(document.activeElement!==t)return;const vv=window.visualViewport,vh=vv?vv.height+vv.offsetTop:innerHeight,nav=document.querySelector('nav'),nb=nav&&!t.closest('[role=dialog]')?nav.getBoundingClientRect().height:0,r=t.getBoundingClientRect();if(r.bottom>vh-nb-150||r.top<60){try{t.scrollIntoView({block:'center',behavior:'smooth'})}catch(x){t.scrollIntoView()}}if(t.value)sugShow(t)},250)});
 document.addEventListener('focusout',e=>{if(e.target.dataset&&e.target.dataset.sug)setTimeout(()=>{if(!document.activeElement||document.activeElement.id!==sugId)sugHide()},150)});
 document.addEventListener('keydown',e=>{if(sugEl.hidden)return;if(e.key==='Escape')sugHide()},true);
 document.addEventListener('change',e=>{const t=e.target;if(!t.dataset||!t.dataset.sug||!t.value)return;const k=nk(t.value),hit=sugOpts(t).find(o=>nk(o)===k);if(hit&&hit!==t.value){t.value=hit;t.dispatchEvent(new Event('input',{bubbles:true}))}},true);
