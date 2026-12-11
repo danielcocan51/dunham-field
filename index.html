@@ -81,7 +81,7 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:0;font-size:1
 pre{white-space:pre-wrap;margin:0;font:14px/1.5 var(--f);background:var(--bg);border-radius:12px;padding:12px}
 img.ph{max-width:160px;border-radius:10px}
 .stat{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-.stat div{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:10px 6px;text-align:center;font-size:14px;color:var(--muted);font-weight:600}
+.stat div,.stat>button{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:10px 6px;text-align:center;font-size:14px;color:var(--muted);font-weight:600}.stat>button{width:100%;min-width:0;font:inherit;font-size:14px;font-weight:600;cursor:pointer}
 .stat b{display:block;font-size:24px;color:var(--navy);font-variant-numeric:tabular-nums}
 .lanes{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;margin:0 -16px;padding:2px 16px 10px;scroll-padding:0 16px}
 .lane{flex:0 0 min(86%,320px);min-width:0;scroll-snap-align:start;background:color-mix(in srgb,var(--line) 45%,var(--bg));border-radius:var(--r);padding:10px;display:flex;flex-direction:column;gap:8px;align-self:flex-start}
@@ -860,7 +860,7 @@ function vBoard(){
  const tog=`<div class="segsm" role="tablist">${B('bmode','Lanes',ui.bmode!=='list'?'on':'','lanes')}${B('bmode','List',ui.bmode==='list'?'on':'','list')}</div>`;
  if(ui.bmode==='list')return `<div class="row between"><h1>Board</h1><span class="row">${B('new',I.plus+'New work','primary icon')}</span></div>${tog}${vList()}`;
  return `${walkBanner()}${role()==='foreman'?clockCard():''}<div class="row between"><h1>Board</h1>${B('new',I.plus+'New work','primary icon')}</div><div class="row between">${tog}<span class="row" style="gap:6px">${B('walk','Walk-through','chip')}${role()==='admin'?B('team','Team','chip'):''}</span></div>
- ${setupCard()}<div class="stat glance"><div class="${un?'warnv':''}"><b>${un}</b>Need a person</div><div class="${urg?'badv':''}"><b>${urg}</b>Urgent</div><div class="${dn?'goodv':''}"><b>${dn}</b>Done today</div></div>
+ ${setupCard()}<div class="stat glance">${un?`<button type="button" class="warnv" data-a="laneGo" data-v="none" aria-label="${un} need a person. Show them"><b>${un}</b>Need a person</button>`:`<div><b>0</b>Need a person</div>`}${urg?`<button type="button" class="badv" data-a="laneGo" data-v="${(vis.filter(w=>w.urgent&&w.status!=='done').sort(ord)[0].who)||'none'}" aria-label="${urg} urgent. Show the first one"><b>${urg}</b>Urgent</button>`:`<div><b>0</b>Urgent</div>`}<div class="${dn?'goodv':''}"><b>${dn}</b>Done today</div></div>
  <div class="boardtop">${dueCard()}${partsCard()}${invFuCard()}</div>
  <h2 class="sechead">Who is doing what</h2>
  <div class="row">${[['today','Today'],['week','This week'],['all','Everything']].map(([k,t])=>B('range',t,'chip'+(ui.range===k?' on':''),k)).join('')}</div>
@@ -2191,7 +2191,7 @@ async function boot(){
 }
 function shViewAs(){
  const modes=[['admin','Admin','Board, schedule, invoices, team. Everything.'],['foreman','Foreman','Assign work, run the schedule, make reports.'],['tech','Tech','Your jobs, check units, send reports.'],['office','Accounting','Verify invoices and change prices.']];
- const curMode=viewing()?'':(S.mode||'admin');
+ const curMode=(viewing()||(S.real&&S.me!==S.real))?'':(S.mode||'admin');
  const groups=[['super','Owner'],['admin','Admin'],['foreman','Foreman'],['tech','Tech'],['office','Accounting']];
  return `<h1>My mode</h1><div class="meta">Work as any role. ${S.demo?'This is the demo, so nothing is saved.':'Everything you do here is real and saved as you.'}</div>
  <div class="people">${modes.map(([m,t,d])=>`<button type="button" class="person${curMode===m?' on':''}" data-a="mymode" data-v="${m}"><b>${t}</b><span class="meta">${d}</span></button>`).join('')}</div>
