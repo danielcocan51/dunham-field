@@ -1659,7 +1659,7 @@ function remRows(u,id){
  ${rs.map((r,i)=>`<div class="evrow"><input id="ur-${i}-w" data-urem="${id}|${r.id}|what" value="${esc(r.what)}" placeholder="Like: clean filters" aria-label="Reminder"><span>every</span><input id="ur-${i}-n" type="number" min="1" inputmode="numeric" data-urem="${id}|${r.id}|n" value="${esc(String(r.n))}" aria-label="How often"><select id="ur-${i}-p" data-urem="${id}|${r.id}|per" aria-label="Weeks or months">${opt(0,r.per)}</select>${B('remRm','×','ghost sm',id+'|'+r.id)}</div><label class="f evlast">Last done<input id="ur-${i}-l" type="date" data-urem="${id}|${r.id}|last" value="${r.last||''}"></label>`).join('')}
  <div class="row">${B('remAdd',I.plus+'Add a reminder','ghost icon',id)}</div>
  <div class="meta">0 means no reminder. A job with the reminder's words in its title counts as done, like Clean filters.</div>
- <label class="check"><input id="uauto-${id}" type="checkbox" data-uauto="${id}"${u.auto?' checked':''}>Put these on the schedule by itself, a week before they are due</label>`;
+ <label class="check"><input id="uauto-${id}" type="checkbox" data-uauto="${id}"${u.auto?' checked':''}>Put these on the schedule by itself, a week before they are due</label>${(()=>{if(!u.auto)return '';const j=S.work.find(w=>w.status!=='done'&&w.units.includes(u.id));return j?`<div class="meta">This unit already has open work (${esc(j.title)}, ${longDate(j.date)}), so nothing extra goes on the schedule until that is done.</div>`:''})()}`;
 }
 const MONEY_MUT=/^(ivSent|ivMail|ivRem|ivFu|ivPaySave|ivPayRm|projBill|projJob|chgSave|chgRm|qutog|qtypeAll|qsvc|qsvcAll|qbuild|remAdd|remRm)$/;
 function moneyClick(a,v,btn){
@@ -1887,7 +1887,7 @@ function demoMoney(){
  const rq={id:'rq1',no:'Q '+mdY(D(-1))+' A',qd:mdY(D(-1)),date:D(-1),by:'daniel',loc:'rfp',units:['rfp-EF3','rfp-CH2'],title:'',scope:'',status:'draft',valid:D(29),notes:'',svc:{'rfp-EF3':['belt','bear'],'rfp-CH2':['motor']},linesAuto:true,lines:[]};
  S.quotes.push(rq);qRebuild(rq,true);
  // Reminders that run weekly and every 2 months, and auto scheduling
- ['osm-HP1','osm-HP2','osm-HP3'].forEach(i=>{const u=U(i);u.filterEvery=2;u.filterPer='w';u.history.unshift({date:D(-12),by:'Jordan Lee (sample)',kind:'Filter change',result:'Good',note:''});u.auto=true});
+ ['osm-MS1','osm-MS2'].forEach(i=>{const u=U(i);u.filterEvery=2;u.filterPer='w';u.history.unshift({date:D(-12),by:'Jordan Lee (sample)',kind:'Filter change',result:'Good',note:''});u.auto=true});
  const sc=U('rfp-SC1');sc.rems=[{id:'rm1',what:'Clean pads',n:2,per:'m',last:D(-58)}];sc.history.unshift({date:D(-58),by:'Chris McSkimming',kind:'Cleaning',result:'Good',note:'Cleaned pads'});
 }
 /* A long-time customer for the demo: two years of visits, and units replaced recently */
