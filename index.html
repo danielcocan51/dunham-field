@@ -1242,7 +1242,7 @@ function vDay(){
  if(ui.qx&&!ui.qx.title&&!Object.keys(ui.qx.units||{}).length&&cu)ui.qx.loc=cu;
  const sent=S.reports.filter(r=>r.by===S.me&&r.date===today()),others=custs.filter(c=>c!==cu);
  const tasksLine=w=>w.tasks&&w.tasks.length?`<div class="meta">${w.tasks.filter(x=>x.done).length} of ${w.tasks.length} tasks done</div>`:'';
- const isAg=cu&&BL(cu).bill==='contract',xbBox=w=>isAg&&w.loc===cu?`<label class="check"><input id="ox-${w.id}" type="checkbox" data-oxb="${w.id}"${w.xb?' checked':''}>Extra work, not covered by the agreement</label>`:'';
+ const isAg=cu&&BL(cu).bill==='contract',xbBox=w=>isAg&&w.loc===cu?`<label class="check"><input id="ox-${w.id}" type="checkbox" data-oxb="${w.id}"${w.xb?' checked':''}>Extra work, not covered by the agreement</label>${w.xb&&!perJob()?`<label class="f">Hours on this extra work<input id="oxh-${w.id}" type="number" inputmode="decimal" step="0.25" min="0" data-oxh="${w.id}" value="${esc(String(w.hours||''))}" placeholder="Like 1.5"></label>`:''}`:'';
  const doneCard=w=>`<div class="ocard${ui.sel.includes(w.id)?' on':''}"><label class="ohead"><input id="rs-${w.id}" type="checkbox" data-rsel="${w.id}"${ui.sel.includes(w.id)?' checked':''}><span><span class="wtitle">${esc(w.title)}</span><span class="meta" style="display:block">${w.loc?'':'To-do · '}Done ${dayLabel(w.doneOn,true).toLowerCase()}${w.hours?' · '+w.hours+' hr':''}${w.parts.length?' · '+w.parts.map(p=>(p.qty>1?p.qty+' × ':'')+esc(p.name)).join(', '):''}</span></span>${pill('p-done','Done')}</label>
   ${w.tasks&&w.tasks.length?`<div class="otasks">${w.tasks.map(x=>`<span>✓ ${esc(x.t)}</span>`).join('')}</div>`:''}
   ${uPills(w)}${xbBox(w)}
@@ -1261,7 +1261,7 @@ function vDay(){
  ${cu?`<div class="ostep"><div class="onum">2</div><div class="obody"><h2>What you did today</h2><div class="meta">Check what goes on this order. Finish anything still open right here.</div>
   ${freeC.map(doneCard).join('')}${openC.map(openCard).join('')}
   ${!freeC.length&&!openC.length?'<div class="empty">Nothing from your list here. Add what you did below.</div>':''}
-  ${isAg&&freeC.some(w=>ui.sel.includes(w.id)&&w.xb)&&freeC.some(w=>ui.sel.includes(w.id)&&!w.xb)?`<div class="meta">This sends 2 orders for ${esc(l.name)}: one for the agreement work and one for the extra work. Your hours are not counted twice.</div>`:''}
+  ${isAg&&freeC.some(w=>ui.sel.includes(w.id)&&w.xb)&&freeC.some(w=>ui.sel.includes(w.id)&&!w.xb)?`<div class="meta">This sends 2 orders for ${esc(l.name)}: one for the agreement work and one for the extra work. Your hours are not counted twice: the hours on the extra work come out of the hours you type below.</div>`:''}
   ${quickForm(freeC.length||openC.length)}</div></div>
  <div class="ostep"><div class="onum">3</div><div class="obody"><h2>Hours and notes</h2>
   <div class="row hchips">${[4,6,8,8.5,9,10,12].map(h=>B('rhq',h+' hr','chip'+(String(hrs)===String(h)?' on':''),String(h))).join('')}</div>
@@ -3127,7 +3127,7 @@ function shRev(){const l=L(ui.ocust),js=ui.sel.map(WK).filter(Boolean),svc=mdY(j
  <div class="row">${B('close','Fix something','grow')}${B('sendRep','Yes, send it','primary grow big')}</div>`}
 function dayClick(a,v){switch(a){
  case 'ocust':ui.ocust=v;ui.unsel=[];ui.rjOpen=null;if(ui.qx&&!ui.qx.title)ui.qx.loc=v;return 1;
- case 'oreview':if(!ui.sel.length){msg='Check at least one job for this order.';return 1}msg='';sheet={k:'rev',fresh:1};return 1;
+ case 'oreview':if(!ui.sel.length){msg='Check at least one job for this order.';return 1}{const js=ui.sel.map(WK).filter(Boolean);if(!perJob()&&js.some(w=>xbOf(w))&&js.some(w=>!xbOf(w))&&js.some(w=>xbOf(w)&&!(+w.hours>0))){msg='Type the hours on the extra work, so it is billed right.';return 1}}msg='';sheet={k:'rev',fresh:1};return 1;
  case 'revCust':sheet=null;setTimeout(()=>{scrollTo({top:0,behavior:'smooth'});document.getElementById('ocs')?.focus()},60);toast('Pick the right customer at the top');return 1;
  case 'setupHide':try{localStorage.setItem('dunham-setup-done','1')}catch(e){}return 1;
  case 'qaN':{const[t,d]=v.split('|');ui.qa=ui.qa||{};ui.qa[t]=Math.max(0,Math.min(50,(ui.qa[t]||0)+(+d)));return 1}
@@ -3698,6 +3698,7 @@ document.addEventListener('input',e=>{
  else if(t.id==='fu-title'){ui.fu.title=t.value;return}
  else if(t.id==='qx-title'){ui.qx.title=t.value;return}
  else if(t.id==='qx-hours'){ui.qx.hours=t.value;return}
+ else if(t.dataset.oxh){const j=WK(t.dataset.oxh);if(j)j.hours=t.value;return}
  else if(t.id==='qx-note'){ui.qx.note=t.value;return}
  else if(t.dataset.qf&&t.tagName!=='SELECT'&&t.type!=='date'){const[id,k]=t.dataset.qf.split('|');QQ(id)[k]=t.value}
  else if(t.dataset.ql){const[id,i,k]=t.dataset.ql.split('|');QQ(id).linesAuto=false;QQ(id).lines[i][k]=k==='desc'?t.value:+t.value||0}
