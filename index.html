@@ -1270,8 +1270,8 @@ function vDay(){
  const hrs=ui.rh??defHours();if(!ui.qx&&cu)ui.qx={loc:cu,units:{},title:'',hours:'',note:'',parts:[]};
  return `<h1>Today's order</h1>
  <div class="ostep"><div class="onum">1</div><div class="obody"><h2>Customer</h2>
-  ${custs.length?`<div class="row">${custs.map(c=>B('ocust',esc(L(c).name)+' · '+[...free,...openMine].filter(w=>w.loc===c).length,'chip'+(cu===c?' on':''),c)).join('')}</div>`:''}
-  ${custs.length&&!ui.ocOther&&custs.includes(cu)?B('ocOther','Other customer','chip ghost'):`<select id="ocs" data-ocs="1" aria-label="Customer"><option value="">${custs.length?'Different customer…':'Pick the customer'}</option>${S.locs.filter(x=>!x.archived&&!custs.includes(x.id)).map(x=>`<option value="${x.id}"${cu===x.id?' selected':''}>${esc(x.name)}</option>`).join('')}</select>`}
+  ${custs.length?`<div class="row">${custs.map(c=>B('ocust',esc(L(c).name)+' · '+[...free,...openMine].filter(w=>w.loc===c).length,'chip'+(cu===c?' on':''),c)).join('')}${!ui.ocOther&&custs.includes(cu)?B('ocOther','+ Other customer','chip'):''}</div>`:''}
+  ${custs.length&&!ui.ocOther&&custs.includes(cu)?'':`<select id="ocs" data-ocs="1" aria-label="Customer"><option value="">${custs.length?'Different customer…':'Pick the customer'}</option>${S.locs.filter(x=>!x.archived&&!custs.includes(x.id)).map(x=>`<option value="${x.id}"${cu===x.id?' selected':''}>${esc(x.name)}</option>`).join('')}</select>`}
   ${l?`<div class="ocust"><b>${esc(l.name)}</b><span class="meta">${[l.site,l.addr].filter(Boolean).map(esc).join(' · ')}</span></div>`:''}</div></div>
  ${cu?`<div class="ostep"><div class="onum">2</div><div class="obody"><h2>What you did today</h2><div class="meta">Check what goes on this order. Finish anything still open right here.</div>
   ${freeC.map(doneCard).join('')}${openC.map(openCard).join('')}
@@ -1339,7 +1339,7 @@ function quickForm(has){
  ${q.parts.map((p,i)=>`<div class="row between"><span>${esc(p.name)}</span>${B('qxrm','Remove','ghost',String(i))}</div>`).join('')}
  ${q.loc&&BL(q.loc).bill==='contract'?`<label class="check"><input id="qx-xb" type="checkbox" data-qxb="1"${q.xb?' checked':''}>Extra work, not covered by the agreement</label>`:''}
  <textarea id="qx-note" rows="2" placeholder="Notes for the office (optional)" autocomplete="off">${esc(q.note)}</textarea>
- ${ui.qmsg?`<div class="err">${esc(ui.qmsg)}</div>`:''}${B('qxadd','Add to my order','primary')}</div>`;
+ ${ui.qmsg?`<div class="err">${esc(ui.qmsg)}</div>`:''}${has?`<div class="row">${B('qxClose','Cancel','ghost')}${B('qxadd','Add to my order','primary grow')}</div>`:B('qxadd','Add to my order','primary')}</div>`;
 }
 /* ===== Photos: several per unit, per task and per job ===== */
 const PIC_MAX=8;
@@ -3045,7 +3045,8 @@ function bulkClick(a,v){
  case 'contacts':ui.cq='';sheet={k:'contacts',fresh:1};return 1;
  case 'person':sheet={k:'person',id:v,fresh:sheet?0:1};return 1;
  case 'fuTog':ui.fuShow=true;return 1;
- case 'qxOpen':ui.qxOpen=true;setTimeout(()=>document.getElementById('qx-type')?.focus()||document.getElementById('qx-title')?.focus(),60);return 1;
+ case 'qxOpen':ui.qxOpen=true;setTimeout(()=>document.getElementById('qx-title')?.focus(),60);return 1;
+ case 'qxClose':ui.qxOpen=false;ui.qx=null;ui.qmsg='';return 1;
  case 'ocOther':ui.ocOther=true;setTimeout(()=>document.getElementById('ocs')?.focus(),60);return 1;
  case 'wtNew':ui.wtShow=v;setTimeout(()=>document.getElementById('wta-'+v)?.focus(),50);return 1;
  case 'nx':{const[w,u,o]=v.split('|'),c=ck(WK(w),u);c.next=o;if(o==='me'&&!c.nextDate)c.nextDate=today();if(o==='sched'&&!c.nextDate)c.nextDate=D(1);save();return 1}
