@@ -353,7 +353,7 @@ input[type=file]::file-selector-button{min-height:44px}
 .pressing{transition:transform .35s cubic-bezier(.4,0,.6,1) .12s}
 .toast{transition:opacity .2s}
 .segrow{flex-wrap:wrap;gap:6px;margin:2px 0 6px;padding-bottom:2px}.segrow::-webkit-scrollbar{display:none}.segrow .chip{flex:0 0 auto}
-.payline{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin:8px 0}.payline b{font-size:22px;font-variant-numeric:tabular-nums}.wkbar{align-items:center}.linkrow{width:100%;background:none;border:0;border-top:1px solid var(--line);font:inherit;color:inherit;text-align:left;cursor:pointer;padding:10px 0}.pjobs{margin-top:8px}
+.payline{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin:8px 0}.payline b{font-size:22px;font-variant-numeric:tabular-nums}.wkbar{align-items:center}.linkrow.on{background:rgba(59,111,182,.1);border-radius:8px}.linkrow{width:100%;background:none;border:0;border-top:1px solid var(--line);font:inherit;color:inherit;text-align:left;cursor:pointer;padding:10px 0}.pjobs{margin-top:8px}
 .payrow{display:grid;grid-template-columns:1fr 96px 84px;gap:8px;align-items:center;border-top:1px solid var(--line);padding:8px 0}.payrow .f{margin:0;font-size:13px}.payrow input{margin-top:2px}.payamt{text-align:right}
 .kv{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px solid var(--line);font-size:16px}.kv:last-child{border-bottom:0}.kv span{color:var(--muted);min-width:0}.kv b{white-space:nowrap;font-variant-numeric:tabular-nums}.kv.tot b,.kv.tot span{color:var(--ink);font-weight:700}.kv.neg b{color:var(--red)}.kv.pos b{color:var(--good)}
 .cmp{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(0,1fr);gap:0;font-size:15px}.cmp>*{padding:8px 4px;border-bottom:1px solid var(--line);min-width:0;overflow-wrap:anywhere}.cmp .h{font-weight:700;color:var(--muted);font-size:13px;text-transform:uppercase;letter-spacing:.03em}.cmp b{font-weight:600;font-variant-numeric:tabular-nums}.cmp b.win{color:var(--good)}.cmp b.win::after{content:' ✓'}
@@ -1856,8 +1856,8 @@ function vPayroll(){
  ${cur&&unp.length?'<div class="hint">This week is not over yet, so these amounts can still go up.</div>':''}
  ${miss.length?`<div class="hint warnh">Set hourly pay for ${miss.map(r=>esc(r.p.name)).join(', ')} so their pay shows.</div>`:''}
  ${rs.map(card).join('')||'<div class="empty">No one on the team yet.</div>'}
- <div class="row">${unp.length>1?B('pAll','Mark everyone paid','primary grow',a):''}${B('pDl','Download this week','grow',a)}</div>
- <div class="card"><h2>Past weeks</h2>${hist.map(h=>`<button type="button" class="kv linkrow" data-a="pwk" data-v="${h.w}"><span>${h.w===t0?'This week':wkLabel(h.w)}</span><b>${money(h.o)}${h.l>0.005?' <span class="meta">· '+money(h.l)+' to pay</span>':h.o>0?' <span class="meta">· all paid</span>':''}</b></button>`).join('')}</div>
+ <div class="row">${unp.length>1?B('pAll','Mark everyone paid','primary grow',a):''}${B('pDl',cur?'Download this week':'Download that week','grow',a)}</div>
+ <div class="card"><h2>Past weeks</h2>${hist.map(h=>`<button type="button" class="kv linkrow${h.w===a?' on':''}" data-a="pwk" data-v="${h.w}"><span>${h.w===t0?'This week':wkLabel(h.w)}</span><b>${money(h.o)}${h.l>0.005?' <span class="meta">· '+money(h.l)+' to pay</span>':h.o>0?' <span class="meta">· all paid</span>':''}</b></button>`).join('')}</div>
  <div class="meta">${clockOn()?'Pay uses clocked hours. If someone did not clock in, it uses their hours on jobs.':'Pay uses the hours on each finished job. After-hours jobs are paid at '+PR().ot+' times.'} Performance for the month or year is on the Team tab.</div>`;
 }
 function payWeekDl(a){const rs=payWeek(a);invDownload('payroll-week-of-'+a+'.csv',[['Week','Name','Jobs','Hours on jobs','After-hours hours','Clocked hours','Pay an hour','Pay','Paid','Paid on','Profit an hour','Done on the planned day'],...rs.map(r=>[wkLabel(a),r.p.name,r.n,r.hrs.toFixed(2),r.otH.toFixed(2),r.clk==null?'':r.clk.toFixed(2),r.rate?r.rate.toFixed(2):'',r.pay.toFixed(2),r.paid?(+r.paid.amt).toFixed(2):'',r.paid?r.paid.on:'',r.o.n?r.o.pph.toFixed(2):'',r.o.n?Math.round(r.o.otr*100)+'%':''])])}
@@ -1998,7 +1998,7 @@ function moneyClick(a,v,btn){
  case 'agBill':agBill(v);return 1;
  case 'payDl':payDownload(ui.payp||'w');return 0;
  case 'payp':ui.payp=v;return 1;
- case 'pwk':ui.pwk=v;ui.pjobs=null;return 1;
+ case 'pwk':ui.pwk=v;ui.pjobs=null;if(btn&&btn.classList.contains('linkrow'))setTimeout(()=>scrollTo({top:0,behavior:'smooth'}),0);return 1;
  case 'pjobs':ui.pjobs=ui.pjobs===v?null:v;return 1;
  case 'pDl':payWeekDl(v);return 0;
  case 'pPaid':case 'pAll':{if(!acctAdmin())return 1;const wk=x,pl=(S.price.payroll=S.price.payroll||{}),w=(pl[wk]=pl[wk]||{}),rs=payWeek(wk).filter(r=>r.pay>0&&(a==='pAll'?!r.paid:r.p.id===y));rs.forEach(r=>w[r.p.id]={amt:+r.pay.toFixed(2),on:today(),by:S.me});save();toast(rs.length===1?rs[0].p.name+' marked paid '+money(rs[0].pay)+'.':rs.length+' people marked paid.');return 1}
