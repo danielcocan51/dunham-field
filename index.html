@@ -342,6 +342,7 @@ input[type=file]::file-selector-button{min-height:44px}
 .cmp{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(0,1fr);gap:0;font-size:15px}.cmp>*{padding:8px 4px;border-bottom:1px solid var(--line);min-width:0;overflow-wrap:anywhere}.cmp .h{font-weight:700;color:var(--muted);font-size:13px;text-transform:uppercase;letter-spacing:.03em}.cmp b{font-weight:600;font-variant-numeric:tabular-nums}.cmp b.win{color:var(--good)}.cmp b.win::after{content:' ✓'}
 .pgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px}.pgrid>div{background:var(--bg);border-radius:10px;padding:8px 10px;min-width:0}.pgrid span{display:block;color:var(--muted);font-size:13px}.pgrid b{font-size:17px;font-variant-numeric:tabular-nums}
 @media(min-width:720px){.pgrid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.qother{display:grid;grid-template-columns:1fr 88px;gap:6px;margin-top:8px}.qother .row{grid-column:1/-1;justify-content:flex-end;gap:6px}
 .qtype,.qunit{border:1px solid var(--line);border-radius:12px;padding:10px;margin:8px 0}.qtype .row,.qunit .row{gap:6px}.qunit{background:var(--bg)}
 .dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-left:4px;vertical-align:middle}.dot.Needs{background:var(--warn)}.dot.Down{background:var(--red)}
 .evrow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 0}.evrow input[type=number]{width:72px;flex:0 0 auto}.evrow select{width:auto;flex:0 0 auto}.evrow input:not([type]){flex:1 1 160px;min-width:0}.evrow span{color:var(--muted)}.evlast{margin-top:-2px}
@@ -1596,17 +1597,22 @@ function vPerf(){
 }
 
 /* ----- Quote builder: units, then the work for each ----- */
-const QSVC=[['pm','Maintenance'],['filt','Filter change'],['belt','New belt'],['coil','Coil cleaning'],['cap','Capacitor'],['cont','Contactor'],['bear','Bearings'],['motor','Motor'],['leak','Leak search and recharge'],['pads','Pad change'],['diag','Diagnose'],['repl','Replace the unit']];
+const QSVC=[['pm','Maintenance'],['clean','Routine cleaning'],['filt','Filter change'],['belt','New belt'],['coil','Coil cleaning'],['diag','Diagnose'],['repl','Replace the unit'],['insp','Inspection'],['drain','Drain line cleaning'],['tstat','Thermostat'],['elec','Electrical check'],['refchk','Refrigerant check'],['cap','Capacitor'],['cont','Contactor'],['bear','Bearings'],['motor','Motor'],['leak','Leak search and recharge'],['pads','Pad change'],['water','Water treatment'],['duct','Duct cleaning'],['start','Start-up']];
+const QMAIN=['pm','clean','filt','belt','coil','diag','repl'],QGEN=['clean','insp','duct','elec','start','diag'];
+const GENH={clean:2,insp:1,duct:6,elec:1,start:1,diag:1};
+const svcNm=(q,k)=>/^c:/.test(k)?(((q&&q.cust)||{})[k.slice(2)]||{}).name||'':(QSVC.find(s=>s[0]===k)||[])[1]||'';
+const svcH=(q,k,u)=>/^c:/.test(k)?(+((((q&&q.cust)||{})[k.slice(2)]||{}).h)||1):u?svcHrs(k,u):(GENH[k]||1);
+const svcIx=k=>{const i=QSVC.findIndex(s=>s[0]===k);return i<0?999:i};
 const PMH={'Exhaust fan':.5,'Rooftop unit':1,'Heat pump':1,'Chiller':3,'Boiler':2,'Swamp cooler':1,'Mini split':.75,'Make-up air unit':1.5,'Enclosure AC':.5};
 const REPLH={'Exhaust fan':3,'Rooftop unit':12,'Heat pump':8,'Mini split':6,'Swamp cooler':4,'Enclosure AC':3,'Make-up air unit':12,'Chiller':24,'Boiler':16};
-const svcHrs=(k,u)=>({pm:PMH[u.type]||1,filt:.25,belt:.5,coil:1,cap:.5,cont:.5,bear:1.5,motor:2,leak:2,pads:1,diag:1,repl:REPLH[u.type]||8})[k]||1;
-const svcFor=u=>QSVC.filter(([k])=>k==='pads'?u.type==='Swamp cooler':k==='belt'?!!u.belt:k==='leak'?!!u.ref:k==='filt'?!!u.filters:true);
+const svcHrs=(k,u)=>({pm:PMH[u.type]||1,clean:PMH[u.type]||1,insp:.5,drain:.5,tstat:.5,elec:.5,refchk:.5,water:1,duct:4,start:1,filt:.25,belt:.5,coil:1,cap:.5,cont:.5,bear:1.5,motor:2,leak:2,pads:1,diag:1,repl:REPLH[u.type]||8})[k]||1;
+const svcFor=u=>QSVC.filter(([k])=>k==='pads'?u.type==='Swamp cooler':k==='belt'?!!u.belt:k==='leak'||k==='refchk'?!!u.ref:k==='filt'?!!u.filters:k==='water'?/Chiller|Boiler|Swamp/.test(u.type):k==='drain'||k==='tstat'?!/Exhaust fan/.test(u.type):k==='duct'?/Rooftop|Heat pump|Make-up/.test(u.type):true);
 const svcGuess=u=>{const h=u.history&&u.history[0],t=(h&&h.note||'')+' ';const g=[];if(/belt/i.test(t)&&u.belt)g.push('belt');if(/filter/i.test(t)&&u.filters)g.push('filt');if(/bearing/i.test(t))g.push('bear');if(/capacitor|\bcap\b/i.test(t))g.push('cap');if(/contactor/i.test(t))g.push('cont');if(/motor/i.test(t)&&!/bearing/i.test(t))g.push('motor');if(/leak|refrigerant|low charge/i.test(t)&&u.ref)g.push('leak');if(/heat exchanger|compressor|replace/i.test(t))g.push('repl');if(!g.length&&(u.status==='Down'||u.status==='Needs'))g.push('diag');return g};
 function svcLines(q){
- const bl=BL(q.loc),lines=[],cont=bl.bill==='contract',svc=q.svc||{},us=q.units.filter(id=>(svc[id]||[]).length).map(U).filter(Boolean);
+ const bl=BL(q.loc),lines=[],cont=bl.bill==='contract',svc=q.svc||{},us=q.units.filter(id=>(svc[id]||[]).length).map(U).filter(Boolean),gen=q.gen||[];
  const pt=(desc,qty,cost)=>{const c=+cost||0;lines.push({desc,qty,cost:c,price:mkPrice(c)})};
- if(bl.bill==='hourly'&&us.length)lines.push({desc:'Trip charge',qty:1,cost:0,price:PR().trip});
- us.forEach(u=>{const ks=svc[u.id],nm=ks.map(k=>(QSVC.find(s=>s[0]===k)||[])[1]).filter(Boolean),h=ks.reduce((a,k)=>a+svcHrs(k,u),0);
+ if(bl.bill==='hourly'&&(us.length||gen.length))lines.push({desc:'Trip charge',qty:1,cost:0,price:PR().trip});
+ us.forEach(u=>{const ks=svc[u.id],nm=ks.map(k=>svcNm(q,k)).filter(Boolean),h=ks.reduce((a,k)=>a+svcH(q,k,u),0);
   lines.push({desc:'Labor for '+u.tag+': '+nm.join(', ').toLowerCase(),qty:h,cost:PR().cost,price:cont?0:PR().bill});
   ks.forEach(k=>{
    if(k==='filt'&&u.filters){const m=u.filters.match(/\((\d+)\)/),sz=u.filters.replace(/\s*\(\d+\)/,'');pt(sz+' filters for '+u.tag,m?+m[1]:1,bookCost(sz+' pleated filter')??bookCost('20x20x2 pleated filter'))}
@@ -1618,25 +1624,30 @@ function svcLines(q){
    if(k==='pads')pt('Swamp cooler pad set for '+u.tag,1,bookCost('Swamp cooler pad set'));
    if(k==='leak')lines.push({desc:'Refrigerant '+(u.ref||'')+' for '+u.tag+' (estimate)',qty:2,cost:PR().refCost,price:PR().refPrice});
    if(k==='repl')pt('New '+u.type.toLowerCase()+(u.size?', '+u.size:'')+' to replace '+u.tag+' (price to confirm)',1,0)})});
+ if(gen.length)lines.push({desc:'Labor: '+gen.map(k=>svcNm(q,k)).filter(Boolean).join(', ').toLowerCase(),qty:gen.reduce((a,k)=>a+svcH(q,k),0),cost:PR().cost,price:cont?0:PR().bill});
  return lines;
 }
-const svcScope=q=>q.units.map(U).filter(Boolean).filter(u=>((q.svc||{})[u.id]||[]).length).map(u=>u.tag+' ('+u.type+(u.where?', '+u.where:'')+'): '+q.svc[u.id].map(k=>(QSVC.find(s=>s[0]===k)||[])[1]).join(', ')).join('\n');
+const svcScope=q=>q.units.map(U).filter(Boolean).filter(u=>((q.svc||{})[u.id]||[]).length).map(u=>u.tag+' ('+u.type+(u.where?', '+u.where:'')+'): '+q.svc[u.id].map(k=>svcNm(q,k)).join(', ')).concat((q.gen||[]).length?['Other work: '+q.gen.map(k=>svcNm(q,k)).join(', ')]:[]).join('\n');
 function qRebuild(q,force){
- const any=q.units.some(id=>((q.svc||{})[id]||[]).length);if(!any)return;
+ const any=q.units.some(id=>((q.svc||{})[id]||[]).length)||(q.gen||[]).length;if(!any)return;
  if(force||q.linesAuto!==false){q.lines=svcLines(q);q.linesAuto=true}
  const sc=svcScope(q);if(!q.scope||q.scope===q.autoScope){q.scope=sc;q.autoScope=sc}
- const ws=q.units.map(id=>{const u=U(id),ks=(q.svc||{})[id]||[];if(!u||!ks.length)return '';const t=ks.map(k=>((QSVC.find(x=>x[0]===k)||[])[1]||'').toLowerCase());return u.tag+': '+(t.length>1?t.slice(0,-1).join(', ')+' and '+t[t.length-1]:t[0])}).filter(Boolean);
+ const ws=q.units.map(id=>{const u=U(id),ks=(q.svc||{})[id]||[];if(!u||!ks.length)return '';const t=ks.map(k=>svcNm(q,k).toLowerCase());return u.tag+': '+(t.length>1?t.slice(0,-1).join(', ')+' and '+t[t.length-1]:t[0])}).filter(Boolean);
+ if((q.gen||[]).length){const t=q.gen.map(k=>svcNm(q,k));ws.push(t.length>1?t.slice(0,-1).join(', ')+' and '+t[t.length-1].toLowerCase():t[0])}
  let tt=ws.join(' · ');if(tt.length>70)tt='Work on '+ws.length+' units';if(!q.title||q.title===q.autoTitle){q.title=tt;q.autoTitle=tt}
 }
 function qPicker(q,ro){
  const all=S.units.filter(u=>u.loc===q.loc&&(!u.retired||q.units.includes(u.id)));
- if(ro)return q.units.length?`<div class="f">Units and work</div>${q.units.map(U).filter(Boolean).map(u=>kv(esc(u.tag)+' <span class="meta">'+esc(u.type)+'</span>',esc(((q.svc||{})[u.id]||[]).map(k=>(QSVC.find(s=>s[0]===k)||[])[1]).join(', ')||'Not picked'))).join('')}`:'';
- if(!all.length)return '<div class="meta">No units listed for this customer yet. Add them on the customer page, or just type the scope below.</div>';
+ if(ro)return q.units.length||(q.gen||[]).length?`<div class="f">Units and work</div>${q.units.map(U).filter(Boolean).map(u=>kv(esc(u.tag)+' <span class="meta">'+esc(u.type)+'</span>',esc(((q.svc||{})[u.id]||[]).map(k=>svcNm(q,k)).join(', ')||'Not picked'))).join('')}${(q.gen||[]).length?kv('Other work',esc(q.gen.map(k=>svcNm(q,k)).join(', '))):''}`:'';
+ const cks=Object.keys(q.cust||{}).map(c=>'c:'+c);
+ const other=uid=>{const o=ui.qo;return o&&o.q===q.id&&o.u===uid?`<div class="qother"><input id="qo-name" data-qo="name" value="${esc(o.name)}" placeholder="What work, like: clean condensate pan" aria-label="What work"><input id="qo-h" data-qo="h" type="number" min="0" step="0.25" inputmode="decimal" value="${esc(String(o.h))}" placeholder="Hours" aria-label="Hours"><div class="row">${B('qoX','Cancel','ghost sm')}${B('qoAdd','Add','primary sm')}</div></div>`:''};
+ const genBox=`<div class="f">${!all.length?'Pick the work on this quote':q.units.length?'3. Other work on this quote, not on one unit':'Or pick work that is not on one unit'}</div><div class="qunit"><div class="row">${QGEN.concat(cks).map(k=>B('qgen',esc(svcNm(q,k)),'chip'+((q.gen||[]).includes(k)?' on':''),q.id+'|'+k)).join('')}${B('qoOpen','+ Something else','chip',q.id+'|gen')}</div>${other('gen')}</div>`;
+ if(!all.length)return '<div class="meta">No units listed for this customer yet. You can add them on the customer page.</div>'+genBox;
  const types=TN.filter(t=>all.some(u=>u.type===t)),tg=(a,b)=>a.tag.localeCompare(b.tag,undefined,{numeric:true});
  return `<div class="f">1. Tap the units on this quote</div>${types.map(t=>{const us=all.filter(u=>u.type===t).sort(tg),on=us.filter(u=>q.units.includes(u.id)).length;
   return `<div class="qtype"><div class="row between"><b>${esc(t)}${on?' <span class="meta">· '+on+' picked</span>':''}</b>${us.length>1?B('qtypeAll',on===us.length?'Clear':'All '+us.length,'ghost sm',q.id+'|'+t):''}</div><div class="row">${us.map(u=>B('qutog',esc(u.tag)+(u.status==='Down'||u.status==='Needs'?' <span class="dot '+u.status+'"></span>':''),'chip'+(q.units.includes(u.id)?' on':''),q.id+'|'+u.id)).join('')}</div></div>`}).join('')}
  ${q.units.length?`<div class="f">2. Tap the work for each unit</div>${q.units.map(U).filter(Boolean).map(u=>{const ks=(q.svc||{})[u.id]||[],same=q.units.filter(i=>U(i)&&U(i).type===u.type).length,h=u.history&&u.history[0];
-  return `<div class="qunit"><div class="row between"><b>${esc(u.tag)}</b><span class="meta">${esc(u.type)}${u.where?' · '+esc(u.where):''}</span></div>${h&&h.note&&u.status!=='Good'?`<div class="meta">Last note: ${esc(h.note)}</div>`:''}<div class="row">${svcFor(u).map(([k,t])=>B('qsvc',t,'chip'+(ks.includes(k)?' on':''),q.id+'|'+u.id+'|'+k)).join('')}</div>${same>1&&ks.length?B('qsvcAll','Same work for all '+same+' '+esc(u.type.toLowerCase())+'s','ghost sm',q.id+'|'+u.id):''}</div>`}).join('')}`:''}`;
+  return `<div class="qunit"><div class="row between"><b>${esc(u.tag)}</b><span class="meta">${esc(u.type)}${u.where?' · '+esc(u.where):''}</span></div>${h&&h.note&&u.status!=='Good'?`<div class="meta">Last note: ${esc(h.note)}</div>`:''}<div class="row">${(()=>{const more=(ui.qmore||{})[u.id],av=svcFor(u).map(s=>s[0]),show=av.filter(k=>more||QMAIN.includes(k)||ks.includes(k)).concat(cks),hid=av.length-av.filter(k=>QMAIN.includes(k)||ks.includes(k)).length;return show.map(k=>B('qsvc',esc(svcNm(q,k)),'chip'+(ks.includes(k)?' on':''),q.id+'|'+u.id+'|'+k)).join('')+(!more&&hid>0?B('qmore','More work ('+hid+')','chip',u.id):'')+B('qoOpen','+ Something else','chip',q.id+'|'+u.id)})()}</div>${other(u.id)}${same>1&&ks.length?B('qsvcAll','Same work for all '+same+' '+esc(u.type.toLowerCase())+'s','ghost sm',q.id+'|'+u.id):''}</div>`}).join('')}`:''}${genBox}`;
 }
 
 /* ----- Flexible reminders and auto-scheduling ----- */
@@ -1661,7 +1672,7 @@ function remRows(u,id){
  <div class="meta">0 means no reminder. A job with the reminder's words in its title counts as done, like Clean filters.</div>
  <label class="check"><input id="uauto-${id}" type="checkbox" data-uauto="${id}"${u.auto?' checked':''}>Put these on the schedule by itself, a week before they are due</label>${(()=>{if(!u.auto)return '';const j=S.work.find(w=>w.status!=='done'&&w.units.includes(u.id));return j?`<div class="meta">This unit already has open work (${esc(j.title)}, ${longDate(j.date)}), so nothing extra goes on the schedule until that is done.</div>`:''})()}`;
 }
-const MONEY_MUT=/^(ivSent|ivMail|ivRem|ivFu|ivPaySave|ivPayRm|projBill|projJob|chgSave|chgRm|qutog|qtypeAll|qsvc|qsvcAll|qbuild|remAdd|remRm)$/;
+const MONEY_MUT=/^(ivSent|ivMail|ivRem|ivFu|ivPaySave|ivPayRm|projBill|projJob|chgSave|chgRm|qutog|qtypeAll|qsvc|qsvcAll|qgen|qoAdd|qbuild|remAdd|remRm)$/;
 function moneyClick(a,v,btn){
  if(viewing()&&MONEY_MUT.test(a)){toast('View only. Tap Back to me to make changes.');return 1}
  const[x,y,z]=v.split('|'),bl=()=>S.bills.find(b=>b.id===x);
@@ -1701,8 +1712,14 @@ function moneyClick(a,v,btn){
  case 'pfp':ui.pfp=v;return 1;case 'pfs':ui.pfs=v;return 1;
  case 'qutog':{const q=QQ(x);q.svc=q.svc||{};if(q.units.includes(y)){q.units=q.units.filter(i=>i!==y);delete q.svc[y]}else{q.units.push(y);const g=svcGuess(U(y));if(g.length)q.svc[y]=g}qRebuild(q);return 1}
  case 'qtypeAll':{const q=QQ(x);q.svc=q.svc||{};const us=S.units.filter(u=>u.loc===q.loc&&u.type===y&&!u.retired).map(u=>u.id),allOn=us.every(i=>q.units.includes(i));if(allOn){q.units=q.units.filter(i=>!us.includes(i));us.forEach(i=>delete q.svc[i])}else us.forEach(i=>{if(!q.units.includes(i)){q.units.push(i);const g=svcGuess(U(i));if(g.length)q.svc[i]=g}});qRebuild(q);return 1}
- case 'qsvc':{const q=QQ(x);q.svc=q.svc||{};const ks=q.svc[y]=q.svc[y]||[];if(ks.includes(z))q.svc[y]=ks.filter(k=>k!==z);else{ks.push(z);ks.sort((a,b)=>QSVC.findIndex(s=>s[0]===a)-QSVC.findIndex(s=>s[0]===b))}qRebuild(q);return 1}
- case 'qsvcAll':{const q=QQ(x),u=U(y),ks=(q.svc[y]||[]).slice();q.units.filter(i=>U(i)&&U(i).type===u.type).forEach(i=>{const ok=svcFor(U(i)).map(s=>s[0]);q.svc[i]=ks.filter(k=>ok.includes(k))});qRebuild(q);toast('Same work set for every '+u.type.toLowerCase());return 1}
+ case 'qsvc':{const q=QQ(x);q.svc=q.svc||{};const ks=q.svc[y]=q.svc[y]||[];if(ks.includes(z))q.svc[y]=ks.filter(k=>k!==z);else{ks.push(z);ks.sort((a,b)=>svcIx(a)-svcIx(b))}qRebuild(q);return 1}
+ case 'qgen':{const q=QQ(x),g=q.gen=q.gen||[];if(g.includes(y))q.gen=g.filter(k=>k!==y);else{g.push(y);g.sort((a,b)=>svcIx(a)-svcIx(b))}qRebuild(q);return 1}
+ case 'qmore':(ui.qmore=ui.qmore||{})[v]=1;return 1;
+ case 'qoOpen':ui.qo={q:x,u:y,name:'',h:''};setTimeout(()=>{const e=document.getElementById('qo-name');if(e)e.focus()},60);return 1;
+ case 'qoX':ui.qo=null;msg='';return 1;
+ case 'qoAdd':{const o=ui.qo;if(!o)return 1;const q=QQ(o.q),nm=(o.name||'').trim();if(!nm){toast('Type what the work is.');return 1}const ex=Object.entries(q.cust||{}).find(([,c])=>c.name.toLowerCase()===nm.toLowerCase());const cid=ex?ex[0]:uid();q.cust=q.cust||{};q.cust[cid]={name:nm.charAt(0).toUpperCase()+nm.slice(1),h:+o.h>0?+o.h:1};const k='c:'+cid;
+  if(o.u==='gen'){q.gen=q.gen||[];if(!q.gen.includes(k))q.gen.push(k)}else{q.svc=q.svc||{};const ks=q.svc[o.u]=q.svc[o.u]||[];if(!ks.includes(k))ks.push(k)}ui.qo=null;qRebuild(q,false);toast('Added. You can tap it on other units too.');return 1}
+ case 'qsvcAll':{const q=QQ(x),u=U(y),ks=(q.svc[y]||[]).slice();q.units.filter(i=>U(i)&&U(i).type===u.type).forEach(i=>{const ok=svcFor(U(i)).map(s=>s[0]);q.svc[i]=ks.filter(k=>ok.includes(k)||/^c:/.test(k))});qRebuild(q);toast('Same work set for every '+u.type.toLowerCase());return 1}
  case 'qbuild':{const q=QQ(v);qRebuild(q,true);toast('Lines rebuilt from the work picked. Check the prices.');return 1}
  case 'remAdd':{const u=U(v);(u.rems=u.rems||[]).push({id:uid(),what:'',n:1,per:'m',last:today()});ui.autoT=0;return 1}
  case 'remRm':{const u=U(x);u.rems=(u.rems||[]).filter(r=>r.id!==y);return 1}
@@ -1714,6 +1731,7 @@ function moneyInput(t){
  if(d.ivq){ui.ivq=t.value;clearTimeout(ui.ivqT);ui.ivqT=setTimeout(()=>{render();const e=document.getElementById('ivq');if(e){e.focus();e.setSelectionRange(e.value.length,e.value.length)}},200);return 1}
  if(d.ivpay&&ui.ivpay){ui.ivpay[d.ivpay]=t.value;return 1}
  if(d.chg&&ui.chg){ui.chg[d.chg]=t.value;return 1}
+ if(d.qo&&ui.qo){ui.qo[d.qo]=t.value;return 1}
  if(d.pbamt){ui.pbAmt=t.value;return 1}
  if(d.inv&&t.type!=='date'){const[id,k]=d.inv.split('|'),b=S.bills.find(x=>x.id===id);if(b){b[k]=k==='fuDays'?(+t.value>0?+t.value:''):t.value;save()}return 1}
  if(d.urem&&t.tagName!=='SELECT'&&t.type!=='date'){const[uid_,rid,k]=d.urem.split('|'),r=(U(uid_).rems||[]).find(x=>x.id===rid);if(r){r[k]=k==='n'?(+t.value||''):t.value;save()}return 1}
