@@ -656,7 +656,7 @@ async function load(){
  const mine=(ppl||[]).find(p=>p.user_id===user.id);if(!mine)return 'notlisted';
  S.people=ppl.map(mapPerson);S.me=mine.id;S.real=mine.id;try{S.mode=mine.it?(['tech','foreman','office'].includes(localStorage.getItem('dunham-mode'))?localStorage.getItem('dunham-mode'):null):null}catch(e){}S.uid=user.id;
  await Promise.all(TABLES.map(async t=>{const {data,error}=await sb.from(t).select('id,data,updated_at');if(error)throw error;S[t]=(data||[]).map(r=>({...r.data,id:r.id}));SUPD[t]={};(data||[]).forEach(r=>SUPD[t][r.id]=r.updated_at?Date.parse(r.updated_at):0);snap[t]={};S[t].forEach(o=>snap[t][o.id]=docOf(o))}));
- const {data:st}=await sb.from('settings').select('id,data');
+ const {data:st}=await sb.from('settings').select('id,data').in('id',['price','book','billing','partnames','prefs','audit']);
  (st||[]).forEach(r=>{if(r.id==='price')S.price=Object.assign(S.price,r.data);if(r.id==='book')S.book=Array.isArray(r.data)?r.data:[];if(r.id==='billing')S.billing=r.data||{};if(r.id==='partnames')S.partnames=Array.isArray(r.data)?r.data:[];if(r.id==='prefs')S.prefs=Object.assign({perJobHours:false},r.data);if(r.id==='audit')S.audit=edUnion(Array.isArray(r.data)?r.data:[],audMine)});
  snap.settings={prefs:docOf(S.prefs),price:docOf(S.price),book:docOf(S.book),billing:docOf(S.billing),partnames:docOf(S.partnames)};
  S.locs.forEach(l=>{l.access=l.access||'';l.contact=l.contact||'';l.site=l.site||''});
@@ -1117,7 +1117,7 @@ const TR=[
  'The buttons along the bottom are your main pages. What you see depends on your job: techs see My work, foremen and admins see the Board, accounting sees Orders.',
  'Search at the top finds any customer, unit or job. Phone at the top lists everyone with a call or text button.',
  'The sun or moon button at the top switches light and dark.',
- 'Want to practice? Open the demo from the sign in page, or go to field.dunhamhvac.com/#demo. The demo is sample data and nothing you do there is saved. Tap Exit demo at the top when you are done.']},
+ 'Want to practice? Tap Training at the top, then Practice in the demo. It opens a sample company with a full year of work, as your own job. Nothing you do there is saved, and real customers are not in it. Tap Exit demo at the top to come back. Each time you open it, it starts fresh.']},
 {id:'day',t:'Your day: jobs',w:'tech',s:[
  'Open My work. Today\'s jobs are at the top.',
  'Tap a job to open it. Read the Before you go note first, it has gate codes, ladders and site rules.',
@@ -1223,7 +1223,8 @@ function trOk(x,me){if(x.w==='pay')return acctAdmin()&&(me==='all'||me==='office
 function trWho(){const r=role();return ui.trw||(r==='tech'?'tech':r==='office'?'office':'all')}
 function vTrain(){const q=(ui.trq||'').trim().toLowerCase(),me=trWho();
  const list=TR.filter(x=>trOk(x,me)&&(!q||(x.t+' '+x.s.join(' ')).toLowerCase().includes(q)));
- return `<h1>Training</h1><div class="hint">How to use the app, step by step. Tap a topic to open it. To practice without saving anything, open the demo from the sign in page.</div>
+ return `<h1>Training</h1><div class="hint">How to use the app, step by step. Tap a topic to open it.</div>
+ <div class="card"><h2>Practice in the demo</h2><div class="meta">${S.demo?'You are in the demo now. Try anything, nothing is saved. Tap Exit demo at the top to go back.':'A sample company with a full year of work. Nothing you do there is saved or seen by anyone, and real customers are not in it. Tap Exit demo at the top to come back.'}</div>${S.demo?'':B('goDemo','Practice in the demo','primary')}</div>
  <input id="trq" type="search" data-trq="1" placeholder="Search, like hours or labels" value="${esc(ui.trq||'')}" aria-label="Search training">
  <div class="row">${[['all','Everything'],['tech','Techs'],['boss','Foreman and admin'],['office','Accounting']].map(([k,t])=>B('trWho',t,'chip'+(me===k?' on':''),k)).join('')}</div>
  <div class="card"><h2>Topics</h2><ol class="trtoc">${list.map(x=>`<li><button type="button" class="trlink" data-a="trGo" data-v="${x.id}">${esc(x.t)}</button></li>`).join('')}</ol></div>
@@ -2569,7 +2570,7 @@ function demoSeed(){
  S.people=ppl;S.locs=locs;S.units=units;S.work=work;S.book=[{name:'A42 belt',cost:12},{name:'BX48 belt',cost:17},{name:'20x20x2 pleated filter',cost:6},{name:'Run capacitor 45/5',cost:22},{name:'Contactor 2-pole 40A',cost:28},{name:'Swamp cooler pad set',cost:60},{name:'Fan motor bearing kit',cost:35}];S.partnames=S.book.map(b=>b.name);
  const reps=[R('r1','alex',D(-3),'Canyon Warehouse: RTU-2 not cooling',['d10'],true),R('r2','chris',D(-2),'Riverside Foods: Production roof fan check',['d11'],true),R('r3','jordan',D(-1),'Oak Street Medical: HP-4 noisy',['d12'],false)];
  S.reports=reps;reps.forEach(r=>{r.svc=mdY(r.date);r.no=r.svc+' '+orderLetter(reps.filter(x=>x.svc===r.svc&&reps.indexOf(x)<reps.indexOf(r)).length);r.text='Order '+r.no+'\n'+repText(r.title,r.jobs,'',r.by,r.date);r.jobs.forEach(j=>WK(j).rep=r.id)});
- S.price={bill:150,cost:45,markup:35,trip:95,ot:1.5,refCost:30,refPrice:85,pay:{chris:30,daniel:25,david:38,alex:28,jordan:26}};Object.assign(S.billing.cwh,{fee:1850,vn:1,vper:'w'});
+ S.price={bill:150,cost:45,markup:35,trip:95,ot:1.5,refCost:30,refPrice:85,pay:{chris:30,daniel:25,david:38,alex:28,jordan:26}};Object.assign(S.billing.cwh,{fee:3200,vn:1,vper:'w'});
  S.bills=reps.map(r=>{const b=makeBill(WK(r.jobs[0]).loc,r.jobs.map(WK),r);b.date=r.date;return b});S.bills[0].status='verified';
  S.dn={};S.quotes=[];
  setTimeout(()=>{},0);
@@ -2590,7 +2591,7 @@ function demoSeed(){
   {id:'pu2',by:'alex',date:D(-3),vendor:'Johnstone Supply',lines:[{desc:'Run capacitor 45/5',qty:1,amt:21.5,mine:false}],tax:1.88,pay:'card',for:'job',job:'d10',loc:'cwh',receipt:rc('JOHNSTONE'),status:'reviewed'},
   {id:'pu3',by:'jordan',date:D(-1),vendor:"Lowe's",lines:[{desc:'Item',qty:1,amt:42.1,mine:false}],tax:0,pay:'card',for:'unsure',receipt:rc("LOWE'S"),status:'new'}];
  S.purchases.forEach(p=>{p.total=+(p.lines.reduce((a,l)=>a+l.amt,0)+p.tax).toFixed(2);p.company=purCompany(p)});WK('d10').checks['cwh-RTU2'].photo=ph('RTU-2 service valve');
- demoLong();demoMoney();demoTypes();
+ demoLong();demoMoney();demoTypes();demoYear();
 }
 /* Demo: invoices, books, an install and the team view */
 function demoMoney(){
@@ -2648,6 +2649,86 @@ function demoMoney(){
  ['osm-HP1','osm-HP2','osm-HP3','osm-MS1','osm-MS2'].forEach(i=>{const u=U(i);u.history.unshift({date:D(-12),by:'Jordan Lee (sample)',kind:'Filter change',result:'Good',note:''});if(/MS/.test(i)){u.filterEvery=2;u.filterPer='w';u.auto=true}});
  const sc=U('rfp-SC1');sc.rems=[{id:'rm1',what:'Clean pads',n:2,per:'m',last:D(-58)}];sc.history.unshift({date:D(-58),by:'Chris McSkimming',kind:'Cleaning',result:'Good',note:'Cleaned pads'});
 }
+/* Demo: a full year of work at a company doing about $450K a year. Service calls, PMs, replacements, quotes, hours, bulk stock */
+function demoYear(){
+ let sd=7;const rnd=()=>(sd=(sd*1103515245+12345)%2147483648)/2147483648,pk=a=>a[Math.floor(rnd()*a.length)],rint=(a,b)=>a+Math.floor(rnd()*(b-a+1));
+ const ppl={chris:'Chris McSkimming',daniel:'Daniel Cocan',david:'David Muro',alex:'Alex Rivera (sample)',jordan:'Jordan Lee (sample)'},techs=['chris','alex','jordan','david','chris','alex'];
+ // more units at the small customers, some not labeled yet, some with filters cut from a roll
+ const add=(loc,tag,type,where,size,belt,ref,o={})=>{const id=loc+'-'+tag.replace('-','');if(U(id)&&!U(id).ghost)return id;S.units.push(Object.assign({id,loc,tag,type,lv:/roof/i.test(where)?'Roof':/inside|hall|room|kitchen|office/i.test(where)?'Inside':'Outside',where,size,belt:belt||'',ref:ref||'',filters:'',make:'',model:'',serial:'',installed:'',warranty:'',status:'Good',history:[]},o));return id};
+ ['RTU-3','RTU-4'].forEach((t,i)=>add('sdc',t,'Rooftop unit','Roof','4 ton, 208V','A40','R-410A',{filters:'20x25x2 (2)'}));add('sdc','MS-1','Mini split','Server room','1.5 ton, 230V','','R-410A',{labeled:false});
+ add('mgr','RTU-1','Rooftop unit','Dining room roof','10 ton, 208V','BX48','R-410A',{filters:'51x26 (2)',specs:{fmedia:'Cut from a roll'}});add('mgr','MAU-1','Make-up air unit','Kitchen roof','6,000 CFM gas','BX52','',{filters:'51x26 (4)',specs:{fmedia:'Cut from a roll'}});
+ add('mgr','EF-3','Exhaust fan','Kitchen roof','1 HP, 208V','A42','',{labeled:false});add('mgr','WIC-1','Walk-in cooler','Behind the kitchen','2 HP condensing unit','','R-404A',{labeled:false});
+ add('cab','RTU-2','Rooftop unit','Paint booth roof','7.5 ton, 208V','BX46','R-410A',{filters:'51x26 (3)',specs:{fmedia:'Cut from a roll'}});add('cab','EF-1','Exhaust fan','Paint booth roof','3 HP, 208V','B60','',{labeled:false});add('cab','UH-1','Unit heater','Shop ceiling','100 MBH gas','','',{labeled:false});
+ ['RTU-1','RTU-2','RTU-3'].forEach(t=>{const u=U('rfp-'+t.replace('-',''));if(!u.ghost){u.filters='51x26 (2)';u.specs=Object.assign({},u.specs,{fmedia:'Cut from a roll'})}});
+ ['RTU-1','RTU-2','RTU-3'].forEach(t=>{const u=U('vfm-'+t.replace('-',''));if(!u.ghost){u.filters='24x24x2 (6)'}});
+ const byLoc=l=>S.units.filter(u=>u.loc===l&&!u.retired);
+ // repairs by kind of unit: what failed, the part, hours and refrigerant
+ const FIX={'Rooftop unit':[['Not cooling','Replaced the run capacitor','Run capacitor 45/5',22,2],['Not cooling','Replaced the contactor','Contactor 2-pole 40A',28,2],['Not cooling, low charge','Found and fixed a leak at the service valve, recharged','Schrader cores and caps',9,4,5],['Condenser fan not running','Replaced the condenser fan motor','Condenser fan motor 1/2 HP',185,3],['Blower noisy','Replaced the blower bearings and belt','Blower bearing kit',120,4],['Compressor locked up','Replaced the compressor','Scroll compressor 5 ton',1850,10,8],['No heat','Replaced the flame sensor and igniter','Hot surface igniter',145,2]],
+  'Exhaust fan':[['Fan noisy','Replaced the belt and bearings','Fan bearing kit',85,3],['Fan not running','Replaced the motor','Fan motor 1 HP',240,3],['Belt squealing','Replaced the belt','A42 belt',12,1]],
+  'Heat pump':[['No heat','Replaced the defrost control board','Defrost control board',95,2.5],['Not cooling','Replaced the reversing valve','Reversing valve',380,6,4],['Not cooling','Replaced the dual capacitor','Dual capacitor 45/5',24,1.5]],
+  'Chiller':[['High head pressure','Replaced a condenser fan motor','Condenser fan motor 1 HP 1140 RPM',640,6],['Low suction','Found and fixed a leak, recharged','Brazing rod and nitrogen',40,8,20]],
+  'Swamp cooler':[['Not cooling','Replaced the pump and pads','Cooler pump and pad set',95,2]],
+  'Boiler':[['No steam','Replaced the igniter and cleaned the burner','Boiler igniter',145,4]],
+  'Make-up air unit':[['No heat','Replaced the gas valve','Gas valve 24V',260,4]],
+  'Mini split':[['Not cooling','Cleaned the coil and replaced the drain pump','Condensate pump',75,2.5]],
+  'Walk-in cooler':[['Box warm','Replaced the evaporator fan motors','Evaporator fan motor',110,3,3]],
+  'Unit heater':[['No heat','Replaced the inducer motor','Inducer motor',210,2.5]],
+  'Enclosure AC':[['Not cooling','Cleaned the coil and recharged','Coil cleaner',14,2,1]]};
+ let n=0;
+ const job=(loc,days,who,title,us,hrs,o={})=>{const id='yr'+(++n),date=D(-days),checks={};us.forEach(u=>{checks[u]=Object.assign({result:'Good',kind:o.kind||'Maintenance'},(o.checks||{})[u]||{});const uu=U(u);if(!uu.ghost)uu.history.push({job:id,date,by:ppl[who],kind:o.kind||'Maintenance',result:'Good',note:checks[u].note||'',lbs:+checks[u].lbs||0,ref:checks[u].lbs?uu.ref:''})});
+  const w={id,title,loc,units:us,date,who,urgent:!!o.urgent,status:'done',doneOn:date,doneBy:who,hours:String(hrs),checks,parts:o.parts||[],notes:'',tasks:(o.tasks||[]).map(t=>({t,u:[],done:true}))};if(o.xb)w.xb=o.xb;if(o.ot)w.ot=true;S.work.push(w);return w};
+ const bill=(ws,state)=>{const w=ws[0],d=w.doneOn,ln=L(w.loc).name,r={id:'r'+w.id,by:w.doneBy,date:d,time:pk(['2:45 PM','3:30 PM','4:10 PM','4:50 PM']),title:ln+': '+ws.map(x=>x.title).join('; '),jobs:ws.map(x=>x.id),locs:ln,read:state!=='draft',svc:mdY(d)};r.no=r.svc+' '+orderLetter(S.reports.filter(x=>x.svc===r.svc).length);r.text='Order '+r.no+'\n'+repText(r.title,r.jobs,'',r.by,r.date);ws.forEach(x=>x.rep=r.id);S.reports.push(r);
+  const b=makeBill(w.loc,ws,r);b.date=d;pay(b,state);S.bills.push(b);return b};
+ const pay=(b,state)=>{if(state==='draft')return;b.status='verified';b.priced=true;const c=calc(b).charge;if(c<=0)return;b.sent=addD(b.date,rint(0,2));if(state==='open')return;if(state==='late'){if(rnd()<.5)b.fus=[{date:addD(b.date,32),by:'sarah',how:'email'}];return}b.pays=[{id:uid(),date:addD(b.date,rint(12,38)),amt:+c.toFixed(2),how:pk(['Check','Check','Bank transfer','Card'])}]};
+ const stateFor=days=>days<=3?(rnd()<.6?'draft':'open'):days<=30?(rnd()<.35?'paid':'open'):days<=75?(rnd()<.75?'paid':'late'):(rnd()<.97?'paid':'late');
+ // service calls all year, on every customer
+ const svcLocs=['rfp','rfp','rfp','ivc','ivc','cwh','vfm','vfm','hsl','osm','sdc','mgr','mgr','cab','cab'];
+ for(let days=360;days>=1;days-=rint(1,3)){const dd=dObj(D(-days)).getDay();if(dd===0)continue;
+  const loc=pk(svcLocs),us=byLoc(loc).filter(u=>FIX[u.type]);if(!us.length)continue;const u=pk(us),f=pk(FIX[u.type]),who=pk(techs),contract=BL(loc).bill==='contract',flat=BL(loc).bill==='flat';
+  const parts=[{name:f[2],qty:1,cost:f[3]}],lbs=f[5]||0,ot=rnd()<.12;
+  const w=job(loc,days,who,u.tag+' '+f[0].toLowerCase(),[u.id],f[4]+(rnd()<.3?1:0),{kind:'Repair',urgent:rnd()<.3,ot,parts,xb:contract||flat?'hourly':undefined,tasks:[f[1]],checks:{[u.id]:{note:f[1]+'.',lbs:lbs?String(lbs):'',ref:lbs?u.ref:''}}});
+  if(f[3]>1000){w.title=u.tag+' compressor replacement'}bill([w],stateFor(days))}
+ // quarterly PMs on hourly customers, with filters and belts
+ [['rfp',[95,5]],['ivc',[60,5]],['cab',[45,3]],['osm',[30,2]],['sdc',[20,2]],['mgr',[15,3]]].forEach(([loc,[,hrsPer]])=>{const us=byLoc(loc);[350,260,170,80].forEach((days,qi)=>{const who=pk(techs),fl=us.filter(u=>u.filters),bl=us.filter(u=>u.belt);
+  const parts=[];if(fl.length)parts.push({name:'20x25x2 pleated filter',qty:fl.length*4,cost:7});if(bl.length&&qi%2===0)parts.push({name:'A42 belt',qty:Math.min(bl.length,6),cost:12});
+  const w=job(loc,days,who,'Quarterly PM',us.map(u=>u.id),Math.max(2,Math.round(us.length*.6)),{tasks:['Changed filters','Checked belts and bearings','Cleaned the condenser coils','Checked refrigerant pressures','Cleared the drains'],parts});bill([w],stateFor(days))})});
+ // replacements and installs: the big tickets
+ const INS=[['rfp','rfp-RTU2','Replace RTU-2 with a new 10 ton rooftop unit',310,[['10 ton rooftop unit (equipment)',11200,14560],['Curb adapter and roof flashing',850,1105],['Crane',1400,1820],['Electrical, disconnect and materials',620,806],['Labor: install and start-up',2700,6000],['Permit',380,450]],'david'],
+  ['ivc','ivc-RTU4','Replace RTU-4 with a new 5 ton rooftop unit',250,[['5 ton rooftop unit (equipment)',6100,7930],['Curb adapter',520,676],['Crane',1100,1430],['Materials',380,494],['Labor: install and start-up',1900,4200],['Permit',300,380]],'david'],
+  ['vfm','vfm-RTU3','Replace RTU-3 with a new 7.5 ton rooftop unit',200,[['7.5 ton rooftop unit (equipment)',8300,10790],['Curb adapter',650,845],['Crane',1250,1625],['Materials',450,585],['Labor: install and start-up',2300,5100],['Permit',340,420]],'david'],
+  ['hsl','hsl-HP1','Replace HP-1 and HP-2 with new 3 ton heat pumps',150,[['3 ton heat pump (2, equipment)',7600,9880],['Pads, line sets and materials',940,1222],['Labor: install and start-up',2400,5400],['Permit',300,380]],'david'],
+  ['mgr','mgr-WIC1','Replace the walk-in cooler condensing unit',120,[['2 HP condensing unit (equipment)',3900,5070],['Refrigerant R-404A and materials',620,806],['Labor: install and start-up',1300,2900]],'alex'],
+  ['cab','cab-RTU2','Replace RTU-2 with a new 7.5 ton rooftop unit',95,[['7.5 ton rooftop unit (equipment)',8300,10790],['Curb adapter',650,845],['Crane',1250,1625],['Materials',450,585],['Labor: install and start-up',2300,5100],['Permit',340,420]],'david'],
+  ['sdc','sdc-RTU1','Replace RTU-1 and RTU-2 with new 3 ton units',70,[['3 ton rooftop units (2, equipment)',8800,11440],['Curb adapters',900,1170],['Crane',1100,1430],['Materials',500,650],['Labor: install and start-up',3000,6600],['Permit',340,420]],'david'],
+  ['rfp','rfp-CH1','Rebuild chiller CH-1 compressor',40,[['Compressor rebuild kit',6900,8970],['Refrigerant R-134a 60 lb',1500,2400],['Oil and filter driers',420,546],['Labor: rebuild and start-up',3600,8000]],'david'],
+  ['osm','osm-HP5','Replace HP-5 and HP-6 with new 3 ton heat pumps',22,[['3 ton heat pump (2, equipment)',7600,9880],['Pads, line sets and materials',940,1222],['Labor: install and start-up',2400,5400]],'david']];
+ INS.forEach(([loc,uid0,title,days,ls,who],i)=>{const q={id:'yq'+i,no:'Q '+mdY(D(-days-21))+' '+orderLetter(i%3),qd:mdY(D(-days-21)),date:D(-days-21),by:'david',loc,units:[uid0],title,scope:title+'. Remove and haul away the old equipment, set the new equipment, connect, start up and test.',status:'accepted',valid:D(-days+9),notes:'',lines:ls.map(([desc,cost,price])=>({desc,qty:1,cost,price}))};
+  const w=job(loc,days,who,'Install: '+title,[uid0],rint(14,30),{kind:'Install',tasks:['Removed the old equipment','Set the new equipment','Connected power, gas and drains','Started up and tested']});q.job=w.id;S.quotes.push(q);const uu=U(uid0);if(!uu.ghost){uu.installed=D(-days);uu.warranty=addD(D(-days),365*5);uu.make=pk(['Carrier','Trane','Lennox','York']);uu.model='(sample)';uu.serial='SAMPLE-N'+i}
+  const r={id:'r'+w.id,by:who,date:w.date,time:'5:00 PM',title:L(loc).name+': '+w.title,jobs:[w.id],locs:L(loc).name,read:true,svc:mdY(w.date)};r.no=r.svc+' '+orderLetter(S.reports.filter(x=>x.svc===r.svc).length);r.text='Order '+r.no+'\n'+repText(r.title,r.jobs,'',r.by,r.date);w.rep=r.id;S.reports.push(r);
+  const tot=ls.reduce((a,l)=>a+l[2],0),cst=ls.reduce((a,l)=>a+l[1],0);
+  const dep={id:'yd'+i,no:'I '+mdY(D(-days-14))+' Z',loc,rep:null,by:'sarah',date:D(-days-14),title:title+' · Deposit (50%)',jobs:[],lines:[{desc:'Deposit (50%): '+title,qty:1,cost:0,price:+(tot/2).toFixed(2)}],flags:[],status:'verified',priced:true};pay(dep,'paid');dep.pays[0].date=addD(dep.date,3);S.bills.push(dep);
+  const fin={id:'yf'+i,no:'I '+mdY(w.date)+' Y',loc,rep:r.id,by:'sarah',date:w.date,title:title+' · Final',jobs:[w.id],lines:ls.map(([desc,cost,price])=>({desc,qty:1,cost,price})).concat([{desc:'Less deposit paid',qty:1,cost:0,price:-+(tot/2).toFixed(2)}]),flags:[],status:'verified',priced:true};pay(fin,days>30?'paid':'open');S.bills.push(fin)});
+ // quotes still out, and some the customer turned down
+ [['rfp',['rfp-EF7','rfp-EF8'],'Replace EF-7 and EF-8 motors',9,'sent',[['Fan motor 1 HP (2)',480,720],['Labor',540,1200]]],['ivc',['ivc-RTU5'],'Replace RTU-5 with a new 5 ton rooftop unit',16,'sent',[['5 ton rooftop unit (equipment)',6100,7930],['Crane',1100,1430],['Labor: install and start-up',1900,4200]]],
+  ['cab',['cab-EF1'],'Add a variable speed drive to the paint booth fan',48,'declined',[['VFD 3 HP',620,930],['Labor',450,1000]]],['vfm',['vfm-SC1'],'Replace the swamp cooler with a new 1 HP unit',85,'declined',[['Swamp cooler (equipment)',1400,1820],['Labor',540,1200]]],
+  ['hsl',['hsl-HP3','hsl-HP4'],'Replace HP-3 and HP-4 with new 3 ton heat pumps',4,'draft',[['3 ton heat pump (2, equipment)',7600,9880],['Labor: install and start-up',2400,5400]]]].forEach(([loc,us,title,days,st,ls],i)=>S.quotes.push({id:'yo'+i,no:'Q '+mdY(D(-days))+' '+orderLetter(i%3),qd:mdY(D(-days)),date:D(-days),by:pk(['david','daniel']),loc,units:us,title,scope:title+'.',status:st,valid:addD(D(-days),30),notes:'',lines:ls.map(([desc,cost,price])=>({desc,qty:1,cost,price}))}));
+ // hours for the last 16 weeks, for payroll
+ const at=(d,h,m)=>{const x=dObj(d);x.setHours(h,m,0,0);return x.toISOString()};
+ for(let days=112;days>=1;days--){const d=D(-days),wd=dObj(d).getDay();if(wd===0||wd===6)continue;['chris','alex','jordan','david'].forEach(who=>{if(rnd()<.06)return;if(S.shifts.some(s=>s.who===who&&s.date===d))return;const st=rint(0,3)*15,len=rint(32,40)*15+st;
+  S.shifts.push({id:'ys'+who+days,who,date:d,start:at(d,6+(st>30?1:0),st%60),end:at(d,6+Math.floor((len)/60),len%60),breaks:[{s:at(d,12,0),e:at(d,12,30)}]})})}
+ // bulk stock: filter media, copper, wire, refrigerant and PVC
+ const BKs=[['media','Filter media roll 2 in pleated',255,9],['lineset','Copper line set 3/8 x 3/4',189,1.6],['wire','Thermostat wire 18/8',96,0.7],['ref','Refrigerant R-410A',260,1.3],['pvc','PVC condensate pipe 3/4 in',7.5,14],['cleaner','Coil cleaner',32,2.5],['sheet','Sheet metal 26 gauge',48,2]];
+ const bk={};BKs.forEach(([k,name,cost,packs])=>{const p=BK[k],x={id:'bk'+k,name,qty:0,place:'Shop',min:0,cost,cat:'Bulk',bulk:{k,mode:p.mode,pn:p.pn,u:p.u,pack:p.pack||1,W:p.W||0,L:p.L||0,waste:p.waste||0,low:k==='media'?20:k==='ref'?10:0,what:p.what||'',minUse:null},log:[]};x.left=+(packs*bkPer(x)).toFixed(2);x.log.push({d:x.left,by:'sarah',at:D(-120),why:'Added'});S.stock.push(x);bk[k]=x});
+ S.stock.push({id:'bkcp1',name:'Cut piece 51 x 26 (Filter media roll 2 in pleated)',qty:3,place:'Shop',min:0,cost:+(bkUC(bk.media)/(55*12)*51*26).toFixed(2),cat:'Filters',log:[{d:3,by:'chris',at:D(-40),why:'Spare from cutting'}]});
+ // filter media changes billed with the cut sheet, and other bulk lines
+ const useB=(b,x,f,forT)=>{const r=bkCalc(x,f);if(r.err)return;const l=bkLine(x,r,forT);if(b.status==='verified'){l.bulk.taken=b.date;x.left=Math.max(0,+((+x.left||0)-r.take).toFixed(3));x.log.push({d:-+r.take.toFixed(3),by:'sarah',at:b.date,why:'Used on '+L(b.loc).name+(r.scrap?', '+fin(r.scrap)+(r.m==='area'?' sq ft':' '+x.bulk.u)+' scrap':'')})}b.lines.push(l)};
+ [100,70,40,12].forEach(days=>{const w=job('rfp',days,'chris','Filter change, cut from the roll',['rfp-RTU1','rfp-RTU2','rfp-RTU3'],2.5,{tasks:['Cut and replaced filters on RTU-1, RTU-2 and RTU-3']});const b=bill([w],days>30?'paid':'open');useB(b,bk.media,{a:51,b:26,n:6},'RTU-1 to RTU-3')});
+ [80,20].forEach(days=>{const w=job('mgr',days,'jordan','Filter change, cut from the roll',['mgr-RTU1','mgr-MAU1'],2,{tasks:['Cut and replaced filters on RTU-1 and MAU-1'],xb:'hourly'});const b=bill([w],days>30?'paid':'open');useB(b,bk.media,{a:51,b:26,n:6},'RTU-1 and MAU-1')});
+ {const w=job('cab',33,'alex','Move the RTU-1 thermostat and run new wire',['cab-RTU1'],3,{kind:'Repair',tasks:['Ran new thermostat wire','Moved the thermostat']});const b=bill([w],'paid');useB(b,bk.wire,{amt:65,waste:''},'RTU-1')}
+ {const w=job('ivc',18,'chris','Re-run the RTU-2 condensate drain',['ivc-RTU2'],2.5,{kind:'Repair',tasks:['Cut out the cracked drain','Ran new PVC drain to the roof drain']});const b=bill([w],'open');useB(b,bk.pvc,{cuts:[{l:'48',n:'3'},{l:'30',n:'2'},{l:'18',n:'1'}]},'RTU-2')}
+ {const w=job('osm',9,'jordan','HP-3 leak repair and line set section',['osm-HP3'],4,{kind:'Repair',tasks:['Found a rub-through leak on the line set','Replaced 18 ft of line set','Pulled vacuum and recharged']});const b=bill([w],'open');useB(b,bk.lineset,{amt:18,waste:''},'HP-3');useB(b,bk.ref,{amt:4.5,rec:'1.5'},'HP-3')}
+ S.units.forEach(u=>u.history.sort((a,b)=>b.date.localeCompare(a.date)));
+}
 /* Demo: customers billed each way. Set price per visit, hourly, and monthly service agreements */
 function demoTypes(){
  const ppl={chris:'Chris McSkimming',daniel:'Daniel Cocan',david:'David Muro',alex:'Alex Rivera (sample)',jordan:'Jordan Lee (sample)'};
@@ -2675,20 +2756,20 @@ function demoTypes(){
  BILL(V('cab',26,'alex','RTU-1 not cooling',[cr],2,['Replaced the run capacitor','Checked it runs right'],{kind:'Repair',checks:{[cr]:{note:'Weak capacitor, replaced. Cooling well now.'}},parts:[{name:'Run capacitor 45/5',qty:1,cost:22}]}));
  BILL(V('cab',4,'daniel','Heat pump PM',[ch],1.5,['Cleaned the outdoor coil','Checked refrigerant pressures']),true);
  // Service agreements (monthly price)
- LOC('vfm','Valley Fresh Market (sample)','Grocery store','900 Sample Blvd, Eastvale, CA','Store manager (sample)','Check in at customer service. Roof ladder behind the loading dock.',{bill:'contract',fee:2400,vn:2,vper:'w',partsIn:true});
+ LOC('vfm','Valley Fresh Market (sample)','Grocery store','900 Sample Blvd, Eastvale, CA','Store manager (sample)','Check in at customer service. Roof ladder behind the loading dock.',{bill:'contract',fee:4200,vn:2,vper:'w',partsIn:true});
  const vr=[UN('vfm','RTU-1','Rooftop unit','Roof','10 ton, 208V','BX48','R-410A'),UN('vfm','RTU-2','Rooftop unit','Roof','10 ton, 208V','BX48','R-410A'),UN('vfm','RTU-3','Rooftop unit','Roof','7.5 ton, 208V','BX48','R-410A')],vs=UN('vfm','SC-1','Swamp cooler','Loading dock wall','1 HP, 120V','A46','');
  const vt=[['Cleaned filters','Checked belts'],['Power washed the unit perimeter','Cleared the drains'],['Cleaned the swamp cooler pads','Checked the float'],['Checked refrigerant pressures','Tightened electrical']];
  [33,30,26,23,19,16,12,9,5,2].forEach((d,i)=>{const t=vt[i%4],us=i%4===2?[vs]:vr,w=V('vfm',d,i%2?'daniel':'chris','Twice a week service',us,1.5,d===16?t.concat('Replaced the belt on RTU-2'):t,d===16?{parts:[{name:'BX48 belt',qty:1,cost:17}]}:{});BILL(w,d===2)});
  {const w=V('vfm',2,'daniel','RTU-2 not cooling after the storm',[vr[1]],2.5,['Replaced the contactor','Checked it cools right'],{kind:'Repair',checks:{[vr[1]]:{note:'Contactor burned after the storm. Replaced it. Cooling well now.'}},parts:[{name:'Contactor 2-pole 40A',qty:1,cost:28}]});w.xb='hourly';BILL(w,true)}
- AG('vfm',1,true,true);AG('vfm',0,true,false);
- LOC('hsl','Hillside Senior Living (sample)','Main building','2200 Sample Hill Dr, Riverside, CA','Maintenance lead (sample)','Sign in at the front desk. Quiet hours 1 to 3pm in the halls.',{bill:'contract',fee:950,vn:1,vper:'w',xflat:225});
+ for(let m=11;m>=1;m--)AG('vfm',m,true,m>1||true);AG('vfm',0,true,false);
+ LOC('hsl','Hillside Senior Living (sample)','Main building','2200 Sample Hill Dr, Riverside, CA','Maintenance lead (sample)','Sign in at the front desk. Quiet hours 1 to 3pm in the halls.',{bill:'contract',fee:1800,vn:1,vper:'w',xflat:225});
  const hh=[1,2,3,4].map(i=>UN('hsl','HP-'+i,'Heat pump','Behind the dining hall','3 ton, 208V','','R-410A')),hm=UN('hsl','MS-1','Mini split','Nurse station room','1 ton, 230V','','R-410A');
  [38,31,24,17,10,3].forEach(d=>BILL(V('hsl',d,'jordan','Weekly service',hh.concat(hm),2,d===17?['Changed filters','Checked thermostats']:['Checked filters','Checked thermostats'],d===17?{parts:[{name:'20x20x2 pleated filter',qty:4,cost:6}]}:{})));
  {const w=V('hsl',8,'jordan','Move the MS-1 thermostat',[hm],1.5,['Moved the thermostat','Patched the wall'],{kind:'Repair'});w.xb='flat';w.xp=225;BILL(w)}
- AG('hsl',1,true,true);
+ for(let m=10;m>=2;m--)AG('hsl',m,true,true);AG('hsl',1,true,false);
  // Canyon Warehouse: weekly check under its agreement
  const cw=['cwh-RTU1','cwh-RTU3','cwh-RTU4'];[24,17,10].forEach(d=>BILL(V('cwh',d,'alex','Weekly check',cw,1,['Checked filters','Walked the roof'])));
- AG('cwh',1,true,true);AG('cwh',0,true,false);
+ for(let m=11;m>=1;m--)AG('cwh',m,true,m!==2);AG('cwh',0,true,false);
  S.units.forEach(u=>u.history.sort((a,b)=>b.date.localeCompare(a.date)));
 }
 /* A long-time customer for the demo: two years of visits, and units replaced recently */
@@ -2730,9 +2811,9 @@ function demoLong(){
  S.quotes=S.quotes||[];
 }
 function startDemo(){
- S.demo=true;uidSeed=1;demoSeed();S.me=S.real='daniel';
+ S.demo=true;uidSeed=1;demoSeed();S.me=S.real='daniel';let picked=false;{let r='';try{r=sessionStorage.getItem('dh_demorole')||'';sessionStorage.removeItem('dh_demorole')}catch(e){}const p=r==='admin'?'daniel':r==='tech'?'chris':r==='foreman'?'david':r==='office'?(S.people.find(x=>x.role==='office')||{}).id:'';if(p&&ix('p',S.people,p)){S.me=p;picked=true}}
  [['rfp',['rfp-EF3'],'Replace EF-3 belt and bearings','draft'],['rfp',['rfp-CH2'],'Replace CH-2 condenser fan motor','sent']].forEach(([loc,us,title,st])=>{const q={id:uid(),no:qNo(),qd:mdY(today()),date:today(),by:'david',loc,units:us,title,scope:'',lines:[],status:st,valid:D(30),notes:''};autoLines(q);S.quotes.push(q)});[['ivc-RTU1',150,'Replace RTU-1 (2007 Trane, compressor failed) with a new Carrier 10 ton'],['ivc-RTU4',120,'Replace RTU-4 (cracked heat exchanger) with a new Carrier 5 ton']].forEach(([u,d,title])=>{const q={id:uid(),no:qNo(),qd:mdY(D(-d)),date:D(-d),by:'david',loc:'ivc',units:[u],title,scope:'',lines:[],status:'accepted',valid:D(-d+30),notes:'Customer approved by email.'};autoLines(q);S.quotes.push(q)});S.mode=null;sheet=null;stack=[{v:home()}];anim=true;
- uidSeed=0;lsInit();S.audit=[];audMine=[];restorePlace();try{history.replaceState(null,'','#demo')}catch(e){}render();
+ uidSeed=0;lsInit();S.audit=[];audMine=[];if(picked)stack=[{v:home()}];else restorePlace();try{history.replaceState(null,'','#demo')}catch(e){}render();
 }
 
 
@@ -4030,6 +4111,7 @@ document.addEventListener('click',e=>{
  if(a==='myrep'){go('day');render();return}
  if(a==='backme'){location.reload();return}
  if(a==='demo'){startDemo();return}
+ if(a==='goDemo'){try{sessionStorage.setItem('dh_demorole',S.demo?'':role())}catch(e){}if(S.demo){toast('You are in the demo now');return}try{history.replaceState(null,'',location.pathname+'#demo')}catch(e){}location.reload();return}
  if(a==='exitdemo'){try{history.replaceState(null,'',location.pathname)}catch(e){}location.reload();return}
  if(a==='mymode'){if(S.demo){S.me=S.real;S.mode=v==='admin'?null:v;sheet=null;stack=[{v:home()}];anim=true;scrollTo(0,0);toast('Mode: '+roleLabel());render();return}const was=viewing();S.mode=v==='admin'?null:v;try{v==='admin'?localStorage.removeItem('dunham-mode'):localStorage.setItem('dunham-mode',v)}catch(e){}if(was){location.reload();return}S.me=S.real;sheet=null;stack=[{v:home()}];anim=true;msg='';scrollTo(0,0);toast('Mode: '+roleLabel());render();return}
  if(a==='home'){stack=[{v:home()}];sheet=null;render();return}
