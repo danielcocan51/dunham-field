@@ -129,7 +129,7 @@ svg.bp.designing{touch-action:none;cursor:grab;outline:2px dashed var(--blue);ou
 .photos{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}.photos figure{margin:0;display:flex;flex-direction:column;gap:4px}.photos img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:10px;border:1px solid var(--line)}.photos figcaption{font-size:14px;color:var(--muted)}
 .clock.on{border-color:var(--good)}
 .bpwrap.hasmap{position:relative;background:#0c2747}#bpmap{position:absolute;inset:0;z-index:0;background:#0c2747}.bpwrap.hasmap svg.bp{position:relative;z-index:1}.bpwrap.mapmove svg.bp{pointer-events:none;opacity:.55}
-.svlist{display:grid;gap:8px;margin-bottom:6px}.svrow{display:flex;gap:12px;align-items:center;text-align:left;width:100%;margin:0;padding:10px}.svrow>span{display:grid;gap:2px}.svrow img,.svnoph{width:56px;height:56px;border-radius:10px;object-fit:cover;flex:none;border:1px solid var(--line)}.svnoph{display:grid;place-items:center;font-size:11px;color:var(--muted);text-align:center}.svform .row{margin-bottom:4px}.pthumb.big,.pthumb.big img.ph{width:120px;height:120px}
+.svlist{display:grid;gap:8px;margin-bottom:6px}.svrow{display:flex;flex-direction:row;gap:12px;align-items:center;text-align:left;width:100%;margin:0;padding:10px}.svrow>span{display:grid;gap:2px}.svrow img,.svnoph{width:56px;height:56px;border-radius:10px;object-fit:cover;flex:none;border:1px solid var(--line)}.svnoph{display:grid;place-items:center;font-size:11px;color:var(--muted);text-align:center}.svform .row{margin-bottom:4px}.pthumb.big,.pthumb.big img.ph{width:120px;height:120px}.ccbig{display:flex;align-items:baseline;gap:10px}.ccbig b{font-size:40px;line-height:1}.ccsvg{width:100%;height:auto;max-height:340px;display:block}.ccroll{fill:var(--line)}.ccpc{fill:color-mix(in srgb,var(--blue) 30%,var(--surface));stroke:var(--blue);stroke-width:.6}.cctx{fill:var(--ink,currentColor);text-anchor:middle;dominant-baseline:central;font-weight:600}.ccsteps{margin:0;padding-left:22px;display:grid;gap:6px}.trtoc{margin:0;padding-left:22px;display:grid;gap:8px}.trtoc .trlink{all:unset;cursor:pointer;color:var(--blue);font-weight:600;padding:4px 0}.trtoc .trlink:focus-visible{outline:2px solid var(--blue)}.trsec summary{cursor:pointer;display:flex;gap:8px;align-items:baseline;flex-wrap:wrap;min-height:32px}.trsteps{margin:10px 0 0;padding-left:22px;display:grid;gap:8px;line-height:1.45}.bknote{font-size:13px;color:var(--muted);background:var(--blue-soft);border-radius:12px;padding:8px 10px;margin-top:6px;display:grid;gap:6px}.bknote b{color:var(--ink)}.bkform{border:2px solid var(--blue)}.ccstick{display:grid;gap:4px;margin-bottom:8px}.ccbar{display:flex;height:34px;border:1px solid var(--line2);border-radius:8px;overflow:hidden}.ccseg{display:grid;place-items:center;font-size:12px;font-weight:600;background:color-mix(in srgb,var(--blue) 30%,var(--surface));border-right:2px solid var(--surface);min-width:0;overflow:hidden}.ccoff{display:grid;place-items:center;font-size:11px;color:var(--muted);background:var(--line);min-width:0;overflow:hidden}
 .lbls{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px;margin:10px 0}.lbl{display:flex;gap:12px;align-items:center;background:#fff;color:#000;border:2px dashed #555;border-radius:12px;padding:12px;break-inside:avoid}.lbl svg{width:96px;height:96px;flex:none}.lbl>div{display:grid;gap:1px;min-width:0}.lbl b{font-size:32px;line-height:1.05;letter-spacing:.5px}.lbl span{font-size:14px;overflow-wrap:anywhere}.lbl small{font-size:11px;color:#444;margin-top:3px}
 #printq{display:none}@media print{body.pq>*:not(#printq){display:none!important}body.pq #printq{display:block}body.pq .lbls{grid-template-columns:1fr 1fr;gap:8px}body.pq .lbl{border-color:#000}body.pq .qdoc pre{white-space:pre-wrap;font:13px/1.5 Arial,sans-serif;background:none;color:#000}}
 .hist{font-size:16px;padding:8px 0;border-top:1px solid var(--line)}
@@ -843,7 +843,7 @@ const lanePeople=()=>role()==='admin'?S.people.filter(p=>p.role==='foreman'||p.r
 const roleName=r=>({super:'Owner',admin:'Admin',foreman:'Foreman',tech:'Tech',office:'Accounting'})[r]||'';
 const tabsFor=()=>role()==='office'?[['reports','Orders','bill'],['parts','Parts','box'],['places','Locations','pin']]:role()==='admin'||role()==='foreman'?[['board','Board','board'],['sched','Schedule','cal'],['places','Locations','pin'],['parts','Parts','box'],['reports','Orders','bill']]
  :[['mine','My work','check'],['sched','Schedule','cal'],['places','Locations','pin'],['parts','Parts','box'],['day','Orders','bill']];
-const NAMES={parts:'Parts',walk:'Walk-through',team:'Team',edits:'Edit history',board:'Board',sched:'Schedule',places:'Locations',bills:'Invoices',mine:'My work',day:'Orders',reports:'Orders',quotes:'Quotes',quote:'Quote',work:'Job',survey:'Site survey',labels:'Labels'};
+const NAMES={parts:'Parts',walk:'Walk-through',team:'Team',edits:'Edit history',board:'Board',sched:'Schedule',places:'Locations',bills:'Invoices',mine:'My work',day:'Orders',reports:'Orders',quotes:'Quotes',quote:'Quote',work:'Job',survey:'Site survey',labels:'Labels',cut:'Cut calculator',train:'Training'};
 const unread=()=>S.reports.filter(r=>!r.read&&(role()==='admin'||role()==='office'||P(r.by).crew===S.me||r.by===S.me)).length;
 const home=()=>tabsFor()[0][0];
 let stack=[{v:'board'}],sheet=null,draft=null,msg='',anim=true,toastT;
@@ -1046,6 +1046,7 @@ function vPlace_(id){
  const open=S.work.filter(w=>w.loc===id&&w.status!=='done'),nlab=all.filter(u=>u.labeled===false).length;
  return `<div class="row between"><div><h1>${esc(l.name)}</h1><div class="meta">${[l.site,all.length+' unit'+(all.length===1?'':'s')].filter(Boolean).map(esc).join(' · ')}</div></div>${boss()?B('new',I.plus+'New work here','primary icon','@'+id):''}</div>
  ${l.cphone||l.cemail||l.addr?`<div class="placecontact">${l.contact?`<div class="meta">${esc(l.contact)}</div>`:''}${contactActs(l.cphone,l.cemail,l.addr)}</div>`:''}
+ ${(()=>{const g=ccSite(id);if(!g.length)return '';const n=g.reduce((x,y)=>x+y.n,0);return `<div class="row between" style="flex-wrap:nowrap"><span class="meta">Filter media: ${n} piece${n>1?'s':''} to cut in ${g.length} size${g.length>1?'s':''}</span>${B('ccSite','Figure out the rolls','sm',id)}</div>`})()}
  ${boss()&&all.length?`<div class="row">${B('svStart',I.plus+'Site survey','icon',id)}${B('labels','Print labels'+(nlab?' · '+nlab+(nlab>1?' need one':' needs one'):''),'',id)}</div>`:''}
  <div class="row">${B('pv','Unit list','chip'+(ui.pv==='list'?' on':''),'list')}${B('pv','Blueprint','chip'+(ui.pv==='plan'?' on':''),'plan')}</div>
  ${ui.pv==='plan'?blueprint(id):`${nlab?`<div class="hint" style="background:var(--warn-soft);color:var(--warn)">${nlab} unit${nlab>1?'s have':' has'} no label yet. Write the number on it or put a printed label on it, then open the unit and tap Label is on.</div>`:''}<div class="row">${['All',...TN.filter(t=>all.some(u=>u.type===t))].map(t=>B('typeF',t==='All'?'All '+all.length:t+'s '+all.filter(u=>u.type===t).length,'chip'+(ui.typeF===t?' on':''),t)).join('')}${nlab?B('typeF','No label '+nlab,'chip'+(ui.typeF==='nolab'?' on':''),'nolab'):''}</div>
@@ -1070,10 +1071,10 @@ function addUnitsCard(id){const qa=ui.qa||{},tot=Object.values(qa).reduce((a,n)=
 const SV_KINDS=['Rooftop unit','Exhaust fan','Split AC','Heat pump','Mini split','Make-up air unit','Swamp cooler','Walk-in cooler'];
 const SV_MAKES=['Aaon','Bryant','Carrier','Daikin','Goodman','Greenheck','Heil','Lennox','LG','Mitsubishi','Payne','Rheem','Ruud','Trane','York'];
 function svNum(loc,type,skip){const pre=TYPES[type][0],P=pre.toUpperCase()+'-';let n=0;S.units.forEach(u=>{if(u.retired||u.loc!==loc||u.id===skip)return;const t=String(u.tag||'').toUpperCase();if(t.startsWith(P)){const k=parseInt(t.slice(P.length));if(k>n)n=k}});return pre+'-'+(n+1)}
-function svNew(loc,prev){const type=prev?prev.type:'Rooftop unit',d={loc,type,tag:'',auto:true,lab:prev?prev.lab:'none',lv:prev?prev.lv:'Roof',where:'',make:prev?prev.make:'',model:'',serial:'',size:'',ref:prev?prev.ref:'',status:'Good',note:'',photo:'',plate:'',edit:null};d.tag=svNum(loc,type);return d}
+function svNew(loc,prev){const type=prev?prev.type:'Rooftop unit',d={loc,type,tag:'',auto:true,lab:prev?prev.lab:'none',lv:prev?prev.lv:'Roof',where:'',make:prev?prev.make:'',model:'',serial:'',size:'',ref:prev?prev.ref:'',filters:'',fm:prev?prev.fm:'ready',status:'Good',note:'',photo:'',plate:'',edit:null};d.tag=svNum(loc,type);return d}
 function svStart(loc){ui.sv=svNew(loc);ui.svIds=ui.svLoc===loc?(ui.svIds||[]):[];ui.svLoc=loc;ui.svWarn=0}
 const svUnlab=loc=>S.units.filter(u=>!u.retired&&u.loc===loc&&u.labeled===false);
-function svDirty(d){return d&&!d.edit&&!!(d.photo||d.plate||d.model||d.serial||d.size||d.note)}
+function svDirty(d){return d&&!d.edit&&!!(d.photo||d.plate||d.model||d.serial||d.size||d.filters||d.note)}
 function vSurvey(loc){
  const l=L(loc);if(l.ghost||l.archived)return '<div class="empty">That location is gone.</div>';
  if(!ui.sv||ui.sv.loc!==loc)svStart(loc);
@@ -1094,6 +1095,7 @@ function vSurvey(loc){
  ${d.photo||d.plate?`<div class="pstrip">${d.photo?`<span class="pthumb"><img class="ph" src="${d.photo}" alt="Unit photo"></span>`:''}${d.plate?`<span class="pthumb"><img class="ph" src="${d.plate}" alt="Data plate photo"></span>`:''}</div>`:''}
  <div class="grid2"><label class="f">Make<input id="sv-make" data-sv="make" list="svmakes" value="${esc(d.make)}"></label><label class="f">Model<input id="sv-model" data-sv="model" value="${esc(d.model)}"></label><label class="f">Serial<input id="sv-serial" data-sv="serial" value="${esc(d.serial)}"></label><label class="f">Size<input id="sv-size" data-sv="size" value="${esc(d.size)}" placeholder="Like 5 ton"></label><label class="f">Refrigerant<input id="sv-ref" data-sv="ref" list="svrefs" value="${esc(d.ref)}"></label></div>
  <datalist id="svmakes">${makes.map(m=>`<option value="${esc(m)}">`).join('')}</datalist><datalist id="svrefs">${REFS.map(r=>`<option value="${r}">`).join('')}</datalist>
+ <label class="f">Filters (size and count)<input id="sv-filters" data-sv="filters" value="${esc(d.filters||'')}" placeholder="Like 20x25x2 (4)"></label><div class="row">${ch('fm','ready','Ready-made filters')}${ch('fm','roll','Cut from a roll')}</div>
  <div class="meta">Skip what you can not read. The data plate photo keeps it for later.</div>
  <div class="f">How it looks</div><div class="row">${['Good','Needs','Down'].map(r=>ch('status',r,SW[r])).join('')}</div>
  ${d.edit?'':`<label class="f">Note<textarea id="sv-note" data-sv="note" rows="2" placeholder="Anything to remember, like rusty panel or no disconnect">${esc(d.note)}</textarea></label>`}
@@ -1106,6 +1108,309 @@ let qrP=null;
 function qrLib(){if(window.qrcode)return Promise.resolve();if(!qrP)qrP=new Promise((res,rej)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js';s.onload=res;s.onerror=()=>{qrP=null;s.remove();rej()};document.head.appendChild(s)});return qrP}
 const unitLink=id=>(/dunhamhvac\.com$/.test(location.hostname)?location.origin+location.pathname:'https://field.dunhamhvac.com/')+'#u='+encodeURIComponent(id);
 function qrSvg(t){try{if(!window.qrcode)return '';const q=window.qrcode(0,'M');q.addData(t);q.make();return q.createSvgTag({cellSize:4,margin:4,scalable:true})}catch(e){return ''}}
+/* ===== Training: how to use the app, A to Z. Update this when a feature changes. ===== */
+const TRW={all:'Everyone',tech:'Techs',boss:'Foreman and admin',office:'Accounting',admin:'Admin'};
+const TR=[
+{id:'start',t:'Getting started',w:'all',s:[
+ 'Open field.dunhamhvac.com on your phone and sign in with the email your admin added you with.',
+ 'Add it to your home screen so it opens like an app: in Safari tap Share, then Add to Home Screen. On Android tap the menu, then Add to Home screen.',
+ 'The buttons along the bottom are your main pages. What you see depends on your job: techs see My work, foremen and admins see the Board, accounting sees Orders.',
+ 'Search at the top finds any customer, unit or job. Phone at the top lists everyone with a call or text button.',
+ 'The sun or moon button at the top switches light and dark.',
+ 'Want to practice? Open the demo from the sign in page, or go to field.dunhamhvac.com/#demo. The demo is sample data and nothing you do there is saved. Tap Exit demo at the top when you are done.']},
+{id:'day',t:'Your day: jobs',w:'tech',s:[
+ 'Open My work. Today\'s jobs are at the top.',
+ 'Tap a job to open it. Read the Before you go note first, it has gate codes, ladders and site rules.',
+ 'For each unit tap Good, Needs or Down.',
+ 'Tap what you did, like Replaced belt or Greased bearings. Tap More… for the rest, or type your own.',
+ 'If a unit needs work, pick what happens next: Put it on the board, I will come back, Wait for the part, Needs a quote or Just note it.',
+ 'Tap Diagnose to write up a problem. Tap Pick parts from the list to record parts you used.',
+ 'Add photos on each unit or task so there is proof of the work.',
+ 'When every unit is checked, tap Complete job.',
+ 'Doing something not on the list? Tap New task on My work, or + Split into tasks inside a job.']},
+{id:'hours',t:'Your hours and your daily order',w:'tech',s:[
+ 'At the end of the day open Orders. This is Today\'s order.',
+ 'Check the jobs on it. Tap + Other customer if you worked somewhere else too.',
+ 'Set your hours with the quick buttons, like 8 hrs, or use − and +. To be exact, tap Use start and end time and enter when you started and stopped.',
+ 'Set your break or lunch with None, 15 min, 30 min, 45 min or 60 min.',
+ 'Tap Review and send. Read it over, then send it. It goes to the office as an order.',
+ 'Made a mistake on your times? Tap Fix my times.']},
+{id:'parts',t:'Parts and buying',w:'all',s:[
+ 'Open Parts.',
+ 'Need a part? Tap Request, say what and for which unit. It stays on the list and on the foreman\'s board until it is installed.',
+ 'Bought something? Tap Purchase, enter what it cost, and add a photo of the receipt. Tap Add receipts on My work to add more.',
+ 'When a part comes in tap It is here. When it is in the unit tap Installed.',
+ 'Using a part from the shop or truck? Tap Take from stock.',
+ 'Inventory shows what is in the shop and on each truck. Low items are marked.']},
+{id:'bulk',t:'Bulk materials and scrap',w:'all',s:[
+ 'Bulk materials are things you buy in one size and use in another: filter media rolls, copper coils, wire spools, refrigerant cylinders, PVC and strut sticks, sheet metal, coil cleaner and mastic.',
+ 'Open Parts, then Bulk. Tap Add a bulk material, pick what kind, and fill in the size, the cost and how many you have.',
+ 'Set Leftover shorter than this is scrap. Anything under that size is thrown away by the app and counts as scrap, like a 10 inch piece of PVC.',
+ 'On a quote or an invoice tap + Bulk material. Pick the material and type what the job needs, like 8 filters at 51 x 26, 25 ft of line set, or 3.5 lb of refrigerant.',
+ 'The customer line shows what they get, like 8 filters. The cut sheet under it shows how much was used, the scrap, and why.',
+ 'If good leftovers have to be thrown away, tap Throw them away and say why, like torn or dirty. The scrap is then on the line with the reason.',
+ 'On the invoice tap Take it out of stock. The app takes what was used off the roll or coil, and spare whole pieces go into inventory.',
+ 'Tap + 1 roll (or coil, spool) when you buy more. Tap Change or count to fix what is left.']},
+{id:'cut',t:'Cut calculator: filters, sheets and pipe',w:'all',s:[
+ 'Open Parts and tap Filter media cut calculator. A unit with filters cut from a roll also has Figure out how to cut the filters.',
+ 'Rolls and sheets: type the piece size, like 51 by 26, and the roll size, like 55 in wide and 20 ft long. The app shows how many fit, the scrap, a drawing, and how to cut it step by step.',
+ 'Type how many you need and it tells you how many feet of roll, or how many rolls.',
+ 'On a location, Figure out the rolls adds up every filter size on the site.',
+ 'Sticks and pipe: type each length you need and how many. The app shows the fewest sticks and what to cut from each one.']},
+{id:'places',t:'Locations and units',w:'all',s:[
+ 'Open Locations and tap a customer.',
+ 'Units show as tiles, or as a Blueprint of the roof, inside and outside. Tap any unit to see its details, photos and history.',
+ 'Each unit shows Good, Needs work or Down, and when it was last done.',
+ 'Tap Edit history on a unit or job to see who changed what and when.']},
+{id:'survey',t:'Site survey for a new customer',w:'admin',s:[
+ 'Open Locations. Under Add a location type the customer name, the site and the address.',
+ 'Tap Add and start site survey.',
+ 'Walk the site. For each unit pick what kind it is, like RTU or Exhaust fan.',
+ 'Is there a number or label on the unit now? Tap No label or Yes, it has one. With a label, type the number exactly as written. With no label, the app gives it the next number.',
+ 'Pick where it sits and type the exact spot, like north end of roof.',
+ 'Take a Photo of the unit and a Photo of the data plate. Fill in make, model and serial if you can read them. Skip what you can not.',
+ 'Type the filter size and count, like 20x25x2 (4), and tap Ready-made filters or Cut from a roll.',
+ 'Pick how it looks, then tap Save and add next. The form is ready for the next unit.',
+ 'Tap any unit under Added in this survey to fix it.',
+ 'When every unit is in, tap Finish survey. To add more later, open the location and tap Site survey.']},
+{id:'labels',t:'Unit labels and units with no label',w:'admin',s:[
+ 'Open a location and tap Print labels. Each label has the unit number and a square code. Print them, cut them out and tape one on each unit.',
+ 'Scanning the square code with a phone camera opens that unit in the app.',
+ 'Units saved with No label are counted on the location, like Print labels · 2 need one, and marked No label on their tile.',
+ 'When the label is on, open the unit and tap Label is on now.',
+ 'If the unit already had a different number, tap Fix details and change the number to match.']},
+{id:'board',t:'Board and assigning work',w:'boss',s:[
+ 'Open Board. Lanes shows a column for each person. List shows everything in one list.',
+ 'Tap New work to add a job: pick the customer, the units, the work and the day.',
+ 'Tap + Assign someone to give a job to a tech. Tap Move or change day to move it.',
+ 'Need a person and Urgent at the top show what needs you first.',
+ 'Walk-through lets you walk a site and note what you find, then turn it into work.']},
+{id:'sched',t:'Schedule',w:'all',s:[
+ 'Open Schedule to see the week. Use ‹ and › to change weeks.',
+ 'Tap a day to see its jobs. Foremen and admins can tap Add to this day.',
+ 'Repeating jobs, like monthly filter changes, show up on their own.']},
+{id:'quotes',t:'Quotes',w:'boss',s:[
+ 'Open Orders, then Quotes, and tap New quote.',
+ 'Pick the customer and units. Tap Fill in lines from the units to build the lines for you.',
+ 'Add more with + Labor, + Part, + Refrigerant, + Trip charge, + Other or + Bulk material.',
+ 'Tap Copy for customer to send it.',
+ 'When they agree tap Customer said yes, then Create the job from this quote.',
+ 'Bigger installs track hours and receipts against the quote in Installs.']},
+{id:'verify',t:'Checking orders and invoices',w:'office',s:[
+ 'Open Orders. To verify shows the orders techs sent today, already priced.',
+ 'Tap an order to see everything: jobs, hours, parts, photos and notes for each line.',
+ 'Fix any line, or tap Add line or + Bulk material. For bulk lines, tap Take it out of stock.',
+ 'Customers can be billed hourly, at a set price, or on a service contract. Work beyond the contract can go on its own invoice with Put the extra work on its own invoice.',
+ 'When it is right tap Looks right, verify. It becomes an invoice.',
+ 'In Invoices tap Mark sent when it goes to the customer, and Record a payment when they pay. The app tells you when to follow up.']},
+{id:'books',t:'Books and job profit',w:'office',s:[
+ 'Books shows money in and money out. Tap Add a business expense for anything else you spend.',
+ 'Job profit shows each job\'s charge against its real cost: hours, parts and materials.',
+ 'Download history (CSV) or Download the year for your accountant.']},
+{id:'pay',t:'Payroll',w:'pay',s:[
+ 'Open Orders, then Payroll. It shows each tech\'s hours and pay for the week.',
+ 'Tap a name for details, or Pay stub for their stub.',
+ 'Use ‹ Week before and Next week › to change weeks.',
+ 'Tap Download for payroll for a file, and Mark everyone paid when payroll is done.']},
+{id:'team',t:'Team',w:'admin',s:[
+ 'Open Orders, then Team.',
+ 'Tap Add to team to add someone with their email and job. They can then sign in.',
+ 'Tap Remove access when someone leaves. Their past work stays.']},
+{id:'edits',t:'Edit history',w:'office',s:[
+ 'Every change is kept: who made it, when, and what it was before.',
+ 'Open Orders, then Edit history, or tap Edit history on any job, unit or invoice.']}];
+function trOk(x,me){if(x.w==='pay')return acctAdmin()&&(me==='all'||me==='office');if(me==='all')return true;if(x.w==='all')return true;if(me==='tech')return x.w==='tech';if(me==='boss')return x.w==='boss'||x.w==='tech'||x.w==='admin'&&role()==='admin';if(me==='office')return x.w==='office';if(me==='admin')return x.w!=='pay'||acctAdmin();return true}
+function trWho(){const r=role();return ui.trw||(r==='tech'?'tech':r==='office'?'office':'all')}
+function vTrain(){const q=(ui.trq||'').trim().toLowerCase(),me=trWho();
+ const list=TR.filter(x=>trOk(x,me)&&(!q||(x.t+' '+x.s.join(' ')).toLowerCase().includes(q)));
+ return `<h1>Training</h1><div class="hint">How to use the app, step by step. Tap a topic to open it. To practice without saving anything, open the demo from the sign in page.</div>
+ <input id="trq" type="search" data-trq="1" placeholder="Search, like hours or labels" value="${esc(ui.trq||'')}" aria-label="Search training">
+ <div class="row">${[['all','Everything'],['tech','Techs'],['boss','Foreman and admin'],['office','Accounting']].map(([k,t])=>B('trWho',t,'chip'+(me===k?' on':''),k)).join('')}</div>
+ <div class="card"><h2>Topics</h2><ol class="trtoc">${list.map(x=>`<li><button type="button" class="trlink" data-a="trGo" data-v="${x.id}">${esc(x.t)}</button></li>`).join('')}</ol></div>
+ ${list.map(x=>`<details class="card trsec" id="tr-${x.id}"${q||ui.tro===x.id?' open':''}><summary><b>${esc(x.t)}</b> <span class="meta">${esc(TRW[x.w]||'Accounting admin')}</span></summary><ol class="trsteps">${x.s.map(t=>`<li>${esc(t)}</li>`).join('')}</ol></details>`).join('')||'<div class="empty">Nothing matches. Try another word.</div>'}`}
+/* ===== Bulk materials: bought in one size, used in another ===== */
+const BK={media:{n:'Filter media roll',pn:'roll',u:'ft',mode:'area',W:55,L:20,what:'filters'},
+ sheet:{n:'Sheet metal',pn:'sheet',u:'ft',mode:'area',W:48,L:8,what:'pieces'},
+ ref:{n:'Refrigerant R-410A',pn:'cylinder',u:'lb',mode:'amount',pack:25,waste:0},
+ lineset:{n:'Copper line set',pn:'coil',u:'ft',mode:'amount',pack:50,waste:5},
+ tube:{n:'Copper tubing',pn:'coil',u:'ft',mode:'amount',pack:50,waste:5},
+ insul:{n:'Pipe insulation',pn:'box',u:'ft',mode:'amount',pack:36,waste:5},
+ flex:{n:'Flex duct',pn:'box',u:'ft',mode:'amount',pack:25,waste:0},
+ wire:{n:'Thermostat wire',pn:'spool',u:'ft',mode:'amount',pack:250,waste:3},
+ pvc:{n:'PVC condensate pipe',pn:'stick',u:'ft',mode:'stick',pack:10},
+ strut:{n:'Strut channel',pn:'stick',u:'ft',mode:'stick',pack:10},
+ cleaner:{n:'Coil cleaner',pn:'gallon',u:'oz',mode:'amount',pack:128,waste:0},
+ mastic:{n:'Duct mastic',pn:'bucket',u:'oz',mode:'amount',pack:256,waste:0},
+ other:{n:'',pn:'pack',u:'ft',mode:'amount',pack:1,waste:0}};
+const BKN={media:'Filter media (roll)',sheet:'Sheet metal (sheet)',ref:'Refrigerant (cylinder)',lineset:'Copper line set (coil)',tube:'Copper tubing (coil)',insul:'Pipe insulation (box)',flex:'Flex duct (box)',wire:'Wire (spool)',pvc:'PVC pipe (10 ft stick)',strut:'Strut channel (10 ft stick)',cleaner:'Coil cleaner (gallon)',mastic:'Mastic (bucket)',other:'Something else'};
+const BKU=['ft','in','lb','oz','gal','piece'];
+const BKMIN={media:12,sheet:12,ref:0,lineset:24,tube:24,insul:12,flex:24,wire:36,pvc:12,strut:12,cleaner:0,mastic:0,other:0};
+const bkMin=x=>x.bulk.minUse!=null&&x.bulk.minUse!==''?+x.bulk.minUse:(BKMIN[x.bulk.k]||0);
+const bkMinTxt=x=>{const m=bkMin(x);return x.bulk.mode==='amount'&&!['ft','in'].includes(x.bulk.u)?fin(m)+' '+x.bulk.u:fin(m)+' in'};
+const isBulk=x=>!!(x&&x.bulk);
+const bulks=()=>S.stock.filter(isBulk);
+const bkPer=x=>x.bulk.mode==='area'?(+x.bulk.L||1):(+x.bulk.pack||1);
+const bkUC=x=>(+x.cost||0)/bkPer(x);
+const bkPl=(n,w)=>w+(Math.abs(n-1)<1e-9?'':'s');
+function bkLeft(x){const pk=(+x.left||0)/bkPer(x);return x.bulk.mode==='area'?`${fin(pk)} ${bkPl(pk,x.bulk.pn)} left (${fin(+x.left||0)} ft of ${fin(x.bulk.W)} in wide)`:`${fin(+x.left||0)} ${x.bulk.u} left (${fin(pk)} ${bkPl(pk,x.bulk.pn)})`}
+function cutLenX(a,b,W,N){const fl=x=>Math.floor(x+1e-9),pA=fl(W/a),pB=fl(W/b);let m={len:Infinity,y:0};if(!N)return {len:0,y:0};for(let r2=0;r2<=Math.ceil(N/Math.max(pB,1));r2++){if(r2&&!pB)break;const left=Math.max(0,N-r2*pB);if(left&&!pA)continue;const r1=pA?Math.ceil(left/pA):0,len=r1*b+r2*a,y=r1*pA+r2*pB;if(len<m.len-1e-9||(Math.abs(len-m.len)<1e-9&&y<m.y))m={len,y}}return m}
+function areaUse(a,b,N,W,RLin){const P=cutPlan(a,b,W,RLin);if(!P.n||!N)return null;const full=Math.floor(N/P.n),rest=N-full*P.n;let len=full*RLin,y=full*P.n;
+ if(rest){const x=cutLenX(a,b,W,rest);if(x.len<=RLin+1e-9){len+=x.len;y+=x.y}else{len+=RLin;y+=P.n}}
+ const area=W*len,scrap=area-y*a*b;return {per:P.n,packs:Math.ceil(len/RLin-1e-9),len,y,spare:y-N,scrap,pct:area?scrap/area:0}}
+function stickPlan(cuts,L){const cs=cuts.slice().sort((x,y)=>y-x),st=[];for(const c of cs){if(c>L+1e-9)return null;let best=null;st.forEach(x=>{if(x.left>=c-1e-9&&(!best||x.left<best.left))best=x});if(!best){best={cuts:[],left:L};st.push(best)}best.cuts.push(c);best.left-=c}return st}
+const bkCuts=f=>(f.cuts||[]).flatMap(c=>{const l=fnum(c.l),n=Math.round(fnum(c.n)||1);return l?Array(Math.min(n,500)).fill(l):[]});
+function bkCalc(x,f){if(!x||!x.bulk)return {err:'Pick a material.'};const B=x.bulk,uc=bkUC(x),m=B.mode;let r;
+ if(m==='area'){const a=fnum(f.a),b=fnum(f.b),n=Math.round(fnum(f.n));if(!a||!b||!n)return {err:'Type the piece size and how many.'};
+  const W=+B.W,RL=+B.L*12,U=areaUse(a,b,n,W,RL);if(!U)return {err:`A ${fin(a)} x ${fin(b)} piece does not fit a ${fin(W)} in wide ${B.pn}.`};
+  let ft=U.len/12,sc=U.scrap/144,spare=U.spare,tossed=0,endS=0;const pv=uc/(W*12)*a*b,mn=bkMin(x),rem=(+x.left||0)-ft;
+  if(f.toss&&spare){tossed=spare;sc+=spare*a*b/144;spare=0}
+  if(rem>1e-6&&rem*12<mn-1e-9){endS=rem;ft+=rem;sc+=rem*W/12}
+  const cost=uc*ft-spare*pv;r={m,a,b,n,qty:n,take:ft,spare,tossed,endS,pv,scrap:sc,pct:sc/(W*ft/12),per:U.per,packs:U.packs,cost}}
+ else if(m==='stick'){const cs=bkCuts(f),L=(+B.pack)*12;if(!cs.length)return {err:'Type the lengths you need to cut.'};const P=stickPlan(cs,L);if(!P)return {err:`One cut is longer than a ${fin(+B.pack)} ft ${B.pn}.`};
+  let keep=Math.max(...P.map(t=>t.left));const sum=cs.reduce((a,c)=>a+c,0),tossed=keep>0.01&&(f.toss||keep<bkMin(x)-1e-9)?keep:0;keep-=tossed;const used=P.length*L-keep;r={m,cuts:cs,plan:P,sticks:P.length,keep:keep/12,tossed:tossed/12,qty:sum/12,take:used/12,scrap:(used-sum)/12,pct:used?(used-sum)/used:0,cost:uc*used/12}}
+ else{const amt=fnum(f.amt),w=f.waste===''||f.waste==null?(+B.waste||0):fnum(f.waste);if(!amt)return {err:`Type how many ${B.u} the job uses.`};let sc=amt*w/100,endS=0;const rem=(+x.left||0)-amt-sc,mn=bkMin(x)/(['ft'].includes(B.u)?12:1);if(mn>0&&rem>1e-6&&(f.toss||rem<mn-1e-9)){endS=rem;sc+=rem}r={m,amt,w,endS,qty:amt,take:amt+sc,scrap:sc,pct:(amt+sc)?sc/(amt+sc):0,cost:uc*(amt+sc),rec:fnum(f.rec)}}
+ r.short=r.take>(+x.left||0)+1e-9;r.why=String(f.why||'').trim();r.min=bkMinTxt(x);return r}
+function bkDesc(x,r,forT){const B=x.bulk,ft=forT?' for '+forT:'';
+ if(r.m==='area')return `${B.what==='filters'||/filter/i.test(x.name)?bkPl(r.n,r.n+' filter'):bkPl(r.n,r.n+' piece')} cut to ${fin(r.a)} x ${fin(r.b)} from ${x.name}${ft} (includes cutting waste)`;
+ if(r.m==='stick')return `${x.name}: ${fin(r.qty)} ft cut from ${bkPl(r.sticks,r.sticks+' '+B.pn)}${ft} (includes offcuts)`;
+ return `${x.name}: ${fin(r.amt)} ${B.u}${/^Refriger/i.test(x.name)?' charged':''}${ft}${r.w?' (includes '+fin(r.w)+'% waste)':''}`}
+function bkText(b){const u=b.u||'ft';
+ if(b.m==='area')return `Cut ${bkPl(b.n,b.n+' piece')} ${fin(b.a)} x ${fin(b.b)} from the ${fin(b.W)} in wide ${b.pn}: ${b.per} fit on one ${b.pn}. Uses ${fin(b.take)} ft of ${b.pn}. ${b.spare?bkPl(b.spare,b.spare+' spare piece')+' go'+(b.spare>1?'':'es')+' back to inventory. ':''}${b.tossed?bkPl(b.tossed,b.tossed+' spare piece')+' thrown away'+(b.why?' ('+b.why+')':'')+'. ':''}${b.endS?'The last '+fin(b.endS*12)+' in of the '+b.pn+' is too short to use, so it is thrown away. ':''}Scrap ${fin(b.scrap)} sq ft, ${Math.round(b.pct*100)}% of what was used.`;
+ if(b.m==='stick')return `Cuts ${[...b.cuts.reduce((m,c)=>m.set(c,(m.get(c)||0)+1),new Map())].map(([c,n])=>n+' at '+fin(c)+' in').join(', ')} from ${bkPl(b.sticks,b.sticks+' '+b.pn)}. Uses ${fin(b.take)} ft. Offcuts too short to use: ${fin(b.scrap)} ft, ${Math.round(b.pct*100)}%. ${b.keep>0.01?fin(b.keep)+' ft stays in stock. ':''}${b.tossed>0.001?'The '+fin(b.tossed*12)+' in leftover is thrown away'+(b.why?' ('+b.why+')':' (shorter than '+(b.min||'usable')+')')+'. ':''}`;
+ return `Uses ${fin(b.take)} ${u}: ${fin(b.amt)} ${u} on the job${b.scrap-(b.endS||0)>0.001?' plus '+fin(b.scrap-(b.endS||0))+' '+u+' waste ('+fin(b.w)+'%)':''}${b.endS?' plus the last '+fin(b.endS)+' '+u+', too little to use'+(b.why?' ('+b.why+')':''):''}.${b.rec?' '+fin(b.rec)+' lb recovered into the recovery tank, not billed.':''}`}
+function bkLine(x,r,forT){const qty=+fin(r.qty)||1,c=+(r.cost/qty).toFixed(4),isRef=/^Refriger/i.test(x.name);
+ return {desc:bkDesc(x,r,forT),qty,cost:+c.toFixed(2),price:isRef&&PR().refPrice?PR().refPrice:mkPrice(c),bulk:{id:x.id,name:x.name,pn:x.bulk.pn,u:x.bulk.u,W:x.bulk.W,uc:bkUC(x),...r,plan:undefined,taken:''}}}
+function bkNote(l,ctx,pid,i,canEd){const b=l.bulk;if(!b)return '';const mis=Math.abs((+l.qty||0)-(+fin(b.qty)||0))>0.01;
+ return `<div class="bknote"><b>${b.m==='area'?'Cut sheet':b.m==='stick'?'Cut list':'Material used'}</b> ${esc(bkText(b))}${priceRead()?` Our cost ${money(b.cost)} at ${money(b.uc)} per ${esc(b.m==='area'?'ft of '+b.pn:b.u)}, waste included${b.spare?', spares not':''}.`:''}${mis?`<div class="err">The line says ${l.qty}, but the cut sheet is for ${fin(b.qty)}.</div>`:''}
+  <div class="row">${b.m!=='amount'?B('bkShow','See the cut','sm ghost',ctx+'|'+pid+'|'+i):''}${ctx==='b'?(b.taken?`<span class="meta">Taken out of stock ${short(b.taken)}</span>`:canEd?B('bkTake','Take it out of stock','sm',pid+'|'+i):'<span class="meta">Not taken out of stock yet</span>'):''}</div></div>`}
+function bkForm(ctx,pid){const k=ui.bm;if(!k||k.ctx!==ctx||k.pid!==pid)return '';const all=bulks();
+ if(!all.length)return `<div class="card bkform"><div class="meta">No bulk materials yet. Add your rolls, coils, spools and cylinders in Parts, Bulk.</div><div class="row">${B('bkGo','Open Bulk','primary grow')}${B('bkCancel','Cancel','grow')}</div></div>`;
+ const f=k.f,x=S.stock.find(q=>q.id===f.id),loc=ctx==='q'?QQ(pid).loc:(S.bills.find(q=>q.id===pid)||{}).loc,us=S.units.filter(u=>!u.retired&&u.loc===loc);
+ const inp=(n,lab,ph)=>`<label class="f">${lab}<input id="bk-${n}" data-bm="${n}" inputmode="decimal" value="${esc(String(f[n]??''))}" placeholder="${ph||''}"></label>`;
+ let h=`<div class="card bkform"><h2>Add bulk material</h2><label class="f">Material<select id="bk-id" data-bm="id">${all.map(q=>`<option value="${q.id}"${q.id===f.id?' selected':''}>${esc(q.name)} · ${esc(bkLeft(q))}</option>`).join('')}</select></label>`;
+ if(us.length)h+=`<label class="f">For which unit<select id="bk-for" data-bm="for"><option value="">No unit</option>${us.map(u=>`<option${f.for===u.tag?' selected':''}>${esc(u.tag)}</option>`).join('')}</select></label>`;
+ if(x){const m=x.bulk.mode;
+  if(m==='area')h+=`<div class="grid2">${inp('a','Piece width (in)','Like 51')}${inp('b','Piece length (in)','Like 26')}</div>${inp('n','How many pieces','Like 8')}`;
+  else if(m==='stick')h+=`<div class="meta">Each length you need to cut, in inches.</div>${(f.cuts||[]).map((c,i)=>`<div class="row" style="flex-wrap:nowrap"><input id="bkc-${i}-l" data-bmc="${i}|l" inputmode="decimal" value="${esc(c.l||'')}" placeholder="Length in" aria-label="Cut length in inches" class="grow"><span>×</span><input id="bkc-${i}-n" data-bmc="${i}|n" inputmode="numeric" value="${esc(c.n||'')}" placeholder="How many" aria-label="How many" style="width:90px"></div>`).join('')}${B('bkRow','+ Another length','ghost sm')}`;
+  else h+=`<div class="grid2">${inp('amt',`How many ${x.bulk.u} on the job`,'')}${inp('waste','Waste %',String(+x.bulk.waste||0))}</div>${/^Refriger/i.test(x.name)?inp('rec','Recovered lb (optional, not billed)',''):''}`}
+ if(x&&x.bulk.mode!=='amount'||x&&bkMin(x)>0)h+=`<div class="f">Leftovers</div><div class="row">${B('bkToss','Keep usable leftovers','chip'+(f.toss?'':' on'),'0')}${B('bkToss','Throw them away','chip'+(f.toss?' on':''),'1')}</div><div class="meta">Anything shorter than ${esc(bkMinTxt(x))} is thrown away on its own and counts as scrap.</div>${f.toss?`<label class="f">Why throw it away<input id="bk-why" data-bm="why" value="${esc(f.why||'')}" placeholder="Like torn or dirty"></label>`:''}`;
+ return h+`<div id="bkout">${bkOut()}</div><div class="row">${B('bkAdd','Add line','primary grow')}${B('bkCancel','Cancel','grow')}</div></div>`}
+function bkOut(){const k=ui.bm;if(!k)return '';const x=S.stock.find(q=>q.id===k.f.id),r=bkCalc(x,k.f);if(r.err)return `<div class="meta">${esc(r.err)}</div>`;
+ const b={...r,pn:x.bulk.pn,u:x.bulk.u,W:x.bulk.W};return `<div class="hint">${esc(bkText(b))}${priceRead()?' Our cost '+money(r.cost)+'.':''}</div>${r.short?`<div class="hint warnh">Only ${esc(bkLeft(x))}. Buy more or count it again.</div>`:''}`}
+function bkClick(a,v){switch(a){
+ case 'bkStart':{const[c,id]=v.split('|'),x=bulks()[0];ui.bm={ctx:c,pid:id,f:{id:x?x.id:'',for:'',cuts:[{l:'',n:''}]}};ui.qpart=null;return 1}
+ case 'bkCancel':ui.bm=null;return 1;
+ case 'bkGo':ui.bm=null;stack=[{v:'parts'}];ui.ps='bulk';scrollTo(0,0);return 1;
+ case 'bkRow':ui.bm.f.cuts.push({l:'',n:''});return 1;
+ case 'bkToss':ui.bm.f.toss=v==='1';return 1;
+ case 'train':sheet=null;if(cur().v!=='train')go('train','');scrollTo(0,0);return 1;
+ case 'trWho':ui.trw=v;return 1;
+ case 'trGo':{ui.tro=v;render();const e=document.getElementById('tr-'+v);if(e){e.open=true;e.scrollIntoView({block:'start'})}return 0}
+ case 'bkAdd':{const k=ui.bm,x=S.stock.find(q=>q.id===k.f.id),r=bkCalc(x,k.f);if(r.err){toast(r.err);return 1}if(k.f.toss&&!r.why){toast('Say why the leftovers are thrown away.');return 1}const l=bkLine(x,r,k.f.for);
+  if(k.ctx==='q')QQ(k.pid).lines.push(l);else S.bills.find(q=>q.id===k.pid).lines.push(l);ui.bm=null;save();toast('Line added'+(r.short?'. Stock is short.':''));return 1}
+ case 'bkShow':{const[c,id,i]=v.split('|'),l=c==='q'?QQ(id).lines[+i]:S.bills.find(q=>q.id===id).lines[+i],b=l&&l.bulk;if(!b)return 1;const x=S.stock.find(q=>q.id===b.id);
+  if(b.m==='area')ui.cc=Object.assign(ui.cc||{},{mode:'area',a:fin(b.a),b:fin(b.b),n:String(b.n),W:fin(b.W),Lft:x?fin(x.bulk.L):fin(b.take),unit:null,loc:''});else ui.cc=Object.assign(ui.cc||{},{mode:'stick',stick:x?fin(x.bulk.pack):'10',cuts:[...b.cuts.reduce((m,c)=>m.set(c,(m.get(c)||0)+1),new Map())].map(([l,n])=>({l:fin(l),n:String(n)}))});
+  go('cut','');return 1}
+ case 'bkTake':{const[id,i]=v.split('|'),bl=S.bills.find(q=>q.id===id),l=bl&&bl.lines[+i],b=l&&l.bulk;if(!b||b.taken)return 1;const x=S.stock.find(q=>q.id===b.id);if(!x){toast('That material is no longer in inventory.');return 1}
+  x.left=Math.max(0,+((+x.left||0)-b.take).toFixed(3));invLog(x,{d:-b.take,why:'Used on '+(L(bl.loc).name||'a job')+(b.scrap?', '+fin(b.scrap)+(b.m==='area'?' sq ft':' '+(b.u||'ft'))+' scrap':'')});
+  if(b.m==='area'&&b.spare>0){const nm=`Cut piece ${fin(b.a)} x ${fin(b.b)} (${x.name})`;let t=S.stock.find(q=>!q.bulk&&q.place===x.place&&nk(q.name)===nk(nm));if(!t){t={id:uid(),name:nm,qty:0,place:x.place,min:0,cost:+b.pv.toFixed(2),cat:'Filters'};S.stock.push(t)}t.qty+=b.spare;invLog(t,{d:b.spare,why:'Spare from cutting'})}
+  b.taken=today();save();toast('Taken out of stock'+(b.spare?'. '+bkPl(b.spare,b.spare+' spare piece')+' added to inventory.':''));return 1}
+ case 'bkNew':ui.bkEd={k:'media',...BK.media,name:BK.media.n,packs:'1',cost:'',place:'Shop',low:''};ui.bkEdId=null;return 1;
+ case 'bkEdit':{const x=S.stock.find(q=>q.id===v);if(!x)return 1;ui.bkEdId=v;ui.bkEd={...x.bulk,minUse:x.bulk.minUse==null?'':fin(x.bulk.minUse),name:x.name,cost:x.cost==null?'':String(x.cost),place:x.place,left:fin(+x.left||0),low:x.bulk.low||''};return 1}
+ case 'bkKind':{const p=BK[v];ui.bkEd=Object.assign(ui.bkEd||{},{k:v,...p,minUse:'',name:p.n||(ui.bkEd||{}).name||''});return 1}
+ case 'bkSave':{const e=ui.bkEd;if(!e)return 1;const name=String(e.name||'').trim();if(!name){toast('Give it a name, like '+(BK[e.k]||BK.other).n||'Copper line set');return 1}
+  const bulk={k:e.k,mode:e.mode,pn:String(e.pn||'pack').trim()||'pack',u:e.mode==='area'||e.mode==='stick'?'ft':e.u,pack:fnum(e.pack)||1,W:fnum(e.W)||0,L:fnum(e.L)||0,waste:fnum(e.waste)||0,low:fnum(e.low)||0,what:e.what||'',minUse:String(e.minUse??'').trim()===''?null:fnum(e.minUse)};
+  if(bulk.mode==='area'&&(!bulk.W||!bulk.L)){toast('Type the width and length of one '+bulk.pn+'.');return 1}
+  const cost=priceRead()&&String(e.cost).trim()!==''?fnum(e.cost):null;
+  if(ui.bkEdId){const x=S.stock.find(q=>q.id===ui.bkEdId);if(x){const was=+x.left||0;Object.assign(x,{name,place:e.place||x.place,bulk});if(priceRead())x.cost=cost;const nl=fnum(e.left);if(String(e.left).trim()!==''&&Math.abs(nl-was)>1e-6){x.left=nl;invLog(x,{d:+(nl-was).toFixed(3),why:'Counted'})}}}
+  else{const x={id:uid(),name,qty:0,place:String(e.place||'Shop').trim()||'Shop',min:0,cost,bulk,cat:'Bulk'};x.left=+((fnum(e.packs)||0)*bkPer(x)).toFixed(3);x.log=[{d:x.left,by:S.me,at:today(),why:'Added'}];S.stock.push(x)}
+  ui.bkEd=null;ui.bkEdId=null;save();toast('Saved '+name);return 1}
+ case 'bkEdCancel':ui.bkEd=null;ui.bkEdId=null;return 1;
+ case 'bkBuy':{const[id,n]=v.split('|'),x=S.stock.find(q=>q.id===id);if(!x)return 1;const k=+n;x.left=+((+x.left||0)+k*bkPer(x)).toFixed(3);invLog(x,{d:k*bkPer(x),why:'Bought '+bkPl(k,k+' '+x.bulk.pn)});save();toast('Added '+bkPl(k,k+' '+x.bulk.pn));return 1}
+ case 'bkDel':{if(ui.bmDel!==v){ui.bmDel=v;return 1}S.stock=S.stock.filter(q=>q.id!==v);ui.bmDel=null;ui.bkEd=null;ui.bkEdId=null;save();toast('Removed');return 1}
+ case 'bkPlan':{const x=S.stock.find(q=>q.id===v);if(!x)return 1;ui.cc=Object.assign(ui.cc||{},x.bulk.mode==='stick'?{mode:'stick',stick:fin(x.bulk.pack)}:{mode:'area',W:fin(x.bulk.W),Lft:fin(x.bulk.L),unit:null,loc:''});go('cut','');return 1}
+ case 'ccMode':ui.cc=Object.assign(ui.cc||{},{mode:v});return 1;
+ case 'ccRow':(ui.cc.cuts=ui.cc.cuts||[]).push({l:'',n:''});return 1;
+}return 0}
+function vBulk(){const all=bulks().sort((a,b)=>a.name.localeCompare(b.name)),e=ui.bkEd,canE=role()!=='office'||acctAdmin();
+ let h=`<div class="meta">Things you buy in one size and use in another: rolls, coils, spools, cylinders, sticks, sheets and buckets. The app keeps what is left, and a job is charged for what it used plus the waste, so you can show why.</div>`;
+ if(e){const ks=Object.keys(BKN),inp=(n,lab,ph,mode)=>`<label class="f">${lab}<input id="bke-${n}" data-bke="${n}"${mode?` inputmode="${mode}"`:''} value="${esc(String(e[n]??''))}" placeholder="${ph||''}"></label>`;
+  h+=`<div class="card"><h2>${ui.bkEdId?'Change':'Add'} a bulk material</h2>${ui.bkEdId?'':`<label class="f">What kind<select id="bke-k" data-bkk="1">${ks.map(k=>`<option value="${k}"${e.k===k?' selected':''}>${BKN[k]}</option>`).join('')}</select></label>`}
+  ${inp('name','Name','Like Filter media 2 in pleated')}
+  <div class="grid2">${inp('pn','It comes as a','roll, coil, spool')}${e.mode==='area'?inp('W','Width (in)','55','decimal')+inp('L','Length (ft)','20','decimal'):e.mode==='stick'?inp('pack','Stick length (ft)','10','decimal'):`${inp('pack','How much in one','50','decimal')}<label class="f">Measured in<select id="bke-u" data-bke="u">${BKU.map(u=>`<option${e.u===u?' selected':''}>${u}</option>`).join('')}</select></label>${inp('waste','Usual waste %','5','decimal')}`}
+  ${priceRead()?inp('cost','Cost for one '+(e.pn||'pack'),'','decimal'):''}${ui.bkEdId?inp('left','Left now ('+(e.mode==='area'||e.mode==='stick'?'ft':e.u)+')','','decimal'):inp('packs','How many on hand now','1','decimal')}${inp('place','Kept at','Shop')}${inp('minUse','Leftover shorter than this is scrap (in)',String(BKMIN[e.k]||0),'decimal')}${inp('low','Warn when less than ('+(e.mode==='area'||e.mode==='stick'?'ft':e.u)+')','','decimal')}</div>
+  <div class="row">${B('bkSave','Save','primary grow')}${B('bkEdCancel','Cancel','grow')}${ui.bkEdId&&boss()?B('bkDel',ui.bmDel===ui.bkEdId?'Tap again to remove':'Remove','danger',ui.bkEdId):''}</div></div>`}
+ else if(canE)h+=B('bkNew',I.plus+'Add a bulk material','icon primary');
+ h+=all.map(x=>{const low=x.bulk.low&&(+x.left||0)<x.bulk.low,lg=(x.log||[]).slice(-3).reverse();return `<div class="card"><div class="wtop"><div><h2>${esc(x.name)}</h2><div class="meta">${esc(x.place)}${priceRead()&&x.cost!=null?' · '+money(x.cost)+' a '+esc(x.bulk.pn)+' · '+money(bkUC(x))+' per '+esc(x.bulk.mode==='area'?'ft':x.bulk.u):''}</div></div>${low?pill('p-Needs','Low'):''}</div>
+  <div><b>${esc(bkLeft(x))}</b></div>${lg.length?`<div class="meta">${lg.map(g=>`${short(g.at)}: ${g.d>0?'+':''}${fin(g.d)} ${esc(x.bulk.mode==='area'||x.bulk.mode==='stick'?'ft':x.bulk.u)} ${esc(g.why||'')}`).join('<br>')}</div>`:''}
+  <div class="row">${canE?B('bkBuy','+ 1 '+x.bulk.pn,'sm',x.id+'|1'):''}${x.bulk.mode!=='amount'?B('bkPlan','Plan a cut','sm',x.id):''}${canE?B('bkEdit','Change or count','sm ghost',x.id):''}</div></div>`}).join('')||(e?'':'<div class="empty">Nothing here yet. Add your filter media roll, copper coil, wire spool or refrigerant cylinder.</div>');
+ return h}
+function ccStickOut(){const c=ui.cc||{},L=fnum(c.stick)*12,cs=bkCuts(c);if(!L)return '<div class="meta">Type the stick length.</div>';if(!cs.length)return '<div class="meta">Type the lengths you need to cut.</div>';const P=stickPlan(cs,L);if(!P)return `<div class="hint warnh">One cut is longer than a ${fin(L/12)} ft stick.</div>`;
+ const sum=cs.reduce((a,x)=>a+x,0),keep=Math.max(...P.map(t=>t.left)),used=P.length*L-keep,sc=used-sum;
+ return `<div class="card"><div class="ccbig"><b>${P.length}</b><span>${bkPl(P.length,'stick')}</span></div><div class="meta">${fin(sum/12)} ft of cuts. Offcuts too short to use: ${fin(sc)} in. The longest leftover, ${fin(keep)} in, goes back in stock.</div>
+ ${P.map((t,i)=>`<div class="ccstick"><div class="meta">Stick ${i+1}</div><div class="ccbar">${t.cuts.map(x=>`<span class="ccseg" style="flex:${x}">${fin(x)}</span>`).join('')}${t.left>0.01?`<span class="ccoff" style="flex:${t.left}">${fin(t.left)}</span>`:''}</div></div>`).join('')}
+ <div class="meta">Blue is what you cut, gray is the offcut. Cut the longest pieces first.</div></div>`}
+function bkMedia(u){const d=fdims(u),x=bulks().find(q=>q.bulk.mode==='area'&&q.bulk.k==='media');if(!d||!x)return null;const r=bkCalc(x,{a:d.a,b:d.b,n:d.n});return r.err?null:bkLine(x,r,u.tag)}
+const isMedia=u=>(u.specs&&u.specs.fmedia)==='Cut from a roll';
+const fdesc=u=>u.filters?u.filters+(isMedia(u)?', cut from a roll':''):'';
+function fnum(v){const t=String(v==null?'':v).trim().replace(/(in(ches)?|")$/i,'').trim();let m=t.match(/^(\d+(?:\.\d+)?)\s+(\d+)\/(\d+)$/);if(m)return +m[1]+m[2]/m[3];m=t.match(/^(\d+)\/(\d+)$/);if(m)return m[1]/m[2];const n=parseFloat(t);return isFinite(n)&&n>0?n:0}
+const fin=x=>String(Math.round(x*100)/100);
+function fdims(u){const m=String(u.filters||'').match(/(\d+(?:\.\d+)?)\s*[x×*]\s*(\d+(?:\.\d+)?)/i),c=String(u.filters||'').match(/\((\d+)\)/);return m?{a:+m[1],b:+m[2],n:c?+c[1]:1}:null}
+function cutPlan(a,b,W,L){const fl=x=>Math.floor(x+1e-9),E=1e-9;let best={n:0};
+ const pA=fl(W/a),pB=fl(W/b);
+ for(let r2=0;pB&&r2*a<=L+E;r2++){const r1=pA?fl((L-r2*a)/b):0,n=r1*pA+r2*pB;if(n>best.n||(n===best.n&&n&&best.kind==='rows'&&(r1===0||r2===0)&&best.r1&&best.r2))best={n,kind:'rows',r1,r2,pA,pB,used:r1*b+r2*a}}
+ if(pA&&!pB){const r1=fl(L/b);if(r1*pA>best.n)best={n:r1*pA,kind:'rows',r1,r2:0,pA,pB,used:r1*b}}
+ const cA=fl(L/b),cB=fl(L/a);
+ for(let p=0;p*a<=W+E;p++)for(let q=0;p*a+q*b<=W+E;q++){if(p&&q===0&&false)continue;const n=p*cA+q*cB;if(n>best.n)best={n,kind:'cols',p,q,cA,cB,wUsed:p*a+q*b}}
+ return best}
+function cutRects(P,a,b,W,L){const r=[];if(!P.n)return r;
+ if(P.kind==='rows'){let x=0;for(let i=0;i<P.r1;i++){for(let j=0;j<P.pA;j++)r.push([x,j*a,b,a]);x+=b}for(let i=0;i<P.r2;i++){for(let j=0;j<P.pB;j++)r.push([x,j*b,a,b]);x+=a}}
+ else{let y=0;for(let i=0;i<P.p;i++){for(let j=0;j<P.cA;j++)r.push([j*b,y,b,a]);y+=a}for(let i=0;i<P.q;i++){for(let j=0;j<P.cB;j++)r.push([j*a,y,a,b]);y+=b}}
+ return r}
+function cutSteps(P,a,b,W,L){const s=[],A=fin(a),Bs=fin(b);
+ if(P.kind==='rows'){const blk=(rows,len,per,wd)=>{if(!rows)return;s.push(`Mark ${rows} strip${rows>1?'s':''} ${fin(len)} in long and cut straight across the roll.`);const sc=W-per*wd;s.push(per>1?`Cut each strip into ${per} pieces ${fin(wd)} in wide.${sc>0.01?' The last '+fin(sc)+' in on the side is scrap.':''}`:sc>0.01?`Trim each strip to ${fin(wd)} in wide. ${fin(sc)} in on the side is scrap.`:`Each strip is one filter.`)};
+  blk(P.r1,b,P.pA,a);if(P.r1&&P.r2)s.push('Then, from what is left:');blk(P.r2,a,P.pB,b);const end=L-P.used;if(end>0.01)s.push(`${fin(end)} in (${fin(end/12)} ft) is left at the end of the roll. Keep it for a smaller size.`)}
+ else{const parts=[];if(P.p)parts.push(`${P.p} strip${P.p>1?'s':''} ${A} in wide`);if(P.q)parts.push(`${P.q} strip${P.q>1?'s':''} ${Bs} in wide`);s.push(`Cut the roll the long way into ${parts.join(' and ')}.`);if(P.p)s.push(`Cut each ${A} in strip every ${Bs} in. That gives ${P.cA} from each.`);if(P.q)s.push(`Cut each ${Bs} in strip every ${A} in. That gives ${P.cB} from each.`);const sc=W-P.wUsed;if(sc>0.01)s.push(`${fin(sc)} in on the side is scrap.`)}
+ return s}
+function cutLen(a,b,W,N){const fl=x=>Math.floor(x+1e-9),pA=fl(W/a),pB=fl(W/b);if(!N)return 0;if(!pA&&!pB)return Infinity;let m=Infinity;for(let r2=0;r2<=Math.ceil(N/Math.max(pB,1));r2++){if(r2&&!pB)break;const left=Math.max(0,N-r2*pB);if(left&&!pA)continue;const r1=pA?Math.ceil(left/pA):0;m=Math.min(m,r1*b+r2*a)}return m}
+function ccSite(loc){const g={};S.units.filter(u=>!u.retired&&u.loc===loc&&isMedia(u)).forEach(u=>{const d=fdims(u);if(!d)return;const k=fin(Math.max(d.a,d.b))+'x'+fin(Math.min(d.a,d.b));(g[k]=g[k]||{a:Math.max(d.a,d.b),b:Math.min(d.a,d.b),n:0,tags:[]}).n+=d.n;g[k].tags.push(u.tag)});return Object.values(g)}
+function ccOut(){const c=ui.cc||{},a=fnum(c.a),b=fnum(c.b),W=fnum(c.W),Lf=fnum(c.Lft),RL=Lf*12,N=Math.round(fnum(c.n));let h='';
+ const site=c.loc?ccSite(c.loc):[];
+ if(!W||!RL)return '<div class="meta">Type the roll size to see the best cut.</div>';
+ if(a&&b){const P=cutPlan(a,b,W,RL);
+  if(!P.n)h+=`<div class="hint warnh">A ${fin(a)} x ${fin(b)} piece does not fit on a ${fin(W)} in wide roll.</div>`;
+  else{const rs=cutRects(P,a,b,W,RL),pct=Math.round(P.n*a*b/(W*RL)*100),scrap=(W*RL-P.n*a*b)/144;
+   const one=cutPlan(a,b,W,RL),A1=Math.floor(W/a+1e-9)*Math.floor(RL/b+1e-9),B1=Math.floor(W/b+1e-9)*Math.floor(RL/a+1e-9);
+   h+=`<div class="card"><div class="ccbig"><b>${P.n}</b><span>filters from one roll</span></div><div class="meta">Uses ${pct}% of the roll. ${fin(scrap)} sq ft is scrap.</div>
+   <svg class="ccsvg" viewBox="-1 -1 ${RL+2} ${W+2}" preserveAspectRatio="xMinYMin meet" role="img" aria-label="Cut layout: ${P.n} pieces on the roll"><rect x="0" y="0" width="${RL}" height="${W}" class="ccroll"/>${rs.map(([x,y,w,hh],i)=>`<rect x="${x}" y="${y}" width="${w}" height="${hh}" class="ccpc"/>${w>W/4&&hh>W/6?`<text x="${x+w/2}" y="${y+hh/2}" font-size="${Math.min(W/6,hh/2.5,w/5)}" class="cctx">${i+1}</text>`:''}`).join('')}</svg>
+   <div class="meta">The roll laid flat: ${fin(Lf)} ft long, ${fin(W)} in wide. Blue is filters, gray is scrap.</div>
+   <h2>How to cut it</h2><ol class="ccsteps">${cutSteps(P,a,b,W,RL).map(x=>`<li>${esc(x)}</li>`).join('')}</ol>
+   ${a!==b&&Math.max(A1,B1)<P.n?`<div class="meta">Turning every piece the same way gets only ${Math.max(A1,B1)}, so this mix is better.</div>`:a!==b&&Math.min(A1,B1)<P.n?`<div class="meta">Turned the other way you would get ${Math.min(A1,B1)}.</div>`:''}
+   ${N?(()=>{const rolls=Math.ceil(N/P.n),last=N-(rolls-1)*P.n,len=cutLen(a,b,W,last);return `<div class="hint">You need ${N}. ${N<=P.n?`That uses about ${fin(Math.min(len,RL)/12)} ft of one roll.`:`That takes ${rolls} rolls. The last roll uses about ${fin(Math.min(len,RL)/12)} ft.`}</div>`})():''}</div>`}}
+ else h+='<div class="meta">Type the filter size to see the best cut.</div>';
+ if(site.length){let tot=0,bad=[];const rows=site.map(g=>{const len=cutLen(g.a,g.b,W,g.n);if(!isFinite(len))bad.push(g);else tot+=len;return `<div class="row between" style="flex-wrap:nowrap"><span><b>${fin(g.a)} x ${fin(g.b)}</b> × ${g.n}<span class="meta"> · ${esc(g.tags.join(', '))}</span></span>${B('ccPick','Show cut','sm',g.a+'|'+g.b+'|'+g.n)}</div>`}).join('');
+  h+=`<div class="card"><h2>Whole site: ${esc(L(c.loc).name)}</h2>${rows}${tot?`<div class="hint">One full change here needs about ${fin(tot/12)} ft of media, so ${Math.ceil(tot/RL-1e-9)} roll${Math.ceil(tot/RL-1e-9)>1?'s':''} of ${fin(Lf)} ft.</div>`:''}${bad.length?`<div class="hint warnh">${bad.map(g=>fin(g.a)+' x '+fin(g.b)).join(', ')} does not fit this roll.</div>`:''}<div class="meta">Counts every unit here set to filters cut from a roll.</div></div>`}
+ return h}
+function vCut(loc){const c=ui.cc||(ui.cc={});if(c.W==null){let r={};try{r=JSON.parse(localStorage.getItem('dh_ccroll')||'{}')}catch(_){}c.W=r.W||'';c.Lft=r.Lft||''}if(!c.mode)c.mode='area';
+ if(loc&&c.loc!==loc){c.loc=loc}if(!loc)c.loc='';
+ const u=c.unit?U(c.unit):null,site=c.loc?ccSite(c.loc):[];
+ if(c.loc&&!c.a&&site.length){c.a=fin(site[0].a);c.b=fin(site[0].b);c.n=String(site[0].n)}
+ const inp=(k,lab,ph)=>`<label class="f">${lab}<input id="cc-${k}" data-cc="${k}" inputmode="decimal" value="${esc(String(c[k]||''))}" placeholder="${ph}"></label>`;
+ if(c.mode==='stick'){if(!c.cuts||!c.cuts.length)c.cuts=[{l:'',n:''}];if(!c.stick)c.stick='10';
+  return `<h1>Cut calculator</h1><div class="row">${B('ccMode','Rolls and sheets','chip','area')}${B('ccMode','Sticks and pipe','chip on','stick')}</div>
+  <div class="hint">For pipe, strut and anything sold in sticks. Type each length you need and the app finds the fewest sticks and the least waste.</div>
+  <div class="card"><label class="f">Stick length (ft)<input id="cc-stick" data-cc="stick" inputmode="decimal" value="${esc(String(c.stick||''))}" placeholder="10"></label>
+  <div class="meta">Each length you need to cut, in inches.</div>${c.cuts.map((x,i)=>`<div class="row" style="flex-wrap:nowrap"><input id="ccc-${i}-l" data-ccc="${i}|l" inputmode="decimal" value="${esc(x.l||'')}" placeholder="Length in" aria-label="Cut length in inches" class="grow"><span>×</span><input id="ccc-${i}-n" data-ccc="${i}|n" inputmode="numeric" value="${esc(x.n||'')}" placeholder="How many" aria-label="How many" style="width:90px"></div>`).join('')}${B('ccRow','+ Another length','ghost sm')}</div>
+  <div id="ccout">${ccStickOut()}</div>`}
+ if(!c.W){const mb=bulks().find(x=>x.bulk.mode==='area');if(mb){c.W=fin(mb.bulk.W);c.Lft=fin(mb.bulk.L)}}
+ const sp=fnum(c.a)&&fnum(c.b)?S.stock.filter(q=>!q.bulk&&q.qty>0&&/^Cut piece /.test(q.name)&&(q.name.startsWith('Cut piece '+fin(fnum(c.a))+' x '+fin(fnum(c.b))+' ')||q.name.startsWith('Cut piece '+fin(fnum(c.b))+' x '+fin(fnum(c.a))+' '))).reduce((a,q)=>a+q.qty,0):0;
+ return `<h1>Cut calculator</h1><div class="row">${B('ccMode','Rolls and sheets','chip on','area')}${B('ccMode','Sticks and pipe','chip','stick')}</div>
+ ${sp?`<div class="hint">You have ${bkPl(sp,sp+' spare piece')} this size in inventory already.</div>`:''}
+ <div class="hint">For filters cut from a roll, or pieces cut from a sheet. Type the size each piece needs and the size of the roll or sheet. The app finds the cut that gets the most filters out of it.</div>
+ ${u&&!u.ghost?`<div class="meta">For ${esc(u.tag)} at ${esc(L(u.loc).name)}: ${esc(u.filters||'')}</div>`:''}
+ <div class="card"><h2>Each filter piece</h2><div class="grid2">${inp('a','Width (in)','Like 51')}${inp('b','Length (in)','Like 26')}</div>${inp('n','How many you need (optional)','Like 12')}</div>
+ <div class="card"><h2>Your roll or sheet</h2><div class="grid2">${inp('W','Width (in)','Like 55')}${inp('Lft','Length (ft)','Like 20')}</div><div class="meta">The app remembers your roll size on this phone.</div></div>
+ <div id="ccout">${ccOut()}</div>`}
 function vLabels(loc){
  const l=L(loc);if(l.ghost||l.archived)return '<div class="empty">That location is gone.</div>';
  const all=S.units.filter(u=>!u.retired&&u.loc===loc).sort((a,b)=>a.type.localeCompare(b.type)||a.tag.localeCompare(b.tag,undefined,{numeric:true})),need=all.filter(u=>u.labeled===false);
@@ -1124,15 +1429,19 @@ function svClick(a,v){switch(a){
  case 'svSave':{const d=ui.sv;if(!d)return 1;if(viewing()){toast('View only. Tap Back to me to make changes.');return 1}const tag=String(d.tag||'').trim().replace(/\s+/g,' ');
   if(!tag){toast(d.lab==='has'?'Type the number that is on the unit.':'Give the unit a number, like '+svNum(d.loc,d.type,d.edit));return 1}
   if(S.units.some(u=>!u.retired&&u.loc===d.loc&&u.id!==d.edit&&nk(u.tag)===nk(tag))){toast(tag+' is already used at this site. Change the number.');return 1}
-  const f={tag,type:d.type,lv:d.lv,where:d.where.trim(),make:d.make.trim(),model:d.model.trim(),serial:d.serial.trim(),size:d.size.trim(),ref:d.ref.trim(),status:d.status,labeled:d.lab==='has'};
+  const f={tag,type:d.type,lv:d.lv,where:d.where.trim(),make:d.make.trim(),model:d.model.trim(),serial:d.serial.trim(),size:d.size.trim(),ref:d.ref.trim(),filters:String(d.filters||'').trim(),status:d.status,labeled:d.lab==='has'};
   if(d.photo)f.photo=d.photo;if(d.plate)f.plate=d.plate;
-  if(d.edit){const u=U(d.edit);if(!u.ghost){if(u.lv!==f.lv){delete u.x;delete u.y}if(u.status!==f.status)u.history.unshift({job:null,date:today(),by:me().name,kind:'Inspection',result:f.status,note:'Changed on site survey'});Object.assign(u,f)}save();toast('Saved '+tag);ui.sv=svNew(d.loc,d)}
-  else{const u={id:d.loc+'-'+tag.replace(/[^A-Za-z0-9]/g,'')+'-'+uid().slice(0,4),loc:d.loc,belt:'',filters:'',...f,history:[{job:null,date:today(),by:me().name,kind:'Inspection',result:f.status,note:'Site survey'+(d.note.trim()?': '+d.note.trim():'')}]};S.units.push(u);(ui.svIds=ui.svIds||[]).push(u.id);save();toast(tag+' added. Next unit.');ui.sv=svNew(d.loc,d)}
+  if(d.edit){const u=U(d.edit);if(!u.ghost){if(u.lv!==f.lv){delete u.x;delete u.y}if(u.status!==f.status)u.history.unshift({job:null,date:today(),by:me().name,kind:'Inspection',result:f.status,note:'Changed on site survey'});Object.assign(u,f);if(f.filters)u.specs=Object.assign({},u.specs,{fmedia:d.fm==='roll'?'Cut from a roll':'Ready-made'})}save();toast('Saved '+tag);ui.sv=svNew(d.loc,d)}
+  else{const u={id:d.loc+'-'+tag.replace(/[^A-Za-z0-9]/g,'')+'-'+uid().slice(0,4),loc:d.loc,belt:'',filters:'',...f,history:[{job:null,date:today(),by:me().name,kind:'Inspection',result:f.status,note:'Site survey'+(d.note.trim()?': '+d.note.trim():'')}]};if(f.filters)u.specs={fmedia:d.fm==='roll'?'Cut from a roll':'Ready-made'};S.units.push(u);(ui.svIds=ui.svIds||[]).push(u.id);save();toast(tag+' added. Next unit.');ui.sv=svNew(d.loc,d)}
   ui.svWarn=0;setTimeout(()=>{const e=document.getElementById('svform');if(e&&e.getBoundingClientRect().top<0)e.scrollIntoView({behavior:'smooth',block:'start'})},30);return 1}
- case 'svEdit':{const u=U(v);if(u.ghost)return 1;ui.sv={loc:u.loc,type:u.type,tag:u.tag,auto:false,lab:u.labeled===false?'none':'has',lv:lvOf(u),where:u.where||'',make:u.make||'',model:u.model||'',serial:u.serial||'',size:u.size||'',ref:u.ref||'',status:u.status||'Good',note:'',photo:u.photo||'',plate:u.plate||'',edit:u.id};ui.svWarn=0;setTimeout(()=>{const e=document.getElementById('svform');if(e)e.scrollIntoView({behavior:'smooth',block:'start'})},30);return 1}
+ case 'svEdit':{const u=U(v);if(u.ghost)return 1;ui.sv={loc:u.loc,type:u.type,tag:u.tag,auto:false,lab:u.labeled===false?'none':'has',lv:lvOf(u),where:u.where||'',make:u.make||'',model:u.model||'',serial:u.serial||'',size:u.size||'',ref:u.ref||'',filters:u.filters||'',fm:isMedia(u)?'roll':'ready',status:u.status||'Good',note:'',photo:u.photo||'',plate:u.plate||'',edit:u.id};ui.svWarn=0;setTimeout(()=>{const e=document.getElementById('svform');if(e)e.scrollIntoView({behavior:'smooth',block:'start'})},30);return 1}
  case 'svCancel':if(ui.sv)ui.sv=svNew(ui.sv.loc,ui.sv);return 1;
  case 'svFinish':{if(svDirty(ui.sv)&&!ui.svWarn){ui.svWarn=1;return 1}const n=(ui.svIds||[]).filter(i=>!U(i).ghost).length,nl=svUnlab(v).length;ui.sv=null;ui.svWarn=0;ui.svIds=[];if(stack.length>1&&stack[stack.length-2].v==='place'&&stack[stack.length-2].a===v)back();else{stack.pop();go('place',v)}toast((n?n+' unit'+(n>1?'s':'')+' added. ':'')+(nl?nl+(nl>1?' still need':' still needs')+' a label. Tap Print labels.':'Survey done.'));return 1}
  case 'labels':ui.lbAll=0;go('labels',v);return 1;
+ case 'ccOpen':ui.cc=Object.assign(ui.cc||{},{a:'',b:'',n:'',unit:null,loc:''});go('cut','');return 1;
+ case 'ccSite':ui.cc=Object.assign(ui.cc||{},{a:'',b:'',n:'',unit:null,loc:v});go('cut',v);return 1;
+ case 'ccUnit':{const u=U(v),d=u.ghost?null:fdims(u);sheet=null;ui.cc=Object.assign(ui.cc||{},{a:d?fin(d.a):'',b:d?fin(d.b):'',n:d?String(d.n):'',unit:v,loc:''});go('cut','');return 1}
+ case 'ccPick':{const[x,y,n]=v.split('|');Object.assign(ui.cc,{a:x,b:y,n});setTimeout(()=>{const e=document.getElementById('ccout');if(e)e.scrollIntoView({behavior:'smooth',block:'start'})},30);return 1}
  case 'lbAll':ui.lbAll=v==='1';return 1;
  case 'lbPrint':{const g=document.getElementById('lbls'),pq=document.getElementById('printq');if(!g||!pq)return 1;pq.innerHTML='<div class="lbls">'+g.innerHTML+'</div>';document.body.classList.add('pq');setTimeout(()=>{try{window.print()}catch(e){}document.body.classList.remove('pq')},50);return 0}
  case 'lbMark':{if(viewing()){toast('View only. Tap Back to me to make changes.');return 1}const ids=v.split(',').filter(Boolean);ids.forEach(i=>{const u=U(i);if(!u.ghost)u.labeled=true});save();toast(ids.length+' unit'+(ids.length>1?'s':'')+' marked as labeled');return 1}
@@ -1144,7 +1453,7 @@ addEventListener('hashchange',()=>{if(/^#u=/.test(location.hash))hashUnit()});
 function unitCard(w,id,lock){
  const u=U(id),c=w.checks[id]||{},list=TYPES[u.type][1],show=c.open||c.result==='Needs'||c.result==='Down',k=w.id+'|'+id;
  if(!lock&&(!c.result||c.result==='Good')&&!c.open&&!(ui.uexp||{})[k])return `<div id="u-${id}" class="card unit Good compact"><div class="ucrow"><button type="button" class="ucname" data-a="uexp" data-v="${k}"><b>${esc(u.tag)}</b><span class="meta">${esc(u.where||u.type)} · ${esc((c.done||[]).length?c.done.join(', '):(c.kind||defKind(w)))}${c.diag?' · diagnosed':''}${picsOf(c).length?' · '+(picsOf(c).length>1?picsOf(c).length+' photos':'photo'):''}${c.note?' · note':''}</span></button><div class="seg mini">${['Good','Needs','Down'].map(r=>B('res',r,r+(c.result===r?' on':''),k+'|'+r)).join('')}</div></div></div>`;
- return `<div id="u-${id}" class="card unit ${c.result||''}"><div class="wtop"><div><h2>${esc(u.tag)}${u.where?' · '+esc(u.where):''}</h2><div class="meta">${esc(u.type)}${u.size?' · '+esc(u.size):''}${u.belt?' · belt '+esc(u.belt):''}${u.filters?' · filters '+esc(u.filters):''}${u.ref?' · '+esc(u.ref):''}</div></div><span class="pills">${u.labeled===false?pill('p-Needs','No label'):''}${warr(u)?pill('p-todo','Warranty'):''}${c.result?pill('p-'+c.result,SW[c.result]):''}</span></div>
+ return `<div id="u-${id}" class="card unit ${c.result||''}"><div class="wtop"><div><h2>${esc(u.tag)}${u.where?' · '+esc(u.where):''}</h2><div class="meta">${esc(u.type)}${u.size?' · '+esc(u.size):''}${u.belt?' · belt '+esc(u.belt):''}${u.filters?' · filters '+esc(fdesc(u)):''}${u.ref?' · '+esc(u.ref):''}</div></div><span class="pills">${u.labeled===false?pill('p-Needs','No label'):''}${warr(u)?pill('p-todo','Warranty'):''}${c.result?pill('p-'+c.result,SW[c.result]):''}</span></div>
  ${u.history[0]?`<div class="meta">Last visit ${longDate(u.history[0].date)}${u.history[0].kind?' ('+esc(u.history[0].kind.toLowerCase())+')':''}: ${esc(u.history[0].note||SW[u.history[0].result])}</div>`:''}
  ${lock?(c.kind?`<div class="meta">Work done: ${esc(c.kind)}</div>`:''):`<label class="f">Work done on this unit<select id="kd-${id}" data-kind="${k}">${KINDS.map(x=>`<option${(c.kind||defKind(w))===x?' selected':''}>${x}</option>`).join('')}</select></label>${tdChips('ck',w.id,id,u,c.kind||defKind(w),c.done)}`}
 ${lock&&(c.done||[]).length?`<div class="meta">Done: ${esc(c.done.join(', '))}</div>`:''}
@@ -1209,7 +1518,7 @@ function vWalk(id){
  ${list.some(u=>!w.checks[u.id])&&w.units.length?`<div class="row between"><span class="meta">${list.filter(u=>!w.checks[u.id]).length} not checked${tf==='All'?'':' here'}</span>${B('walkRest','Mark '+(tf==='All'?'the rest':'these')+' Good','ghost sm',w.id)}</div>`:''}
  <div class="tiles">${list.map(u=>{const c=w.checks[u.id];return `<button type="button" class="tile ${c?'chk '+c.result:''}${sel===u.id?' on':''}" data-a="wu" data-v="${u.id}" data-lp="peek">${esc(u.tag)}<small>${c?SW[c.result]+(c.plan&&c.result!=='Good'?' · '+WPLAN[c.plan]:''):'Not checked'}</small>${tileMore(u)}</button>`}).join('')||'<div class="meta">No units listed here yet. Add them on the location page.</div>'}</div>`;
  if(sel){const u=U(sel),c=w.checks[sel]||{},k=w.id+'|'+sel,bad=c.result&&c.result!=='Good',last=u.history[0];
-  h+=`<div id="wcard" class="card unit ${c.result||''}"><div class="wtop"><div><h2>${esc(u.tag)}${u.where?' · '+esc(u.where):''}</h2><div class="meta">${esc(u.type)}${u.size?' · '+esc(u.size):''}${u.belt?' · belt '+esc(u.belt):''}${u.filters?' · filters '+esc(u.filters):''}</div></div>${warr(u)?pill('p-todo','Warranty'):''}</div>
+  h+=`<div id="wcard" class="card unit ${c.result||''}"><div class="wtop"><div><h2>${esc(u.tag)}${u.where?' · '+esc(u.where):''}</h2><div class="meta">${esc(u.type)}${u.size?' · '+esc(u.size):''}${u.belt?' · belt '+esc(u.belt):''}${u.filters?' · filters '+esc(fdesc(u)):''}</div></div>${warr(u)?pill('p-todo','Warranty'):''}</div>
   ${last?`<div class="meta">Last: ${longDate(last.date)}${last.kind?' · '+esc(last.kind):''} · ${esc(last.note||SW[last.result])}</div>`:''}
   <div class="seg">${['Good','Needs','Down'].map(r=>B('wres',SW[r],r+(c.result===r?' on':''),k+'|'+r)).join('')}</div>
   ${B('diag',c.diag?'Edit diagnosis':'Diagnose',bad?'primary':'',k)}${c.diag&&dgText(c)?`<div class="dgsum">${esc(dgText(c))}</div>`:''}
@@ -1489,7 +1798,9 @@ function autoLines(q){
  lines.push({desc:'Labor'+(q.title?': '+q.title:''),qty:us.length?Math.max(1,us.length*1.5):2,cost:PR().cost,price:bl.bill==='contract'?0:PR().bill});
  us.forEach(u=>{const h=u.history[0],txt=((h&&h.note)||'')+' '+q.title+' '+q.scope;
   if(/belt/i.test(txt)&&u.belt)pt(u.belt+' belt for '+u.tag,1,bookCost(u.belt+' belt'));
-  if(/filter/i.test(txt)&&u.filters){const m=u.filters.match(/\((\d+)\)/);pt(u.filters.replace(/\s*\(\d+\)/,'')+' filters for '+u.tag,m?+m[1]:1,bookCost(u.filters.replace(/\s*\(\d+\)/,'')+' pleated filter')??bookCost('20x20x2 pleated filter'))}
+  if(/filter/i.test(txt)&&u.filters&&isMedia(u)&&bkMedia(u)){lines.push(bkMedia(u))}
+  else if(/filter/i.test(txt)&&u.filters&&isMedia(u)){const m=u.filters.match(/\((\d+)\)/),sz=u.filters.replace(/\s*\(\d+\)/,'');pt('Filter media cut to '+sz+' for '+u.tag,m?+m[1]:1,bookCost('Filter media '+sz)??bookCost('Filter media'))}
+  else if(/filter/i.test(txt)&&u.filters){const m=u.filters.match(/\((\d+)\)/);pt(u.filters.replace(/\s*\(\d+\)/,'')+' filters for '+u.tag,m?+m[1]:1,bookCost(u.filters.replace(/\s*\(\d+\)/,'')+' pleated filter')??bookCost('20x20x2 pleated filter'))}
   if(/bearing/i.test(txt))pt('Fan motor bearing kit for '+u.tag,1,bookCost('Fan motor bearing kit'));
   if(/capacitor/i.test(txt))pt('Run capacitor for '+u.tag,1,bookCost('Run capacitor 45/5'));
   if(/contactor/i.test(txt))pt('Contactor for '+u.tag,1,bookCost('Contactor 2-pole 40A'));
@@ -1524,8 +1835,8 @@ function vQuote(id){
  <label class="check"><input id="qinst" type="checkbox" data-qinst="${id}"${q.install?' checked':''}${ro?' disabled':''}>Install project: track a budget against this quote</label>
  ${!ro&&q.loc?(q.units.some(u=>((q.svc||{})[u]||[]).length)?(q.linesAuto===false?`<div class="meta">You changed the lines by hand, so picking work no longer changes them.</div>`+B('qbuild','Rebuild lines from the work picked','ghost',id):''):B('qauto','Fill in lines from the units','ghost',id)):''}</div>
  <div class="card"><h2>Line items</h2>${!ro&&q.linesAuto!==false&&(q.units.some(u=>((q.svc||{})[u]||[]).length)||(q.gen||[]).length)?'<div class="meta">Built from the work picked above. Change any price or hours. After you change a line, picking work no longer changes the lines.</div>':''}
- ${q.lines.map((x,i)=>`<div class="line">${ro?`<div class="row between"><span>${esc(x.desc)}</span><span>${money(x.qty*x.price)}</span></div>`:`<input id="ql-${i}-d" data-ql="${id}|${i}|desc" value="${esc(x.desc)}" aria-label="Line description"><div class="lgrid"><label class="f">Qty<input id="ql-${i}-q" type="number" inputmode="decimal" step="0.25" data-ql="${id}|${i}|qty" value="${x.qty}"></label><label class="f">Our cost<input id="ql-${i}-c" type="number" inputmode="decimal" data-ql="${id}|${i}|cost" value="${x.cost}"></label><label class="f">Price<input id="ql-${i}-p" type="number" inputmode="decimal" data-ql="${id}|${i}|price" value="${x.price}"></label></div><div class="row between"><span class="meta">Line total ${money(x.qty*x.price)}</span>${B('qlrm','Remove','ghost',id+'|'+i)}</div>`}</div>`).join('')||'<div class="meta">No lines yet.</div>'}
- ${ro?'':`<div class="row">${B('qadd','+ Labor','chip',id+'|labor')}${B('qadd','+ Part','chip',id+'|part')}${B('qadd','+ Refrigerant','chip',id+'|ref')}${B('qadd','+ Trip charge','chip',id+'|trip')}${B('qadd','+ Other','chip',id+'|other')}</div>
+ ${q.lines.map((x,i)=>`<div class="line">${ro?`<div class="row between"><span>${esc(x.desc)}</span><span>${money(x.qty*x.price)}</span></div>`:`<input id="ql-${i}-d" data-ql="${id}|${i}|desc" value="${esc(x.desc)}" aria-label="Line description"><div class="lgrid"><label class="f">Qty<input id="ql-${i}-q" type="number" inputmode="decimal" step="0.25" data-ql="${id}|${i}|qty" value="${x.qty}"></label><label class="f">Our cost<input id="ql-${i}-c" type="number" inputmode="decimal" data-ql="${id}|${i}|cost" value="${x.cost}"></label><label class="f">Price<input id="ql-${i}-p" type="number" inputmode="decimal" data-ql="${id}|${i}|price" value="${x.price}"></label></div><div class="row between"><span class="meta">Line total ${money(x.qty*x.price)}</span>${B('qlrm','Remove','ghost',id+'|'+i)}</div>`}${bkNote(x,'q',id,i,!ro)}</div>`).join('')||'<div class="meta">No lines yet.</div>'}
+ ${ro?'':`<div class="row">${B('qadd','+ Labor','chip',id+'|labor')}${B('qadd','+ Part','chip',id+'|part')}${B('qadd','+ Refrigerant','chip',id+'|ref')}${B('qadd','+ Trip charge','chip',id+'|trip')}${B('qadd','+ Other','chip',id+'|other')}${B('bkStart','+ Bulk material','chip','q|'+id)}</div>${bkForm('q',id)}
  <datalist id="pb">${partNames().map(n=>`<option value="${esc(n)}">`).join('')}</datalist>${ui.qpart===id?`<div class="row" style="flex-wrap:nowrap"><input id="qpn" list="pb" placeholder="Part, like A42 belt" autocomplete="off"><input id="qpq" type="number" value="1" min="1" style="width:64px" aria-label="Qty">${B('qpadd','Add','',id)}</div>`:''}`}
  <div class="totals"><div><span>Our cost</span><b>${money(t.cost)}</b></div><div><span>Quote total</span><b>${money(t.charge)}</b></div><div><span>Profit</span><b class="${t.margin<20?'lowm':''}">${money(t.profit)} · ${t.margin}%</b></div></div>${(()=>{const z=(q.lines||[]).filter(l=>!(+l.price>0)&&/price to confirm/i.test(l.desc||''));return z.length&&!ro?`<div class="hint warnh">${z.length===1?'1 line still needs a price':z.length+' lines still need a price'}: ${esc(z.map(l=>l.desc.replace(/\s*\(price to confirm\)/i,'')).join(', '))}. Add it before you send the quote.</div>`:''})()}</div>
  <div class="card"><div class="grid2"><label class="f">Good until<input id="qvalid" type="date" data-qf="${id}|valid" value="${q.valid}"${ro?' disabled':''}></label></div>
@@ -1611,8 +1922,8 @@ const billCard=b=>{const ed=b=>b.status==='draft'&&acctAdmin(),dr=b=>b.status===
   ${b.lines.map((l,i)=>`<div class="line">${ed(b)?`<input id="bl-${b.id}-${i}-d" data-bl="${b.id}|${i}|desc" value="${esc(l.desc)}" aria-label="Line description">
    <div class="lgrid"><label class="f">Qty<input id="bl-${b.id}-${i}-q" type="number" inputmode="decimal" step="0.25" data-bl="${b.id}|${i}|qty" value="${l.qty}"></label><label class="f">Our cost<input id="bl-${b.id}-${i}-c" type="number" inputmode="decimal" data-bl="${b.id}|${i}|cost" value="${l.cost}"></label><label class="f">We charge<input id="bl-${b.id}-${i}-p" type="number" inputmode="decimal" data-bl="${b.id}|${i}|price" value="${l.price}"></label></div>
    ${lnMk(b,l,i)}<div class="row between"><span class="meta">Line total ${money(l.qty*l.price)} · cost ${money(l.qty*l.cost)}${+l.cost>0?' · '+(BL(b.loc).bill==='contract'&&!(+l.price>0)&&!l.xb?'paid by the monthly price':mkLabel(l)):''}</span>${B('rmLine','Remove','ghost',b.id+'|'+i)}</div>`
-   :`<div class="row between"><span>${esc(l.desc)}</span><span>${money(l.qty*l.price)}</span></div><div class="meta">${l.qty} × ${money(l.price)} · our cost ${money(l.qty*l.cost)}</div>`}</div>`).join('')}
-  ${ed(b)?B('addLine',I.plus+'Add line','ghost icon',b.id):''}
+   :`<div class="row between"><span>${esc(l.desc)}</span><span>${money(l.qty*l.price)}</span></div><div class="meta">${l.qty} × ${money(l.price)} · our cost ${money(l.qty*l.cost)}</div>`}${bkNote(l,'b',b.id,i,ed(b))}</div>`).join('')}
+  ${ed(b)?`<div class="row">${B('addLine',I.plus+'Add line','ghost icon',b.id)}${B('bkStart',I.plus+'Bulk material','ghost icon','b|'+b.id)}</div>`+bkForm('b',b.id):''}
   ${billPurch(b)}
   <div class="totals"><div><span>Our cost</span><b>${money(c.cost)}</b></div><div><span>We charge</span><b>${money(c.charge)}</b></div><div><span>Profit</span><b class="${c.margin<20&&BL(b.loc).bill!=='contract'?'lowm':''}">${money(c.profit)} · ${c.margin}%</b></div></div>${agNote(b)}
   ${(()=>{const n=billIssues(b);return B('bchk',(dr(b)?'Review everything before you verify':'See everything on this invoice')+(n?' · '+n+' to check':''),(dr(b)?'primary ':'')+'grow',b.id)})()}
@@ -1636,8 +1947,8 @@ function vBills(){
   ${b.lines.map((l,i)=>`<div class="line">${ed(b)?`<input id="bl-${b.id}-${i}-d" data-bl="${b.id}|${i}|desc" value="${esc(l.desc)}" aria-label="Line description">
    <div class="lgrid"><label class="f">Qty<input id="bl-${b.id}-${i}-q" type="number" inputmode="decimal" step="0.25" data-bl="${b.id}|${i}|qty" value="${l.qty}"></label><label class="f">Our cost<input id="bl-${b.id}-${i}-c" type="number" inputmode="decimal" data-bl="${b.id}|${i}|cost" value="${l.cost}"></label><label class="f">We charge<input id="bl-${b.id}-${i}-p" type="number" inputmode="decimal" data-bl="${b.id}|${i}|price" value="${l.price}"></label></div>
    ${lnMk(b,l,i)}<div class="row between"><span class="meta">Line total ${money(l.qty*l.price)} · cost ${money(l.qty*l.cost)}${+l.cost>0?' · '+(BL(b.loc).bill==='contract'&&!(+l.price>0)&&!l.xb?'paid by the monthly price':mkLabel(l)):''}</span>${B('rmLine','Remove','ghost',b.id+'|'+i)}</div>`
-   :`<div class="row between"><span>${esc(l.desc)}</span><span>${money(l.qty*l.price)}</span></div><div class="meta">${l.qty} × ${money(l.price)} · our cost ${money(l.qty*l.cost)}</div>`}</div>`).join('')}
-  ${ed(b)?B('addLine',I.plus+'Add line','ghost icon',b.id):''}
+   :`<div class="row between"><span>${esc(l.desc)}</span><span>${money(l.qty*l.price)}</span></div><div class="meta">${l.qty} × ${money(l.price)} · our cost ${money(l.qty*l.cost)}</div>`}${bkNote(l,'b',b.id,i,ed(b))}</div>`).join('')}
+  ${ed(b)?`<div class="row">${B('addLine',I.plus+'Add line','ghost icon',b.id)}${B('bkStart',I.plus+'Bulk material','ghost icon','b|'+b.id)}</div>`+bkForm('b',b.id):''}
   ${billPurch(b)}
   <div class="totals"><div><span>Our cost</span><b>${money(c.cost)}</b></div><div><span>We charge</span><b>${money(c.charge)}</b></div><div><span>Profit</span><b class="${c.margin<20&&BL(b.loc).bill!=='contract'?'lowm':''}">${money(c.profit)} · ${c.margin}%</b></div></div>${agNote(b)}
   <div class="row">${B('copyBill','Copy invoice','grow',b.id)}${(b.jobs||[]).length?B('copyVisit','Copy visit report','grow',b.id):''}${dr(b)?B('verify','Looks right, verify','primary grow',b.id):acctAdmin()?B('unverify','Reopen','grow',b.id):''}</div></div>`}).join('')||`<div class="empty">${f==='draft'?'Nothing to verify. When a tech sends a report, the priced draft shows up here.':'No verified invoices yet.'}</div>`}</div>
@@ -2024,7 +2335,7 @@ function svcLines(q){
  us.forEach(u=>{const ks=svc[u.id],nm=ks.map(k=>svcNm(q,k)).filter(Boolean),h=ks.reduce((a,k)=>a+svcH(q,k,u),0);
   lines.push({desc:'Labor for '+u.tag+': '+nm.join(', ').toLowerCase(),qty:h,cost:PR().cost,price:cont?0:PR().bill});
   ks.forEach(k=>{
-   if(k==='filt'&&u.filters){const m=u.filters.match(/\((\d+)\)/),sz=u.filters.replace(/\s*\(\d+\)/,'');pt(sz+' filters for '+u.tag,m?+m[1]:1,bookCost(sz+' pleated filter')??bookCost('20x20x2 pleated filter'))}
+   if(k==='filt'&&u.filters){const m=u.filters.match(/\((\d+)\)/),sz=u.filters.replace(/\s*\(\d+\)/,'');if(isMedia(u)&&bkMedia(u))lines.push(bkMedia(u));else if(isMedia(u))pt('Filter media cut to '+sz+' for '+u.tag,m?+m[1]:1,bookCost('Filter media '+sz)??bookCost('Filter media'));else pt(sz+' filters for '+u.tag,m?+m[1]:1,bookCost(sz+' pleated filter')??bookCost('20x20x2 pleated filter'))}
    if(k==='belt'&&u.belt)pt(u.belt+' belt for '+u.tag,1,bookCost(u.belt+' belt'));
    if(k==='cap')pt('Run capacitor for '+u.tag,1,bookCost('Run capacitor 45/5'));
    if(k==='cont')pt('Contactor for '+u.tag,1,bookCost('Contactor 2-pole 40A'));
@@ -2562,7 +2873,7 @@ const SPEC={
  cap:['Size and capacity',[['size','Short size (shows on cards)'],['tons','Cooling tons'],['btu','Cooling BTU'],['heatIn','Heat input BTU'],['heatOut','Heat output BTU'],['eff','Efficiency (SEER, EER, AFUE)']]],
  elec:['Electrical',[['volts','Voltage',['115','208','230','208/230','277','460','480','575']],['phase','Phase',['1','3']],['mca','MCA'],['mocp','Max fuse or breaker'],['rla','Compressor RLA'],['lra','Compressor LRA'],['fla','Fan motor FLA'],['disc','Disconnect location']]],
  ref:['Refrigerant',[['ref','Refrigerant type'],['charge','Factory charge (lb, oz)'],['meter','Metering device',['TXV','EXV','Piston','Cap tube']],['compType','Compressor type',['Scroll','Recip','Screw','Rotary','Inverter scroll','Centrifugal']],['comp','Compressor model'],['ncomp','Number of compressors'],['circuits','Circuits']]],
- air:['Blower and airflow',[['filters','Filters (size and count)'],['cfm','CFM'],['drive','Drive',['Belt','Direct','ECM','Variable speed']],['belt','Belt size'],['mPulley','Motor pulley'],['bPulley','Blower pulley'],['bmHp','Blower motor HP'],['bmRpm','Blower motor RPM'],['bmFrame','Motor frame'],['shaft','Shaft size'],['bmModel','Blower motor model'],['bearing','Bearing size']]],
+ air:['Blower and airflow',[['filters','Filters (size and count)'],['fmedia','Filters are',['Ready-made','Cut from a roll']],['cfm','CFM'],['drive','Drive',['Belt','Direct','ECM','Variable speed']],['belt','Belt size'],['mPulley','Motor pulley'],['bPulley','Blower pulley'],['bmHp','Blower motor HP'],['bmRpm','Blower motor RPM'],['bmFrame','Motor frame'],['shaft','Shaft size'],['bmModel','Blower motor model'],['bearing','Bearing size']]],
  cond:['Condenser fan',[['cfmHp','Condenser fan motor HP'],['cfmRpm','Condenser fan RPM'],['cfmModel','Condenser fan motor model'],['blade','Fan blade size and rotation']]],
  fan:['Fan',[['cfm','CFM'],['drive','Drive',['Belt','Direct']],['belt','Belt size'],['mPulley','Motor pulley'],['bPulley','Fan pulley'],['wheel','Wheel size'],['bmHp','Motor HP'],['bmRpm','Motor RPM'],['bmFrame','Motor frame'],['bearing','Bearing size'],['curb','Curb size']]],
  evap:['Swamp cooler',[['pads','Pad size and count'],['pump','Pump model'],['float','Float valve'],['bmHp','Motor HP'],['speeds','Speeds',['1','2']],['belt','Belt size'],['cfm','CFM']]],
@@ -2596,9 +2907,10 @@ function shUnit(id){
  let h=`${unitNav(id)}<div class="wtop"><div><h1>${esc(u.tag)}</h1><div class="meta">${esc(u.type)} · ${esc(l.name)}${u.where?' · '+esc(u.where):''}</div></div><span class="pills">${warr(u)?pill('p-todo','Under warranty'):''}${pill('p-'+u.status,SW[u.status])}</span></div>
  <div class="row utabs">${[['over','Overview'],['specs','Specs'+(filled?' '+filled:'')],['hist','History '+u.history.length],['parts','Parts']].map(([k,x])=>B('utab',x,'chip'+(t===k?' on':''),k)).join('')}</div>`;
  if(t==='over'){
-  const q=[['Make',u.make],['Model',u.model],['Serial',u.serial],['Size',u.size],['Installed',u.installed?longDate(u.installed)+(ageOf(u)?' · '+ageOf(u)+' old':''):''],['Warranty',u.warranty?(warr(u)?'Until ':'Ended ')+longDate(u.warranty):''],['Replaced',st.rp?longDate(st.rp.date)+' · counts below are the new unit. The old unit\'s visits stay in History.':'']].filter(x=>x[1]);
+  const q=[['Make',u.make],['Model',u.model],['Serial',u.serial],['Size',u.size],['Filters',fdesc(u)],['Installed',u.installed?longDate(u.installed)+(ageOf(u)?' · '+ageOf(u)+' old':''):''],['Warranty',u.warranty?(warr(u)?'Until ':'Ended ')+longDate(u.warranty):''],['Replaced',st.rp?longDate(st.rp.date)+' · counts below are the new unit. The old unit\'s visits stay in History.':'']].filter(x=>x[1]);
   h+=`${u.photo||u.plate?`<div class="pstrip">${u.photo?`<span class="pthumb big"><img class="ph" src="${u.photo}" alt="Photo of ${esc(u.tag)}"></span>`:''}${u.plate?`<span class="pthumb big"><img class="ph" src="${u.plate}" alt="Nameplate of ${esc(u.tag)}"></span>`:''}</div>`:''}${u.labeled===false?`<div class="hint" style="background:var(--warn-soft);color:var(--warn)">No label on this unit yet. Write ${esc(u.tag)} on it, or put a printed label on it. If it already has a different number on it, tap Fix details and change the unit number to match.${canEd?`<div class="row" style="margin-top:6px">${B('uLab','Label is on now','sm primary',id)}${B('uFix','Fix details','sm',id)}</div>`:''}</div>`:''}
   ${q.length?`<dl class="specdl">${q.map(([a,b])=>`<dt>${a}</dt><dd>${esc(b)}</dd>`).join('')}</dl>`:`<div class="hint">No specs yet. ${canEd?B('utab','Add the nameplate info','primary','specs'):''}</div>`}
+  ${isMedia(u)&&fdims(u)?B('ccUnit','Figure out how to cut the filters','',id):''}
   ${role()!=='office'?`<div class="row">${B('dgUnit','Diagnose '+esc(u.tag),'primary grow',id)}</div>${u.lastDiag?`<div class="meta">Last diagnosed ${longDate(u.lastDiag.date)} by ${esc(P(u.lastDiag.by)?.name||'')}.</div>`:''}`:''}
   <div class="stat ustat"><div><b>${st.visits}</b>Visits</div><div><b>${st.year}</b>Last 12 months</div><div><b>${st.repairs}</b>Repairs</div><div><b>${st.downs}</b>Times down</div></div>
   <div class="stat ustat"><div><b>${st.since===null?'None':st.since+' d'}</b>Since last visit</div><div><b>${st.parts.length}</b>Parts used</div><div><b>${st.lbs||0} lb</b>Refrigerant added</div><div><b>${st.gap?st.gap+' d':'n/a'}</b>Between repairs</div></div>
@@ -2618,6 +2930,7 @@ function shUnit(id){
     return `<label class="f">${lab}${Array.isArray(kind)?`<select id="us-${k}" ${attr}><option value="">Not known</option>${kind.map(o=>`<option${v===o?' selected':''}>${o}</option>`).join('')}</select>`:`<input id="us-${k}" ${attr} value="${esc(v)}"${kind==='date'?' type="date"':kind==='month'?' type="month"':''}${k==='ref'?' list="refl"':''}>`}</label>`}).join('')}</div>`:''}</div>`}).join('')}
   <datalist id="refl">${REFS.map(r=>`<option value="${r}">`).join('')}</datalist>
   ${(u.custom||[]).length||ed?`<h2>Other details</h2>`:''}${ed?(u.custom||[]).map((c,i)=>`<div class="row" style="flex-wrap:nowrap"><input id="uc-k${i}" data-uc="${id}|${i}|k" value="${esc(c.k)}" placeholder="What" aria-label="Field name" style="width:40%"><input id="uc-v${i}" data-uc="${id}|${i}|v" value="${esc(c.v)}" placeholder="Value" aria-label="Value" class="grow">${B('ucRm','×','ghost',id+'|'+i)}</div>`).join('')+B('ucAdd',I.plus+'Add a detail','ghost icon',id):`<dl class="specdl">${(u.custom||[]).filter(c=>c.k||c.v).map(c=>`<dt>${esc(c.k)}</dt><dd>${esc(c.v)}</dd>`).join('')}</dl>`}
+  ${isMedia(u)?`<div class="hint">These filters are cut from a roll${u.filters?'':'. Type the cut size in Filters, like 51x26 (2)'}.</div>${u.filters?B('ccUnit','Figure out how to cut them','',id):''}`:''}
   ${!ed&&!filled?'<div class="empty">No specs yet. Tap Edit specs and copy the nameplate.</div>':''}
   ${ed&&(boss()||u.labeled===false)?`<div class="row"><label class="f grow">Unit number<input id="uf-tag" data-uf="${id}|tag" value="${esc(u.tag)}"></label></div>`:''}`;
  }
@@ -2776,7 +3089,8 @@ function vParts(){
  const t=ui.ps||(role()==='office'?'buy':'need');
  const nOpen=openReqs().length,nLow=S.stock.filter(s=>s.min&&s.qty<=s.min).length,nPur=myPur().filter(p=>purFlags(p).length).length;
  let h=`<div class="row between"><h1>Parts</h1><span class="row" style="flex-wrap:nowrap">${B('pqNew',I.plus+'Request','icon')}${B('puNew',I.plus+'Purchase','icon primary')}</span></div>
- <div class="row">${B('psTab','Needed'+(nOpen?' '+nOpen:''),'chip'+(t==='need'?' on':''),'need')}${B('psTab','Inventory'+(nLow?' · '+nLow+' low':''),'chip'+(t==='stock'?' on':''),'stock')}${B('psTab','Purchases'+(nPur?' '+nPur:''),'chip'+(t==='buy'?' on':''),'buy')}</div>`;
+ <div class="row">${B('psTab','Needed'+(nOpen?' '+nOpen:''),'chip'+(t==='need'?' on':''),'need')}${B('psTab','Inventory'+(nLow?' · '+nLow+' low':''),'chip'+(t==='stock'?' on':''),'stock')}${B('psTab','Bulk'+(bulks().some(x=>x.bulk.low&&(+x.left||0)<x.bulk.low)?' · low':''),'chip'+(t==='bulk'?' on':''),'bulk')}${B('psTab','Purchases'+(nPur?' '+nPur:''),'chip'+(t==='buy'?' on':''),'buy')}</div>
+ <div class="row">${B('ccOpen','Filter media cut calculator','ghost sm')}</div>`;
  if(t==='need'){const f=ui.pqf||'open',rs=S.partreq.filter(r=>f==='open'?['requested','ordered','ready'].includes(r.status):!['requested','ordered','ready'].includes(r.status)).sort((a,b)=>(U(b.unit)?.status==='Down')-(U(a.unit)?.status==='Down')||Object.keys(RQ).indexOf(a.status)-Object.keys(RQ).indexOf(b.status)||a.date.localeCompare(b.date));
   h+=`<div class="meta">Anything someone needs. Start one from a diagnosis or tap Request. It stays here, and on the foreman's board, until it is installed.</div>
   <div class="row">${B('pqf','Open','chip'+(f==='open'?' on':''),'open')}${B('pqf','Done and canceled','chip'+(f==='closed'?' on':''),'closed')}</div>
@@ -2787,6 +3101,7 @@ function vParts(){
    ${ui.pqReady===r.id?`<div class="row" style="flex-wrap:nowrap"><select id="pqpl" aria-label="Where is it">${places().map(p=>`<option>${esc(p)}</option>`).join('')}</select>${B('pqReadyGo','Save','primary',r.id)}</div>`:''}`:''}
    </div>`}).join('')||'<div class="empty">Nothing needed right now.</div>'}</div>`}
  if(t==='stock')h+=vInv();
+ if(t==='bulk')h+=vBulk();
  if(t==='buy'){const f=ui.puf||'all',all=myPur().sort((a,b)=>b.date.localeCompare(a.date));
   const list=all.filter(p=>f==='all'||(f==='sort'&&(p.for==='unsure'||(p.for==='job'&&!p.job&&!p.order)))||(f==='rcpt'&&!p.receipt)||(f==='reimb'&&p.pay==='me'&&p.reimb!=='paid')||(f==='new'&&p.status!=='reviewed'));
   const owed=all.filter(p=>p.pay==='me'&&p.reimb!=='paid').reduce((a,p)=>a+purCompany(p),0);
@@ -2924,6 +3239,7 @@ function billSrc(b){
  const ws=(b.jobs||[]).map(WK).filter(Boolean),mode=BL(b.loc).bill||'hourly',used=new Set();
  const jobOf=l=>l.job&&WK(l.job)||ws.slice().sort((x,y)=>y.title.length-x.title.length).find(w=>(l.desc||'').includes(w.title));
  return b.lines.map((l,i)=>{const d=l.desc||'',r={l,i,rep:b.rep,ok:[],note:[],warn:[],pics:[]};
+  if(l.bulk){const k=l.bulk;r.ok.push(bkText(k));if(priceRead())r.ok.push('Our cost '+money(k.cost)+' at '+money(k.uc)+' per '+(k.m==='area'?'ft of '+k.pn:k.u)+', waste included.');if(Math.abs((+l.qty||0)-(+fin(k.qty)||0))>0.01)r.warn.push('The line says '+l.qty+', but the cut sheet is for '+fin(k.qty)+'.');if((k.tossed||k.endS)&&k.why)r.note.push('Leftover thrown away: '+k.why+'.');if(!k.taken)r.note.push('Not taken out of stock yet. Tap Take it out of stock on the line.');else r.ok.push('Taken out of stock on '+longDate(k.taken)+'.');return r}
   if(/^Trip charge/.test(d)){const t=mode==='contract'?0:PR().trip;near(l.price,t)?r.ok.push(mode==='contract'?'Covered by the service agreement.':'Trip charge from your price list: '+money(t)+'.'):r.warn.push('Your price list says '+money(t)+'. This line charges '+money(l.price)+'.');return r}
   if(l.proj){const q=(S.quotes||[]).find(x=>x.id===l.proj);r.ok.push('Install'+(q?': '+(q.title||'project')+(q.no?', quote '+q.no:''):'')+'. Our cost is the labor and parts logged on it.');return r}
   if(/^(Labor|Flat rate)/.test(d)){const w=jobOf(l);if(!w){r.warn.push('No job on this order matches this line. It may have been typed in by hand.');return r}
@@ -3479,7 +3795,7 @@ function unitNav(id){const u=U(id);if(!u)return '';const c=cur(),job=c&&c.v==='w
 document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;const pk=document.querySelector('.peek:not(.out)');if(pk){e.stopImmediatePropagation();e.preventDefault();closePeek(pk)}},true);
 function closePeek(o){if(!o||o.classList.contains('out'))return;o.classList.add('out');let done=false;const fin=()=>{if(!done){done=true;o.remove()}};o.addEventListener('animationend',e=>{if(e.target===o)fin()});setTimeout(fin,240)}
 function peekUnit(id,fromEl){const u=ix('u',S.units,id);if(!u)return;const old=document.querySelector('.peek');if(old){if(old.dataset.id===id)return;old.remove()}
- const l=L(u.loc),h=u.history.slice(0,3),open=S.work.filter(w=>w.status!=='done'&&w.units.includes(id)),reqs=S.partreq.filter(r=>r.unit===id&&['requested','ordered','ready'].includes(r.status)),due=dueList(u),spec=[u.make,u.model,u.size,u.belt&&'belt '+u.belt,u.filters&&'filters '+u.filters,u.ref].filter(Boolean);
+ const l=L(u.loc),h=u.history.slice(0,3),open=S.work.filter(w=>w.status!=='done'&&w.units.includes(id)),reqs=S.partreq.filter(r=>r.unit===id&&['requested','ordered','ready'].includes(r.status)),due=dueList(u),spec=[u.make,u.model,u.size,u.belt&&'belt '+u.belt,u.filters&&'filters '+fdesc(u),u.ref].filter(Boolean);
  const canPick=fromEl&&fromEl.dataset.a&&fromEl.dataset.a!=='unit',picked=fromEl&&(fromEl.classList.contains('on')||fromEl.getAttribute('aria-pressed')==='true');
  const o=document.createElement('div');o.className='peek';o.dataset.id=id;const opened=Date.now();if(fromEl){const r=fromEl.getBoundingClientRect();o.style.setProperty('--ox',Math.round(r.left+r.width/2)+'px');o.style.setProperty('--oy',Math.round(r.top+r.height/2)+'px')}o.setAttribute('role','dialog');o.setAttribute('aria-label',u.tag+' details');
  o.innerHTML=`<div class="peekcard"><div class="wtop"><div><h2 style="margin:0">${esc(u.tag)} <span class="meta">${esc(u.type)}</span></h2><div class="meta">${esc(l.name)}${u.where?' · '+esc(u.where):''}</div></div>${pill('p-'+u.status,SW[u.status])}</div>
@@ -3497,7 +3813,7 @@ function peekUnit(id,fromEl){const u=ix('u',S.units,id);if(!u)return;const old=d
 
 /* ===== Inventory: by item, by place, my truck, reorder, count, value ===== */
 const invKey=n=>nk(n);
-const invItems=()=>{const m=new Map();S.stock.forEach(s=>{const k=invKey(s.name);if(!m.has(k))m.set(k,{key:k,name:s.name,rows:[],qty:0,min:0,cost:null,cat:s.cat||catOf(s.name),pn:s.pn||''});const it=m.get(k);it.rows.push(s);it.qty+=s.qty;it.min+=(+s.min||0);if(s.cost!=null&&it.cost==null)it.cost=+s.cost;if(s.pn&&!it.pn)it.pn=s.pn});return [...m.values()].sort((a,b)=>a.name.localeCompare(b.name))};
+const invItems=()=>{const m=new Map();S.stock.forEach(s=>{if(s.bulk)return;const k=invKey(s.name);if(!m.has(k))m.set(k,{key:k,name:s.name,rows:[],qty:0,min:0,cost:null,cat:s.cat||catOf(s.name),pn:s.pn||''});const it=m.get(k);it.rows.push(s);it.qty+=s.qty;it.min+=(+s.min||0);if(s.cost!=null&&it.cost==null)it.cost=+s.cost;if(s.pn&&!it.pn)it.pn=s.pn});return [...m.values()].sort((a,b)=>a.name.localeCompare(b.name))};
 const catOf=n=>{const x=CAT_ALL.find(c=>invKey(c.n)===invKey(n));if(x)return x.c;const t=invKey(n);return /belt/.test(t)?'Belts':/filter/.test(t)?'Filters':/cap|µf/.test(t)?'Capacitors':/contactor|relay/.test(t)?'Contactors and relays':/motor/.test(t)?'Motors':/r-?\d{2,3}|refrigerant/.test(t)?'Refrigerant and refrigeration':'Other'};
 const myTruck=()=>'Truck: '+(me()?.name||'').split(' ')[0];
 const usedSince=(rows,days)=>rows.reduce((a,s)=>a+(s.log||[]).filter(x=>x.d<0&&(x.kind==='use'||x.job||x.req)&&x.at>=D(-days)).reduce((b,x)=>b-x.d,0),0);
@@ -3518,7 +3834,7 @@ function vInv(){
  if(mode==='reorder'){const its=low.filter(fil);h+=`<div class="meta">Items at or under their reorder point. One tap starts part requests so they get ordered.</div>${its.map(it=>{const need=it.rows.filter(s=>s.min&&s.qty<=s.min).map(s=>({s,n:Math.max(1,s.min*2-s.qty)}));return `<div class="invrow low"><button type="button" class="invmain" data-a="stOpenD" data-v="${it.rows[0].id}"><b>${esc(it.name)}</b><span class="meta">${need.map(x=>esc(x.s.place)+': '+x.s.qty+' left, reorder at '+x.s.min).join(' · ')}</span></button><b class="invq">+${need.reduce((a,x)=>a+x.n,0)}</b></div>`}).join('')||'<div class="empty">Nothing is low. Set a reorder point on an item to watch it.</div>'}
   ${its.length?`<div class="row">${B('invReqAll','Request all '+its.length,'primary grow')}${B('invCopy','Copy order list','grow')}</div>`:''}`}
  if(mode==='count'){const ps=[...new Set(S.stock.map(s=>s.place))].sort(),p=ui.icp&&ps.includes(ui.icp)?ui.icp:(ps.includes(myTruck())?myTruck():ps[0]);
-  const rows=S.stock.filter(s=>s.place===p).sort((a,b)=>a.name.localeCompare(b.name)),cnt=ui.icnt||(ui.icnt={});
+  const rows=S.stock.filter(s=>s.place===p&&!s.bulk).sort((a,b)=>a.name.localeCompare(b.name)),cnt=ui.icnt||(ui.icnt={});
   h+=ps.length?`<label class="f">Place to count<select id="icp" data-icp="1">${ps.map(x=>`<option${x===p?' selected':''}>${esc(x)}</option>`).join('')}</select></label><div class="meta">Type what you actually see. Leave blank if it matches. Saving logs the difference.</div>
   ${rows.map(s=>`<div class="invrow"><span class="invmain"><b>${esc(s.name)}</b><span class="meta">Should be ${s.qty}</span></span><input class="cnt" type="number" inputmode="numeric" min="0" id="ic-${s.id}" data-icnt="${s.id}" value="${cnt[s.id]??''}" placeholder="${s.qty}" aria-label="Counted ${esc(s.name)}"></div>`).join('')}
   ${B('invCountSave','Save count','primary')}`:'<div class="empty">Nothing to count yet.</div>'}
@@ -3565,7 +3881,7 @@ function swapLedger(lid){const l=L(lid),out=[];
  (l.swap||[]).forEach(x=>out.push({...x,src:'log'}));
  return out.sort((a,b)=>String(b.date).localeCompare(String(a.date)))}
 function swapBal(lid){const m=new Map();swapLedger(lid).forEach(e=>{const k=invKey(e.item);if(!m.has(k))m.set(k,{item:e.item,owe:0,took:0,gave:0});const b=m.get(k),q=+e.qty||1;if(e.dir==='took'){b.took+=q;b.owe-=q}else if(e.dir==='gave'){b.gave+=q;b.owe+=q}else if(e.dir==='weback')b.owe+=q;else if(e.dir==='theyback')b.owe-=q});return [...m.values()]}
-function tileMore(u){const h=(u.history||[])[0],sd=d=>{const x=new Date(String(d).slice(0,10)+'T12:00');return isNaN(x)?'':x.toLocaleDateString('en-US',{month:'short',day:'numeric'})};const fresh=u.installed&&u.installed>=D(-120);const a=u.where||u.size||'',b=[fresh?'New, installed '+sd(u.installed):h&&sd(h.date)?'Last '+sd(h.date):'Never serviced',u.belt?'Belt '+u.belt:u.filters?'Filters '+u.filters:''].filter(Boolean).join(' · ');return (fresh?'<span class="tnew">New</span>':'')+(a?`<span class="tx1">${esc(a)}</span>`:'')+`<span class="tx2">${esc(b)}</span>`}
+function tileMore(u){const h=(u.history||[])[0],sd=d=>{const x=new Date(String(d).slice(0,10)+'T12:00');return isNaN(x)?'':x.toLocaleDateString('en-US',{month:'short',day:'numeric'})};const fresh=u.installed&&u.installed>=D(-120);const a=u.where||u.size||'',b=[fresh?'New, installed '+sd(u.installed):h&&sd(h.date)?'Last '+sd(h.date):'Never serviced',u.belt?'Belt '+u.belt:u.filters?'Filters '+fdesc(u):''].filter(Boolean).join(' · ');return (fresh?'<span class="tnew">New</span>':'')+(a?`<span class="tx1">${esc(a)}</span>`:'')+`<span class="tx2">${esc(b)}</span>`}
 const oweTxt=n=>n>0?`they owe us ${n}`:n<0?`we owe them ${-n}`:'even';
 function swapCard(lid){const l=L(lid);if(!l.shared)return '';const bal=swapBal(lid),led=swapLedger(lid),f=ui.swf;
  return `<div class="card"><div class="wtop"><h2>Parts swap with ${esc(l.name)}</h2>${B('swNew',f?'Cancel':'+ Log one','ghost sm')}</div>
@@ -3630,6 +3946,12 @@ function partsClick(a,v,b,e){
 }
 const PARTS_MUT=/^(picRm|swSave|catOwn|invRecvSave|invReqAll|invCountSave|stAdj|uselSet|uselTask|walkRest|addMany|oAllGood|dgUnit|phRm|catPick|odone|nx|wtAdd|bulkSave|bulkDel|qtAdd|ucAdd|ucRm|pqNote|pqDel|stDel|pqInstall|dgSave|prSave|pqSt|pqReadyGo|pqStock|puSave|puRev|puUnrev|puPaid|puDel|puLines|stSave|stQ|stUseGo|stMoveGo|stReq)$/;
 function partsInput(t){
+ if(t.dataset.trq){ui.trq=t.value;const p=t.selectionStart;render();const e=document.getElementById('trq');if(e){e.focus();try{e.setSelectionRange(p,p)}catch(_){}}return 1}
+ if(t.dataset.bm&&ui.bm){ui.bm.f[t.dataset.bm]=t.value;if(t.dataset.bm==='id')return 0;const o=document.getElementById('bkout');if(o)o.innerHTML=bkOut();return 1}
+ if(t.dataset.bmc&&ui.bm){const[i,k]=t.dataset.bmc.split('|');ui.bm.f.cuts[+i][k]=t.value;const o=document.getElementById('bkout');if(o)o.innerHTML=bkOut();return 1}
+ if(t.dataset.bke&&ui.bkEd){ui.bkEd[t.dataset.bke]=t.value;return 1}
+ if(t.dataset.ccc&&ui.cc){const[i,k]=t.dataset.ccc.split('|');ui.cc.cuts[+i][k]=t.value;const o=document.getElementById('ccout');if(o)o.innerHTML=ccStickOut();return 1}
+ if(t.dataset.cc){const c=ui.cc=ui.cc||{};c[t.dataset.cc]=t.value;if(t.dataset.cc==='W'||t.dataset.cc==='Lft'){try{localStorage.setItem('dh_ccroll',JSON.stringify({W:c.W,Lft:c.Lft}))}catch(_){}}const o=document.getElementById('ccout');if(o)o.innerHTML=ui.cc.mode==='stick'?ccStickOut():ccOut();return 1}
  if(t.dataset.sv&&ui.sv){ui.sv[t.dataset.sv]=t.value;if(t.dataset.sv==='tag')ui.sv.auto=false;ui.svWarn=0;return 1}
  if(t.dataset.dgp&&ui.dg){const[si,ci,k]=t.dataset.dgp.split('|'),[sn,list]=dgSysD()[+si],c=ui.dg.comp[sn+'::'+list[+ci]];if(c)c[k]=t.value;return 1}
  if(t.dataset.dgr&&ui.dg){ui.dg.read[dgInfo(U(ui.dg.u).type).read[+t.dataset.dgr]]=t.value;return 1}
@@ -3643,6 +3965,10 @@ function partsInput(t){
 function updPuTot(){const el=sheetEl.querySelector('.sheet .totals');if(!el)return;const p=ui.pu,co=purCompany(p),mine=purMine(p);el.innerHTML=`<div><span>For work</span><b>${money(co)}</b></div>${mine?`<div><span>Personal</span><b>${money(mine)}</b></div>`:''}`}
 const rend=t=>{if(t.tagName==='SELECT'||['date','month','checkbox','radio','file'].includes(t.type))render();else later()};
 function partsChange(t){
+ if(t.dataset.bm==='id'&&ui.bm){ui.bm.f.id=t.value;render();return 1}
+ if(t.dataset.bm==='for'&&ui.bm){ui.bm.f.for=t.value;return 1}
+ if(t.dataset.bkk&&ui.bkEd){const p=BK[t.value];Object.assign(ui.bkEd,{k:t.value,...p,minUse:'',name:p.n||ui.bkEd.name||''});render();return 1}
+ if(t.dataset.bke==='u'&&ui.bkEd){ui.bkEd.u=t.value;return 1}
  if(t.dataset.sv&&ui.sv){ui.sv[t.dataset.sv]=t.value;if(t.dataset.sv==='tag')ui.sv.auto=false;return 1}
  if(t.dataset.svt&&ui.sv){if(t.value){ui.sv.type=t.value;if(ui.sv.auto)ui.sv.tag=svNum(ui.sv.loc,t.value,ui.sv.edit)}render();return 1}
  if(t.dataset.svph&&t.files[0]&&ui.sv){const k=t.dataset.svph,d=ui.sv;busy('Adding photo…');imgSmart(t.files[0],k==='plate'?1400:1000,k==='plate'?260000:150000).then(x=>{d[k]=x;render();toast(k==='plate'?'Data plate photo added':'Unit photo added')}).catch(photoErr);return 1}
@@ -3668,15 +3994,15 @@ function render_(){
  if(!S.me||!me())return;
  if(Date.now()-(ui.autoT||0)>6e4){ui.autoT=Date.now();try{track();if(autoSched())track(1)}catch(e){console.error(e)}}
  const tabs=tabsFor();
- if(![...tabs.map(t=>t[0]),'work','place','team','day','walk','quotes','quote','parts','edits','survey','labels'].includes(cur().v)||!tabs.some(t=>t[0]===stack[0].v))stack=[{v:home()}];
+ if(![...tabs.map(t=>t[0]),'work','place','team','day','walk','quotes','quote','parts','edits','survey','labels','cut','train'].includes(cur().v)||!tabs.some(t=>t[0]===stack[0].v))stack=[{v:home()}];
  const c=cur();
  if(sheet&&sheet.k==='unit'&&!S.units.some(o=>o.id===sheet.id))sheet=null;
  const real=P(S.real);
- whoEl.innerHTML=B('search',(I.search||'')+'<span class="hl">Search</span>','icon ghost hcontacts')+B('contacts',I.phone+'<span class="hl">Phone</span>','icon ghost hcontacts')+(real&&real.it?`${B('viewpick',I.board+(S.me!==S.real?(S.demo?'As ':'Viewing ')+esc(me().name.split(' ')[0]):'Mode: '+roleLabel()),'chip icon'+(S.me!==S.real?' on':''))}${S.demo?B('exitdemo','Exit demo','ghost'):viewing()?'':B('signout','Sign out','ghost')}`:`<span>${esc(me().name.split(' ')[0])} · ${roleName(me().role)}</span>${B('signout','Sign out','ghost')}`);
+ whoEl.innerHTML=B('train','<span aria-hidden="true">?</span><span class="hl">Training</span>','icon ghost hcontacts')+B('search',(I.search||'')+'<span class="hl">Search</span>','icon ghost hcontacts')+B('contacts',I.phone+'<span class="hl">Phone</span>','icon ghost hcontacts')+(real&&real.it?`${B('viewpick',I.board+(S.me!==S.real?(S.demo?'As ':'Viewing ')+esc(me().name.split(' ')[0]):'Mode: '+roleLabel()),'chip icon'+(S.me!==S.real?' on':''))}${S.demo?B('exitdemo','Exit demo','ghost'):viewing()?'':B('signout','Sign out','ghost')}`:`<span>${esc(me().name.split(' ')[0])} · ${roleName(me().role)}</span>${B('signout','Sign out','ghost')}`);
  const sy=document.getElementById('sync');if(S.demo)sy.innerHTML=`<div class="hint" style="margin-top:6px;background:var(--warn-soft);color:var(--warn)"><b>Demo</b> · sample data, nothing is saved${S.me!==S.real?' · acting as '+esc(me().name.split(' ')[0]):''}</div>`;else if(viewing())sy.innerHTML=`<div class="hint" style="margin-top:6px">Viewing as ${esc(me().name)} (${roleName(me().role)}). View only: nothing you tap is saved. <button type="button" class="ghost" data-a="backme">Back to me</button></div>`;else if(sy.querySelector('[data-a=backme]'))sy.innerHTML='';
  patch(navEl,'<div class="tabsin">'+tabs.map(([k,t,i])=>`<button type="button" class="tab${stack[0].v===k?' on':''}" data-a="tab" data-v="${k}"${stack[0].v===k?' aria-current="page"':''}>${I[i]}${t}${navBadge(k)}</button>`).join('')+'</div>');
  const prev=stack[stack.length-2];
- const body={parts:vParts,quotes:vQuotes,quote:()=>vQuote(c.a)+edLink('quotes',c.a),walk:()=>vWalk(c.a),team:vTeam,edits:()=>vEdits(c.a),reports:vReports,board:vBoard,sched:vSched,places:vPlaces,bills:vBills,mine:vMine,day:vDay,work:()=>vWork(c.a)+edLink('work',c.a),place:()=>vPlace(c.a)+edLink('locs',c.a),survey:()=>vSurvey(c.a),labels:()=>vLabels(c.a)}[c.v]();
+ const body={parts:vParts,quotes:vQuotes,quote:()=>vQuote(c.a)+edLink('quotes',c.a),walk:()=>vWalk(c.a),team:vTeam,edits:()=>vEdits(c.a),reports:vReports,board:vBoard,sched:vSched,places:vPlaces,bills:vBills,mine:vMine,day:vDay,work:()=>vWork(c.a)+edLink('work',c.a),place:()=>vPlace(c.a)+edLink('locs',c.a),survey:()=>vSurvey(c.a),labels:()=>vLabels(c.a),cut:()=>vCut(c.a),train:()=>vTrain()}[c.v]();
  patch(pageEl,(prev?`<button type="button" class="backbtn" data-a="back">${I.back}${prev.v==='place'?esc(L(prev.a).name):NAMES[prev.v]}</button>`:'')+body);
  mountMap();
  if(anim){pageEl.classList.remove('enter');void pageEl.offsetWidth;pageEl.classList.add('enter');anim=false}
@@ -3717,7 +4043,7 @@ document.addEventListener('click',e=>{
  if(UNDO.test(a)&&!viewing())ui.undoSnap=JSON.stringify({quotes:S.quotes,locs:S.locs,work:S.work,partreq:S.partreq,stock:S.stock,purchases:S.purchases,units:S.units,reports:S.reports,bills:S.bills});else if(a!=='undo')ui.undoSnap=null;
  if(a==='undo'){if(ui.undoSnap){Object.assign(S,JSON.parse(ui.undoSnap));ui.undoSnap=null;sheet=null;if(cur().v==='work'&&!WK(cur().a))back();if(cur().v==='place'&&L(cur().a)&&L(cur().a).archived)back();toast('Undone');render()}return}
  if(a==='close'&&ui.sheetBack&&sheet&&sheet.k==='unit'){sheet=ui.sheetBack;sheet.fresh=0;ui.sheetBack=null;render();return}
- if(a!=='close'&&(svClick(a,v)||tdClick(a,v)||moneyClick(a,v,b)||invClick(a,v)||catClick(a,v)||dayClick(a,v)||bulkClick(a,v)||parts2Click(a,v)||partsClick(a,v,b,e))){render();return}
+ if(a!=='close'&&(bkClick(a,v)||svClick(a,v)||tdClick(a,v)||moneyClick(a,v,b)||invClick(a,v)||catClick(a,v)||dayClick(a,v)||bulkClick(a,v)||parts2Click(a,v)||partsClick(a,v,b,e))){render();return}
  if(a==='addPerson'){const n=val('tn'),em=val('te').toLowerCase();if(!n||!/^\S+@\S+\.\S+$/.test(em)){msg='Add a name and a full email.';render();return}
   if(S.demo){const id=n.toLowerCase().replace(/[^a-z]+/g,'-').replace(/^-|-$/g,'')+'-'+uid().slice(0,3),np={id,name:n,email:em,phone:val('tp'),role:val('tr').replace('-admin',''),acct_admin:val('tr')==='office-admin',crew:val('tc')||null,active:true};S.people.push(np);edTeam({name:n},null,'addp');msg='';toast(n+' added. In the demo nothing is saved.');render();return}
   sb.from('people').insert({id:n.toLowerCase().replace(/[^a-z]+/g,'-').replace(/^-|-$/g,'')+'-'+uid().slice(0,3),name:n,email:em,phone:val('tp'),role:val('tr').replace('-admin',''),acct_admin:val('tr')==='office-admin',crew:val('tc')||null}).then(({error})=>{msg=error?(error.code==='23505'?'That email is already on the team.':'Could not add: '+error.message):'';if(!error){toast(n+' added. They can sign in now.');edTeam({name:n},null,'addp')}reloadPeople().then(render)});return}
