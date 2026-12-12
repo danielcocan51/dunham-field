@@ -1069,7 +1069,7 @@ function addUnitsCard(id){const qa=ui.qa||{},tot=Object.values(qa).reduce((a,n)=
 const SV_KINDS=['Rooftop unit','Exhaust fan','Split AC','Heat pump','Mini split','Make-up air unit','Swamp cooler','Walk-in cooler'];
 const SV_MAKES=['Aaon','Bryant','Carrier','Daikin','Goodman','Greenheck','Heil','Lennox','LG','Mitsubishi','Payne','Rheem','Ruud','Trane','York'];
 function svNum(loc,type,skip){const pre=TYPES[type][0],P=pre.toUpperCase()+'-';let n=0;S.units.forEach(u=>{if(u.retired||u.loc!==loc||u.id===skip)return;const t=String(u.tag||'').toUpperCase();if(t.startsWith(P)){const k=parseInt(t.slice(P.length));if(k>n)n=k}});return pre+'-'+(n+1)}
-function svNew(loc,prev){const type=prev?prev.type:'Rooftop unit',d={loc,type,tag:'',auto:true,lab:prev?prev.lab:'none',lv:prev?prev.lv:'Roof',where:prev?prev.where:'',make:prev?prev.make:'',model:'',serial:'',size:'',ref:prev?prev.ref:'',status:'Good',note:'',photo:'',plate:'',edit:null};d.tag=svNum(loc,type);return d}
+function svNew(loc,prev){const type=prev?prev.type:'Rooftop unit',d={loc,type,tag:'',auto:true,lab:prev?prev.lab:'none',lv:prev?prev.lv:'Roof',where:'',make:prev?prev.make:'',model:'',serial:'',size:'',ref:prev?prev.ref:'',status:'Good',note:'',photo:'',plate:'',edit:null};d.tag=svNum(loc,type);return d}
 function svStart(loc){ui.sv=svNew(loc);ui.svIds=ui.svLoc===loc?(ui.svIds||[]):[];ui.svLoc=loc;ui.svWarn=0}
 const svUnlab=loc=>S.units.filter(u=>!u.retired&&u.loc===loc&&u.labeled===false);
 function svDirty(d){return d&&!d.edit&&!!(d.photo||d.plate||d.model||d.serial||d.size||d.note)}
