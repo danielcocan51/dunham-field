@@ -1059,7 +1059,7 @@ function vPlace_(id){
  ${boss()&&S.units.some(u=>u.loc===id&&!u.retired)?addUnitsCard(id):''}`;
 }
 
-const canSv=()=>boss()||role()==='tech';
+const canSv=()=>boss()||(role()==='tech'&&!!PR().techSurvey);
 function svCard(id){return `<div class="card"><h2>Map this site</h2><div class="meta">Walk the site and add each unit as you find it: its number, where it sits, and a photo of it and its data plate. Works even when the units have no labels.</div>${B('svStart','Start site survey','primary',id)}</div>`}
 const QA_TYPES=['Exhaust fan','Rooftop unit','Heat pump','Split AC','Mini split','Swamp cooler','Make-up air unit','Chiller','Boiler','Furnace','Unit heater','Walk-in cooler','Refrigerator','Ice machine','Enclosure AC','Kitchen hood'];
 function addUnitsCard(id){const qa=ui.qa||{},tot=Object.values(qa).reduce((a,n)=>a+n,0),more=ui.qaMore;
