@@ -851,7 +851,7 @@ const lanePeople=()=>role()==='admin'?S.people.filter(p=>p.role==='foreman'||p.r
 const roleName=r=>({super:'Owner',admin:'Admin',foreman:'Foreman',tech:'Tech',office:'Accounting'})[r]||'';
 const tabsFor=()=>role()==='office'?[['reports','Orders','bill'],['parts','Parts','box'],['places','Locations','pin']]:role()==='admin'||role()==='foreman'?[['board','Board','board'],['sched','Schedule','cal'],['places','Locations','pin'],['parts','Parts','box'],['reports','Orders','bill']]
  :[['mine','My work','check'],['sched','Schedule','cal'],['places','Locations','pin'],['parts','Parts','box'],['day','Orders','bill']];
-const NAMES={parts:'Parts',walk:'Walk-through',team:'Team',edits:'Edit history',board:'Board',sched:'Schedule',places:'Locations',bills:'Invoices',mine:'My work',day:'Orders',reports:'Orders',quotes:'Quotes',quote:'Quote',work:'Job',survey:'Site survey',labels:'Labels',cut:'Cut calculator',train:'Training'};
+const NAMES={parts:'Parts',walk:'Walk-through',team:'Team',edits:'Edit history',board:'Board',sched:'Schedule',places:'Locations',bills:'Invoices',mine:'My work',day:'Orders',reports:'Orders',quotes:'Quotes',quote:'Quote',work:'Job',survey:'Site survey',labels:'Labels',cut:'Cut calculator',duct:'Duct calculator',train:'Training'};
 const unread=()=>S.reports.filter(r=>!r.read&&(role()==='admin'||role()==='office'||P(r.by).crew===S.me||r.by===S.me)).length;
 const home=()=>tabsFor()[0][0];
 let stack=[{v:'board'}],sheet=null,draft=null,msg='',anim=true,toastT;
@@ -1181,6 +1181,14 @@ const TR=[
  'If good leftovers have to be thrown away, tap Throw them away and say why, like torn or dirty. The scrap is then on the line with the reason.',
  'On the invoice tap Take it out of stock. The app takes what was used off the roll or coil, and spare whole pieces go into inventory.',
  'Tap + 1 roll (or coil, spool) when you buy more. Tap Change or count to fix what is left.']},
+{id:'duct',t:'Duct calculator',w:'all',s:[
+ 'Open Parts or Training and tap Duct calculator. On a unit, tap Size ducts and the tons are filled in for you.',
+ 'Size a duct: type the CFM or the tons. The app gives the round size to use and rectangle sizes that carry the same air, with the air speed and friction for each.',
+ 'Pick By friction (most supply ducts use 0.08 to 0.1) or By speed. Type a height if the rectangle has to fit a space, like 8 inches.',
+ 'Pick the duct type. Flex duct loses more than sheet metal, so it needs a bigger size.',
+ 'Check a duct: type the size you have and the CFM. It shows the air speed, the friction, and the pressure lost over the run.',
+ 'Find the airflow: from an anemometer reading and the duct size, or from the heat output and the temperature rise.',
+ 'Friction rate: type what the blower can give, what the coil, filter and grilles take, and the run lengths. Tap Size ducts at this friction to use it.']},
 {id:'cut',t:'Cut calculator: filters, sheets and pipe',w:'all',s:[
  'Open Parts and tap Filter media cut calculator. A unit with filters cut from a roll also has Figure out how to cut the filters.',
  'Rolls and sheets: type the piece size, like 51 by 26, and the roll size, like 55 in wide and 20 ft long. The app shows how many fit, the scrap, a drawing, and how to cut it step by step.',
@@ -1259,6 +1267,7 @@ function vTrain(){const q=(ui.trq||'').trim().toLowerCase(),me=trWho();
  const list=TR.filter(x=>trOk(x,me)&&(!q||(x.t+' '+x.s.join(' ')).toLowerCase().includes(q)));
  return `<h1>Training</h1><div class="hint">How to use the app, step by step. Tap a topic to open it.</div>
  <div class="card"><h2>Practice in the demo</h2><div class="meta">${S.demo?'You are in the demo now. Try anything, nothing is saved. Tap Exit demo at the top to go back.':'A sample company with a full year of work. Nothing you do there is saved or seen by anyone, and real customers are not in it. Tap Exit demo at the top to come back.'}</div>${S.demo?'':B('goDemo','Practice in the demo','primary')}</div>
+ <div class="card"><h2>Calculators</h2><div class="row">${B('dcOpen','Duct calculator','ghost sm')}${B('ccOpen','Filter media cut calculator','ghost sm')}</div></div>
  <input id="trq" type="search" data-trq="1" placeholder="Search, like hours or labels" value="${esc(ui.trq||'')}" aria-label="Search training">
  <div class="row">${[['all','Everything'],['tech','Techs'],['boss','Foreman and admin'],['office','Accounting']].map(([k,t])=>B('trWho',t,'chip'+(me===k?' on':''),k)).join('')}</div>
  <div class="card"><h2>Topics</h2><ol class="trtoc">${list.map(x=>`<li><button type="button" class="trlink" data-a="trGo" data-v="${x.id}">${esc(x.t)}</button></li>`).join('')}</ol></div>
@@ -1453,6 +1462,62 @@ function ccOut(){const c=ui.cc||{},a=fnum(c.a),b=fnum(c.b),W=fnum(c.W),Lf=fnum(c
  if(site.length){let tot=0,bad=[];const rows=site.map(g=>{const len=cutLen(g.a,g.b,W,g.n);if(!isFinite(len))bad.push(g);else tot+=len;return `<div class="row between" style="flex-wrap:nowrap"><span><b>${fin(g.a)} x ${fin(g.b)}</b> × ${g.n}<span class="meta"> · ${esc(g.tags.join(', '))}</span></span>${B('ccPick','Show cut','sm',g.a+'|'+g.b+'|'+g.n)}</div>`}).join('');
   h+=`<div class="card"><h2>Whole site: ${esc(L(c.loc).name)}</h2>${rows}${tot?`<div class="hint">One full change here needs about ${fin(tot/12)} ft of media, so ${Math.ceil(tot/RL-1e-9)} roll${Math.ceil(tot/RL-1e-9)>1?'s':''} of ${fin(Lf)} ft.</div>`:''}${bad.length?`<div class="hint warnh">${bad.map(g=>fin(g.a)+' x '+fin(g.b)).join(', ')} does not fit this roll.</div>`:''}<div class="meta">Counts every unit here set to filters cut from a roll.</div></div>`}
  return h}
+/* ----- Duct calculator ----- */
+const DMAT={metal:['Sheet metal',0.0003],flex:['Flex duct, pulled tight',0.003],board:['Duct board or lined',0.003]};
+const DROUND=[4,5,6,7,8,9,10,12,14,16,18,20,22,24,26,28,30,32,34,36,38,40,42,44,46,48,52,56,60];
+function dFric(Q,D,eps){if(!(Q>0&&D>0))return {v:0,dp:0};const A=Math.PI*Math.pow(D/12,2)/4,V=Q/A,Re=8.56*D*V,e=eps/(D/12);
+ let f=0.25/Math.pow(Math.log10(e/3.7+5.74/Math.pow(Re,0.9)),2);for(let i=0;i<30;i++)f=Math.pow(-2*Math.log10(e/3.7+2.51/(Re*Math.sqrt(f))),-2);
+ return {v:V,dp:f*(100/(D/12))*Math.pow(V/4005,2)}}
+const dEq=(a,b)=>1.3*Math.pow(a*b,0.625)/Math.pow(a+b,0.25);
+function dForFric(Q,fr,eps){let lo=1,hi=200;for(let i=0;i<60;i++){const m=(lo+hi)/2;if(dFric(Q,m,eps).dp>fr)lo=m;else hi=m}return hi}
+function dRectW(De,H){let lo=1,hi=400;if(dEq(hi,H)<De)return 0;for(let i=0;i<60;i++){const m=(lo+hi)/2;if(dEq(m,H)<De)lo=m;else hi=m}return hi}
+const d1=x=>x>=100?String(Math.round(x)):String(Math.round(x*10)/10),d3=x=>String(Math.round(x*1000)/1000);
+const dFpm=v=>Math.round(v).toLocaleString('en-US');
+function dSpeedNote(v){return v>2000?'Very fast. Loud, and a lot of pressure lost.':v>1500?'Fast. Fine for a commercial main, loud for a home.':v>900?'OK for a main trunk. Can be noisy near a grille.':v>600?'Good for branch runs and most trunks.':'Quiet. Fine for returns and grilles.'}
+function vDuct(){const c=ui.dc||(ui.dc={});if(!c.mode)c.mode='size';if(!c.mat)c.mat='metal';if(!c.by)c.by='fric';if(c.fr==null)c.fr='0.08';if(!c.shape)c.shape='round';
+ const inp=(k,lab,ph,mode)=>`<label class="f">${lab}<input id="dc-${k}" data-dc="${k}" inputmode="${mode||'decimal'}" value="${esc(String(c[k]||''))}" placeholder="${ph}"></label>`;
+ const chips=(a,cur,list)=>`<div class="row">${list.map(([k,t])=>B(a,t,'chip'+(cur===k?' on':''),k)).join('')}</div>`;
+ const u=c.unit?U(c.unit):null;
+ let h=`<h1>Duct calculator</h1>${u?`<div class="meta">For ${esc(u.tag)}${u.size?' · '+esc(u.size):''}</div>`:''}
+ ${chips('dcMode',c.mode,[['size','Size a duct'],['check','Check a duct'],['air','Find the airflow'],['loss','Friction rate']])}`;
+ const mat=`<label class="f">Duct type<select id="dc-mat" data-dc="mat">${Object.entries(DMAT).map(([k,[t]])=>`<option value="${k}"${c.mat===k?' selected':''}>${t}</option>`).join('')}</select></label>`;
+ const cfm=`<div class="grid2">${inp('q','Airflow (CFM)','Like 1200')}${inp('tons','Or tons (400 CFM each)','Like 3')}</div>`;
+ if(c.mode==='size')h+=`<div class="hint">Type the airflow. The app finds the round size and rectangle sizes that carry it.</div><div class="card">${cfm}
+  ${chips('dcBy',c.by,[['fric','By friction'],['vel','By speed']])}
+  <div class="grid2">${c.by==='fric'?inp('fr','Friction (in. per 100 ft)','0.08'):inp('vel','Top speed (feet per minute)','Like 800','numeric')}${mat}</div>
+  <div class="meta">${c.by==='fric'?'Most supply ducts are sized at 0.08 to 0.1. Returns at 0.05 to 0.08.':'About 700 to 900 for home trunks, 600 for branches, up to 1,500 for commercial mains.'}</div>
+  ${inp('h','Rectangle height to fit (inches, optional)','Like 8')}</div>`;
+ else if(c.mode==='check')h+=`<div class="hint">Type a duct you have. The app shows how fast the air moves and how much pressure it loses.</div><div class="card">${chips('dcShape',c.shape,[['round','Round'],['rect','Rectangle']])}
+  <div class="grid2">${c.shape==='round'?inp('d','Diameter (inches)','Like 12'):inp('w','Width (inches)','Like 20')+inp('hh','Height (inches)','Like 10')}${mat}</div>${cfm}
+  ${inp('len','Length of the run in feet (optional)','Like 50')}</div>`;
+ else if(c.mode==='air')h+=`<div class="hint">Find the CFM a unit or duct is moving.</div>
+  <div class="card"><h2>From a speed reading</h2><div class="meta">Read the speed with an anemometer and type the duct size.</div><div class="grid2">${inp('av','Air speed (feet per minute)','Like 750','numeric')}${inp('ad','Round size (inches)','Like 12')}</div><div class="grid2">${inp('aw','Or rectangle width','Like 20')}${inp('ah','Rectangle height','Like 10')}</div></div>
+  <div class="card"><h2>From the temperatures</h2><div class="meta">For heat: input BTU times efficiency, or the output BTU off the nameplate.</div><div class="grid2">${inp('hb','Heat output (BTU)','Like 74000','numeric')}${inp('hr','Supply minus return (°F)','Like 45')}</div></div>`;
+ else h+=`<div class="hint">Find the friction to size the ducts with, from the static pressure the blower can give.</div><div class="card"><div class="grid2">${inp('es','Blower can give (in. of water)','Like 0.5')}${inp('cl','Coil, filter and grilles take','Like 0.25')}</div>
+  <div class="grid2">${inp('sl','Longest supply run (ft)','Like 60','numeric')}${inp('rl','Longest return run (ft)','Like 30','numeric')}</div>
+  ${inp('fit','Fittings, as extra feet','Like 150','numeric')}<div class="meta">Each elbow adds about 10 to 35 ft, each boot or takeoff about 20 to 50 ft. Add them up.</div></div>`;
+ return h+`<div id="dcout">${dcOut()}</div>`}
+function dcQ(){const c=ui.dc||{},q=fnum(c.q);return q||(fnum(c.tons)?fnum(c.tons)*400:0)}
+function dcOut(){const c=ui.dc||{},eps=(DMAT[c.mat]||DMAT.metal)[1],Q=dcQ(),row=(a,b)=>`<dt>${a}</dt><dd>${b}</dd>`;
+ if(c.mode==='size'){if(!Q)return '<div class="empty">Type the airflow or the tons to see sizes.</div>';
+  let D;if(c.by==='vel'){const V=fnum(c.vel);if(!V)return '<div class="empty">Type the top speed.</div>';D=Math.sqrt(4*Q/(Math.PI*V))*12}else{const fr=fnum(c.fr);if(!fr)return '<div class="empty">Type the friction, like 0.08.</div>';D=dForFric(Q,fr,eps)}
+  const std=DROUND.find(x=>x>=D-0.05)||Math.ceil(D/2)*2,r=dFric(Q,std,eps),flex=c.mat==='flex',dn=DROUND.filter(x=>x<std).pop(),rd=dn&&dFric(Q,dn,eps),typed=fnum(c.h);
+  const hs=typed?[typed]:[6,8,10,12,14,16,18,20,24,30,36].filter(H=>H<=D*1.05);
+  const rects=hs.map(H=>{const w=dRectW(D,H);if(!w)return null;const W=Math.max(Math.ceil(w/2)*2,2),de=dEq(W,H),x=dFric(Q,de,eps);return {W,H,v:Q/(W*H/144),dp:x.dp,ar:Math.max(W,H)/Math.min(W,H)}}).filter(x=>x&&(typed||(x.W>=x.H&&x.ar<=4)));
+  return `<div class="card"><h2>Round</h2><div class="ccbig"><b>${std}</b><span>inch round</span></div><div class="meta">Needs at least ${d1(D)} in. At ${std} in: ${dFpm(r.v)} feet per minute, ${d3(r.dp)} in. per 100 ft.</div><div class="meta">${dSpeedNote(r.v)}</div>${rd&&D-dn<1.5?`<div class="meta">${dn} in would be a little small: ${dFpm(rd.v)} feet per minute, ${d3(rd.dp)} in. per 100 ft.</div>`:''}${flex?'<div class="meta">Flex that sags or is bunched up can lose 2 to 4 times more. Go one size up if the run is long.</div>':''}</div>
+  ${rects.length?`<div class="card"><h2>Rectangles that carry the same air</h2><dl class="specdl">${rects.map(x=>row(`${Math.max(x.W,x.H)} x ${Math.min(x.W,x.H)}`,`${dFpm(x.v)} fpm · ${d3(x.dp)} in.${x.ar>4?' · too flat, over 4 to 1':''}`)).join('')}</dl><div class="meta">Width rounded up to the next even inch.</div></div>`:''}`}
+ if(c.mode==='check'){if(!Q)return '<div class="empty">Type the airflow or the tons.</div>';let De,A,lab;
+  if(c.shape==='round'){const d=fnum(c.d);if(!d)return '<div class="empty">Type the diameter.</div>';De=d;A=Math.PI*d*d/4/144;lab=d1(d)+' inch round'}
+  else{const w=fnum(c.w),hh=fnum(c.hh);if(!w||!hh)return '<div class="empty">Type the width and height.</div>';De=dEq(w,hh);A=w*hh/144;lab=d1(w)+' x '+d1(hh)}
+  const x=dFric(Q,De,eps),V=Q/A,L=fnum(c.len);
+  return `<div class="card"><h2>${esc(lab)} at ${dFpm(Q)} CFM</h2><dl class="specdl">${row('Air speed',dFpm(V)+' feet per minute')}${row('Friction',d3(x.dp)+' in. per 100 ft')}${L?row('Lost over '+d1(L)+' ft',d3(x.dp*L/100)+' in. of water'):''}${c.shape==='rect'?row('Same as round',d1(De)+' inch'):''}${row('Velocity pressure',d3(Math.pow(V/4005,2))+' in.')}</dl><div class="meta">${dSpeedNote(V)}</div>${x.dp>0.15?'<div class="meta">Friction is high. A bigger duct would move this air more easily.</div>':''}</div>`}
+ if(c.mode==='air'){let out='';const v=fnum(c.av),ad=fnum(c.ad),aw=fnum(c.aw),ah=fnum(c.ah);const A=ad?Math.PI*ad*ad/4/144:aw&&ah?aw*ah/144:0;
+  if(v&&A){const q=v*A;out+=`<div class="card"><h2>${dFpm(q)} CFM</h2><div class="meta">About ${d1(q/400)} tons worth of air at 400 CFM a ton.</div></div>`}
+  const hb=fnum(c.hb),hr=fnum(c.hr);if(hb&&hr){const q=hb/(1.08*hr);out+=`<div class="card"><h2>${dFpm(q)} CFM from the heat</h2><div class="meta">${dFpm(hb)} BTU and a ${d1(hr)}°F rise. Check the rise is inside the range on the nameplate.</div></div>`}
+  return out||'<div class="empty">Fill in either box to see the CFM.</div>'}
+ const es=fnum(c.es),cl=fnum(c.cl),tl=fnum(c.sl)+fnum(c.rl)+fnum(c.fit);if(!es||!tl)return '<div class="empty">Type what the blower can give and the run lengths.</div>';
+ const left=es-cl;if(left<=0)return '<div class="empty">The coil, filter and grilles take all of it. Nothing is left for the ducts.</div>';
+ const fr=left*100/tl;return `<div class="card"><h2>Size at ${d3(fr)} in. per 100 ft</h2><div class="meta">${d3(left)} in. left for the ducts over ${dFpm(tl)} ft in all.</div>${fr<0.05?'<div class="meta">Very low. Shorten the runs, cut fittings, or check the blower speed.</div>':fr>0.18?'<div class="meta">High. Using 0.1 to 0.15 keeps it quieter.</div>':''}${B('dcUse','Size ducts at this friction','primary',d3(fr).replace(/^\./,'0.'))}</div>`}
 function vCut(loc){const c=ui.cc||(ui.cc={});if(c.W==null){let r={};try{r=JSON.parse(localStorage.getItem('dh_ccroll')||'{}')}catch(_){}c.W=r.W||'';c.Lft=r.Lft||''}if(!c.mode)c.mode='area';
  if(loc&&c.loc!==loc){c.loc=loc}if(!loc)c.loc='';
  const u=c.unit?U(c.unit):null,site=c.loc?ccSite(c.loc):[];
@@ -1512,6 +1577,12 @@ function svClick(a,v){switch(a){
  case 'svRenum':{if(viewing()){toast('View only. Tap Back to me to make changes.');return 1}const u=U(v);if(u.ghost||u.labeled!==false)return 1;const old=u.tag,nt=svNum(u.loc,u.type,u.id);u.tag=nt;u.history.unshift({job:null,date:today(),by:me().name,kind:'Inspection',result:u.status||'Good',note:'Renumbered from '+old+' to '+nt+' on the site survey'});if(ui.sv&&ui.sv.edit===u.id)ui.sv.tag=nt;save();toast(old+' is now '+nt+'. Write '+nt+' on that unit.');return 1}
  case 'svFinish':{if(svDirty(ui.sv)&&!ui.svWarn){ui.svWarn=1;return 1}const n=(ui.svIds||[]).filter(i=>!U(i).ghost).length,nl=svUnlab(v).length;ui.sv=null;ui.svWarn=0;ui.svIds=[];if(stack.length>1&&stack[stack.length-2].v==='place'&&stack[stack.length-2].a===v)back();else{stack.pop();go('place',v)}toast((n?n+' unit'+(n>1?'s':'')+' added. ':'')+(nl?nl+(nl>1?' still need':' still needs')+' a label. Tap Print labels.':'Survey done.'));return 1}
  case 'labels':ui.lbAll=0;go('labels',v);return 1;
+ case 'dcOpen':ui.dc=Object.assign(ui.dc||{},{unit:null});go('duct','');return 1;
+ case 'dcUnit':{const u=U(v),t=+((u.specs&&u.specs.tons)||(String(u.size||'').match(/([\d.]+)\s*ton/i)||[])[1]||0);ui.dc=Object.assign(ui.dc||{},{unit:v,mode:'size',q:'',tons:t?String(t):''});sheet=null;go('duct','');return 1}
+ case 'dcMode':ui.dc=Object.assign(ui.dc||{},{mode:v});return 1;
+ case 'dcBy':ui.dc=Object.assign(ui.dc||{},{by:v});return 1;
+ case 'dcShape':ui.dc=Object.assign(ui.dc||{},{shape:v});return 1;
+ case 'dcUse':ui.dc=Object.assign(ui.dc||{},{mode:'size',by:'fric',fr:v});return 1;
  case 'ccOpen':ui.cc=Object.assign(ui.cc||{},{a:'',b:'',n:'',unit:null,loc:''});go('cut','');return 1;
  case 'ccSite':ui.cc=Object.assign(ui.cc||{},{a:'',b:'',n:'',unit:null,loc:v});go('cut',v);return 1;
  case 'ccUnit':{const u=U(v),d=u.ghost?null:fdims(u);sheet=null;ui.cc=Object.assign(ui.cc||{},{a:d?fin(d.a):'',b:d?fin(d.b):'',n:d?String(d.n):'',unit:v,loc:''});go('cut','');return 1}
@@ -3070,7 +3141,7 @@ function shUnit(id){
   const q=[['Make',u.make],['Model',u.model],['Serial',u.serial],['Size',u.size],['Filters',fdesc(u)],['Installed',u.installed?longDate(u.installed)+(ageOf(u)?' · '+ageOf(u)+' old':''):''],['Warranty',u.warranty?(warr(u)?'Until ':'Ended ')+longDate(u.warranty):''],['Replaced',st.rp?longDate(st.rp.date)+' · counts below are the new unit. The old unit\'s visits stay in History.':'']].filter(x=>x[1]);
   h+=`${phAll(u).length?`<div class="pstrip">${phAll(u).map((m,n)=>`<span class="pthumb big"><img class="ph" src="${m.src}" alt="${esc((m.pl?'Nameplate':'Photo')+(m.cap?': '+m.cap:' '+(n+1))+' of '+u.tag)}"></span>`).join('')}</div>${phAll(u).some(m=>m.cap)?`<div class="meta">${phAll(u).filter(m=>m.cap).map(m=>(m.pl&&!/plate|chart|diagram/i.test(m.cap)?'Nameplate: ':'')+esc(m.cap)).join(' · ')}</div>`:''}`:''}${u.labeled===false?`<div class="hint" style="background:var(--warn-soft);color:var(--warn)">No label on this unit yet. Write ${esc(u.tag)} on it, or put a printed label on it. If it already has a different number on it, tap Fix details and change the unit number to match.${canEd?`<div class="row" style="margin-top:6px">${B('uLab','Label is on now','sm primary',id)}${B('uFix','Fix details','sm',id)}</div>`:''}</div>`:''}
   ${q.length?`<dl class="specdl">${q.map(([a,b])=>`<dt>${a}</dt><dd>${esc(b)}</dd>`).join('')}</dl>`:`<div class="hint">No specs yet. ${canEd?B('utab','Add the nameplate info','primary','specs'):''}</div>`}
-  ${canEd?`<div class="row">${B('uPhotos',I.plus+((u.photo||u.plate||(u.more||[]).length)?'Add more photos':'Add photos'),'ghost icon',id)}</div>`:''}
+  ${canEd||specGroups(u.type).includes('air')?`<div class="row">${canEd?B('uPhotos',I.plus+((u.photo||u.plate||(u.more||[]).length)?'Add more photos':'Add photos'),'ghost icon',id):''}${specGroups(u.type).includes('air')?B('dcUnit','Size ducts','ghost',id):''}</div>`:''}
   ${isMedia(u)&&fdims(u)?B('ccUnit','Figure out how to cut the filters','',id):''}
   ${role()!=='office'?`<div class="row">${B('dgUnit','Diagnose '+esc(u.tag),'primary grow',id)}</div>${u.lastDiag?`<div class="meta">Last diagnosed ${longDate(u.lastDiag.date)} by ${esc(P(u.lastDiag.by)?.name||'')}.</div>`:''}`:''}
   <div class="stat ustat"><div><b>${st.visits}</b>Visits</div><div><b>${st.year}</b>Last 12 months</div><div><b>${st.repairs}</b>Repairs</div><div><b>${st.downs}</b>Times down</div></div>
@@ -3253,7 +3324,7 @@ function vParts(){
  const nOpen=openReqs().length,nLow=S.stock.filter(s=>s.min&&s.qty<=s.min).length,nPur=myPur().filter(p=>purFlags(p).length).length;
  let h=`<div class="row between"><h1>Parts</h1><span class="row" style="flex-wrap:nowrap">${B('pqNew',I.plus+'Request','icon')}${B('puNew',I.plus+'Purchase','icon primary')}</span></div>
  <div class="row">${B('psTab','Needed'+(nOpen?' '+nOpen:''),'chip'+(t==='need'?' on':''),'need')}${B('psTab','Inventory'+(nLow?' · '+nLow+' low':''),'chip'+(t==='stock'?' on':''),'stock')}${B('psTab','Bulk'+(bulks().some(x=>x.bulk.low&&(+x.left||0)<x.bulk.low)?' · low':''),'chip'+(t==='bulk'?' on':''),'bulk')}${B('psTab','Purchases'+(nPur?' '+nPur:''),'chip'+(t==='buy'?' on':''),'buy')}</div>
- <div class="row">${B('ccOpen','Filter media cut calculator','ghost sm')}</div>`;
+ <div class="row">${B('ccOpen','Filter media cut calculator','ghost sm')}${B('dcOpen','Duct calculator','ghost sm')}</div>`;
  if(t==='need'){const f=ui.pqf||'open',rs=S.partreq.filter(r=>f==='open'?['requested','ordered','ready'].includes(r.status):!['requested','ordered','ready'].includes(r.status)).sort((a,b)=>(U(b.unit)?.status==='Down')-(U(a.unit)?.status==='Down')||Object.keys(RQ).indexOf(a.status)-Object.keys(RQ).indexOf(b.status)||a.date.localeCompare(b.date));
   h+=`<div class="meta">Anything someone needs. Start one from a diagnosis or tap Request. It stays here, and on the foreman's board, until it is installed.</div>
   <div class="row">${B('pqf','Open','chip'+(f==='open'?' on':''),'open')}${B('pqf','Done and canceled','chip'+(f==='closed'?' on':''),'closed')}</div>
@@ -4115,6 +4186,7 @@ function partsInput(t){
  if(t.dataset.bmc&&ui.bm){const[i,k]=t.dataset.bmc.split('|');ui.bm.f.cuts[+i][k]=t.value;const o=document.getElementById('bkout');if(o)o.innerHTML=bkOut();return 1}
  if(t.dataset.bke&&ui.bkEd){ui.bkEd[t.dataset.bke]=t.value;return 1}
  if(t.dataset.ccc&&ui.cc){const[i,k]=t.dataset.ccc.split('|');ui.cc.cuts[+i][k]=t.value;const o=document.getElementById('ccout');if(o)o.innerHTML=ccStickOut();return 1}
+ if(t.dataset.dc){const c=ui.dc=ui.dc||{};c[t.dataset.dc]=t.value;if(t.dataset.dc==='q'&&t.value)c.tons='';if(t.dataset.dc==='tons'&&t.value)c.q='';const o=document.getElementById('dcout');if(o)o.innerHTML=dcOut();if(t.dataset.dc==='q'||t.dataset.dc==='tons'){const z=document.getElementById(t.dataset.dc==='q'?'dc-tons':'dc-q');if(z&&t.value)z.value=''}return 1}
  if(t.dataset.cc){const c=ui.cc=ui.cc||{};c[t.dataset.cc]=t.value;if(t.dataset.cc==='W'||t.dataset.cc==='Lft'){try{localStorage.setItem('dh_ccroll',JSON.stringify({W:c.W,Lft:c.Lft}))}catch(_){}}const o=document.getElementById('ccout');if(o)o.innerHTML=ui.cc.mode==='stick'?ccStickOut():ccOut();return 1}
  if(t.dataset.umc){const[x,j]=t.dataset.umc.split('|');pcSet(U(x),j,t.value);return 1}
  if(t.dataset.fx){const[c,i,k]=t.dataset.fx.split('|'),L_=c==='sv'?ui.sv&&ui.sv.fx:U(c).fx,s=L_&&L_[+i];if(s)s[k]=t.value;return 1}
@@ -4165,7 +4237,7 @@ function render_(){
  if(!S.me||!me())return;
  if(Date.now()-(ui.autoT||0)>6e4){ui.autoT=Date.now();try{track();if(autoSched())track(1)}catch(e){console.error(e)}}
  const tabs=tabsFor();
- if(![...tabs.map(t=>t[0]),'work','place','team','day','walk','quotes','quote','parts','edits','survey','labels','cut','train'].includes(cur().v)||!tabs.some(t=>t[0]===stack[0].v))stack=[{v:home()}];
+ if(![...tabs.map(t=>t[0]),'work','place','team','day','walk','quotes','quote','parts','edits','survey','labels','cut','duct','train'].includes(cur().v)||!tabs.some(t=>t[0]===stack[0].v))stack=[{v:home()}];
  const c=cur();
  if(sheet&&sheet.k==='unit'&&!S.units.some(o=>o.id===sheet.id))sheet=null;
  const real=P(S.real);
@@ -4173,7 +4245,7 @@ function render_(){
  const sy=document.getElementById('sync');if(S.demo)sy.innerHTML=`<div class="hint" style="margin-top:6px;background:var(--warn-soft);color:var(--warn)"><b>Demo</b> · sample data, nothing is saved${S.me!==S.real?' · acting as '+esc(me().name.split(' ')[0]):''}</div>`;else if(viewing())sy.innerHTML=`<div class="hint" style="margin-top:6px">Viewing as ${esc(me().name)} (${roleName(me().role)}). View only: nothing you tap is saved. <button type="button" class="ghost" data-a="backme">Back to me</button></div>`;else if(sy.querySelector('[data-a=backme]'))sy.innerHTML='';
  patch(navEl,'<div class="tabsin">'+tabs.map(([k,t,i])=>`<button type="button" class="tab${stack[0].v===k?' on':''}" data-a="tab" data-v="${k}"${stack[0].v===k?' aria-current="page"':''}>${I[i]}${t}${navBadge(k)}</button>`).join('')+'</div>');
  const prev=stack[stack.length-2];
- const body={parts:vParts,quotes:vQuotes,quote:()=>vQuote(c.a)+edLink('quotes',c.a),walk:()=>vWalk(c.a),team:vTeam,edits:()=>vEdits(c.a),reports:vReports,board:vBoard,sched:vSched,places:vPlaces,bills:vBills,mine:vMine,day:vDay,work:()=>vWork(c.a)+edLink('work',c.a),place:()=>vPlace(c.a)+edLink('locs',c.a),survey:()=>vSurvey(c.a),labels:()=>vLabels(c.a),cut:()=>vCut(c.a),train:()=>vTrain()}[c.v]();
+ const body={parts:vParts,quotes:vQuotes,quote:()=>vQuote(c.a)+edLink('quotes',c.a),walk:()=>vWalk(c.a),team:vTeam,edits:()=>vEdits(c.a),reports:vReports,board:vBoard,sched:vSched,places:vPlaces,bills:vBills,mine:vMine,day:vDay,work:()=>vWork(c.a)+edLink('work',c.a),place:()=>vPlace(c.a)+edLink('locs',c.a),survey:()=>vSurvey(c.a),labels:()=>vLabels(c.a),cut:()=>vCut(c.a),duct:()=>vDuct(),train:()=>vTrain()}[c.v]();
  patch(pageEl,(prev?`<button type="button" class="backbtn" data-a="back">${I.back}${prev.v==='place'?esc(L(prev.a).name):NAMES[prev.v]}</button>`:'')+body);
  mountMap();
  if(anim){pageEl.classList.remove('enter');void pageEl.offsetWidth;pageEl.classList.add('enter');anim=false}
