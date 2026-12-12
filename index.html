@@ -1468,7 +1468,7 @@ function vLabels(loc){
 function svClick(a,v){switch(a){
  case 'svStart':svStart(v);go('survey',v);return 1;
  case 'svSet':{if(!ui.sv)return 1;const i=v.indexOf('|'),k=v.slice(0,i),x=v.slice(i+1),d=ui.sv;d[k]=x;if(k==='type'&&d.auto)d.tag=svNum(d.loc,x,d.edit);if(k==='lab'){if(x==='has'&&d.auto){d.tag='';d.auto=false}else if(x==='none'&&!d.tag){d.tag=svNum(d.loc,d.type,d.edit);d.auto=true}}ui.svWarn=0;return 1}
- case 'svSave':{const d=ui.sv;if(!d)return 1;if(viewing()){toast('View only. Tap Back to me to make changes.');return 1}const tag=String(d.tag||'').trim().replace(/\s+/g,' ');
+ case 'svSave':{const d=ui.sv;if(!d)return 1;if(viewing()){toast('View only. Tap Back to me to make changes.');return 1}const tag=String(d.tag||'').trim().replace(/\s+/g,' ').replace(/\s*-\s*/g,'-');
   if(!tag){toast(d.lab==='has'?'Type the number that is on the unit.':'Give the unit a number, like '+svNum(d.loc,d.type,d.edit));return 1}
   if(S.units.some(u=>!u.retired&&u.loc===d.loc&&u.id!==d.edit&&nk(u.tag)===nk(tag))){if(d.auto&&!d.edit){const nt=svNum(d.loc,d.type);toast(tag+' was just used by someone else, so this one is '+nt+'. Tap Save again.');d.tag=nt;return 1}toast(tag+' is already used at this site. Change the number.');return 1}
   const dash=x=>String(x||'').replace(/[\u2014\u2013]/g,'--').trim(),sz=d.size.trim(),f={tag,type:d.type,lv:d.lv,where:d.where.trim(),make:d.make.trim(),model:dash(d.model),serial:dash(d.serial),size:/^\d+(\.\d+)?$/.test(sz)&&/Rooftop|Heat pump|Split|Package|Mini|Chiller|Condens/i.test(d.type)?sz+' ton':sz,ref:d.ref.trim(),filters:String(d.filters||'').trim(),status:d.status,labeled:d.lab==='has'};
