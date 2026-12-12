@@ -465,6 +465,11 @@ a.btnlink{display:inline-flex;align-items:center;justify-content:center;min-heig
 .ustat div{padding:10px 4px;font-size:13px;line-height:1.3}
 .mkrow{gap:8px;align-items:center;margin:6px 0 2px}.mkrow .chip{min-height:40px;padding:6px 12px;font-size:15px}
 .sugbox{position:fixed;z-index:9999;background:var(--surface);color:var(--ink);border:1px solid var(--line2);border-radius:12px;box-shadow:0 10px 28px rgba(0,0,0,.28);overflow:auto;max-height:244px;padding:4px}.sugbox[hidden]{display:none}.sugbox button{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;text-align:left;background:none;border:0;padding:10px 12px;border-radius:8px;min-height:44px;color:var(--ink);font:inherit;font-size:16px}.sugbox button:hover,.sugbox button:focus-visible{background:var(--blue-soft)}.sugbox .meta{white-space:nowrap}
+.chrow{display:flex;gap:10px;align-items:center;width:100%;text-align:left;border:0;border-top:1px solid var(--line);background:none;padding:10px 2px;min-height:64px;border-radius:0}.chrow .avatar svg{width:20px;height:20px;fill:none;stroke:#fff;stroke-width:2;stroke-linejoin:round}.chmain{flex:1;min-width:0;display:grid;gap:2px}.chtop{display:flex;justify-content:space-between;gap:8px}.chtop b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.chtop .meta{flex:none}.chlast{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.chrow.un b,.chrow.un .chlast{color:var(--ink,inherit);font-weight:700}
+.chpick{display:grid;gap:6px;margin:8px 0}.chpp{display:flex;gap:10px;align-items:center;text-align:left;width:100%;border:1px solid var(--line);background:none;border-radius:12px;padding:6px 10px;min-height:52px}.chpp.on{border-color:var(--blue);background:var(--blue-soft)}
+.msgs{display:flex;flex-direction:column;gap:2px;padding:8px 0 12px}.chday{align-self:center;font-size:13px;opacity:.7;margin:12px 0 6px}.bubw{display:flex;flex-direction:column;align-items:flex-start;max-width:85%;margin-top:4px}.bubw.me{align-self:flex-end;align-items:flex-end}.bub{background:var(--blue-soft);padding:9px 13px;border-radius:16px 16px 16px 4px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:16px;line-height:1.35}.bubw.me .bub{background:var(--blue);color:#fff;border-radius:16px 16px 4px 16px}.bub.bad{background:var(--red);color:#fff;cursor:pointer}.bub.gone{opacity:.6;font-style:italic}.bubt{font-size:12px;opacity:.65;margin:2px 6px 0}.bubwho{font-size:13px;font-weight:600;color:var(--blue);margin:0 6px 2px}
+.chin{position:sticky;bottom:calc(var(--navh,72px) + 8px);display:flex;gap:8px;align-items:flex-end;background:var(--bg);padding:8px 0;z-index:5}.chin textarea{flex:1;min-height:48px;max-height:160px;resize:vertical;font-size:16px}.chin button{min-height:48px}
+.hcontacts .nb{position:absolute;top:0;right:0;margin:0}.hcontacts{position:relative}
 </style>
 
 <nav class="tabs" id="nav"></nav>
@@ -869,7 +874,7 @@ const leadOf=l=>l&&l.lead?S.people.find(p=>p.id===l.lead)||null:null;
 const whoOrders=()=>{const o=orderBy(),pr=priceBy().filter(p=>!o.includes(p));return andJoin(o.map(fName))+(o.length>1?' get':' gets')+' reminded to order it until it is here.'+(pr.length?' '+andJoin(pr.map(fName))+' '+(pr.length>1?'help':'helps')+' with pricing and finding the part.':'')};
 const tabsFor=()=>role()==='office'?[['reports','Orders','bill'],['parts','Parts','box'],['places','Locations','pin']]:role()==='admin'||role()==='foreman'?[['board','Board','board'],['sched','Schedule','cal'],['places','Locations','pin'],['parts','Parts','box'],['reports','Orders','bill']]
  :[['mine','My work','check'],['sched','Schedule','cal'],['places','Locations','pin'],['parts','Parts','box'],['day','Orders','bill']];
-const NAMES={parts:'Parts',walk:'Walk-through',team:'Team',edits:'Edit history',board:'Board',sched:'Schedule',places:'Locations',bills:'Invoices',mine:'My work',day:'Orders',reports:'Orders',quotes:'Quotes',quote:'Quote',work:'Job',survey:'Site survey',labels:'Labels',cut:'Cut calculator',duct:'Duct calculator',train:'Training',ureport:'Report'};
+const NAMES={parts:'Parts',walk:'Walk-through',team:'Team',edits:'Edit history',board:'Board',sched:'Schedule',places:'Locations',bills:'Invoices',mine:'My work',day:'Orders',reports:'Orders',quotes:'Quotes',quote:'Quote',work:'Job',survey:'Site survey',labels:'Labels',cut:'Cut calculator',duct:'Duct calculator',train:'Training',ureport:'Report',chat:'Messages'};
 const unread=()=>S.reports.filter(r=>!r.read&&(role()==='admin'||role()==='office'||P(r.by).crew===S.me||r.by===S.me)).length;
 const home=()=>tabsFor()[0][0];
 let stack=[{v:'board'}],sheet=null,draft=null,msg='',anim=true,toastT;
@@ -3114,7 +3119,7 @@ function demoLong(){
  S.quotes=S.quotes||[];
 }
 function startDemo(){
- S.demo=true;uidSeed=1;demoSeed();S.me=S.real='daniel';let picked=false;{let r='';try{r=sessionStorage.getItem('dh_demorole')||'';sessionStorage.removeItem('dh_demorole')}catch(e){}const p=r==='admin'?'daniel':r==='tech'?'chris':r==='foreman'?'david':r==='office'?(S.people.find(x=>x.role==='office')||{}).id:'';if(p&&ix('p',S.people,p)){S.me=p;picked=true}}
+ S.demo=true;uidSeed=1;demoSeed();S.me=S.real='daniel';chDemo();let picked=false;{let r='';try{r=sessionStorage.getItem('dh_demorole')||'';sessionStorage.removeItem('dh_demorole')}catch(e){}const p=r==='admin'?'daniel':r==='tech'?'chris':r==='foreman'?'david':r==='office'?(S.people.find(x=>x.role==='office')||{}).id:'';if(p&&ix('p',S.people,p)){S.me=p;picked=true}}
  [['rfp',['rfp-EF3'],'Replace EF-3 belt and bearings','draft'],['rfp',['rfp-CH2'],'Replace CH-2 condenser fan motor','sent']].forEach(([loc,us,title,st])=>{const q={id:uid(),no:qNo(),qd:mdY(today()),date:today(),by:'david',loc,units:us,title,scope:'',lines:[],status:st,valid:D(30),notes:''};autoLines(q);S.quotes.push(q)});[['ivc-RTU1',150,'Replace RTU-1 (2007 Trane, compressor failed) with a new Carrier 10 ton'],['ivc-RTU4',120,'Replace RTU-4 (cracked heat exchanger) with a new Carrier 5 ton']].forEach(([u,d,title])=>{const q={id:uid(),no:qNo(),qd:mdY(D(-d)),date:D(-d),by:'david',loc:'ivc',units:[u],title,scope:'',lines:[],status:'accepted',valid:D(-d+30),notes:'Customer approved by email.'};autoLines(q);S.quotes.push(q)});S.mode=null;sheet=null;stack=[{v:home()}];anim=true;
  uidSeed=0;lsInit();S.audit=[];audMine=[];if(picked)stack=[{v:home()}];else restorePlace();try{history.replaceState(null,'','#demo')}catch(e){}render();
 }
@@ -3213,7 +3218,7 @@ async function boot(){
   const ok=await bootCached(session.user.id);booting=false;if(ok)return;return showDown()}
  if(st==='notlisted'){await sb.auth.signOut();return showLogin('That email is not on the Dunham team list. Ask Mark or Daniel to add you.')}
  if(st!=='ok')return showLogin();
- stack=[{v:home()}];anim=true;restorePlace();render();live();cacheSoon();booting=false;hashUnit();
+ stack=[{v:home()}];anim=true;restorePlace();render();live();cacheSoon();booting=false;hashUnit();chatLoad();
 }
 function shViewAs(){
  const modes=[['admin','Admin','Board, schedule, invoices, team. Everything.'],['foreman','Foreman','Assign work, run the schedule, make reports.'],['tech','Tech','Your jobs, check units, send reports.'],['office','Accounting','Verify invoices and change prices.']];
@@ -4153,7 +4158,7 @@ function dayClick(a,v){switch(a){
 function navBadge(k){let n=0;if(k==='parts'&&(boss()||role()==='office'))n=S.partreq.filter(r=>r.status==='requested'||r.status==='ready').length;else if(k==='mine')n=S.work.filter(w=>w.who===S.me&&w.status!=='done'&&w.date<=today()).length;else if(k==='board')n=S.work.filter(w=>!w.who&&w.status!=='done'&&w.date<=today()).length;else if(k==='reports')n=unread()+lateInvs().length;return n?`<span class="nb">${n>99?'99+':n}</span>`:''}
 const HAPT=/^(res|wres|rjr|complete|odone|catPick|dgSt|bulkSave|sendRep|qtAdd|wtAdd|setWho|bkWho|nx|rhq)$/;
 const ENTER={'qt-':['qtAdd',1],'wta-':['wtAdd',1],'pqnote':['pqNote'],'dgsymx':['dgSymAdd'],'dgaddx':['dgAdd'],'pn':['addPart'],'qx-part':['qxpart'],'qo-name':['qoAdd'],'qo-h':['qoAdd'],'ucv':null};
-document.addEventListener('keydown',e=>{if(e.key!=='Enter'||e.target.tagName!=='INPUT'||e.isComposing)return;const id=e.target.id||'';for(const k in ENTER){const m=ENTER[k];if(!m)continue;if(id===k||(m[1]&&id.startsWith(k))){const sel=m[1]?`[data-a="${m[0]}"][data-v="${id.slice(k.length)}"]`:`[data-a="${m[0]}"]`;const b=document.querySelector(sel);if(b){e.preventDefault();b.click()}return}}});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&e.target.dataset&&e.target.dataset.chin&&matchMedia('(pointer:fine)').matches){e.preventDefault();const b=document.querySelector('[data-a="chatSend"]');if(b)b.click();return}if(e.key!=='Enter'||e.target.tagName!=='INPUT'||e.isComposing)return;const id=e.target.id||'';for(const k in ENTER){const m=ENTER[k];if(!m)continue;if(id===k||(m[1]&&id.startsWith(k))){const sel=m[1]?`[data-a="${m[0]}"][data-v="${id.slice(k.length)}"]`:`[data-a="${m[0]}"]`;const b=document.querySelector(sel);if(b){e.preventDefault();b.click()}return}}});
 document.addEventListener('focusin',e=>{const t=e.target;if(t.tagName==='INPUT'&&t.type==='number')setTimeout(()=>{try{t.select()}catch(_){}},0)});
 (()=>{/* Swipe any pop-up down to close it, like iPhone sheets. Works from anywhere on it while it is scrolled to the top.
    The pop-up follows your finger; let go past a third of the way, or flick down, and it closes. Otherwise it springs back. */
@@ -4203,10 +4208,82 @@ function shPerson(v){
   <div class="row">${B('place','Open '+esc(l.name),'grow',l.id)}${B('close','Close','grow')}</div>`}
  const p=P(v);if(!p)return B('close','Close');const crew=S.people.filter(q=>q.crew===p.id),todayW=S.work.filter(w=>w.who===p.id&&w.status!=='done'&&w.date<=today()),done=S.work.filter(w=>w.who===p.id&&w.doneOn===today()).length;
  return `<div class="ccard"><div class="avatar">${initials(p.name)}</div><div><h1>${esc(p.name)}</h1><div class="meta">${esc(pTitle(p))}${p.crew&&P(p.crew)?' · crew of '+esc(P(p.crew).name.split(' ')[0]):''}</div></div></div>
- ${contactActs(p.phone,p.email)}
+ ${contactActs(p.phone,p.email)}${p.id!==S.me&&!p.ghost&&chatOn()?`<div class="row" style="margin:8px 0">${B('dm',chIcon+' Message in the app','primary grow',p.id)}</div>`:''}
  <dl class="specdl">${p.phone?`<dt>Phone</dt><dd><a href="tel:${telOf(p.phone)}">${esc(fmtPh(p.phone))}</a></dd>`:''}${p.email?`<dt>Email</dt><dd><a href="mailto:${esc(p.email)}">${esc(p.email)}</a></dd>`:''}${crew.length?`<dt>Crew</dt><dd>${crew.map(q=>`<button type="button" class="linkish clink" data-a="person" data-v="${q.id}">${esc(q.name)}</button>`).join(', ')}</dd>`:''}</dl>
  ${p.role!=='office'?`<h2>Today · ${todayW.length} open${done?', '+done+' done':''}</h2>${todayW.map(w=>card(w,false)).join('')||'<div class="meta">Nothing open today.</div>'}`:''}
  ${B('close','Close')}`}
+/* ===== Team chat: one-on-one and group messages between people on the Dunham team.
+   Members are team ids now; customers can be added later as members like 'cust:<id>'. ===== */
+S.chats=[];S.chatMem=[];S.chatMsg={};
+const chatOn=()=>!!S.me&&(S.demo||!!sb);
+const chatId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+const chMem=cid=>S.chatMem.filter(m=>m.chat_id===cid);
+const chMine=cid=>S.chatMem.find(m=>m.chat_id===cid&&m.member===S.me);
+const chMsgs=cid=>S.chatMsg[cid]||(S.chatMsg[cid]=[]);
+const chWho=id=>String(id||'').startsWith('cust:')?{name:'Customer',id}:P(id)||{name:'Someone',id};
+const chFirst=id=>(chWho(id).name||'').split(' ')[0];
+function chName(c){if(!c)return 'Chat';if(c.name)return c.name;const o=chMem(c.id).map(m=>m.member).filter(x=>x!==S.me);return o.length?(c.kind==='dm'?chWho(o[0]).name:o.map(chFirst).join(', ')):'Just you'}
+const chUnread=cid=>{const m=chMine(cid);if(!m)return 0;const t=Date.parse(m.last_read)||0;return chMsgs(cid).filter(x=>x.sender!==S.me&&!x.removed&&Date.parse(x.created_at)>t).length};
+const chUnreadAll=()=>S.chats.reduce((n,c)=>n+chUnread(c.id),0);
+const chSort=()=>S.chats.slice().sort((a,b)=>(Date.parse(b.last_at)||0)-(Date.parse(a.last_at)||0));
+const chTime=iso=>{const d=new Date(iso);if(isNaN(d))return '';const t=d.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}),dd=new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10);return dd===today()?t:dd===D(-1)?'Yesterday '+t:d.toLocaleDateString([],{month:'short',day:'numeric'})+' '+t};
+const chDay=iso=>{const d=new Date(iso),dd=new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10);return dd===today()?'Today':dd===D(-1)?'Yesterday':d.toLocaleDateString([],{weekday:'long',month:'short',day:'numeric'})};
+function chPutMsg(m){const a=chMsgs(m.chat_id),i=a.findIndex(x=>x.id===m.id);if(i>=0)a[i]={...a[i],...m};else{a.push(m);a.sort((x,y)=>(Date.parse(x.created_at)||0)-(Date.parse(y.created_at)||0))}}
+function chPutChat(c){const i=S.chats.findIndex(x=>x.id===c.id);if(i>=0)S.chats[i]={...S.chats[i],...c};else S.chats.push(c)}
+function chPutMem(m){const i=S.chatMem.findIndex(x=>x.chat_id===m.chat_id&&x.member===m.member);if(i>=0)S.chatMem[i]={...S.chatMem[i],...m};else S.chatMem.push(m)}
+function chTouch(m){const c=S.chats.find(x=>x.id===m.chat_id);if(c&&(Date.parse(m.created_at)||0)>=(Date.parse(c.last_at)||0)){c.last_at=m.created_at;c.last_text=String(m.body||'').slice(0,140);c.last_by=m.sender}if(m.sender===S.me){const me_=chMine(m.chat_id);if(me_)me_.last_read=m.created_at}}
+const chShow=()=>{if(cur().v==='chat'||document.querySelector('[data-a="chats"]'))render()};
+async function chatLoad(){if(S.demo||!sb)return;try{
+ const [c,m]=await Promise.all([sb.from('chats').select('*'),sb.from('chat_members').select('*')]);if(c.error||m.error)return;
+ S.chats=c.data||[];S.chatMem=m.data||[];
+ const {data:ms}=await sb.from('chat_msgs').select('*').order('created_at',{ascending:false}).limit(1500);S.chatMsg={};(ms||[]).reverse().forEach(chPutMsg);
+ chLive();render()}catch(e){console.error(e)}}
+async function chFetch(cid){try{const [c,m,ms]=await Promise.all([sb.from('chats').select('*').eq('id',cid).maybeSingle(),sb.from('chat_members').select('*').eq('chat_id',cid),sb.from('chat_msgs').select('*').eq('chat_id',cid).order('created_at',{ascending:false}).limit(300)]);if(c.data)chPutChat(c.data);(m.data||[]).forEach(chPutMem);(ms.data||[]).forEach(chPutMsg);chShow()}catch(e){}}
+let chCh=null;function chLive(){if(chCh||!sb)return;chCh=sb.channel('dunham-chat')
+ .on('postgres_changes',{event:'*',schema:'public',table:'chat_msgs'},p=>{const m=p.new;if(!m||!m.id)return;const fresh=!chMsgs(m.chat_id).some(x=>x.id===m.id);chPutMsg(m);chTouch(m);
+  if(fresh&&p.eventType==='INSERT'&&m.sender!==S.me&&!(cur().v==='chat'&&cur().a===m.chat_id&&document.visibilityState==='visible')){const c=S.chats.find(x=>x.id===m.chat_id);if(!(chMine(m.chat_id)||{}).muted)toast(chFirst(m.sender)+(c&&c.kind==='group'?' in '+chName(c):'')+': '+String(m.body||'').slice(0,80))}chShow()})
+ .on('postgres_changes',{event:'*',schema:'public',table:'chats'},p=>{if(p.eventType==='DELETE'){S.chats=S.chats.filter(x=>x.id!==(p.old||{}).id)}else if(p.new&&p.new.id)chPutChat(p.new);chShow()})
+ .on('postgres_changes',{event:'*',schema:'public',table:'chat_members'},p=>{if(p.eventType==='DELETE'){const o=p.old||{};S.chatMem=S.chatMem.filter(x=>!(x.chat_id===o.chat_id&&x.member===o.member));chShow();return}const m=p.new;if(!m)return;const known=S.chats.some(x=>x.id===m.chat_id);chPutMem(m);if(m.member===S.me&&!known)chFetch(m.chat_id);chShow()})
+ .subscribe()}
+function chDemo(){const n=Date.now(),t=k=>new Date(n-k*6e4).toISOString(),pp=id=>S.people.some(p=>p.id===id);
+ const crew=['daniel','david','chris','mark'].filter(pp);S.chats=[];S.chatMem=[];S.chatMsg={};
+ const mk=(id,kind,name,mem,msgs)=>{S.chats.push({id,kind,name,created_by:'daniel',created_at:t(900),last_at:t(900)});mem.forEach(x=>S.chatMem.push({chat_id:id,member:x,added_by:'daniel',added_at:t(900),last_read:t(x==='daniel'?30:0),muted:false}));msgs.forEach(([who,k,b],i)=>{const m={id:id+'m'+i,chat_id:id,sender:who,body:b,data:{},created_at:t(k),removed:false};chPutMsg(m);chTouch(m)})};
+ if(crew.length>2)mk('demo-crew','group','Field crew',crew,[['david',240,'Morning. Chris is on the Riverside job first, then the rooftop check.'],['chris',200,'Got it. Need 4 of the 20x25x2 filters, we are short in the van.'],['daniel',190,'Sarah has them on the order list. Pick up at the shop after lunch.'],['chris',12,'Low suction on RTU-2. Anyone seen this one before?']]);
+ if(pp('mark'))mk('demo-dm','dm',null,['daniel','mark'],[['mark',60,'Can you send me the parts total for this week when you get a minute?']]);
+ S.chatMem.forEach(m=>{if(m.member===S.me&&m.chat_id==='demo-crew')m.last_read=t(30)})}
+async function chMake(sel,name){sel=[...new Set(sel)].filter(x=>x&&x!==S.me);if(!sel.length){toast('Pick at least one person.');return null}
+ const kind=sel.length===1&&!name?'dm':'group';
+ if(kind==='dm'){const have=S.chats.find(c=>c.kind==='dm'&&(()=>{const ms=chMem(c.id).map(m=>m.member);return ms.length===2&&ms.includes(S.me)&&ms.includes(sel[0])})());if(have)return have.id}
+ const now=new Date().toISOString(),c={id:chatId(),kind,name:kind==='group'?(name||null):null,created_by:S.me,created_at:now,last_at:now,last_text:null,last_by:null},mem=[S.me,...sel].map(x=>({chat_id:c.id,member:x,added_by:S.me,added_at:now,last_read:now,muted:false}));
+ if(!S.demo){const r=await sb.from('chats').insert(c);if(r.error){toast('Could not start the chat: '+r.error.message);return null}const r2=await sb.from('chat_members').insert(mem.map(({chat_id,member,added_by})=>({chat_id,member,added_by})));if(r2.error){toast('Could not add people: '+r2.error.message);return null}}
+ chPutChat(c);mem.forEach(chPutMem);return c.id}
+async function chSend(cid,body,data){body=String(body||'').trim();if(!body&&!(data&&data.pics&&data.pics.length))return false;if(viewing()){toast('View only. Tap Back to me to send messages.');return false}
+ const m={id:chatId(),chat_id:cid,sender:S.me,body,data:data||{},created_at:new Date().toISOString(),removed:false,pending:!S.demo};chPutMsg(m);chTouch(m);
+ if(S.demo)return true;const {error}=await sb.from('chat_msgs').insert({id:m.id,chat_id:cid,sender:S.me,body,data:data||{}});
+ m.pending=false;if(error){m.failed=true;toast('Message did not send. Tap it to try again.')}return !error}
+function chRead(cid){const m=chMine(cid);if(!m||!chUnread(cid))return;const now=new Date().toISOString();m.last_read=now;if(!S.demo&&!viewing())sb.from('chat_members').update({last_read:now}).eq('chat_id',cid).eq('member',S.me).then(()=>{})}
+const chIcon='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg>';
+function chPick(sel,skip){const ppl=S.people.filter(p=>p.id!==S.me&&!(skip||[]).includes(p.id)).sort((a,b)=>a.name.localeCompare(b.name));
+ return `<div class="chpick">${ppl.map(p=>`<button type="button" class="chpp${sel.includes(p.id)?' on':''}" data-a="chatPick" data-v="${p.id}" aria-pressed="${sel.includes(p.id)}"><span class="avatar sm">${initials(p.name)}</span><span><b>${esc(p.name)}</b><span class="meta" style="display:block">${esc(pTitle(p))}</span></span></button>`).join('')||'<div class="meta">Everyone on the team is already here.</div>'}</div>`}
+function vChat(cid){if(!cid)return vChats();const c=S.chats.find(x=>x.id===cid);if(!c)return `<h1>Messages</h1><div class="card"><div class="meta">This chat is not available. You may have left it.</div>${B('chats','See all chats')}</div>`;
+ const mem=chMem(cid),others=mem.filter(m=>m.member!==S.me),ms=chMsgs(cid);if(chUnread(cid))setTimeout(()=>chRead(cid),300);
+ const ui_=ui.chEdit===cid;let lastDay='',lastWho='';
+ const rows=ms.map(m=>{const day=chDay(m.created_at),mine=m.sender===S.me,sep=day!==lastDay?`<div class="chday">${esc(day)}</div>`:'';const showWho=!mine&&c.kind==='group'&&(m.sender!==lastWho||sep);lastDay=day;lastWho=m.sender;
+  return sep+`<div class="bubw${mine?' me':''}">${showWho?`<button type="button" class="bubwho linkish" data-a="person" data-v="${esc(m.sender)}">${esc(chWho(m.sender).name)}</button>`:''}<div class="bub${m.failed?' bad':''}${m.removed?' gone':''}"${m.failed?` data-a="chatRetry" data-v="${esc(cid+'|'+m.id)}" role="button"`:''}>${m.removed?'Message removed':esc(m.body)}</div><div class="bubt">${chTime(m.created_at)}${m.pending?' · sending':''}${m.failed?' · did not send, tap to retry':''}${m.edited_at?' · edited':''}</div></div>`}).join('');
+ const draft=(ui.chDraft||{})[cid]||'';
+ return `<div class="wtop"><div><h1 style="margin-bottom:2px">${esc(chName(c))}</h1><div class="meta">${c.kind==='group'?mem.length+' people':'One-on-one'}</div></div>${B('chatInfo',ui_?'Done':'People','ghost',cid)}</div>
+ ${ui_?`<div class="card"><h2>People in this chat</h2>${mem.map(m=>{const p=chWho(m.member);return `<div class="crow"><button type="button" class="crowmain" data-a="person" data-v="${esc(m.member)}"><span class="avatar sm">${initials(p.name)}</span><span><b>${esc(p.name)}${m.member===S.me?' (you)':''}</b><span class="meta" style="display:block">${esc(P(m.member)?pTitle(P(m.member)):'')}${p.phone?' · '+esc(fmtPh(p.phone)):''}</span></span></button>${p.phone&&m.member!==S.me?`<a class="cmini" href="tel:${telOf(p.phone)}" aria-label="Call ${esc(p.name)}">${I.phone}</a>`:''}</div>`}).join('')}
+  ${c.kind==='group'?`<label>Chat name<input id="chnm" value="${esc(c.name||'')}" placeholder="Like: Gavina crew" maxlength="60"></label>${B('chatRename','Save name','sm',cid)}
+  <h2 style="margin-top:14px">Add people</h2>${chPick(ui.chAdd||[],mem.map(m=>m.member))}${(ui.chAdd||[]).length?B('chatAddGo','Add '+(ui.chAdd||[]).length+' to the chat','primary',cid):''}`:`<div class="meta" style="margin-top:8px">Want more people in on this? Start a group from Messages.</div>`}
+  <div class="row" style="margin-top:12px">${B('chatMute',(chMine(cid)||{}).muted?'Turn alerts back on':'Mute alerts','sm',cid)}${c.kind==='group'?B('chatLeave','Leave chat','sm danger',cid):''}</div></div>`:''}
+ <div class="msgs" id="msgs">${rows||`<div class="meta" style="text-align:center;padding:24px 0">No messages yet. Say hi to ${esc(others.map(m=>chFirst(m.member)).join(', ')||'the team')}.</div>`}</div>
+ <div class="chin"><textarea id="chin" data-chin="${esc(cid)}" rows="2" placeholder="Message ${esc(chName(c))}" aria-label="Message">${esc(draft)}</textarea>${B('chatSend','Send','primary',cid)}</div>`}
+function chGo(v){if(ui.chDraftAny){ui.chDraft=ui.chDraft||{};ui.chDraft[v]=ui.chDraftAny+((ui.chDraft[v]||'')?'\n'+ui.chDraft[v]:'');ui.chDraftAny=''}ui.chEdit=null;ui.chAdd=[];sheet=null;if(cur().v==='chat'&&cur().a)stack[stack.length-1].a=v;else go('chat',v);render();setTimeout(()=>{const m=document.getElementById('msgs');if(m&&m.lastElementChild)m.lastElementChild.scrollIntoView({block:'end'})},30)}
+function vChats(){const list=chSort(),nw=ui.chNew;
+ return `<div class="wtop"><h1>Messages</h1>${nw?B('chatNewX','Cancel','ghost'):B('chatNew','New chat','primary')}</div>
+ ${ui.chDraftAny?`<div class="hint">Pick a chat or start a new one. Your message is ready to send in it.</div>`:''}
+ ${nw?`<div class="card"><h2>Who is it for?</h2><div class="meta">Pick one person for a one-on-one, or more for a group.</div>${chPick(nw.sel)}${nw.sel.length>1?`<label>Group name (optional)<input id="chnew" value="${esc(nw.name||'')}" placeholder="Like: Gavina crew" maxlength="60"></label>`:''}${nw.sel.length?B('chatMake',nw.sel.length>1?'Start group with '+nw.sel.length:'Message '+esc(P(nw.sel[0]).name.split(' ')[0]),'primary'):''}</div>`:''}
+ ${list.map(c=>{const n=chUnread(c.id);return `<button type="button" class="chrow${n?' un':''}" data-a="chatOpen" data-v="${esc(c.id)}"><span class="avatar sm${c.kind==='group'?' alt':''}">${c.kind==='group'?chIcon:initials(chName(c))}</span><span class="chmain"><span class="chtop"><b>${esc(chName(c))}</b><span class="meta">${c.last_text!=null?chTime(c.last_at):''}</span></span><span class="meta chlast">${c.last_text!=null?esc((c.last_by===S.me?'You: ':c.kind==='group'&&c.last_by?chFirst(c.last_by)+': ':'')+c.last_text):'No messages yet'}</span></span>${n?`<span class="nb">${n>99?'99+':n}</span>`:''}</button>`}).join('')||(nw?'':`<div class="card"><div class="meta">No chats yet. Tap New chat to message someone on the team, or make a group for a crew or a job.</div></div>`)}`}
 function shContacts(){const q=(ui.cq||'').toLowerCase(),m=x=>!q||qmatch(q,x);
  const ppl=S.people.filter(p=>p.id!==S.me&&m(p.name+' '+(p.phone||'')+' '+(p.email||''))),locs=S.locs.filter(l=>!l.archived&&(l.contact||l.cphone||l.cemail)&&m(l.name+' '+(l.contact||'')+' '+(l.cphone||'')));
  const row=(id,name,sub,ph)=>`<div class="crow"><button type="button" class="crowmain" data-a="person" data-v="${id}"><span class="avatar sm${id.startsWith('loc:')?' alt':''}">${initials(name)}</span><span><b>${esc(name)}</b><span class="meta" style="display:block">${sub}</span></span></button>${ph?`<a class="cmini" href="tel:${telOf(ph)}" aria-label="Call ${esc(name)}">${I.phone}</a><a class="cmini" href="sms:${telOf(ph)}" aria-label="Text ${esc(name)}"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H8l-4 4z"/></svg></a>`:''}</div>`;
@@ -4417,6 +4494,7 @@ function partsClick(a,v,b,e){
  case 'dgBasic':{const b=ui.dg.basics=ui.dg.basics||[],i=b.indexOf(v);i>=0?b.splice(i,1):b.push(v);return 1}
  case 'dgAsk':ui.dgAsk=!ui.dgAsk;return 1;
  case 'pplPref':{if(role()!=='admin')return 0;const[k,id]=v.split('|'),cur=(k==='partsBy'?orderBy():priceBy()).map(p=>p.id),i=cur.indexOf(id);if(i>=0){if(cur.length===1){toast('Keep at least one person here.');return 0}cur.splice(i,1)}else cur.push(id);S.prefs[k]=cur;save();toast('Saved');return 1}
+ case 'dgChat':{ui.chDraftAny=dgAskText(U(ui.dg.u),ui.dg);sheet=null;ui.chNew=null;go('chat','');render();toast('Pick who to send it to');return 0}
  case 'dgCopy':{const t=dgAskText(U(ui.dg.u),ui.dg);(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast('Copied. Paste it in a text or chat.'),()=>toast('Could not copy. Press and hold the text to copy it.'));return 0}
  case 'dgSt':{const[si,n]=dgSysD()[+x],key=si+'::'+n[+y],c=ui.dg.comp[key]=ui.dg.comp[key]||{};if(c.applied&&z!==c.st){toast('That part is already logged. Change it in Parts.');return 1}c.st=c.st===z?'':z;if(c.st==='ok'||!c.st){delete c.act}else if(!c.act)c.act=c.st==='bad'?'need':'truck';return 1}
  case 'dgAct':{const[si,n]=dgSysD()[+x],c=ui.dg.comp[si+'::'+n[+y]];if(c.applied)return 1;c.act=z;return 1}
@@ -4517,15 +4595,15 @@ function render_(){
  if(!S.me||!me())return;
  if(Date.now()-(ui.autoT||0)>6e4){ui.autoT=Date.now();try{track();if(autoSched())track(1)}catch(e){console.error(e)}}
  const tabs=tabsFor();
- if(![...tabs.map(t=>t[0]),'work','place','team','day','walk','quotes','quote','parts','edits','survey','labels','cut','duct','train','ureport'].includes(cur().v)||!tabs.some(t=>t[0]===stack[0].v))stack=[{v:home()}];
+ if(![...tabs.map(t=>t[0]),'work','place','team','day','walk','quotes','quote','parts','edits','survey','labels','cut','duct','train','ureport','chat'].includes(cur().v)||!tabs.some(t=>t[0]===stack[0].v))stack=[{v:home()}];
  const c=cur();
  if(sheet&&sheet.k==='unit'&&!S.units.some(o=>o.id===sheet.id))sheet=null;
  const real=P(S.real);
- whoEl.innerHTML=B('train','<span aria-hidden="true">?</span><span class="hl">Training</span>','icon ghost hcontacts')+B('search',(I.search||'')+'<span class="hl">Search</span>','icon ghost hcontacts')+B('contacts',I.phone+'<span class="hl">Phone</span>','icon ghost hcontacts')+(real&&real.it?`${B('viewpick',I.board+(S.me!==S.real?(S.demo?'As ':'Viewing ')+esc(me().name.split(' ')[0]):'Mode: '+roleLabel()),'chip icon'+(S.me!==S.real?' on':''))}${S.demo?B('exitdemo','Exit demo','ghost'):viewing()?'':B('signout','Sign out','ghost')}`:`<span>${esc(me().name.split(' ')[0])} · ${roleName(me().role)}</span>${B('signout','Sign out','ghost')}`);
+ whoEl.innerHTML=B('train','<span aria-hidden="true">?</span><span class="hl">Training</span>','icon ghost hcontacts')+B('search',(I.search||'')+'<span class="hl">Search</span>','icon ghost hcontacts')+B('contacts',I.phone+'<span class="hl">Phone</span>','icon ghost hcontacts')+(chatOn()?B('chats',chIcon+'<span class="hl">Chat</span>'+(chUnreadAll()?`<span class="nb">${chUnreadAll()>99?'99+':chUnreadAll()}</span>`:''),'icon ghost hcontacts'):'')+(real&&real.it?`${B('viewpick',I.board+(S.me!==S.real?(S.demo?'As ':'Viewing ')+esc(me().name.split(' ')[0]):'Mode: '+roleLabel()),'chip icon'+(S.me!==S.real?' on':''))}${S.demo?B('exitdemo','Exit demo','ghost'):viewing()?'':B('signout','Sign out','ghost')}`:`<span>${esc(me().name.split(' ')[0])} · ${roleName(me().role)}</span>${B('signout','Sign out','ghost')}`);
  const sy=document.getElementById('sync');if(S.demo)sy.innerHTML=`<div class="hint" style="margin-top:6px;background:var(--warn-soft);color:var(--warn)"><b>Demo</b> · sample data, nothing is saved${S.me!==S.real?' · acting as '+esc(me().name.split(' ')[0]):''}</div>`;else if(viewing())sy.innerHTML=`<div class="hint" style="margin-top:6px">Viewing as ${esc(me().name)} (${roleName(me().role)}). View only: nothing you tap is saved. <button type="button" class="ghost" data-a="backme">Back to me</button></div>`;else if(sy.querySelector('[data-a=backme]'))sy.innerHTML='';
  patch(navEl,'<div class="tabsin">'+tabs.map(([k,t,i])=>`<button type="button" class="tab${stack[0].v===k?' on':''}" data-a="tab" data-v="${k}"${stack[0].v===k?' aria-current="page"':''}>${I[i]}${t}${navBadge(k)}</button>`).join('')+'</div>');
  const prev=stack[stack.length-2];
- const body={parts:vParts,quotes:vQuotes,quote:()=>vQuote(c.a)+edLink('quotes',c.a),walk:()=>vWalk(c.a),team:vTeam,edits:()=>vEdits(c.a),reports:vReports,board:vBoard,sched:vSched,places:vPlaces,bills:vBills,mine:vMine,day:vDay,work:()=>vWork(c.a)+edLink('work',c.a),place:()=>vPlace(c.a)+edLink('locs',c.a),survey:()=>vSurvey(c.a),labels:()=>vLabels(c.a),cut:()=>vCut(c.a),duct:()=>vDuct(),train:()=>vTrain(),ureport:()=>vReport(c.a)}[c.v]();
+ const body={parts:vParts,quotes:vQuotes,quote:()=>vQuote(c.a)+edLink('quotes',c.a),walk:()=>vWalk(c.a),team:vTeam,edits:()=>vEdits(c.a),reports:vReports,board:vBoard,sched:vSched,places:vPlaces,bills:vBills,mine:vMine,day:vDay,work:()=>vWork(c.a)+edLink('work',c.a),place:()=>vPlace(c.a)+edLink('locs',c.a),survey:()=>vSurvey(c.a),labels:()=>vLabels(c.a),cut:()=>vCut(c.a),duct:()=>vDuct(),train:()=>vTrain(),ureport:()=>vReport(c.a),chat:()=>vChat(c.a)}[c.v]();
  patch(pageEl,(prev?`<button type="button" class="backbtn" data-a="back">${I.back}${prev.v==='place'?esc(L(prev.a).name):NAMES[prev.v]}</button>`:'')+body);
  mountMap();
  if(anim){pageEl.classList.remove('enter');void pageEl.offsetWidth;pageEl.classList.add('enter');anim=false}
@@ -4547,6 +4625,19 @@ document.addEventListener('click',e=>{
   sb.auth.verifyOtp({email:loginEmail,token:code,type:'email'}).then(({error})=>{if(error)showCode('That code did not work or has expired. Check it or send a new one.');else boot()});return}
  if(a==='signout'){sb.auth.signOut().then(()=>location.reload());return}
  if(a==='team'){go('team');render();return}
+ if(a==='chats'){sheet=null;ui.chNew=null;ui.chEdit=null;ui.chAdd=[];if(cur().v==='chat'&&!cur().a){render();return}go('chat','');render();return}
+ if(a==='chatOpen'){chGo(v);return}
+ if(a==='chatNew'){ui.chNew={sel:[],name:''};render();return}
+ if(a==='chatNewX'){ui.chNew=null;render();return}
+ if(a==='chatPick'){const L_=cur().v==='chat'&&cur().a&&ui.chEdit===cur().a?(ui.chAdd=ui.chAdd||[]):(ui.chNew||(ui.chNew={sel:[],name:''})).sel;const i=L_.indexOf(v);if(i>=0)L_.splice(i,1);else L_.push(v);render();return}
+ if(a==='chatMake'||a==='dm'){if(viewing()){toast('View only. Tap Back to me to send messages.');return}const sel=a==='dm'?[v]:ui.chNew.sel,nm=a==='dm'?'':(document.getElementById('chnew')||{}).value||ui.chNew.name||'';b.disabled=true;chMake(sel,nm.trim()).then(id=>{b.disabled=false;if(!id)return;ui.chNew=null;chGo(id)});return}
+ if(a==='chatSend'){const t=document.getElementById('chin'),body=t?t.value:'';if(!body.trim())return;chSend(v,body).then(ok=>{render()});ui.chDraft=ui.chDraft||{};ui.chDraft[v]='';if(t)t.value='';render();setTimeout(()=>{const m=document.getElementById('msgs');if(m&&m.lastElementChild)m.lastElementChild.scrollIntoView({block:'end'});const tt=document.getElementById('chin');if(tt)tt.focus()},30);return}
+ if(a==='chatRetry'){const m=chMsgs(x).find(q=>q.id===y);if(!m)return;S.chatMsg[x]=chMsgs(x).filter(q=>q.id!==y);chSend(x,m.body,m.data).then(()=>render());render();return}
+ if(a==='chatInfo'){ui.chEdit=ui.chEdit===v?null:v;ui.chAdd=[];render();return}
+ if(a==='chatRename'){const nm=((document.getElementById('chnm')||{}).value||'').trim(),c=S.chats.find(q=>q.id===v);if(!c)return;if(viewing()){toast('View only.');return}c.name=nm||null;if(!S.demo)sb.from('chats').update({name:c.name}).eq('id',v).then(({error})=>toast(error?'Could not save the name.':'Saved'));else toast('Saved');render();return}
+ if(a==='chatAddGo'){const add=(ui.chAdd||[]).slice();if(!add.length||viewing())return;const now=new Date().toISOString(),rows=add.map(m=>({chat_id:v,member:m,added_by:S.me}));(S.demo?Promise.resolve({}):sb.from('chat_members').insert(rows)).then(({error})=>{if(error){toast('Could not add: '+error.message);return}rows.forEach(r=>chPutMem({...r,added_at:now,last_read:now,muted:false}));ui.chAdd=[];toast(add.length>1?add.length+' people added':P(add[0]).name.split(' ')[0]+' added');render()});return}
+ if(a==='chatMute'){const m=chMine(v);if(!m||viewing())return;m.muted=!m.muted;if(!S.demo)sb.from('chat_members').update({muted:m.muted}).eq('chat_id',v).eq('member',S.me).then(()=>{});toast(m.muted?'Alerts off for this chat':'Alerts back on');render();return}
+ if(a==='chatLeave'){if(viewing())return;if(!confirm('Leave this chat? You will stop getting its messages.'))return;(S.demo?Promise.resolve({}):sb.from('chat_members').delete().eq('chat_id',v).eq('member',S.me)).then(({error})=>{if(error){toast('Could not leave: '+error.message);return}S.chatMem=S.chatMem.filter(q=>!(q.chat_id===v&&q.member===S.me));S.chats=S.chats.filter(q=>q.id!==v);delete S.chatMsg[v];ui.chEdit=null;stack[stack.length-1].a='';toast('You left the chat');render()});return}
  if(a==='edits'){sheet=null;ui.edN=50;ui.edWho='';ui.edQ='';go('edits',v);render();return}
  if(a==='edmore'){ui.edN=(ui.edN||50)+50;render();return}
  if(a==='edopen'){if(x==='work')go('work',y);else if(x==='locs')go('place',y);else if(x==='quotes')go('quote',y);else if(x==='units')sheet={k:'unit',id:y,fresh:1};render();return}
@@ -4845,7 +4936,7 @@ function tdEnter(t){const b=t&&t.id&&t.id.startsWith('td-')&&t.value.trim()&&t.c
 addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing&&tdEnter(e.target))e.preventDefault()});
 sugEl.addEventListener('pointerdown',e=>e.preventDefault());
 sugEl.addEventListener('click',e=>{const b=e.target.closest('[data-sugi]');if(!b)return;const v=sugItems[+b.dataset.sugi],t=document.getElementById(sugId);sugHide();if(t&&v!=null){sugFill(t,v);if(tdEnter(t))return;const t2=document.getElementById(t.id)||t;try{t2.focus();t2.setSelectionRange(t2.value.length,t2.value.length)}catch(_){}}});
-document.addEventListener('input',e=>{const t=e.target;if(t.dataset&&t.dataset.sug)setTimeout(()=>sugShow(document.getElementById(t.id)||t),0)});
+document.addEventListener('input',e=>{const t=e.target;if(t.dataset&&t.dataset.chin){ui.chDraft=ui.chDraft||{};ui.chDraft[t.dataset.chin]=t.value;return}if(t.id==='chnew'&&ui.chNew){ui.chNew.name=t.value;return}if(t.dataset&&t.dataset.sug)setTimeout(()=>sugShow(document.getElementById(t.id)||t),0)});
 document.addEventListener('focusin',e=>{const t=e.target;if(!t.dataset||!t.dataset.sug)return;setTimeout(()=>{if(document.activeElement!==t)return;const vv=window.visualViewport,vh=vv?vv.height+vv.offsetTop:innerHeight,nav=document.querySelector('nav'),nb=nav&&!t.closest('[role=dialog]')?nav.getBoundingClientRect().height:0,r=t.getBoundingClientRect();if(r.bottom>vh-nb-150||r.top<60){try{t.scrollIntoView({block:'center',behavior:'smooth'})}catch(x){t.scrollIntoView()}}if(t.value)sugShow(t)},250)});
 document.addEventListener('focusout',e=>{if(e.target.dataset&&e.target.dataset.sug)setTimeout(()=>{if(!document.activeElement||document.activeElement.id!==sugId)sugHide()},150)});
 document.addEventListener('keydown',e=>{if(sugEl.hidden)return;if(e.key==='Escape')sugHide()},true);
