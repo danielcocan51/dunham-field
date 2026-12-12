@@ -129,7 +129,9 @@ svg.bp.designing{touch-action:none;cursor:grab;outline:2px dashed var(--blue);ou
 .photos{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}.photos figure{margin:0;display:flex;flex-direction:column;gap:4px}.photos img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:10px;border:1px solid var(--line)}.photos figcaption{font-size:14px;color:var(--muted)}
 .clock.on{border-color:var(--good)}
 .bpwrap.hasmap{position:relative;background:#0c2747}#bpmap{position:absolute;inset:0;z-index:0;background:#0c2747}.bpwrap.hasmap svg.bp{position:relative;z-index:1}.bpwrap.mapmove svg.bp{pointer-events:none;opacity:.55}
-#printq{display:none}@media print{body.pq>*:not(#printq){display:none!important}body.pq #printq{display:block}body.pq .qdoc pre{white-space:pre-wrap;font:13px/1.5 Arial,sans-serif;background:none;color:#000}}
+.svlist{display:grid;gap:8px;margin-bottom:6px}.svrow{display:flex;gap:12px;align-items:center;text-align:left;width:100%;margin:0;padding:10px}.svrow>span{display:grid;gap:2px}.svrow img,.svnoph{width:56px;height:56px;border-radius:10px;object-fit:cover;flex:none;border:1px solid var(--line)}.svnoph{display:grid;place-items:center;font-size:11px;color:var(--muted);text-align:center}.svform .row{margin-bottom:4px}.pthumb.big,.pthumb.big img.ph{width:120px;height:120px}
+.lbls{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px;margin:10px 0}.lbl{display:flex;gap:12px;align-items:center;background:#fff;color:#000;border:2px dashed #555;border-radius:12px;padding:12px;break-inside:avoid}.lbl svg{width:96px;height:96px;flex:none}.lbl>div{display:grid;gap:1px;min-width:0}.lbl b{font-size:32px;line-height:1.05;letter-spacing:.5px}.lbl span{font-size:14px;overflow-wrap:anywhere}.lbl small{font-size:11px;color:#444;margin-top:3px}
+#printq{display:none}@media print{body.pq>*:not(#printq){display:none!important}body.pq #printq{display:block}body.pq .lbls{grid-template-columns:1fr 1fr;gap:8px}body.pq .lbl{border-color:#000}body.pq .qdoc pre{white-space:pre-wrap;font:13px/1.5 Arial,sans-serif;background:none;color:#000}}
 .hist{font-size:16px;padding:8px 0;border-top:1px solid var(--line)}
 </style>
 <main id="page"><div class="boot" aria-busy="true" aria-label="Loading"><div class="sk sk-t"></div><div class="sk sk-s"></div><div class="sk sk-c"></div><div class="sk sk-c"></div><div class="sk sk-c short"></div><div class="meta" style="text-align:center">Loading your work…</div></div></main>
@@ -786,7 +788,7 @@ async function bootCached(uid){const c=await idb.get('cache-'+uid);if(!c||!c.peo
  S.people=c.people;S.me=c.me;S.real=c.me;S.uid=uid;try{const m=localStorage.getItem('dunham-mode');S.mode=P(c.me)?.it&&['tech','foreman','office'].includes(m)?m:null}catch(e){}
  TABLES.forEach(t=>{S[t]=c[t]||[];snap[t]=(c.snap||{})[t]||{}});Object.assign(S,{price:Object.assign(S.price,c.settings.price||{}),book:c.settings.book||[],billing:c.settings.billing||{},partnames:c.settings.partnames||[],prefs:Object.assign({perJobHours:false},c.settings.prefs||{})});
  snap.settings={prefs:docOf(S.prefs),price:docOf(S.price),book:docOf(S.book),billing:docOf(S.billing),partnames:docOf(S.partnames)};
- await applyPending();lsInit();S.offline=c.at;stack=[{v:home()}];anim=true;restorePlace();render();setSync('No signal. Showing your saved copy from '+new Date(c.at).toLocaleString('en-US',{weekday:'short',hour:'numeric',minute:'2-digit'})+'. Changes are kept on this phone and save when you reconnect.');return true}
+ await applyPending();lsInit();S.offline=c.at;stack=[{v:home()}];anim=true;restorePlace();render();setTimeout(hashUnit,0);setSync('No signal. Showing your saved copy from '+new Date(c.at).toLocaleString('en-US',{weekday:'short',hour:'numeric',minute:'2-digit'})+'. Changes are kept on this phone and save when you reconnect.');return true}
 let refreshing=false;
 async function refreshAll(why){if(refreshing||!S.me||S.demo||viewing())return;refreshing=true;
  try{await keepPending(true);const me0=S.me,mode0=S.mode;const st=await withTimeout(load(),20000);if(st==='ok'){S.mode=mode0;const was=S.offline;S.offline=null;if(!S.me)S.me=me0;setSync('');if(was){toast('Back online. Everything is up to date.');live()}render();cacheSoon();save()}}
@@ -841,7 +843,7 @@ const lanePeople=()=>role()==='admin'?S.people.filter(p=>p.role==='foreman'||p.r
 const roleName=r=>({super:'Owner',admin:'Admin',foreman:'Foreman',tech:'Tech',office:'Accounting'})[r]||'';
 const tabsFor=()=>role()==='office'?[['reports','Orders','bill'],['parts','Parts','box'],['places','Locations','pin']]:role()==='admin'||role()==='foreman'?[['board','Board','board'],['sched','Schedule','cal'],['places','Locations','pin'],['parts','Parts','box'],['reports','Orders','bill']]
  :[['mine','My work','check'],['sched','Schedule','cal'],['places','Locations','pin'],['parts','Parts','box'],['day','Orders','bill']];
-const NAMES={parts:'Parts',walk:'Walk-through',team:'Team',edits:'Edit history',board:'Board',sched:'Schedule',places:'Locations',bills:'Invoices',mine:'My work',day:'Orders',reports:'Orders',quotes:'Quotes',quote:'Quote',work:'Job'};
+const NAMES={parts:'Parts',walk:'Walk-through',team:'Team',edits:'Edit history',board:'Board',sched:'Schedule',places:'Locations',bills:'Invoices',mine:'My work',day:'Orders',reports:'Orders',quotes:'Quotes',quote:'Quote',work:'Job',survey:'Site survey',labels:'Labels'};
 const unread=()=>S.reports.filter(r=>!r.read&&(role()==='admin'||role()==='office'||P(r.by).crew===S.me||r.by===S.me)).length;
 const home=()=>tabsFor()[0][0];
 let stack=[{v:'board'}],sheet=null,draft=null,msg='',anim=true,toastT;
@@ -923,7 +925,7 @@ function vPlaces(){
  ${ls.map(l=>{const us=S.units.filter(u=>!u.retired&&u.loc===l.id),bad=us.filter(u=>u.status!=='Good').length,down=us.some(u=>u.status==='Down'),open=S.work.filter(w=>w.loc===l.id&&w.status!=='done').length;
   return `<button type="button" class="card place" data-a="place" data-v="${l.id}"><span class="wtop"><span class="ttl">${esc(l.name)}</span>${bad?pill(down?'p-Down':'p-Needs',bad+' need attention'):pill('p-Good','All good')}</span><span class="meta">${esc(l.site)}</span><span class="meta">${TN.map(t=>{const n=us.filter(u=>u.type===t).length;return n?n+' '+TYPES[t][0]:''}).filter(Boolean).join(' · ')||'No units yet'}${open?' · '+open+' open job'+(open>1?'s':''):''}</span></button>`}).join('')}
  ${ls.length?'':'<div class="empty">No location matches that search.</div>'}
- ${role()==='admin'?`<div class="card"><h3>Add a location</h3><input id="ln" list="locn" autocomplete="off" placeholder="Customer or building name" aria-label="Location name"><datalist id="locn">${[...new Map(S.locs.map(l=>[nk(l.name),l.name])).values()].map(n=>`<option value="${esc(n)}">`).join('')}</datalist><input id="ls" placeholder="Site, like Main plant" aria-label="Site"><input id="lnad" placeholder="Address (optional)" aria-label="Address" autocomplete="off">${msg?`<div class="err">${msg}</div>`:''}${B('addLoc','Add location')}</div>`:''}`;
+ ${role()==='admin'?`<div class="card"><h3>Add a location</h3><input id="ln" list="locn" autocomplete="off" placeholder="Customer or building name" aria-label="Location name"><datalist id="locn">${[...new Map(S.locs.map(l=>[nk(l.name),l.name])).values()].map(n=>`<option value="${esc(n)}">`).join('')}</datalist><input id="ls" placeholder="Site, like Main plant" aria-label="Site"><input id="lnad" placeholder="Address (optional)" aria-label="Address" autocomplete="off">${msg?`<div class="err">${msg}</div>`:''}<div class="row">${B('addLoc','Add and start site survey','primary grow','sv')}${B('addLoc','Just add it','','')}</div><div class="meta">The site survey walks you through every unit: its number, where it sits, and photos.</div></div>`:''}`;
 }
 
 const LV=['Roof','Inside','Outside'];
@@ -1040,12 +1042,13 @@ function custHist(id){const l=L(id),done=S.work.filter(w=>w.loc===id&&w.status==
 function vPlace(id){return vPlace_(id)+uselBar(id)}
 function vPlace_(id){
  const l=L(id),all=S.units.filter(u=>!u.retired&&u.loc===id),us=all.filter(u=>ui.typeF==='All'||u.type===ui.typeF);
- const open=S.work.filter(w=>w.loc===id&&w.status!=='done');
+ const open=S.work.filter(w=>w.loc===id&&w.status!=='done'),nlab=all.filter(u=>u.labeled===false).length;
  return `<div class="row between"><div><h1>${esc(l.name)}</h1><div class="meta">${[l.site,all.length+' unit'+(all.length===1?'':'s')].filter(Boolean).map(esc).join(' · ')}</div></div>${boss()?B('new',I.plus+'New work here','primary icon','@'+id):''}</div>
  ${l.cphone||l.cemail||l.addr?`<div class="placecontact">${l.contact?`<div class="meta">${esc(l.contact)}</div>`:''}${contactActs(l.cphone,l.cemail,l.addr)}</div>`:''}
+ ${boss()&&all.length?`<div class="row">${B('svStart',I.plus+'Site survey','icon',id)}${B('labels','Print labels'+(nlab?' · '+nlab+(nlab>1?' need one':' needs one'):''),'',id)}</div>`:''}
  <div class="row">${B('pv','Unit list','chip'+(ui.pv==='list'?' on':''),'list')}${B('pv','Blueprint','chip'+(ui.pv==='plan'?' on':''),'plan')}</div>
  ${ui.pv==='plan'?blueprint(id):`<div class="row">${['All',...TN.filter(t=>all.some(u=>u.type===t))].map(t=>B('typeF',t==='All'?'All '+all.length:t+'s '+all.filter(u=>u.type===t).length,'chip'+(ui.typeF===t?' on':''),t)).join('')}</div>
- ${us.length?`<div class="meta">Tap units to pick them. Hold one to open it.</div>`:''}${groupT(us).map(([t,g])=>`<div class="row between"><h2>${t}s</h2>${B('uselAll',g.every(u=>(ui.usel||[]).includes(u.id))?'Unpick':'Pick all','ghost sm',g.map(u=>u.id).join(','))}</div><div class="tiles">${g.map(u=>`<button type="button" class="tile ${u.status}${(ui.usel||[]).includes(u.id)?' picked':''}" data-a="usel" data-v="${u.id}" data-lp="unit" aria-pressed="${(ui.usel||[]).includes(u.id)}">${esc(u.tag)}<small>${SW[u.status]}${S.partreq.some(r=>r.unit===u.id&&['requested','ordered','ready'].includes(r.status))?'</small><small class="pt">Part '+(S.partreq.some(r=>r.unit===u.id&&r.status==='ready')?'here':'waiting'):''}</small>${tileMore(u)}</button>`).join('')}</div>`).join('')||('<div class="empty">No units here yet.</div>'+(boss()?addUnitsCard(id):''))}`}
+ ${us.length?`<div class="meta">Tap units to pick them. Hold one to open it.</div>`:''}${groupT(us).map(([t,g])=>`<div class="row between"><h2>${t}s</h2>${B('uselAll',g.every(u=>(ui.usel||[]).includes(u.id))?'Unpick':'Pick all','ghost sm',g.map(u=>u.id).join(','))}</div><div class="tiles">${g.map(u=>`<button type="button" class="tile ${u.status}${(ui.usel||[]).includes(u.id)?' picked':''}" data-a="usel" data-v="${u.id}" data-lp="unit" aria-pressed="${(ui.usel||[]).includes(u.id)}">${esc(u.tag)}<small>${SW[u.status]}${u.labeled===false?' · no label':''}${S.partreq.some(r=>r.unit===u.id&&['requested','ordered','ready'].includes(r.status))?'</small><small class="pt">Part '+(S.partreq.some(r=>r.unit===u.id&&r.status==='ready')?'here':'waiting'):''}</small>${tileMore(u)}</button>`).join('')}</div>`).join('')||('<div class="empty">No units here yet.</div>'+(boss()&&!all.length?svCard(id)+addUnitsCard(id):''))}`}
  ${open.length?'<h2>Open work here</h2>'+open.map(w=>card(w,false)).join(''):''}
  ${custHist(id)}
  ${role()==='admin'?`<div class="card"><h2>Customer details</h2><div class="grid2"><label class="f">Name<input id="lnm" data-lf="${id}|name" value="${esc(l.name)}"></label><label class="f">Site<input id="lst" data-lf="${id}|site" value="${esc(l.site||'')}"></label></div><div class="row between" style="align-items:center"><span class="meta">Removing hides the customer and their units. Past orders stay.</span>${B('archLoc',ui.arch===id?'Tap again to remove':'Remove customer','danger sm',id)}</div></div>`:''}
@@ -1054,6 +1057,7 @@ function vPlace_(id){
  ${boss()&&S.units.some(u=>u.loc===id&&!u.retired)?addUnitsCard(id):''}`;
 }
 
+function svCard(id){return `<div class="card"><h2>Map this site</h2><div class="meta">Walk the site and add each unit as you find it: its number, where it sits, and a photo of it and its data plate. Works even when the units have no labels.</div>${B('svStart','Start site survey','primary',id)}</div>`}
 const QA_TYPES=['Exhaust fan','Rooftop unit','Heat pump','Split AC','Mini split','Swamp cooler','Make-up air unit','Chiller','Boiler','Furnace','Unit heater','Walk-in cooler','Refrigerator','Ice machine','Enclosure AC','Kitchen hood'];
 function addUnitsCard(id){const qa=ui.qa||{},tot=Object.values(qa).reduce((a,n)=>a+n,0),more=ui.qaMore;
  return `<div class="card"><h3>Add units</h3><div class="meta">Tap + for each kind. Numbers continue from the last one, like EF-9, EF-10.</div>
@@ -1062,6 +1066,79 @@ function addUnitsCard(id){const qa=ui.qa||{},tot=Object.values(qa).reduce((a,n)=
  ${tot?B('addMany','Add '+tot+' unit'+(tot>1?'s':''),'primary',id):''}
  <details class="pmlist"><summary>Add one kind by number</summary><div class="row" style="flex-wrap:nowrap"><select id="at" aria-label="Unit type">${TN.map(t=>`<option${t===ui.typeF?' selected':''}>${t}</option>`).join('')}</select><input id="an" type="number" inputmode="numeric" min="1" max="50" value="1" style="width:84px" aria-label="How many"></div>${B('addUnits','Add units','',id)}</details></div>`}
 
+const SV_KINDS=['Rooftop unit','Exhaust fan','Split AC','Heat pump','Mini split','Make-up air unit','Swamp cooler','Walk-in cooler'];
+const SV_MAKES=['Aaon','Bryant','Carrier','Daikin','Goodman','Greenheck','Heil','Lennox','LG','Mitsubishi','Payne','Rheem','Ruud','Trane','York'];
+function svNum(loc,type,skip){const pre=TYPES[type][0],P=pre.toUpperCase()+'-';let n=0;S.units.forEach(u=>{if(u.retired||u.loc!==loc||u.id===skip)return;const t=String(u.tag||'').toUpperCase();if(t.startsWith(P)){const k=parseInt(t.slice(P.length));if(k>n)n=k}});return pre+'-'+(n+1)}
+function svNew(loc,prev){const type=prev?prev.type:'Rooftop unit',d={loc,type,tag:'',auto:true,lab:prev?prev.lab:'none',lv:prev?prev.lv:'Roof',where:prev?prev.where:'',make:prev?prev.make:'',model:'',serial:'',size:'',ref:prev?prev.ref:'',status:'Good',note:'',photo:'',plate:'',edit:null};d.tag=svNum(loc,type);return d}
+function svStart(loc){ui.sv=svNew(loc);ui.svIds=ui.svLoc===loc?(ui.svIds||[]):[];ui.svLoc=loc;ui.svWarn=0}
+const svUnlab=loc=>S.units.filter(u=>!u.retired&&u.loc===loc&&u.labeled===false);
+function svDirty(d){return d&&!d.edit&&!!(d.photo||d.plate||d.model||d.serial||d.size||d.note)}
+function vSurvey(loc){
+ const l=L(loc);if(l.ghost||l.archived)return '<div class="empty">That location is gone.</div>';
+ if(!ui.sv||ui.sv.loc!==loc)svStart(loc);
+ const d=ui.sv,all=S.units.filter(u=>!u.retired&&u.loc===loc),mine=(ui.svIds||[]).map(U).filter(u=>!u.ghost&&!u.retired&&u.loc===loc);
+ const spots=[...new Set(all.map(u=>u.where).filter(Boolean))],makes=[...new Set([...SV_MAKES,...S.units.map(u=>u.make).filter(Boolean)])].sort((a,b)=>a.localeCompare(b));
+ const other=!SV_KINDS.includes(d.type),ch=(k,x,lab)=>B('svSet',lab||x,'chip'+(d[k]===x?' on':''),k+'|'+x);
+ return `<h1>Site survey</h1><div class="meta">${esc(l.name)}${l.site?' · '+esc(l.site):''} · ${all.length} unit${all.length===1?'':'s'} mapped</div>
+ <div class="hint">Walk the site and add each unit as you find it. Give it a number, say where it sits, and take a photo of it and its data plate. Next visit, anyone can tell the units apart.</div>
+ <div class="card svform" id="svform"><h2>${d.edit?'Change '+esc(U(d.edit)?.tag||''):'Unit '+(all.length+1)}</h2>
+ <div class="f">What kind of unit</div><div class="row">${SV_KINDS.map(t=>B('svSet',t,'chip'+(d.type===t?' on':''),'type|'+t)).join('')}</div>
+ <label class="f">Other kind<select id="sv-type" data-svt="1"><option value="">${other?'':'Pick another kind'}</option>${TN.filter(t=>!SV_KINDS.includes(t)).map(t=>`<option${d.type===t?' selected':''}>${esc(t)}</option>`).join('')}</select></label>
+ <div class="f">Is there a number or label on the unit now?</div><div class="row">${ch('lab','none','No label')}${ch('lab','has','Yes, it has one')}</div>
+ <label class="f">${d.lab==='has'?'Number on the unit':'Unit number'}<input id="sv-tag" data-sv="tag" value="${esc(d.tag)}" autocapitalize="characters" placeholder="${esc(svNum(loc,d.type,d.edit))}"></label>
+ <div class="meta">${d.lab==='has'?'Type it the way it is written on the unit, so it matches.':'No label yet, so use this number. Write it on the unit with a marker, or print a label for it after the survey.'}</div>
+ <div class="f">Where it sits</div><div class="row">${LV.map(x=>ch('lv',x)).join('')}</div>
+ <label class="f">Exact spot<input id="sv-where" data-sv="where" list="svspots" value="${esc(d.where)}" placeholder="Like north end of roof, or above the kitchen"></label><datalist id="svspots">${spots.map(s=>`<option value="${esc(s)}">`).join('')}</datalist>
+ <div class="grid2"><label class="f">${d.photo?'Retake photo of the unit':'Photo of the unit'}<input id="sv-photo" type="file" accept="image/*" data-svph="photo"></label><label class="f">${d.plate?'Retake data plate photo':'Photo of the data plate'}<input id="sv-plate" type="file" accept="image/*" data-svph="plate"></label></div>
+ ${d.photo||d.plate?`<div class="pstrip">${d.photo?`<span class="pthumb"><img class="ph" src="${d.photo}" alt="Unit photo"></span>`:''}${d.plate?`<span class="pthumb"><img class="ph" src="${d.plate}" alt="Data plate photo"></span>`:''}</div>`:''}
+ <div class="grid2"><label class="f">Make<input id="sv-make" data-sv="make" list="svmakes" value="${esc(d.make)}"></label><label class="f">Model<input id="sv-model" data-sv="model" value="${esc(d.model)}"></label><label class="f">Serial<input id="sv-serial" data-sv="serial" value="${esc(d.serial)}"></label><label class="f">Size<input id="sv-size" data-sv="size" value="${esc(d.size)}" placeholder="Like 5 ton"></label><label class="f">Refrigerant<input id="sv-ref" data-sv="ref" list="svrefs" value="${esc(d.ref)}"></label></div>
+ <datalist id="svmakes">${makes.map(m=>`<option value="${esc(m)}">`).join('')}</datalist><datalist id="svrefs">${REFS.map(r=>`<option value="${r}">`).join('')}</datalist>
+ <div class="meta">Skip what you can not read. The data plate photo keeps it for later.</div>
+ <div class="f">How it looks</div><div class="row">${['Good','Needs','Down'].map(r=>ch('status',r,SW[r])).join('')}</div>
+ ${d.edit?'':`<label class="f">Note<textarea id="sv-note" data-sv="note" rows="2" placeholder="Anything to remember, like rusty panel or no disconnect">${esc(d.note)}</textarea></label>`}
+ <div class="row">${d.edit?B('svSave','Save changes','primary grow')+B('svCancel','Cancel','ghost'):B('svSave','Save and add next','primary grow')}</div></div>
+ ${mine.length?`<h2>Added in this survey · ${mine.length}</h2><div class="svlist">${mine.map(u=>`<button type="button" class="card svrow" data-a="svEdit" data-v="${u.id}">${u.photo?`<img src="${u.photo}" alt="">`:'<span class="svnoph">No photo</span>'}<span><b>${esc(u.tag)}</b><span class="meta">${esc(u.type)} · ${esc(lvOf(u))}${u.where?', '+esc(u.where):''}</span><span class="meta">${u.labeled===false?'Needs a label':'Labeled'}${u.plate?' · data plate photo':''}</span></span></button>`).join('')}</div><div class="meta">Tap a unit to change it.</div>`:''}
+ ${ui.svWarn?`<div class="err">The unit on the form is not saved yet. Tap Save and add next, or tap Finish again to leave it.</div>`:''}
+ <div class="row">${B('svFinish','Finish survey','grow'+(mine.length?' primary':''),loc)}${all.length?B('labels','Print labels','',loc):''}</div>`;
+}
+let qrP=null;
+function qrLib(){if(window.qrcode)return Promise.resolve();if(!qrP)qrP=new Promise((res,rej)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js';s.onload=res;s.onerror=()=>{qrP=null;s.remove();rej()};document.head.appendChild(s)});return qrP}
+const unitLink=id=>(/dunhamhvac\.com$/.test(location.hostname)?location.origin+location.pathname:'https://field.dunhamhvac.com/')+'#u='+encodeURIComponent(id);
+function qrSvg(t){try{if(!window.qrcode)return '';const q=window.qrcode(0,'M');q.addData(t);q.make();return q.createSvgTag({cellSize:4,margin:4,scalable:true})}catch(e){return ''}}
+function vLabels(loc){
+ const l=L(loc);if(l.ghost||l.archived)return '<div class="empty">That location is gone.</div>';
+ const all=S.units.filter(u=>!u.retired&&u.loc===loc).sort((a,b)=>a.type.localeCompare(b.type)||a.tag.localeCompare(b.tag,undefined,{numeric:true})),need=all.filter(u=>u.labeled===false);
+ const showAll=ui.lbAll||!need.length,list=showAll?all:need;
+ if(!window.qrcode&&!ui.qrFail)qrLib().then(()=>{if(cur().v==='labels')render()}).catch(()=>{ui.qrFail=1;if(cur().v==='labels')render()});
+ return `<h1>Labels</h1><div class="meta">${esc(l.name)}${l.site?' · '+esc(l.site):''}</div>
+ <div class="hint">Print these, cut them out, and tape one on each unit. Scan the square code with a phone camera to open that unit in the app.${ui.qrFail?' The square codes did not load, so the labels show the number only.':''}</div>
+ ${need.length?`<div class="row">${B('lbAll','Need a label · '+need.length,'chip'+(showAll?'':' on'),'0')}${B('lbAll','All units · '+all.length,'chip'+(showAll?' on':''),'1')}</div>`:''}
+ ${list.length?`<div class="lbls" id="lbls">${list.map(u=>`<div class="lbl">${qrSvg(unitLink(u.id))}<div><b>${esc(u.tag)}</b><span>${esc(u.type)}</span><span>${esc(l.name)}</span>${u.where?`<span>${esc(u.where)}</span>`:''}<small>Dunham HVAC</small></div></div>`).join('')}</div>
+ <div class="row">${B('lbPrint','Print '+list.length+' label'+(list.length>1?'s':''),'primary grow')}${list.some(u=>u.labeled===false)&&boss()?B('lbMark','Labels are on','',list.filter(u=>u.labeled===false).map(u=>u.id).join(',')):''}</div>
+ ${list.some(u=>u.labeled===false)?'<div class="meta">After you tape them on, tap Labels are on so the app stops asking.</div>':''}`:'<div class="empty">No units here yet.</div>'}`;
+}
+function svClick(a,v){switch(a){
+ case 'svStart':svStart(v);go('survey',v);return 1;
+ case 'svSet':{if(!ui.sv)return 1;const i=v.indexOf('|'),k=v.slice(0,i),x=v.slice(i+1),d=ui.sv;d[k]=x;if(k==='type'&&d.auto)d.tag=svNum(d.loc,x,d.edit);if(k==='lab'){if(x==='has'&&d.auto){d.tag='';d.auto=false}else if(x==='none'&&!d.tag){d.tag=svNum(d.loc,d.type,d.edit);d.auto=true}}ui.svWarn=0;return 1}
+ case 'svSave':{const d=ui.sv;if(!d)return 1;if(viewing()){toast('View only. Tap Back to me to make changes.');return 1}const tag=String(d.tag||'').trim().replace(/\s+/g,' ');
+  if(!tag){toast(d.lab==='has'?'Type the number that is on the unit.':'Give the unit a number, like '+svNum(d.loc,d.type,d.edit));return 1}
+  if(S.units.some(u=>!u.retired&&u.loc===d.loc&&u.id!==d.edit&&nk(u.tag)===nk(tag))){toast(tag+' is already used at this site. Change the number.');return 1}
+  const f={tag,type:d.type,lv:d.lv,where:d.where.trim(),make:d.make.trim(),model:d.model.trim(),serial:d.serial.trim(),size:d.size.trim(),ref:d.ref.trim(),status:d.status,labeled:d.lab==='has'};
+  if(d.photo)f.photo=d.photo;if(d.plate)f.plate=d.plate;
+  if(d.edit){const u=U(d.edit);if(!u.ghost){if(u.lv!==f.lv){delete u.x;delete u.y}if(u.status!==f.status)u.history.unshift({job:null,date:today(),by:me().name,kind:'Inspection',result:f.status,note:'Changed on site survey'});Object.assign(u,f)}save();toast('Saved '+tag);ui.sv=svNew(d.loc,d)}
+  else{const u={id:d.loc+'-'+tag.replace(/[^A-Za-z0-9]/g,'')+'-'+uid().slice(0,4),loc:d.loc,belt:'',filters:'',...f,history:[{job:null,date:today(),by:me().name,kind:'Inspection',result:f.status,note:'Site survey'+(d.note.trim()?': '+d.note.trim():'')}]};S.units.push(u);(ui.svIds=ui.svIds||[]).push(u.id);save();toast(tag+' added. Next unit.');ui.sv=svNew(d.loc,d)}
+  ui.svWarn=0;setTimeout(()=>{const e=document.getElementById('svform');if(e&&e.getBoundingClientRect().top<0)e.scrollIntoView({behavior:'smooth',block:'start'})},30);return 1}
+ case 'svEdit':{const u=U(v);if(u.ghost)return 1;ui.sv={loc:u.loc,type:u.type,tag:u.tag,auto:false,lab:u.labeled===false?'none':'has',lv:lvOf(u),where:u.where||'',make:u.make||'',model:u.model||'',serial:u.serial||'',size:u.size||'',ref:u.ref||'',status:u.status||'Good',note:'',photo:u.photo||'',plate:u.plate||'',edit:u.id};ui.svWarn=0;setTimeout(()=>{const e=document.getElementById('svform');if(e)e.scrollIntoView({behavior:'smooth',block:'start'})},30);return 1}
+ case 'svCancel':if(ui.sv)ui.sv=svNew(ui.sv.loc,ui.sv);return 1;
+ case 'svFinish':{if(svDirty(ui.sv)&&!ui.svWarn){ui.svWarn=1;return 1}const n=(ui.svIds||[]).filter(i=>!U(i).ghost).length,nl=svUnlab(v).length;ui.sv=null;ui.svWarn=0;ui.svIds=[];if(stack.length>1&&stack[stack.length-2].v==='place'&&stack[stack.length-2].a===v)back();else{stack.pop();go('place',v)}toast((n?n+' unit'+(n>1?'s':'')+' added. ':'')+(nl?nl+(nl>1?' still need':' still needs')+' a label. Tap Print labels.':'Survey done.'));return 1}
+ case 'labels':ui.lbAll=0;go('labels',v);return 1;
+ case 'lbAll':ui.lbAll=v==='1';return 1;
+ case 'lbPrint':{const g=document.getElementById('lbls'),pq=document.getElementById('printq');if(!g||!pq)return 1;pq.innerHTML='<div class="lbls">'+g.innerHTML+'</div>';document.body.classList.add('pq');setTimeout(()=>{try{window.print()}catch(e){}document.body.classList.remove('pq')},50);return 0}
+ case 'lbMark':{if(viewing()){toast('View only. Tap Back to me to make changes.');return 1}const ids=v.split(',').filter(Boolean);ids.forEach(i=>{const u=U(i);if(!u.ghost)u.labeled=true});save();toast(ids.length+' unit'+(ids.length>1?'s':'')+' marked as labeled');return 1}
+ case 'uLab':{if(viewing()){toast('View only. Tap Back to me to make changes.');return 1}const u=U(v);if(!u.ghost){u.labeled=true;save();toast(u.tag+' marked as labeled')}return 1}
+}return 0}
+function hashUnit(){const m=/^#u=([^&]+)/.exec(location.hash||'');if(!m||!S.me)return;let id='';try{id=decodeURIComponent(m[1])}catch(e){}try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}const u=id&&U(id);if(!u||u.ghost||u.retired||L(u.loc).ghost){toast('That unit is not in the app. It may have been removed.');return}stack=[{v:home()}];go('place',u.loc);ui.utab='over';sheet={k:'unit',id:u.id,fresh:1};render()}
+addEventListener('hashchange',()=>{if(/^#u=/.test(location.hash))hashUnit()});
 function unitCard(w,id,lock){
  const u=U(id),c=w.checks[id]||{},list=TYPES[u.type][1],show=c.open||c.result==='Needs'||c.result==='Down',k=w.id+'|'+id;
  if(!lock&&(!c.result||c.result==='Good')&&!c.open&&!(ui.uexp||{})[k])return `<div id="u-${id}" class="card unit Good compact"><div class="ucrow"><button type="button" class="ucname" data-a="uexp" data-v="${k}"><b>${esc(u.tag)}</b><span class="meta">${esc(u.where||u.type)} · ${esc((c.done||[]).length?c.done.join(', '):(c.kind||defKind(w)))}${c.diag?' · diagnosed':''}${picsOf(c).length?' · '+(picsOf(c).length>1?picsOf(c).length+' photos':'photo'):''}${c.note?' · note':''}</span></button><div class="seg mini">${['Good','Needs','Down'].map(r=>B('res',r,r+(c.result===r?' on':''),k+'|'+r)).join('')}</div></div></div>`;
@@ -2439,7 +2516,7 @@ async function boot(){
   const ok=await bootCached(session.user.id);booting=false;if(ok)return;return showDown()}
  if(st==='notlisted'){await sb.auth.signOut();return showLogin('That email is not on the Dunham team list. Ask Mark or Daniel to add you.')}
  if(st!=='ok')return showLogin();
- stack=[{v:home()}];anim=true;restorePlace();render();live();cacheSoon();booting=false;
+ stack=[{v:home()}];anim=true;restorePlace();render();live();cacheSoon();booting=false;hashUnit();
 }
 function shViewAs(){
  const modes=[['admin','Admin','Board, schedule, invoices, team. Everything.'],['foreman','Foreman','Assign work, run the schedule, make reports.'],['tech','Tech','Your jobs, check units, send reports.'],['office','Accounting','Verify invoices and change prices.']];
@@ -2518,7 +2595,7 @@ function shUnit(id){
  <div class="row utabs">${[['over','Overview'],['specs','Specs'+(filled?' '+filled:'')],['hist','History '+u.history.length],['parts','Parts']].map(([k,x])=>B('utab',x,'chip'+(t===k?' on':''),k)).join('')}</div>`;
  if(t==='over'){
   const q=[['Make',u.make],['Model',u.model],['Serial',u.serial],['Size',u.size],['Installed',u.installed?longDate(u.installed)+(ageOf(u)?' · '+ageOf(u)+' old':''):''],['Warranty',u.warranty?(warr(u)?'Until ':'Ended ')+longDate(u.warranty):''],['Replaced',st.rp?longDate(st.rp.date)+' · counts below are the new unit. The old unit\'s visits stay in History.':'']].filter(x=>x[1]);
-  h+=`${u.plate?`<img class="ph" src="${u.plate}" alt="Nameplate of ${esc(u.tag)}">`:''}
+  h+=`${u.photo||u.plate?`<div class="pstrip">${u.photo?`<span class="pthumb big"><img class="ph" src="${u.photo}" alt="Photo of ${esc(u.tag)}"></span>`:''}${u.plate?`<span class="pthumb big"><img class="ph" src="${u.plate}" alt="Nameplate of ${esc(u.tag)}"></span>`:''}</div>`:''}${u.labeled===false?`<div class="hint" style="background:var(--warn-soft);color:var(--warn)">No label on this unit yet. Write ${esc(u.tag)} on it, or print a label from the location page.${canEd?' '+B('uLab','Label is on now','sm',id):''}</div>`:''}
   ${q.length?`<dl class="specdl">${q.map(([a,b])=>`<dt>${a}</dt><dd>${esc(b)}</dd>`).join('')}</dl>`:`<div class="hint">No specs yet. ${canEd?B('utab','Add the nameplate info','primary','specs'):''}</div>`}
   ${role()!=='office'?`<div class="row">${B('dgUnit','Diagnose '+esc(u.tag),'primary grow',id)}</div>${u.lastDiag?`<div class="meta">Last diagnosed ${longDate(u.lastDiag.date)} by ${esc(P(u.lastDiag.by)?.name||'')}.</div>`:''}`:''}
   <div class="stat ustat"><div><b>${st.visits}</b>Visits</div><div><b>${st.year}</b>Last 12 months</div><div><b>${st.repairs}</b>Repairs</div><div><b>${st.downs}</b>Times down</div></div>
@@ -2532,7 +2609,7 @@ function shUnit(id){
  }
  if(t==='specs'){const ed=ui.uedit&&canEd;
   h+=`<div class="row between"><span class="meta">${ed?'Fill in what you know. Leave the rest blank.':'Everything known about this unit. Blank fields are hidden.'}</span>${canEd?B('uedit',ed?'Done':'Edit specs',ed?'primary':'',id):''}</div>
-  ${ed?`<label class="f">${u.plate?'Retake':'Photo of the'} nameplate<input id="uplate" type="file" accept="image/*" data-plate="${id}"></label>`:''}${u.plate?`<img class="ph" src="${u.plate}" alt="Nameplate of ${esc(u.tag)}">`:''}
+  ${ed?`<label class="f">${u.photo?'Retake photo of the unit':'Photo of the unit'}<input id="uphoto" type="file" accept="image/*" data-uphoto="${id}"></label><label class="f">${u.plate?'Retake':'Photo of the'} nameplate<input id="uplate" type="file" accept="image/*" data-plate="${id}"></label>`:''}${u.plate?`<img class="ph" src="${u.plate}" alt="Nameplate of ${esc(u.tag)}">`:''}
   ${specGroups(u.type).map(gk=>{const [name,fs]=SPEC[gk],have=fs.filter(([k])=>sv(u,k));
    if(!ed)return have.length?`<h2>${name}</h2><dl class="specdl">${have.map(([k,lab,kind])=>`<dt>${lab}</dt><dd>${esc(fmtSpec(k,sv(u,k),kind))}</dd>`).join('')}</dl>`:'';
    const op=(ui.uopen||{})[gk]??(have.length>0||gk==='plate');return `<div class="specg${op?' open':''}"><button type="button" class="dgh" data-a="ugrp" data-v="${gk}"><b>${name}</b><span class="meta">${have.length?have.length+' of '+fs.length:'Empty'} ${op?'▴':'▾'}</span></button>${op?`<div class="grid2">${fs.map(([k,lab,kind])=>{const v=sv(u,k),attr=TOPK.includes(k)?`data-uf="${id}|${k}"`:`data-us="${id}|${k}"`;
@@ -3240,7 +3317,7 @@ function dayClick(a,v){switch(a){
  case 'setupHide':try{localStorage.setItem('dunham-setup-done','1')}catch(e){}return 1;
  case 'qaN':{const[t,d]=v.split('|');ui.qa=ui.qa||{};ui.qa[t]=Math.max(0,Math.min(50,(ui.qa[t]||0)+(+d)));return 1}
  case 'qaMore':ui.qaMore=!ui.qaMore;return 1;
- case 'addMany':{let n=0;for(const[t,c] of Object.entries(ui.qa||{})){if(!c)continue;const pre=TYPES[t][0];let last=Math.max(0,...S.units.filter(u=>!u.retired&&u.loc===v&&u.type===t).map(u=>parseInt(u.tag.split('-').pop())||0));for(let i=0;i<c;i++){last++;n++;S.units.push({id:v+'-'+pre+last+'-'+uid().slice(0,4),loc:v,tag:pre+'-'+last,type:t,where:'',size:'',belt:'',make:'',model:'',serial:'',status:'Good',history:[]})}}ui.qa={};toast(n+' unit'+(n>1?'s':'')+' added. Tap any unit to add its details.');return 1}
+ case 'addMany':{let n=0;for(const[t,c] of Object.entries(ui.qa||{})){if(!c)continue;const pre=TYPES[t][0];let last=Math.max(0,...S.units.filter(u=>!u.retired&&u.loc===v&&u.type===t).map(u=>parseInt(u.tag.split('-').pop())||0));for(let i=0;i<c;i++){last++;n++;S.units.push({id:v+'-'+pre+last+'-'+uid().slice(0,4),loc:v,tag:pre+'-'+last,type:t,where:'',size:'',belt:'',make:'',model:'',serial:'',status:'Good',history:[]})}}ui.qa={};save();toast(n+' unit'+(n>1?'s':'')+' added. Tap any unit to add its details.');return 1}
  case 'walkRest':{const w=WK(v),tf=ui.wtype||'All';S.units.filter(u=>!u.retired&&u.loc===w.loc&&(tf==='All'||u.type===tf)&&!w.checks[u.id]).forEach(u=>{w.checks[u.id]={result:'Good',kind:'Inspection'};if(!w.units.includes(u.id))w.units.push(u.id)});toast('Marked Good');return 1}
  case 'usel':{const a=ui.usel=ui.usel||[];const i=a.indexOf(v);i>=0?a.splice(i,1):a.push(v);ui.uselSt=false;return 1}
  case 'uselClear':ui.usel=[];ui.uselSt=false;return 1;
@@ -3551,6 +3628,7 @@ function partsClick(a,v,b,e){
 }
 const PARTS_MUT=/^(picRm|swSave|catOwn|invRecvSave|invReqAll|invCountSave|stAdj|uselSet|uselTask|walkRest|addMany|oAllGood|dgUnit|phRm|catPick|odone|nx|wtAdd|bulkSave|bulkDel|qtAdd|ucAdd|ucRm|pqNote|pqDel|stDel|pqInstall|dgSave|prSave|pqSt|pqReadyGo|pqStock|puSave|puRev|puUnrev|puPaid|puDel|puLines|stSave|stQ|stUseGo|stMoveGo|stReq)$/;
 function partsInput(t){
+ if(t.dataset.sv&&ui.sv){ui.sv[t.dataset.sv]=t.value;if(t.dataset.sv==='tag')ui.sv.auto=false;ui.svWarn=0;return 1}
  if(t.dataset.dgp&&ui.dg){const[si,ci,k]=t.dataset.dgp.split('|'),[sn,list]=dgSysD()[+si],c=ui.dg.comp[sn+'::'+list[+ci]];if(c)c[k]=t.value;return 1}
  if(t.dataset.dgr&&ui.dg){ui.dg.read[dgInfo(U(ui.dg.u).type).read[+t.dataset.dgr]]=t.value;return 1}
  if(t.dataset.dgn&&ui.dg){ui.dg.note=t.value;return 1}
@@ -3563,6 +3641,10 @@ function partsInput(t){
 function updPuTot(){const el=sheetEl.querySelector('.sheet .totals');if(!el)return;const p=ui.pu,co=purCompany(p),mine=purMine(p);el.innerHTML=`<div><span>For work</span><b>${money(co)}</b></div>${mine?`<div><span>Personal</span><b>${money(mine)}</b></div>`:''}`}
 const rend=t=>{if(t.tagName==='SELECT'||['date','month','checkbox','radio','file'].includes(t.type))render();else later()};
 function partsChange(t){
+ if(t.dataset.sv&&ui.sv){ui.sv[t.dataset.sv]=t.value;if(t.dataset.sv==='tag')ui.sv.auto=false;return 1}
+ if(t.dataset.svt&&ui.sv){if(t.value){ui.sv.type=t.value;if(ui.sv.auto)ui.sv.tag=svNum(ui.sv.loc,t.value,ui.sv.edit)}render();return 1}
+ if(t.dataset.svph&&t.files[0]&&ui.sv){const k=t.dataset.svph,d=ui.sv;busy('Adding photo…');imgSmart(t.files[0],k==='plate'?1400:1000,k==='plate'?260000:150000).then(x=>{d[k]=x;render();toast(k==='plate'?'Data plate photo added':'Unit photo added')}).catch(photoErr);return 1}
+ if(t.dataset.uphoto&&t.files[0]){const u=U(t.dataset.uphoto);busy('Adding photo…');imgSmart(t.files[0],1000,150000).then(d=>{u.photo=d;save();render();toast('Unit photo saved')}).catch(photoErr);return 1}
  if(t.dataset.dgp&&ui.dg){partsInput(t);rend(t);return 1}
  if(t.dataset.pu&&ui.pu){ui.pu[t.dataset.pu]=t.value;rend(t);return 1}
  if(t.dataset.pulc&&ui.pu){ui.pu.lines[+t.dataset.pulc].mine=!t.checked;render();return 1}
@@ -3584,7 +3666,7 @@ function render_(){
  if(!S.me||!me())return;
  if(Date.now()-(ui.autoT||0)>6e4){ui.autoT=Date.now();try{track();if(autoSched())track(1)}catch(e){console.error(e)}}
  const tabs=tabsFor();
- if(![...tabs.map(t=>t[0]),'work','place','team','day','walk','quotes','quote','parts','edits'].includes(cur().v)||!tabs.some(t=>t[0]===stack[0].v))stack=[{v:home()}];
+ if(![...tabs.map(t=>t[0]),'work','place','team','day','walk','quotes','quote','parts','edits','survey','labels'].includes(cur().v)||!tabs.some(t=>t[0]===stack[0].v))stack=[{v:home()}];
  const c=cur();
  if(sheet&&sheet.k==='unit'&&!S.units.some(o=>o.id===sheet.id))sheet=null;
  const real=P(S.real);
@@ -3592,7 +3674,7 @@ function render_(){
  const sy=document.getElementById('sync');if(S.demo)sy.innerHTML=`<div class="hint" style="margin-top:6px;background:var(--warn-soft);color:var(--warn)"><b>Demo</b> · sample data, nothing is saved${S.me!==S.real?' · acting as '+esc(me().name.split(' ')[0]):''}</div>`;else if(viewing())sy.innerHTML=`<div class="hint" style="margin-top:6px">Viewing as ${esc(me().name)} (${roleName(me().role)}). View only: nothing you tap is saved. <button type="button" class="ghost" data-a="backme">Back to me</button></div>`;else if(sy.querySelector('[data-a=backme]'))sy.innerHTML='';
  patch(navEl,'<div class="tabsin">'+tabs.map(([k,t,i])=>`<button type="button" class="tab${stack[0].v===k?' on':''}" data-a="tab" data-v="${k}"${stack[0].v===k?' aria-current="page"':''}>${I[i]}${t}${navBadge(k)}</button>`).join('')+'</div>');
  const prev=stack[stack.length-2];
- const body={parts:vParts,quotes:vQuotes,quote:()=>vQuote(c.a)+edLink('quotes',c.a),walk:()=>vWalk(c.a),team:vTeam,edits:()=>vEdits(c.a),reports:vReports,board:vBoard,sched:vSched,places:vPlaces,bills:vBills,mine:vMine,day:vDay,work:()=>vWork(c.a)+edLink('work',c.a),place:()=>vPlace(c.a)+edLink('locs',c.a)}[c.v]();
+ const body={parts:vParts,quotes:vQuotes,quote:()=>vQuote(c.a)+edLink('quotes',c.a),walk:()=>vWalk(c.a),team:vTeam,edits:()=>vEdits(c.a),reports:vReports,board:vBoard,sched:vSched,places:vPlaces,bills:vBills,mine:vMine,day:vDay,work:()=>vWork(c.a)+edLink('work',c.a),place:()=>vPlace(c.a)+edLink('locs',c.a),survey:()=>vSurvey(c.a),labels:()=>vLabels(c.a)}[c.v]();
  patch(pageEl,(prev?`<button type="button" class="backbtn" data-a="back">${I.back}${prev.v==='place'?esc(L(prev.a).name):NAMES[prev.v]}</button>`:'')+body);
  mountMap();
  if(anim){pageEl.classList.remove('enter');void pageEl.offsetWidth;pageEl.classList.add('enter');anim=false}
@@ -3633,7 +3715,7 @@ document.addEventListener('click',e=>{
  if(UNDO.test(a)&&!viewing())ui.undoSnap=JSON.stringify({quotes:S.quotes,locs:S.locs,work:S.work,partreq:S.partreq,stock:S.stock,purchases:S.purchases,units:S.units,reports:S.reports,bills:S.bills});else if(a!=='undo')ui.undoSnap=null;
  if(a==='undo'){if(ui.undoSnap){Object.assign(S,JSON.parse(ui.undoSnap));ui.undoSnap=null;sheet=null;if(cur().v==='work'&&!WK(cur().a))back();if(cur().v==='place'&&L(cur().a)&&L(cur().a).archived)back();toast('Undone');render()}return}
  if(a==='close'&&ui.sheetBack&&sheet&&sheet.k==='unit'){sheet=ui.sheetBack;sheet.fresh=0;ui.sheetBack=null;render();return}
- if(a!=='close'&&(tdClick(a,v)||moneyClick(a,v,b)||invClick(a,v)||catClick(a,v)||dayClick(a,v)||bulkClick(a,v)||parts2Click(a,v)||partsClick(a,v,b,e))){render();return}
+ if(a!=='close'&&(svClick(a,v)||tdClick(a,v)||moneyClick(a,v,b)||invClick(a,v)||catClick(a,v)||dayClick(a,v)||bulkClick(a,v)||parts2Click(a,v)||partsClick(a,v,b,e))){render();return}
  if(a==='addPerson'){const n=val('tn'),em=val('te').toLowerCase();if(!n||!/^\S+@\S+\.\S+$/.test(em)){msg='Add a name and a full email.';render();return}
   if(S.demo){const id=n.toLowerCase().replace(/[^a-z]+/g,'-').replace(/^-|-$/g,'')+'-'+uid().slice(0,3),np={id,name:n,email:em,phone:val('tp'),role:val('tr').replace('-admin',''),acct_admin:val('tr')==='office-admin',crew:val('tc')||null,active:true};S.people.push(np);edTeam({name:n},null,'addp');msg='';toast(n+' added. In the demo nothing is saved.');render();return}
   sb.from('people').insert({id:n.toLowerCase().replace(/[^a-z]+/g,'-').replace(/^-|-$/g,'')+'-'+uid().slice(0,3),name:n,email:em,phone:val('tp'),role:val('tr').replace('-admin',''),acct_admin:val('tr')==='office-admin',crew:val('tc')||null}).then(({error})=>{msg=error?(error.code==='23505'?'That email is already on the team.':'Could not add: '+error.message):'';if(!error){toast(n+' added. They can sign in now.');edTeam({name:n},null,'addp')}reloadPeople().then(render)});return}
@@ -3725,11 +3807,11 @@ document.addEventListener('click',e=>{
    if(priceRead()&&val('pp')!==''){part.cost=Math.max(0,+val('pp')||0);if(bookCost(n)==null)S.book.push({name:n,cost:part.cost})}WK(v).parts.push(part);break}
   case 'rmPart':WK(x).parts.splice(+y,1);toast('Part removed');break;
   case 'complete':msg=complete(WK(v));break;
-  case 'addLoc':{let n=val('ln');if(!n){msg='Type a location name.';break}const sameN=S.locs.find(l=>nk(l.name)===nk(n));if(sameN)n=sameN.name;const sameAll=S.locs.filter(l=>!l.archived&&nk(l.name)===nk(n)),dup=S.locs.find(l=>nk(l.name)===nk(n)&&nk(l.site)===nk(val('ls')))||(!val('ls')&&sameAll.length===1?sameAll[0]:null);if(dup){msg='';toast('That location is already here, so I opened it.');['ln','ls','lnad'].forEach(i=>{const e=document.getElementById(i);if(e)e.value=''});go('place',dup.id);break}S.locs.push({id:uid(),name:n,site:val('ls'),addr:val('lnad')});msg='';toast('Location added');break}
+  case 'addLoc':{let n=val('ln');if(!n){msg='Type a location name.';break}const sameN=S.locs.find(l=>nk(l.name)===nk(n));if(sameN)n=sameN.name;const sameAll=S.locs.filter(l=>!l.archived&&nk(l.name)===nk(n)),dup=S.locs.find(l=>nk(l.name)===nk(n)&&nk(l.site)===nk(val('ls')))||(!val('ls')&&sameAll.length===1?sameAll[0]:null);if(dup){msg='';toast('That location is already here, so I opened it.');['ln','ls','lnad'].forEach(i=>{const e=document.getElementById(i);if(e)e.value=''});go('place',dup.id);if(v==='sv'&&boss()){svStart(dup.id);go('survey',dup.id)}break}const nl={id:uid(),name:n,site:val('ls'),addr:val('lnad')};S.locs.push(nl);save();msg='';['ln','ls','lnad'].forEach(i=>{const e=document.getElementById(i);if(e)e.value=''});go('place',nl.id);if(v==='sv'){svStart(nl.id);go('survey',nl.id);toast('Location added. Now add each unit as you walk the site.')}else toast('Location added');break}
   case 'addUnits':{const t=val('at'),pre=TYPES[t][0],n=Math.min(50,Math.max(1,parseInt(val('an'))||1));
    let last=Math.max(0,...S.units.filter(u=>!u.retired&&u.loc===v&&u.type===t).map(u=>parseInt(u.tag.split('-').pop())||0));
    for(let i=0;i<n;i++){last++;S.units.push({id:v+'-'+pre+last+'-'+uid().slice(0,4),loc:v,tag:pre+'-'+last,type:t,where:'',size:'',belt:'',make:'',model:'',serial:'',status:'Good',history:[]})}
-   toast(n+' '+t.toLowerCase()+(n>1?'s':'')+' added');break}
+   save();toast(n+' '+t.toLowerCase()+(n>1?'s':'')+' added');break}
   case 'bf':ui.bf=v;break;
   case 'of':ui.of=v;break;
   case 'qf':ui.qf=v;break;
