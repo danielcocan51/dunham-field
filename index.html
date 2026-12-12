@@ -1207,7 +1207,8 @@ const TR=[
  'Friction rate: type what the blower can give, what the coil, filter and grilles take, and the run lengths. Tap Size ducts at this friction to use it.']},
 {id:'cut',t:'Cut calculator: filters, sheets and pipe',w:'all',s:[
  'Open Parts and tap Filter media cut calculator. A unit with filters cut from a roll also has Figure out how to cut the filters.',
- 'Rolls and sheets: type the piece size, like 51 by 26, and the roll size, like 55 in wide and 20 ft long. The app shows how many fit, the scrap, a drawing, and how to cut it step by step.',
+ 'Rolls and sheets: type the filter size, like 24 by 23, and the roll size, like 55 in wide and 20 ft long. The app shows how many fit, the scrap, a drawing, and how to cut it step by step.',
+ 'Cut filters get 1 in extra on the width and the length so they fit snug. A 24 by 23 filter is cut 25 by 24. Change the extra in the calculator. Type 0 if you typed the cut size instead of the filter size. An admin can make a new number the one every cut filter uses.',
  'Type how many you need and it tells you how many feet of roll, or how many rolls.',
  'On a location, Figure out the rolls adds up every filter size on the site.',
  'Sticks and pipe: type each length you need and how many. The app shows the fewest sticks and what to cut from each one.']},
@@ -1422,10 +1423,10 @@ function ccStickOut(){const c=ui.cc||{},L=fnum(c.stick)*12,cs=bkCuts(c);if(!L)re
  return `<div class="card"><div class="ccbig"><b>${P.length}</b><span>${bkPl(P.length,'stick')}</span></div><div class="meta">${fin(sum/12)} ft of cuts. Offcuts too short to use: ${fin(sc)} in. The longest leftover, ${fin(keep)} in, goes back in stock.</div>
  ${P.map((t,i)=>`<div class="ccstick"><div class="meta">Stick ${i+1}</div><div class="ccbar">${t.cuts.map(x=>`<span class="ccseg" style="flex:${x}">${fin(x)}</span>`).join('')}${t.left>0.01?`<span class="ccoff" style="flex:${t.left}">${fin(t.left)}</span>`:''}</div></div>`).join('')}
  <div class="meta">Blue is what you cut, gray is the offcut. Cut the longest pieces first.</div></div>`}
-function bkMediaD(d,tag){const x=bulks().find(q=>q.bulk.mode==='area'&&q.bulk.k==='media');if(!d||!x)return null;const r=bkCalc(x,{a:d.a,b:d.b,n:d.n});return r.err?null:bkLine(x,r,tag)}
+function bkMediaD(d,tag){const x=bulks().find(q=>q.bulk.mode==='area'&&q.bulk.k==='media');if(!d||!x)return null;const c=snugD(d),r=bkCalc(x,{a:c.a,b:c.b,n:d.n});return r.err?null:bkLine(x,r,tag)}
 function bkMedia(u){return bkMediaD(fdims(u),u.tag)}
 function fQuote(u,pt,lines){fItems(u).forEach(it=>{if(it.kind==='metal')return;const p=fPlan(u,it);if(p.x&&p.r){lines.push(bkLine(p.x,p.r,u.tag));return}p.lines.forEach(l=>pt(l.name+' for '+u.tag,l.qty,l.cost))})}
-function fxParts(u,pt,lines){fxList(u).forEach(s=>{if(s.kind==='metal')return;const d=fxDims(s),sz=fxSz(s),n=d?d.n:Math.max(1,+s.n||1),nm=String(s.name||'').trim();if(!sz)return;if(s.kind==='roll'){const b=bkMediaD(d,u.tag);if(b)lines.push(b);else pt('Filter media cut to '+sz+' for '+u.tag+(nm?' ('+nm.toLowerCase()+')':''),n,bookCost('Filter media '+sz)??bookCost('Filter media'))}else pt(sz+' filters for '+u.tag+(nm?' ('+nm.toLowerCase()+')':''),n,bookCost(sz+' pleated filter')??bookCost('20x20x2 pleated filter'))})}
+function fxParts(u,pt,lines){fxList(u).forEach(s=>{if(s.kind==='metal')return;const d=fxDims(s),sz=fxSz(s),n=d?d.n:Math.max(1,+s.n||1),nm=String(s.name||'').trim();if(!sz)return;if(s.kind==='roll'){const b=bkMediaD(d,u.tag);if(b)lines.push(b);else{const dc=snugD(d);pt('Filter media cut to '+(dc?fin(dc.a)+'x'+fin(dc.b):sz)+' for '+u.tag+(nm?' ('+nm.toLowerCase()+')':''),n,bookCost('Filter media '+sz)??bookCost('Filter media'))}}else pt(sz+' filters for '+u.tag+(nm?' ('+nm.toLowerCase()+')':''),n,bookCost(sz+' pleated filter')??bookCost('20x20x2 pleated filter'))})}
 const isMedia=u=>(u.specs&&u.specs.fmedia)==='Cut from a roll';
 const isMetal=u=>(u.specs&&u.specs.fmedia)==='Washable metal';
 const FXK={ready:'Ready-made',roll:'Cut from a roll',metal:'Washable metal'};
@@ -1457,10 +1458,10 @@ function fPlan(u,it){const n=it.n||1,nm=fNm(it);
  if(!it.size)return {txt:'Add the filter size so the app knows what replaces it.',lines:[],warn:1};
  const x=fStockFor(it);
  if(it.kind==='roll'){const fb=bookCost('Filter media '+it.size)??bookCost('Filter media');
-  if(!x)return {txt:`${n} ${nm}${fPl(n,'piece')} cut to ${it.size}.`,stock:'Add your filter media roll in Inventory so the app can track how much is left.',warn:1,cost:fb!=null?fb*n:null,lines:[{name:'Filter media cut to '+it.size,qty:n,cost:fb??undefined}]};
-  const d=it.d||szOf(it.size),r=d?bkCalc(x,{a:d.a,b:d.b,n}):{err:'Type the filter size.'};if(r.err)return {txt:r.err,lines:[],warn:1};
+  if(!x){const dc=snugD(it.d||szOf(it.size)),ex=snugIn(),cs=dc?fin(dc.a)+'x'+fin(dc.b):it.size;return {txt:`${n} ${nm}${fPl(n,'piece')} for ${snugTxt(it.size,dc,ex)}.`,stock:'Add your filter media roll in Inventory so the app can track how much is left.',warn:1,cost:fb!=null?fb*n:null,lines:[{name:'Filter media cut to '+cs,qty:n,cost:fb??undefined}]}}
+  const d0=it.d||szOf(it.size),d=snugD(d0),ex=snugIn(),r=d?bkCalc(x,{a:d.a,b:d.b,n}):{err:'Type the filter size.'};if(r.err)return {txt:r.err,lines:[],warn:1};
   const left=+x.left||0,k=r.take>0?Math.floor(left/r.take+1e-9):0,l=bkLine(x,r,u.tag);
-  return {x,r,txt:`${n} ${nm}${fPl(n,'piece')} cut to ${it.size} from ${x.name}, about ${fin(r.take)} ft of the roll.`,stock:left+1e-9<r.take?`Only ${fin(left)} ft left on the roll. Order more media before this is due.`:`${fin(left)} ft left on the roll, enough for ${k} ${fPl(k,'change')} like this.`,warn:left+1e-9<r.take,cost:r.cost,lines:[{name:l.desc,qty:l.qty,cost:l.cost,bulk:l.bulk}]}}
+  return {x,r,txt:`${n} ${nm}${fPl(n,'piece')} for ${snugTxt(it.size,d,ex)}, from ${x.name}, about ${fin(r.take)} ft of the roll.`,stock:left+1e-9<r.take?`Only ${fin(left)} ft left on the roll. Order more media before this is due.`:`${fin(left)} ft left on the roll, enough for ${k} ${fPl(k,'change')} like this.`,warn:left+1e-9<r.take,cost:r.cost,lines:[{name:l.desc,qty:l.qty,cost:l.cost,bulk:l.bulk}]}}
  if(!x){const c=bookCost(it.size+' pleated filter')??bookCost('20x20x2 pleated filter');return {txt:`${n} × ${it.size} ${fWord(it.name,n)}.`,stock:'None in stock. Add them in Inventory, or pick the part here, so the app can count them.',warn:1,cost:c!=null?c*n:null,lines:[{name:it.size+' '+fWord(it.name,1),qty:n,cost:c??undefined}]}}
  return {x,txt:`${n} × ${x.name}.`,stock:x.qty>=n?`${x.qty} on hand${x.place?' at '+x.place:''}.`:`Only ${x.qty} on hand${x.place?' at '+x.place:''}. Order ${n-x.qty} more before this is due.`,warn:x.qty<n,cost:x.cost!=null?x.cost*n:null,lines:[{name:x.name,qty:n,cost:x.cost??undefined,sell:x.sell??undefined,stock:x.id}]}}
 const PAST={rinse:'Rinsed',wash:'Washed',clean:'Cleaned',replace:'Replaced',check:'Checked',clear:'Cleared',grease:'Greased',flush:'Flushed',change:'Changed',test:'Tested',inspect:'Inspected',tighten:'Tightened',lube:'Lubed',oil:'Oiled',drain:'Drained',descale:'Descaled',sanitize:'Sanitized',treat:'Treated',swap:'Swapped',power:'Power washed',blow:'Blew out',vacuum:'Vacuumed',wipe:'Wiped down',adjust:'Adjusted',straighten:'Straightened',comb:'Combed',spray:'Sprayed',top:'Topped off',refill:'Refilled',fill:'Filled',empty:'Emptied',reset:'Reset'};
@@ -1518,6 +1519,7 @@ function fxRows(list,ctx){return `${list.map((s,i)=>`<div class="fxrow"><div cla
  <div class="row">${B('fxAdd',I.plus+'Add another filter type','ghost icon',ctx)}</div>`}
 function fnum(v){const t=String(v==null?'':v).trim().replace(/(in(ches)?|")$/i,'').trim();let m=t.match(/^(\d+(?:\.\d+)?)\s+(\d+)\/(\d+)$/);if(m)return +m[1]+m[2]/m[3];m=t.match(/^(\d+)\/(\d+)$/);if(m)return m[1]/m[2];const n=parseFloat(t);return isFinite(n)&&n>0?n:0}
 const fin=x=>String(Math.round(x*100)/100);
+const snugIn=()=>{const v=S.prefs&&S.prefs.snug;return v==null||v===''||!isFinite(+v)?1:Math.max(0,Math.min(6,+v))},snugD=(d,ex)=>{if(!d)return d;const e=ex==null?snugIn():ex;return Object.assign({},d,{a:+(d.a+e).toFixed(3),b:+(d.b+e).toFixed(3)})},snugTxt=(sz,d,e)=>e>0&&d?`${sz} filter, cut ${fin(d.a)}x${fin(d.b)} so it fits snug`:sz;
 function fdims(u){const m=String(u.filters||'').match(/(\d+(?:\.\d+)?)\s*[x×*]\s*(\d+(?:\.\d+)?)/i),c=String(u.filters||'').match(/\((\d+)\)/);return m?{a:+m[1],b:+m[2],n:c?+c[1]:1}:null}
 function cutPlan(a,b,W,L){const fl=x=>Math.floor(x+1e-9),E=1e-9;let best={n:0};
  const pA=fl(W/a),pB=fl(W/b);
@@ -1537,10 +1539,13 @@ function cutSteps(P,a,b,W,L){const s=[],A=fin(a),Bs=fin(b);
  return s}
 function cutLen(a,b,W,N){const fl=x=>Math.floor(x+1e-9),pA=fl(W/a),pB=fl(W/b);if(!N)return 0;if(!pA&&!pB)return Infinity;let m=Infinity;for(let r2=0;r2<=Math.ceil(N/Math.max(pB,1));r2++){if(r2&&!pB)break;const left=Math.max(0,N-r2*pB);if(left&&!pA)continue;const r1=pA?Math.ceil(left/pA):0;m=Math.min(m,r1*b+r2*a)}return m}
 function ccSite(loc){const g={};S.units.filter(u=>!u.retired&&u.loc===loc&&isMedia(u)).forEach(u=>{const d=fdims(u);if(!d)return;const k=fin(Math.max(d.a,d.b))+'x'+fin(Math.min(d.a,d.b));(g[k]=g[k]||{a:Math.max(d.a,d.b),b:Math.min(d.a,d.b),n:0,tags:[]}).n+=d.n;g[k].tags.push(u.tag)});S.units.filter(u=>!u.retired&&u.loc===loc).forEach(u=>fxList(u).filter(s=>s.kind==='roll').forEach(s=>{const d=fxDims(s);if(!d)return;const k=fin(Math.max(d.a,d.b))+'x'+fin(Math.min(d.a,d.b));(g[k]=g[k]||{a:Math.max(d.a,d.b),b:Math.min(d.a,d.b),n:0,tags:[]}).n+=d.n;if(!g[k].tags.includes(u.tag))g[k].tags.push(u.tag)}));return Object.values(g)}
-function ccOut(){const c=ui.cc||{},a=fnum(c.a),b=fnum(c.b),W=fnum(c.W),Lf=fnum(c.Lft),RL=Lf*12,N=Math.round(fnum(c.n));let h='';
+function ccSnugBtn(){const c=ui.cc||{};if(role()!=='admin')return '';const e=ccEx(c);return Math.abs(e-snugIn())>1e-9?B('ccSnug','Use '+fin(e)+' in for every cut filter','ghost sm',String(e)):''}
+function ccEx(c){const v=c&&c.ex;return v==null||String(v).trim()===''?snugIn():Math.max(0,fnum(v)||0)}
+function ccOut(){const c=ui.cc||{},ex=ccEx(c),fa=fnum(c.a),fb=fnum(c.b),a=fa?+(fa+ex).toFixed(3):0,b=fb?+(fb+ex).toFixed(3):0,W=fnum(c.W),Lf=fnum(c.Lft),RL=Lf*12,N=Math.round(fnum(c.n));let h='';
  const site=c.loc?ccSite(c.loc):[];
  if(!W||!RL)return '<div class="meta">Type the roll size to see the best cut.</div>';
  if(a&&b){const P=cutPlan(a,b,W,RL);
+  const cutL=ex>0?`<div class="hint">Cut each piece <b>${fin(a)} x ${fin(b)}</b>. That is the ${fin(fa)} x ${fin(fb)} filter plus ${fin(ex)} in each way so it fits snug.</div>`:`<div class="hint">Cut each piece <b>${fin(a)} x ${fin(b)}</b>, with no extra added.</div>`;h+=cutL;
   if(!P.n)h+=`<div class="hint warnh">A ${fin(a)} x ${fin(b)} piece does not fit on a ${fin(W)} in wide roll.</div>`;
   else{const rs=cutRects(P,a,b,W,RL),pct=Math.round(P.n*a*b/(W*RL)*100),scrap=(W*RL-P.n*a*b)/144;
    const one=cutPlan(a,b,W,RL),A1=Math.floor(W/a+1e-9)*Math.floor(RL/b+1e-9),B1=Math.floor(W/b+1e-9)*Math.floor(RL/a+1e-9);
@@ -1551,8 +1556,8 @@ function ccOut(){const c=ui.cc||{},a=fnum(c.a),b=fnum(c.b),W=fnum(c.W),Lf=fnum(c
    ${a!==b&&Math.max(A1,B1)<P.n?`<div class="meta">Turning every piece the same way gets only ${Math.max(A1,B1)}, so this mix is better.</div>`:a!==b&&Math.min(A1,B1)<P.n?`<div class="meta">Turned the other way you would get ${Math.min(A1,B1)}.</div>`:''}
    ${N?(()=>{const rolls=Math.ceil(N/P.n),last=N-(rolls-1)*P.n,len=cutLen(a,b,W,last);return `<div class="hint">You need ${N}. ${N<=P.n?`That uses about ${fin(Math.min(len,RL)/12)} ft of one roll.`:`That takes ${rolls} rolls. The last roll uses about ${fin(Math.min(len,RL)/12)} ft.`}</div>`})():''}</div>`}}
  else h+='<div class="meta">Type the filter size to see the best cut.</div>';
- if(site.length){let tot=0,bad=[];const rows=site.map(g=>{const len=cutLen(g.a,g.b,W,g.n);if(!isFinite(len))bad.push(g);else tot+=len;return `<div class="row between" style="flex-wrap:nowrap"><span><b>${fin(g.a)} x ${fin(g.b)}</b> × ${g.n}<span class="meta"> · ${esc(g.tags.join(', '))}</span></span>${B('ccPick','Show cut','sm',g.a+'|'+g.b+'|'+g.n)}</div>`}).join('');
-  h+=`<div class="card"><h2>Whole site: ${esc(L(c.loc).name)}</h2>${rows}${tot?`<div class="hint">One full change here needs about ${fin(tot/12)} ft of media, so ${Math.ceil(tot/RL-1e-9)} roll${Math.ceil(tot/RL-1e-9)>1?'s':''} of ${fin(Lf)} ft.</div>`:''}${bad.length?`<div class="hint warnh">${bad.map(g=>fin(g.a)+' x '+fin(g.b)).join(', ')} does not fit this roll.</div>`:''}<div class="meta">Counts every unit here set to filters cut from a roll.</div></div>`}
+ if(site.length){let tot=0,bad=[];const rows=site.map(g=>{const len=cutLen(g.a+ex,g.b+ex,W,g.n);if(!isFinite(len))bad.push(g);else tot+=len;return `<div class="row between" style="flex-wrap:nowrap"><span><b>${fin(g.a)} x ${fin(g.b)}</b> × ${g.n}<span class="meta"> · ${esc(g.tags.join(', '))}</span></span>${B('ccPick','Show cut','sm',g.a+'|'+g.b+'|'+g.n)}</div>`}).join('');
+  h+=`<div class="card"><h2>Whole site: ${esc(L(c.loc).name)}</h2>${rows}${tot?`<div class="hint">One full change here needs about ${fin(tot/12)} ft of media, so ${Math.ceil(tot/RL-1e-9)} roll${Math.ceil(tot/RL-1e-9)>1?'s':''} of ${fin(Lf)} ft.</div>`:''}${bad.length?`<div class="hint warnh">${bad.map(g=>fin(g.a)+' x '+fin(g.b)).join(', ')} does not fit this roll.</div>`:''}<div class="meta">Counts every unit here set to filters cut from a roll. Sizes are the filter sizes${ex>0?`, and each piece is cut ${fin(ex)} in bigger each way`:''}.</div></div>`}
  return h}
 /* ----- Duct calculator ----- */
 const DMAT={metal:['Sheet metal',0.0003],flex:['Flex duct, pulled tight',0.003],board:['Duct board or lined',0.003]};
@@ -1622,12 +1627,13 @@ function vCut(loc){const c=ui.cc||(ui.cc={});if(c.W==null){let r={};try{r=JSON.p
   <div class="meta">Each length you need to cut, in inches.</div>${c.cuts.map((x,i)=>`<div class="row" style="flex-wrap:nowrap"><input id="ccc-${i}-l" data-ccc="${i}|l" inputmode="decimal" value="${esc(x.l||'')}" placeholder="Length in" aria-label="Cut length in inches" class="grow"><span>×</span><input id="ccc-${i}-n" data-ccc="${i}|n" inputmode="numeric" value="${esc(x.n||'')}" placeholder="How many" aria-label="How many" style="width:90px"></div>`).join('')}${B('ccRow','+ Another length','ghost sm')}</div>
   <div id="ccout">${ccStickOut()}</div>`}
  if(!c.W){const mb=bulks().find(x=>x.bulk.mode==='area');if(mb){c.W=fin(mb.bulk.W);c.Lft=fin(mb.bulk.L)}}
- const sp=fnum(c.a)&&fnum(c.b)?S.stock.filter(q=>!q.bulk&&q.qty>0&&/^Cut piece /.test(q.name)&&(q.name.startsWith('Cut piece '+fin(fnum(c.a))+' x '+fin(fnum(c.b))+' ')||q.name.startsWith('Cut piece '+fin(fnum(c.b))+' x '+fin(fnum(c.a))+' '))).reduce((a,q)=>a+q.qty,0):0;
+ const ex=ccEx(c),ca=fnum(c.a)?+(fnum(c.a)+ex).toFixed(3):0,cb=fnum(c.b)?+(fnum(c.b)+ex).toFixed(3):0,sp=ca&&cb?S.stock.filter(q=>!q.bulk&&q.qty>0&&/^Cut piece /.test(q.name)&&(q.name.startsWith('Cut piece '+fin(ca)+' x '+fin(cb)+' ')||q.name.startsWith('Cut piece '+fin(cb)+' x '+fin(ca)+' '))).reduce((a,q)=>a+q.qty,0):0;
  return `<h1>Cut calculator</h1><div class="row">${B('ccMode','Rolls and sheets','chip on','area')}${B('ccMode','Sticks and pipe','chip','stick')}</div>
  ${sp?`<div class="hint">You have ${bkPl(sp,sp+' spare piece')} this size in inventory already.</div>`:''}
- <div class="hint">For filters cut from a roll, or pieces cut from a sheet. Type the size each piece needs and the size of the roll or sheet. The app finds the cut that gets the most filters out of it.</div>
+ <div class="hint">For filters cut from a roll, or pieces cut from a sheet. Type the filter size and the size of the roll or sheet. The app adds a little extra so each piece fits snug, then finds the cut that gets the most filters out of it.</div>
  ${u&&!u.ghost?`<div class="meta">For ${esc(u.tag)} at ${esc(L(u.loc).name)}: ${esc(u.filters||'')}</div>`:''}
- <div class="card"><h2>Each filter piece</h2><div class="grid2">${inp('a','Width (in)','Like 51')}${inp('b','Length (in)','Like 26')}</div>${inp('n','How many you need (optional)','Like 12')}</div>
+ <div class="card"><h2>Filter size</h2><div class="grid2">${inp('a','Width (in)','Like 24')}${inp('b','Length (in)','Like 23')}</div>${inp('n','How many you need (optional)','Like 8')}
+ <label class="f">Extra for a snug fit (in)<input id="cc-ex" data-cc="ex" inputmode="decimal" value="${esc(c.ex==null?fin(snugIn()):String(c.ex))}" placeholder="${fin(snugIn())}"></label><div class="meta">Added to the width and the length of each piece. Type 0 if you already typed the cut size.</div><div id="ccsnug">${ccSnugBtn()}</div></div>
  <div class="card"><h2>Your roll or sheet</h2><div class="grid2">${inp('W','Width (in)','Like 55')}${inp('Lft','Length (ft)','Like 20')}</div><div class="meta">The app remembers your roll size on this phone.</div></div>
  <div id="ccout">${ccOut()}</div>`}
 const REPK=[['status','Status report','For the customer: how each unit is doing and what is next'],['equip','Equipment list','Model, serial, size and nameplate details for records or accounting'],['filters','Filter list','Every filter by unit, with totals to order'],['attn','Needs attention','Down, needs work, needs a label or a check, past due']];
@@ -1711,9 +1717,10 @@ function svClick(a,v){switch(a){
  case 'dcBy':ui.dc=Object.assign(ui.dc||{},{by:v});return 1;
  case 'dcShape':ui.dc=Object.assign(ui.dc||{},{shape:v});return 1;
  case 'dcUse':ui.dc=Object.assign(ui.dc||{},{mode:'size',by:'fric',fr:v});return 1;
- case 'ccOpen':ui.cc=Object.assign(ui.cc||{},{a:'',b:'',n:'',unit:null,loc:''});go('cut','');return 1;
- case 'ccSite':ui.cc=Object.assign(ui.cc||{},{a:'',b:'',n:'',unit:null,loc:v});go('cut',v);return 1;
- case 'ccUnit':{const u=U(v),d=u.ghost?null:fdims(u);sheet=null;ui.cc=Object.assign(ui.cc||{},{a:d?fin(d.a):'',b:d?fin(d.b):'',n:d?String(d.n):'',unit:v,loc:''});go('cut','');return 1}
+ case 'ccOpen':ui.cc=Object.assign(ui.cc||{},{a:'',b:'',n:'',unit:null,loc:'',ex:null});go('cut','');return 1;
+ case 'ccSite':ui.cc=Object.assign(ui.cc||{},{a:'',b:'',n:'',unit:null,loc:v,ex:null});go('cut',v);return 1;
+ case 'ccUnit':{const u=U(v),d=u.ghost?null:fdims(u);sheet=null;ui.cc=Object.assign(ui.cc||{},{a:d?fin(d.a):'',b:d?fin(d.b):'',n:d?String(d.n):'',unit:v,loc:'',ex:null});go('cut','');return 1}
+ case 'ccSnug':{if(role()!=='admin')return 1;const e=Math.max(0,Math.min(6,+v||0));S.prefs.snug=e;save();toast(`Every cut filter now gets ${fin(e)} in extra`);return 1}
  case 'ccPick':{const[x,y,n]=v.split('|');Object.assign(ui.cc,{a:x,b:y,n});setTimeout(()=>{const e=document.getElementById('ccout');if(e)e.scrollIntoView({behavior:'smooth',block:'start'})},30);return 1}
  case 'lbAll':ui.lbAll=v==='1';return 1;
  case 'lbPrint':{const g=document.getElementById('lbls'),pq=document.getElementById('printq');if(!g||!pq)return 1;pq.innerHTML='<div class="lbls">'+g.innerHTML+'</div>';document.body.classList.add('pq');setTimeout(()=>{try{window.print()}catch(e){}document.body.classList.remove('pq')},50);return 0}
@@ -2998,11 +3005,11 @@ function demoYear(){
  // bulk stock: filter media, copper, wire, refrigerant and PVC
  const BKs=[['media','Filter media roll 2 in pleated',255,9],['lineset','Copper line set 3/8 x 3/4',189,1.6],['wire','Thermostat wire 18/8',96,0.7],['ref','Refrigerant R-410A',260,1.3],['pvc','PVC condensate pipe 3/4 in',7.5,14],['cleaner','Coil cleaner',32,2.5],['sheet','Sheet metal 26 gauge',48,2]];
  const bk={};BKs.forEach(([k,name,cost,packs])=>{const p=BK[k],x={id:'bk'+k,name,qty:0,place:'Shop',min:0,cost,cat:'Bulk',bulk:{k,mode:p.mode,pn:p.pn,u:p.u,pack:p.pack||1,W:p.W||0,L:p.L||0,waste:p.waste||0,low:k==='media'?20:k==='ref'?10:0,what:p.what||'',minUse:null},log:[]};x.left=+(packs*bkPer(x)).toFixed(2);x.log.push({d:x.left,by:'sarah',at:D(-120),why:'Added'});S.stock.push(x);bk[k]=x});
- S.stock.push({id:'bkcp1',name:'Cut piece 51 x 26 (Filter media roll 2 in pleated)',qty:3,place:'Shop',min:0,cost:+(bkUC(bk.media)/(55*12)*51*26).toFixed(2),cat:'Filters',log:[{d:3,by:'chris',at:D(-40),why:'Spare from cutting'}]});
+ S.stock.push({id:'bkcp1',name:'Cut piece 52 x 27 (Filter media roll 2 in pleated)',qty:3,place:'Shop',min:0,cost:+(bkUC(bk.media)/(55*12)*52*27).toFixed(2),cat:'Filters',log:[{d:3,by:'chris',at:D(-40),why:'Spare from cutting'}]});
  // filter media changes billed with the cut sheet, and other bulk lines
  const useB=(b,x,f,forT)=>{const r=bkCalc(x,f);if(r.err)return;const l=bkLine(x,r,forT);if(b.status==='verified'){l.bulk.taken=b.date;x.left=Math.max(0,+((+x.left||0)-r.take).toFixed(3));x.log.push({d:-+r.take.toFixed(3),by:'sarah',at:b.date,why:'Used on '+L(b.loc).name+(r.scrap?', '+fin(r.scrap)+(r.m==='area'?' sq ft':' '+x.bulk.u)+' scrap':'')})}b.lines.push(l)};
- [100,70,40,12].forEach(days=>{const w=job('rfp',days,'chris','Filter change, cut from the roll',['rfp-RTU1','rfp-RTU2','rfp-RTU3'],2.5,{tasks:['Cut and replaced filters on RTU-1, RTU-2 and RTU-3']});const b=bill([w],days>30?'paid':'open');useB(b,bk.media,{a:51,b:26,n:6},'RTU-1 to RTU-3')});
- [80,20].forEach(days=>{const w=job('mgr',days,'jordan','Filter change, cut from the roll',['mgr-RTU1','mgr-MAU1'],2,{tasks:['Cut and replaced filters on RTU-1 and MAU-1'],xb:'hourly'});const b=bill([w],days>30?'paid':'open');useB(b,bk.media,{a:51,b:26,n:6},'RTU-1 and MAU-1')});
+ [100,70,40,12].forEach(days=>{const w=job('rfp',days,'chris','Filter change, cut from the roll',['rfp-RTU1','rfp-RTU2','rfp-RTU3'],2.5,{tasks:['Cut and replaced filters on RTU-1, RTU-2 and RTU-3']});const b=bill([w],days>30?'paid':'open');useB(b,bk.media,{a:52,b:27,n:6},'RTU-1 to RTU-3')});
+ [80,20].forEach(days=>{const w=job('mgr',days,'jordan','Filter change, cut from the roll',['mgr-RTU1','mgr-MAU1'],2,{tasks:['Cut and replaced filters on RTU-1 and MAU-1'],xb:'hourly'});const b=bill([w],days>30?'paid':'open');useB(b,bk.media,{a:52,b:27,n:6},'RTU-1 and MAU-1')});
  {const w=job('cab',33,'alex','Move the RTU-1 thermostat and run new wire',['cab-RTU1'],3,{kind:'Repair',tasks:['Ran new thermostat wire','Moved the thermostat']});const b=bill([w],'paid');useB(b,bk.wire,{amt:65,waste:''},'RTU-1')}
  {const w=job('ivc',18,'chris','Re-run the RTU-2 condensate drain',['ivc-RTU2'],2.5,{kind:'Repair',tasks:['Cut out the cracked drain','Ran new PVC drain to the roof drain']});const b=bill([w],'open');useB(b,bk.pvc,{cuts:[{l:'48',n:'3'},{l:'30',n:'2'},{l:'18',n:'1'}]},'RTU-2')}
  {const w=job('osm',9,'jordan','HP-3 leak repair and line set section',['osm-HP3'],4,{kind:'Repair',tasks:['Found a rub-through leak on the line set','Replaced 18 ft of line set','Pulled vacuum and recharged']});const b=bill([w],'open');useB(b,bk.lineset,{amt:18,waste:''},'HP-3');useB(b,bk.ref,{amt:4.5,rec:'1.5'},'HP-3')}
@@ -3293,7 +3300,7 @@ function shUnit(id){
   <datalist id="refl">${REFS.map(r=>`<option value="${r}">`).join('')}</datalist>
   ${(u.custom||[]).length||ed?`<h2>Other details</h2>`:''}${ed?(u.custom||[]).map((c,i)=>`<div class="row" style="flex-wrap:nowrap"><input id="uc-k${i}" data-uc="${id}|${i}|k" value="${esc(c.k)}" placeholder="What" aria-label="Field name" style="width:40%"><input id="uc-v${i}" data-uc="${id}|${i}|v" value="${esc(c.v)}" placeholder="Value" aria-label="Value" class="grow">${B('ucRm','×','ghost',id+'|'+i)}</div>`).join('')+B('ucAdd',I.plus+'Add a detail','ghost icon',id):`<dl class="specdl">${(u.custom||[]).filter(c=>c.k||c.v).map(c=>`<dt>${esc(c.k)}</dt><dd>${esc(c.v)}</dd>`).join('')}</dl>`}
   ${ed?`<h2>Other filter types</h2><div class="meta">For units with more than one kind of filter, like metal economizer screens that get washed.</div>${fxRows(u.fx||[],id)}`:''}
-  ${isMedia(u)?`<div class="hint">These filters are cut from a roll${u.filters?'':'. Type the cut size in Filters, like 51x26 (2)'}.</div>${u.filters?B('ccUnit','Figure out how to cut them','',id):''}`:''}
+  ${isMedia(u)?`<div class="hint">These filters are cut from a roll${u.filters?(()=>{const d=fdims(u),c=snugD(d),e=snugIn();return d&&e>0?`. Cut each piece ${fin(c.a)}x${fin(c.b)} so it fits snug`:''})():'. Type the filter size in Filters, like 24x23 (8)'}.</div>${u.filters?B('ccUnit','Figure out how to cut them','',id):''}`:''}
   ${!ed&&!filled?'<div class="empty">No specs yet. Tap Edit specs and copy the nameplate.</div>':''}
   ${ed&&(boss()||u.labeled===false)?`<div class="row"><label class="f grow">Unit number<input id="uf-tag" data-uf="${id}|tag" value="${esc(u.tag)}"></label></div>`:''}${ed?`<label class="f">What the label on the unit says<input id="uf-labTxt" data-uf="${id}|labTxt" value="${esc(u.labTxt||'')}" autocapitalize="characters" placeholder="Like 9, AC9 or A/C - #9"></label><div class="meta">Only if it is written differently. A painted 9 or AC9 both count for A/C-#9.</div>`:''}`;
  }
@@ -4377,7 +4384,7 @@ function partsInput(t){
  if(t.dataset.bke&&ui.bkEd){ui.bkEd[t.dataset.bke]=t.value;return 1}
  if(t.dataset.ccc&&ui.cc){const[i,k]=t.dataset.ccc.split('|');ui.cc.cuts[+i][k]=t.value;const o=document.getElementById('ccout');if(o)o.innerHTML=ccStickOut();return 1}
  if(t.dataset.dc){const c=ui.dc=ui.dc||{};c[t.dataset.dc]=t.value;if(t.dataset.dc==='q'&&t.value)c.tons='';if(t.dataset.dc==='tons'&&t.value)c.q='';const o=document.getElementById('dcout');if(o)o.innerHTML=dcOut();if(t.dataset.dc==='q'||t.dataset.dc==='tons'){const z=document.getElementById(t.dataset.dc==='q'?'dc-tons':'dc-q');if(z&&t.value)z.value=''}return 1}
- if(t.dataset.cc){const c=ui.cc=ui.cc||{};c[t.dataset.cc]=t.value;if(t.dataset.cc==='W'||t.dataset.cc==='Lft'){try{localStorage.setItem('dh_ccroll',JSON.stringify({W:c.W,Lft:c.Lft}))}catch(_){}}const o=document.getElementById('ccout');if(o)o.innerHTML=ui.cc.mode==='stick'?ccStickOut():ccOut();return 1}
+ if(t.dataset.cc){const c=ui.cc=ui.cc||{};c[t.dataset.cc]=t.value;if(t.dataset.cc==='W'||t.dataset.cc==='Lft'){try{localStorage.setItem('dh_ccroll',JSON.stringify({W:c.W,Lft:c.Lft}))}catch(_){}}const o=document.getElementById('ccout');if(o)o.innerHTML=ui.cc.mode==='stick'?ccStickOut():ccOut();const sn=document.getElementById('ccsnug');if(sn)sn.innerHTML=ccSnugBtn();return 1}
  if(t.dataset.umc){const[x,j]=t.dataset.umc.split('|');pcSet(U(x),j,t.value);return 1}
  if(t.dataset.fx){const[c,i,k]=t.dataset.fx.split('|'),L_=c==='sv'?ui.sv&&ui.sv.fx:U(c).fx,s=L_&&L_[+i];if(s){if(k==='L'||k==='W'||k==='T'){const q=fPart(s.size)||{L:'',W:'',T:''};q[k]=t.value.trim();s.size=fJoin(q)}else s[k]=t.value}return 1}
  if(t.dataset.svmc!=null&&ui.sv){pcSet(ui.sv,t.dataset.svmc,t.value);return 1}
