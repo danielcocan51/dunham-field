@@ -2583,7 +2583,7 @@ function demoSeed(){
  const dD=done(W('d13','Reset tripped breaker on RTU-1','rfp',['rfp-RTU1'],now,'chris',{doneOn:now,doneBy:'chris',hours:'0.5',checks:{'rfp-RTU1':{result:'Good'}},quick:true}));
  work.push(dA,dB,dC,dD);
  const R=(id,by,date,title,jobs,read)=>({id,by,date,time:'4:15 PM',title,jobs,locs:L(WK(jobs[0]).loc).name,read});
- S.billing={};locs.forEach(l=>{S.billing[l.id]={bill:l.bill,flat:l.flat||0,billto:l.billto||''};delete l.bill;delete l.flat;delete l.billto});ppl.find(p=>p.id==='david').can_price=true;
+ S.billing={};locs.forEach(l=>{S.billing[l.id]={bill:l.bill,flat:l.flat||0,billto:l.billto||''};delete l.bill;delete l.flat;delete l.billto});ppl.find(p=>p.id==='david').can_price=true;ppl.find(p=>p.id==='chris').can_survey=true;
  S.people=ppl;S.locs=locs;S.units=units;S.work=work;S.book=[{name:'A42 belt',cost:12},{name:'BX48 belt',cost:17},{name:'20x20x2 pleated filter',cost:6},{name:'Run capacitor 45/5',cost:22},{name:'Contactor 2-pole 40A',cost:28},{name:'Swamp cooler pad set',cost:60},{name:'Fan motor bearing kit',cost:35}];S.partnames=S.book.map(b=>b.name);
  const reps=[R('r1','alex',D(-3),'Canyon Warehouse: RTU-2 not cooling',['d10'],true),R('r2','chris',D(-2),'Riverside Foods: Production roof fan check',['d11'],true),R('r3','jordan',D(-1),'Oak Street Medical: HP-4 noisy',['d12'],false)];
  S.reports=reps;reps.forEach(r=>{r.svc=mdY(r.date);r.no=r.svc+' '+orderLetter(reps.filter(x=>x.svc===r.svc&&reps.indexOf(x)<reps.indexOf(r)).length);r.text='Order '+r.no+'\n'+repText(r.title,r.jobs,'',r.by,r.date);r.jobs.forEach(j=>WK(j).rep=r.id)});
