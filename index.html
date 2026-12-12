@@ -1083,7 +1083,7 @@ function vSurvey(loc){
  if(!ui.sv||ui.sv.loc!==loc)svStart(loc);
  const d=ui.sv,all=S.units.filter(u=>!u.retired&&u.loc===loc),mine=(ui.svIds||[]).map(U).filter(u=>!u.ghost&&!u.retired&&u.loc===loc);
  if(d.auto&&!d.edit&&all.some(u=>nk(u.tag)===nk(d.tag)))d.tag=svNum(loc,d.type);
- const since=Date.now()-4*3600e3,others=all.filter(u=>u.sv&&u.sv.by!==S.me&&!mine.includes(u)&&Date.parse(u.sv.at)>since),byP={};others.forEach(u=>(byP[u.sv.by]=byP[u.sv.by]||[]).push(u));
+ const since=Date.now()-4*3600e3,others=all.filter(u=>u.sv&&!mine.includes(u)&&Date.parse(u.sv.at)>since),byP={};others.forEach(u=>(byP[u.sv.by]=byP[u.sv.by]||[]).push(u));
  const pn=id=>{const p=ix('p',S.people,id);return p?p.name.split(' ')[0]:'Someone'},grp={};all.forEach(u=>{const k=nk(u.tag);if(k)(grp[k]=grp[k]||[]).push(u)});const dups=Object.values(grp).filter(g=>g.length>1);
  const spots=[...new Set(all.map(u=>u.where).filter(Boolean))],makes=[...new Set([...SV_MAKES,...S.units.map(u=>u.make).filter(Boolean)])].sort((a,b)=>a.localeCompare(b));
  const other=!SV_KINDS.includes(d.type),ch=(k,x,lab)=>B('svSet',lab||x,'chip'+(d[k]===x?' on':''),k+'|'+x);
