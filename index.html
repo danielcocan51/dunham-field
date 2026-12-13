@@ -1755,7 +1755,7 @@ function hashUnit(){const m=/^#u=([^&]+)/.exec(location.hash||'');if(!m||!S.me)r
 function hashRq(){const m=/^#rq=([^&]+)/.exec(location.hash||'');if(!m||!S.me)return;let id='';try{id=decodeURIComponent(m[1])}catch(e){}try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}const r=id&&S.partreq.find(q=>q.id===id);if(!r){toast('That part request is not in the app. It may have been removed.');return}stack=[{v:home()}];go('parts');ui.pqReady=null;sheet={k:'pqd',id:r.id,fresh:1};render()}
 function rqCopyOld(t){try{const x=document.createElement('textarea');x.value=t;x.style.position='fixed';x.style.opacity='0';document.body.appendChild(x);x.select();document.execCommand('copy');x.remove()}catch(e){}}
 const rqLink=id=>location.origin+location.pathname+'#rq='+encodeURIComponent(id);
-const rqText=r=>`Part request: ${r.item}${r.qty>1?' x '+r.qty:''}${r.note?'. '+r.note:''}. Open it here: ${rqLink(r.id)}`;
+const rqText=r=>`Part request: ${r.item}${r.qty>1?' x '+r.qty:''}${r.note?'. '+r.note.trim().replace(/[.!?]+$/,''):''}. Open it here: ${rqLink(r.id)}`;
 addEventListener('hashchange',()=>{if(/^#u=/.test(location.hash))hashUnit();else if(/^#rq=/.test(location.hash))hashRq()});
 function unitCard(w,id,lock){
  const u=U(id),c=w.checks[id]||{},list=TYPES[u.type][1],show=c.open||c.result==='Needs'||c.result==='Down',k=w.id+'|'+id;
