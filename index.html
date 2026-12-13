@@ -104,6 +104,9 @@ main .wtop.chhead{flex-wrap:nowrap}details.edmore{margin-top:6px}details.edmore>
 .tile.on{background:var(--btn);border-color:var(--btn);color:#fff}.tile.on small{color:#fff}
 .unit{border-left:5px solid var(--line2)}.unit.Good{border-left-color:var(--good)}.unit.Needs{border-left-color:var(--warn)}.unit.Down{border-left-color:var(--red)}
 .seg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.seg button[data-a="qxr"],.seg button[data-a="rjChoose"],button[data-a="walkRest"],button[data-a="rjConfirm"],button[data-a="rjCancel"]{min-height:46px;white-space:normal;line-height:1.2}
+.seg button[data-a="qxr"],.seg button[data-a="rjChoose"]{padding-inline:4px}
+button[data-a="walkRest"]{width:100%}
 .seg .Good{color:var(--good)}.seg .Needs{color:var(--warn)}.seg .Down{color:var(--red)}
 .seg .on.Good{background:var(--good);border-color:var(--good);color:var(--surface)}.seg .on.Needs{background:var(--warn);border-color:var(--warn);color:var(--surface)}.seg .on.Down{background:var(--red);border-color:var(--red);color:var(--surface)}
 .week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
@@ -997,7 +1000,7 @@ const ck=(w,id)=>w.checks[id]||(w.checks[id]={items:{}});
 const pill=(c,t)=>`<span class="pill ${c}">${t}</span>`;
 const stPill=w=>(w.urgent&&w.status!=='done'?pill('p-urgent','Urgent'):'')+pill('p-'+w.status,{todo:'To do',doing:'In progress',done:'Done'}[w.status]);
 const SVCAP_U=['Front','Back','Left side','Right side','Top','Inside','Unit number','Asset tag','Disconnect','Filters','Economizer','Blower','Control box','Compressor'],SVCAP_P=['Nameplate','Model and serial','Charging chart','Wiring diagram','Compressor','Motor','Filter size','Belt size'];
-const B=(a,label,cls='',v='')=>`<button type="button" class="${cls}" data-a="${a}" data-v="${esc(v)}">${label}</button>`;
+const B=(a,label,cls='',v='')=>`<button type="button" class="${cls}"${a==='qxr'||a==='rjChoose'?' aria-pressed="'+cls.split(' ').includes('on')+'"':''} data-a="${a}" data-v="${esc(v)}">${label}</button>`;
 /* Hours picker: quick taps, a slider, plus and minus, or start and end time. It fills the plain number box inside, so saving works the same everywhere. */
 const HQ_JOB=[0.5,1,1.5,2,3,4,6,8],HQ_DAY=[4,6,8,8.5,9,10,12];
 const hrsBox=(label,input,val,o={})=>{const q=o.day?HQ_DAY:HQ_JOB,mx=o.day?16:12,v=+val||0,k=o.k||'',t=(ui.ht||{})[k]||{};
@@ -1098,7 +1101,12 @@ const DEF_EVERY={'Exhaust fan':{pm:3,filter:0},'Heat pump':{pm:6,filter:3},'Swam
 Object.keys(DIAG).forEach(t=>{if(!DEF_EVERY[t])DEF_EVERY[t]={pm:DIAG[t].every,filter:DIAG[t].filter}});
 const every=(u,k)=>{const v=k==='pm'?u.pmEvery:u.filterEvery;return v!==undefined&&v!==''?+v:(DEF_EVERY[u.type]||{})[k]||0};
 const lastOf=(u,kinds)=>{for(const h of u.history){if(kinds.includes(h.kind))return h;if(h.kind==='Replacement')return kinds.some(k=>/Maint|Filter|Belt/.test(k))?h:null}return null};
-const addM=(s,m)=>{const d=dObj(s);d.setMonth(d.getMonth()+m);return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
+const addM=(s,m,anchor)=>{
+ const d=dObj(s),day=anchor||d.getDate();
+ d.setMonth(d.getMonth()+Number(m)+1,0);
+ d.setDate(Math.min(day,d.getDate()));
+ return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)
+};
 const longDate=s=>dObj(s).toLocaleDateString('en-US',{month:'short',day:'numeric',year:dObj(s).getFullYear()===new Date().getFullYear()?undefined:'numeric'});
 function componentVisit(u,filter){
  const primary=filter?fItems(u).find(i=>i.k==='main'):null;
@@ -2190,8 +2198,8 @@ ${lock&&(c.done||[]).length?`<div class="meta">Done: ${esc(c.done.join(', '))}</
  </div>`;
 }
 
-function jobParts(w,done){if(done)return '';const us=new Set(w.units||[]);const rs=S.partreq.filter(r=>(r.job===w.id||(r.unit&&us.has(r.unit)))&&['ordered','ready'].includes(r.status));if(!rs.length)return '';
- return `<div class="hint">${rs.length>1?'Parts for this job':'Part for this job'}: ${rs.map(r=>`<button type="button" class="linkish clink" data-a="pqOpen" data-v="${r.id}">${esc(r.item)}${r.qty>1?' × '+r.qty:''}</button>${U(r.unit)?' for '+esc(U(r.unit).tag):''} · ${r.status==='ready'?(r.place?'ready '+esc(atP(r.place)):'ready'):'ordered'+(r.eta?', due '+short(r.eta):', not here yet')}`).join('; ')}.</div>`}
+function jobParts(w,done){if(done)return '';const us=new Set(w.units||[]);const rs=S.partreq.filter(r=>(r.job===w.id||r.install===w.id||(r.unit&&us.has(r.unit)))&&['requested','ordered','ready'].includes(r.status));if(!rs.length)return '';
+ return `<div class="hint">${rs.length>1?'Parts for this job':'Part for this job'}: ${rs.map(r=>`<button type="button" class="linkish clink" data-a="pqOpen" data-v="${r.id}">${esc(r.item)}${r.qty>1?' × '+r.qty:''}</button>${U(r.unit)?' for '+esc(U(r.unit).tag):''} · ${r.status==='requested'?'requested':r.status==='ready'?(r.place?'ready '+esc(atP(r.place)):'ready'):'ordered'+(r.eta?', due '+short(r.eta):', not here yet')} · ${r.job===w.id||r.install===w.id?'this visit':r.job||r.install?'another visit':'unit request'}`).join('; ')}.</div>`}
 function jobStrip(w){
  const total=w.units.length;
  if(total<2)return '';
@@ -2235,18 +2243,28 @@ function walkBanner(){const ws=S.work.filter(w=>w.walk&&w.status!=='done'&&w.who
 function shWalk(){return `<h1>Start a walk-through</h1><div class="meta">Walk the building and check units one by one. Fix things on the spot or send them for later. You can leave and come back.</div>
  <select id="wl" aria-label="Customer"><option value="">Pick the customer</option>${S.locs.filter(l=>!l.archived).map(l=>`<option value="${l.id}">${esc(l.name)}</option>`).join('')}</select>${msg?`<div class="err">${msg}</div>`:''}
  <div class="row">${B('close','Cancel','grow')}${B('walkStart','Start walking','primary grow')}</div>`}
+function bulkGoodOK(u,c){
+ return !!u&&!u.ghost&&!u.retired&&u.status==='Good'&&!c?.result&&!c?.diag&&!c?.note&&!c?.lbs;
+}
+function walkScope(w){
+ const tf=ui.wtype||'All',list=S.units.filter(u=>!u.retired&&u.loc===w.loc&&(tf==='All'||u.type===tf));
+ const left=list.filter(u=>!w.checks[u.id]?.result),eligible=left.filter(u=>bulkGoodOK(u,w.checks[u.id]));
+ return {eligible,review:left.filter(u=>!bulkGoodOK(u,w.checks[u.id]))};
+}
 function vWalk(id){
  const w=WK(id);if(!w)return '<div class="empty">This walk-through was removed.</div>';
  const l=L(w.loc),all=S.units.filter(u=>!u.retired&&u.loc===w.loc).sort((a,b)=>TN.indexOf(a.type)-TN.indexOf(b.type)||a.tag.localeCompare(b.tag,undefined,{numeric:true}));
  const tf=ui.wtype||'All',list=all.filter(u=>tf==='All'||u.type===tf),sel=ui.wu&&U(ui.wu)?ui.wu:null;
  if(w.status==='done')return `<div class="card"><h1>Walk-through done</h1><div class="meta">${esc(l.name)} · ${w.units.length} units checked</div></div>`;
+ const {eligible,review}=walkScope(w);
  const cnt=r=>w.units.filter(i=>w.checks[i]?.result===r).length;
  let h=`<div class="card"><div class="wtop"><div><h1>Walk-through</h1><div class="meta">${esc(l.name)}${l.site?' · '+esc(l.site):''}</div></div>${pill('p-doing','In progress')}</div>
  ${l.access?`<div class="hint">${esc(l.access)}</div>`:''}
  <div class="stat"><div><b>${w.units.length}</b>Checked</div><div><b>${cnt('Needs')+cnt('Down')}</b>Problems</div><div><b>${all.length-w.units.length}</b>Left</div></div></div>
  <div class="row chipscroll">${['All',...TN.filter(t=>all.some(u=>u.type===t))].map(t=>B('wtype',t==='All'?'All':TYPES[t][0],'chip'+(tf===t?' on':''),t)).join('')}</div>
- ${list.some(u=>!w.checks[u.id])&&w.units.length?`<div class="row between"><span class="meta">${list.filter(u=>!w.checks[u.id]).length} not checked${tf==='All'?'':' here'}</span>${B('walkRest','Mark '+(tf==='All'?'the rest':'these')+' Good','ghost sm',w.id)}</div>`:''}
- <div class="tiles">${list.map(u=>{const c=w.checks[u.id];return `<button type="button" class="tile ${c?'chk '+c.result:''}${sel===u.id?' on':''}" data-a="wu" data-v="${u.id}" data-lp="peek">${esc(u.tag)}<small>${c?SW[c.result]+(c.plan&&c.result!=='Good'?' · '+WPLAN[c.plan]:''):'Not checked'}</small>${tileMore(u)}</button>`}).join('')||'<div class="meta">No units listed here yet. Add them on the location page.</div>'}</div>`;
+ ${review.length?`<div class="hint">Review individually (${review.length}) · ${review.slice(0,5).map(u=>esc(u.tag)).join(', ')}${review.length>5?' and '+(review.length-5)+' more':''}</div>`:''}
+ ${eligible.length&&w.units.length&&!viewing()?B('walkRest','I checked '+eligible.length+' eligible unit'+(eligible.length===1?'':'s')+(tf==='All'?'':' in this view')+' · Mark Good','ghost',w.id):''}
+ <div class="tiles">${list.map(u=>{const c=w.checks[u.id];return `<button type="button" class="tile ${c?.result?'chk '+c.result:''}${sel===u.id?' on':''}" data-a="wu" data-v="${u.id}" data-lp="peek">${esc(u.tag)}<small>${c?.result?SW[c.result]+(c.plan&&c.result!=='Good'?' · '+WPLAN[c.plan]:''):bulkGoodOK(u,c)?'Not checked':'Review · '+(SW[u.status]||'Not checked')}</small>${tileMore(u)}</button>`}).join('')||'<div class="meta">No units listed here yet. Add them on the location page.</div>'}</div>`;
  if(sel){const u=U(sel),c=w.checks[sel]||{},k=w.id+'|'+sel,bad=c.result&&c.result!=='Good',last=u.history[0];
   h+=`<div id="wcard" class="card unit ${c.result||''}"><div class="wtop"><div><h2>${esc(u.tag)}${u.where?' · '+esc(u.where):''}</h2><div class="meta">${esc(kindTxt(u))}${u.size?' · '+esc(u.size):''}${u.belt?' · belt '+esc(u.belt):''}${u.filters?' · filters '+esc(fdesc(u)):''}</div></div>${warr(u)?pill('p-todo','Warranty'):''}</div>
   ${last?`<div class="meta">Last: ${longDate(last.date)}${last.kind?' · '+esc(last.kind):''} · ${esc(last.note||SW[last.result])}</div>`:''}
@@ -2287,6 +2305,8 @@ function finishWalk(w){
 }
 const perJob=()=>!!S.prefs.perJobHours,clockOn=()=>!!S.prefs.clock;
 const shiftOf=(pid,d)=>S.shifts.find(x=>x.who===pid&&x.date===d);
+const activeShift=pid=>S.shifts.find(x=>x.who===pid&&x.start&&!x.end);
+const clockShift=pid=>activeShift(pid)||shiftOf(pid,today());
 const fmtT=iso=>iso?new Date(iso).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}):'';
 const brk=sh=>(sh.breaks||[]).reduce((a,b)=>a+((b.e?new Date(b.e):new Date())-new Date(b.s)),0);
 const workedMs=sh=>Math.max(0,((sh.end?new Date(sh.end):new Date())-new Date(sh.start))-brk(sh));
@@ -2294,9 +2314,9 @@ const dur=ms=>{const m=Math.round(ms/6e4);return Math.floor(m/60)+'h '+String(m%
 const timeText=(pid,d)=>{if(!clockOn())return '';const sh=shiftOf(pid,d);if(!sh)return '';return `\n\nTime on the clock: ${fmtT(sh.start)} to ${sh.end?fmtT(sh.end):'still clocked in'} · ${dur(workedMs(sh))} worked${brk(sh)?' ('+dur(brk(sh))+' break)':''}`};
 function clockCard(){
  if(!clockOn())return '';
- const sh=shiftOf(S.me,today()),onBreak=sh&&(sh.breaks||[]).some(b=>!b.e);
+ const sh=clockShift(S.me),onBreak=sh&&(sh.breaks||[]).some(b=>!b.e);
  if(!sh)return `<div class="card clock"><div class="wtop"><div><h2>Not clocked in</h2><div class="meta">Clock in when you start your day. Your hours go on your order.</div></div>${B('clockIn','Clock in','primary')}</div></div>`;
- if(!sh.end)return `<div class="card clock on"><div class="wtop"><div><h2>${onBreak?'On break':'On the clock'}</h2><div class="meta">In at ${fmtT(sh.start)} · <span id="clkw">${dur(workedMs(sh))}</span> worked${brk(sh)?' · '+dur(brk(sh))+' break':''}</div></div>${pill(onBreak?'p-Needs':'p-done',onBreak?'Break':'Working')}</div>
+ if(!sh.end)return `<div class="card clock on"><div class="wtop"><div><h2>${onBreak?'On break':'On the clock'}</h2><div class="meta">In ${sh.date===today()?'':short(sh.date)+' '}at ${fmtT(sh.start)} · <span id="clkw">${dur(workedMs(sh))}</span> worked${brk(sh)?' · '+dur(brk(sh))+' break':''}</div></div>${pill(onBreak?'p-Needs':'p-done',onBreak?'Break':'Working')}</div>
   <div class="row">${onBreak?B('breakEnd','Back to work','grow'):B('breakStart','Start break or lunch','grow')}${B('clockOut','Clock out','primary grow')}</div>${clockFix(sh)}</div>`;
  return `<div class="card clock"><div class="wtop"><div><h2>Clocked out</h2><div class="meta">${fmtT(sh.start)} to ${fmtT(sh.end)} · ${dur(workedMs(sh))} worked${brk(sh)?' · '+dur(brk(sh))+' break':''}</div></div>${pill('p-todo','Done for today')}</div>${clockFix(sh)}</div>`;
 }
@@ -2310,9 +2330,9 @@ function timesheet(){
  const ppl=S.people.filter(p=>p.role==='tech'||p.role==='foreman'||p.it).filter(p=>role()==='foreman'?(p.id===S.me||p.crew===S.me||!S.people.some(q=>q.crew===S.me)):true);
  const d0=dObj(today());const mon=new Date(d0);mon.setDate(d0.getDate()-((d0.getDay()+6)%7));const wk=[...Array(7)].map((_,i)=>{const d=new Date(mon);d.setDate(mon.getDate()+i);return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)});
  return `<div class="card"><div class="wtop"><h2>Time</h2><span class="meta">This week from Monday</span></div>
- ${ppl.map(p=>{const sh=shiftOf(p.id,today()),wkMs=wk.map(d=>shiftOf(p.id,d)).filter(Boolean).reduce((a,x)=>a+workedMs(x),0);return `<div class="row between" style="flex-wrap:nowrap;border-top:1px solid var(--line);padding-top:8px"><span><b>${esc(p.name)}</b><br><span class="meta">${sh?`Today ${fmtT(sh.start)} to ${sh.end?fmtT(sh.end):'now'} · ${dur(workedMs(sh))}`:'Not clocked in today'}</span></span><span style="text-align:right">${sh&&!sh.end?pill('p-done','On the clock'):''}<br><span class="meta">Week ${dur(wkMs)}</span></span></div>`}).join('')}</div>`;
+ ${ppl.map(p=>{const sh=clockShift(p.id),wkMs=wk.map(d=>shiftOf(p.id,d)).filter(Boolean).reduce((a,x)=>a+workedMs(x),0);return `<div class="row between" style="flex-wrap:nowrap;border-top:1px solid var(--line);padding-top:8px"><span><b>${esc(p.name)}</b><br><span class="meta">${sh?`${sh.date===today()?'Today':short(sh.date)} ${fmtT(sh.start)} to ${sh.end?fmtT(sh.end):'now'} · ${dur(workedMs(sh))}`:'Not clocked in today'}</span></span><span style="text-align:right">${sh&&!sh.end?pill('p-done','On the clock'):''}<br><span class="meta">Week ${dur(wkMs)}</span></span></div>`}).join('')}</div>`;
 }
-setInterval(()=>{const el=document.getElementById('clkw'),sh=S.me&&shiftOf(S.me,today());if(el&&sh)el.textContent=dur(workedMs(sh))},30000);
+setInterval(()=>{const el=document.getElementById('clkw'),sh=S.me&&activeShift(S.me);if(el&&sh)el.textContent=dur(workedMs(sh))},30000);
 function unfinishedOrders(office){
  const jobs=S.work.filter(w=>w.loc&&w.status==='done'&&!w.rep&&(office||w.doneBy===S.me));
  if(!jobs.length)return '';
@@ -2381,14 +2401,14 @@ function vDay(){
  const cu=ui.ocust,l=cu&&L(cu);
  const freeC=free.filter(w=>w.loc===cu||!w.loc),openC=openMine.filter(w=>w.loc===cu);
  ui.unsel=ui.unsel.filter(i=>freeC.some(w=>w.id===i));ui.sel=freeC.filter(w=>!ui.unsel.includes(w.id)).map(w=>w.id);
- if(ui.qx&&!ui.qx.title&&!Object.keys(ui.qx.units||{}).length&&cu)ui.qx.loc=cu;
+ if(ui.qx&&!quickHasWork(ui.qx)&&cu)ui.qx.loc=cu;
  const sent=S.reports.filter(r=>r.by===S.me&&r.date===today()),others=custs.filter(c=>c!==cu);
  const tasksLine=w=>w.tasks&&w.tasks.length?`<div class="meta">${w.tasks.filter(x=>x.done).length} of ${w.tasks.length} tasks done</div>`:'';
  const isAg=cu&&BL(cu).bill==='contract',xbBox=w=>isAg&&w.loc===cu?`<label class="check"><input id="ox-${w.id}" type="checkbox" data-oxb="${w.id}"${w.xb?' checked':''}>Extra work, not covered by the agreement</label>${w.xb&&!perJob()?hrsBox('Hours on this extra work',`<input id="oxh-${w.id}" type="number" inputmode="decimal" step="0.25" min="0" data-oxh="${w.id}" value="${esc(String(w.hours||''))}">`,w.hours,{k:'x|'+w.id}):''}`:'';
  const doneCard=w=>`<div class="ocard${ui.sel.includes(w.id)?' on':''}"><label class="ohead"><input id="rs-${w.id}" type="checkbox" data-rsel="${w.id}"${ui.sel.includes(w.id)?' checked':''}><span><span class="wtitle">${esc(w.title)}</span><span class="meta" style="display:block">${w.loc?'':'To-do · '}Done ${dayLabel(w.doneOn,true).toLowerCase()}${w.hours?' · '+w.hours+' hr':''}${w.parts.length?' · '+w.parts.map(p=>(p.qty>1?p.qty+' × ':'')+esc(p.name)).join(', '):''}</span></span>${pill('p-done','Done')}</label>
   ${w.tasks&&w.tasks.length?`<div class="otasks">${w.tasks.map(x=>`<span>✓ ${esc(x.t)}</span>`).join('')}</div>`:''}
   ${uPills(w)}${xbBox(w)}
-  ${w.loc?(ui.rjOpen===w.id?`${w.units.map(i=>{const c=w.checks[i]||{};return `<div class="osub"><b>${esc(U(i).tag)} <span class="meta">${esc(U(i).type)}</span></b><select id="rk-${w.id}-${i}" data-rjk="${w.id}|${i}" aria-label="Work done">${KINDS.map(x=>`<option${(c.kind||defKind(w))===x?' selected':''}>${x}</option>`).join('')}</select>${tdChips('rj',w.id,i,U(i),c.kind||defKind(w),c.done)}<div class="seg">${['Good','Needs','Down'].map(r=>B('rjr',SW[r],r+(c.result===r?' on':''),w.id+'|'+i+'|'+r)).join('')}</div>${c.diag&&dgText(c)?`<div class="dgsum">${esc(dgText(c))}</div>`:''}${B('diag',c.diag?'Edit diagnosis':'Diagnose','ghost',w.id+'|'+i)}</div>`}).join('')}<div class="f">Add a unit</div>${upick('rj-'+w.id,w.loc,w.units)}${B('rjOpen','Done with units','ghost','')}`:B('rjOpen',w.units.length?'Change units':'+ Add the unit you worked on','ghost',w.id)):''}</div>`;
+  ${w.loc?(ui.rjOpen===w.id?`${w.units.map(i=>{const c=w.checks[i]||{};return `<div class="osub"><b>${esc(U(i).tag)} <span class="meta">${esc(U(i).type)}</span></b><select id="rk-${w.id}-${i}" data-rjk="${w.id}|${i}" aria-label="Work done">${KINDS.map(x=>`<option${(c.kind||defKind(w))===x?' selected':''}>${x}</option>`).join('')}</select>${tdChips('rj',w.id,i,U(i),c.kind||defKind(w),c.done)}<div class="seg">${['Good','Needs','Down'].map(r=>B('rjr',SW[r],r+(c.result===r?' on':''),w.id+'|'+i+'|'+r)).join('')}</div>${c.diag&&dgText(c)?`<div class="dgsum">${esc(dgText(c))}</div>`:''}${B('diag',c.diag?'Edit diagnosis':'Diagnose','ghost',w.id+'|'+i)}</div>`}).join('')}<div class="f">Add a unit</div>${visitUnitForm(w)}${ui.rjDraft?.job===w.id?'':B('rjOpen','Done with units','ghost','')}`:B('rjOpen',w.units.length?'Change units':'+ Add the unit you worked on','ghost',w.id)):''}</div>`;
  const openCard=w=>`<div class="ocard open"><div class="ohead"><span class="obadge">Still open</span><span><span class="wtitle">${esc(w.title)}</span>${tasksLine(w)}</span></div>
   ${w.tasks&&w.tasks.length?w.tasks.map((x,i)=>`<label class="check task${x.done?' done':''}"><input type="checkbox" id="owt-${w.id}-${i}" data-wt="${w.id}|${i}"${x.done?' checked':''}><span>${esc(x.t)}</span></label>`).join(''):''}
   ${w.units.length?'<div class="meta">Confirm the result for each unit.</div>':''}${w.units.map(i=>{const c=w.checks[i]||{};return `<div class="ounit"><b>${esc(U(i).tag)}</b><div class="seg">${['Good','Needs','Down'].map(r=>B('res',SW[r],r+(c.result===r?' on':''),w.id+'|'+i+'|'+r)).join('')}</div></div>${(c.result==='Needs'||c.result==='Down')?nextBlock(w,i,c,w.id+'|'+i):''}`}).join('')}
@@ -2426,10 +2446,38 @@ function onPick(scope,id){
  if(scope==='task'){if(!draft.units.includes(id))draft.units.push(id);return}
  if(scope==='fu'){const f=ui.fu;if(!f.units.includes(id))f.units.push(id);return}
  if(scope.startsWith('q-')){const q=S.quotes.find(x=>x.id===scope.slice(2));if(q&&!q.units.includes(id))q.units.push(id);return}
- if(scope.startsWith('rj-')){const w=WK(scope.slice(3)),u=U(id);if(w.units.includes(id))return;w.units.push(id);w.checks[id]={result:'Good',kind:defKind(w)};u.history.unshift({job:w.id,date:w.doneOn||today(),by:me().name,kind:defKind(w),result:'Good',note:''});save();return}
+ if(scope.startsWith('rj-')){
+  const w=WK(scope.slice(3));
+  if(canAddVisitUnit(w,U(id)))ui.rjDraft={job:w.id,id,result:'',kind:defKind(w)};
+  return
+ }
+}
+function canAddVisitUnit(w,u){
+ return !viewing()&&w?.status==='done'&&w.doneBy===S.me&&!w.rep&&u&&!u.ghost&&!u.retired&&u.loc===w.loc&&!w.units.includes(u.id)&&!w.checks[u.id]&&!u.history.some(h=>h.job===w.id);
+}
+function visitUnitForm(w){
+ const d=ui.rjDraft;
+ if(!d||d.job!==w.id)return upick('rj-'+w.id,w.loc,w.units);
+ const u=U(d.id);
+ return `<div class="osub"><b>${esc(u.tag)} · ${longDate(w.doneOn||w.date)}</b>
+ <div class="meta">Choose the result for this visit. Current status · ${SW[u.status]||'Unknown'}</div>
+ <select id="rj-kind" aria-label="Work done">${KINDS.map(k=>`<option${k===d.kind?' selected':''}>${k}</option>`).join('')}</select>
+ <div class="seg">${['Good','Needs','Down'].map(r=>B('rjChoose',SW[r],r+(d.result===r?' on':''),r)).join('')}</div>
+ <div class="row">${B('rjCancel','Cancel','ghost')}${d.result?B('rjConfirm','Add to visit','primary grow',w.id):''}</div></div>`;
+}
+function addVisitUnit(job){
+ const d=ui.rjDraft,w=WK(job);
+ if(!d||d.job!==job||!['Good','Needs','Down'].includes(d.result)||!KINDS.includes(d.kind))return;
+ const u=U(d.id);ui.rjDraft=null;
+ if(!canAddVisitUnit(w,u)){toast('Visit changed. Reopen it and check the unit.');return}
+ const date=w.doneOn||w.date||today(),at=u.history.findIndex(h=>(h.date||'')<date);
+ w.units.push(u.id);w.checks[u.id]={kind:d.kind,result:d.result};
+ // Keep existing same-day readings first when their order cannot be established.
+ u.history.splice(at<0?u.history.length:at,0,{job:w.id,date,by:me().name,kind:d.kind,result:d.result,note:'',done:[]});
+ rjSet(w,u.id,'result',d.result);toast('Unit added to the visit.');
 }
 function rjSet(w,id,k,v){const c=w.checks[id],u=U(id);c[k]=v;const h=u.history.find(x=>x.job===w.id);if(h){if(k==='result'){h.result=v;if(u.history[0]===h)u.status=v}if(k==='kind')h.kind=v}
- if(k==='result'&&v!=='Good'&&!S.work.some(x=>x.status!=='done'&&x.units.includes(id)))S.work.push({id:uid(),title:'Repair '+u.tag,loc:w.loc,units:[id],date:today(),who:null,urgent:v==='Down',status:'todo',checks:{},hours:'',parts:[],notes:''});save()}
+ if(k==='result'&&u.history[0]===h&&v!=='Good'&&!S.work.some(x=>x.status!=='done'&&x.units.includes(id)))S.work.push({id:uid(),title:'Repair '+u.tag,loc:w.loc,units:[id],date:today(),who:null,urgent:v==='Down',status:'todo',checks:{},hours:'',parts:[],notes:''});save()}
 function dayChips(cur){const out=[];for(let i=0;out.length<5&&i<9;i++){const x=addD(today(),i),wd=dObj(x).getDay();if(i>1&&(wd===0||wd===6))continue;out.push([x,i===0?'Today':i===1?'Tomorrow':WD[wd]+' '+dObj(x).getDate()])}return `<div class="row dchips">${out.map(([x,t])=>B('dday',t,'chip'+(cur===x?' on':''),x)).join('')}</div>`}
 function shTask(){
  const d=draft;
@@ -2453,13 +2501,30 @@ function fuForm(){
  ${ui.fmsg?`<div class="err">${esc(ui.fmsg)}</div>`:''}${B('fuAdd',I.plus+'Add task','icon')}
  ${mine.map(w=>`<div class="row between" style="border-top:1px solid var(--line);padding-top:6px"><span>${esc(w.title)}<br><span class="meta">${w.loc?esc(L(w.loc).name)+' · ':''}${dayLabel(w.date)} · ${w.who?esc(P(w.who).name):'Foreman assigns'}</span></span>${pill('p-todo','In order')}</div>`).join('')}</div>`;
 }
+const quickHasWork=q=>!!(q&&(q.title||q.note||q.hours||q.parts?.length||q.xb||Object.keys(q.units||{}).length));
+function quickUnit(id){
+ const q=ui.qx,u=U(id);
+ if(q&&u&&!u.ghost&&!u.retired&&u.loc===q.loc&&!q.units[id]){
+  q.units[id]={kind:'',result:''};ui.qmsg='';
+ }
+}
+function quickIssue(q){
+ for(const id of Object.keys(q.units)){
+  const u=U(id),e=q.units[id];
+  if(!u||u.ghost||u.retired||u.loc!==q.loc)return 'Remove the unavailable unit or check the customer.';
+  if(!KINDS.includes(e.kind))return 'Choose the work done on '+u.tag+'.';
+  if(!['Good','Needs','Down'].includes(e.result))return 'Choose the result for '+u.tag+'.';
+ }
+ return '';
+}
 function quickForm(has){
- const q=ui.qx||(ui.qx={loc:'',units:{},title:'',hours:'',note:'',parts:[]}),us=q.loc?S.units.filter(u=>!u.retired&&u.loc===q.loc):[],picked=Object.keys(q.units);
- if(has&&!ui.qxOpen&&!q.title&&!picked.length&&!q.parts.length&&!q.note&&!ui.qmsg)return B('qxOpen','+ Did something not on your list? Add it','ghost');
+ const q=ui.qx||(ui.qx={loc:ui.ocust||'',units:{},title:'',hours:'',note:'',parts:[]}),us=q.loc?S.units.filter(u=>!u.retired&&u.loc===q.loc):[],picked=Object.keys(q.units);
+ if(cur().v==='day'&&ui.ocust&&q.loc&&q.loc!==ui.ocust&&quickHasWork(q))return `<div class="hint">You have an unfinished quick order for ${esc(L(q.loc).name)}. ${B('ocust','Return to draft','ghost',q.loc)} ${B('qxClose','Discard draft','ghost')}</div>`;
+ if(has&&!ui.qxOpen&&!quickHasWork(q)&&!ui.qmsg)return B('qxOpen','+ Did something not on your list? Add it','ghost');
  return `<div class="card"><h2>${has?'Did something that was not on your list?':'Quick order'}</h2><div class="meta">${has?'Add it here and it goes in the same order.':'No job on your list? Fill this in and submit it. It takes a minute.'}</div>
  <select id="qx-loc" aria-label="Customer"${cur().v==='day'&&ui.ocust&&q.loc===ui.ocust?' hidden':''}><option value="">Pick the customer</option>${S.locs.filter(l=>!l.archived).map(l=>`<option value="${l.id}"${q.loc===l.id?' selected':''}>${esc(l.name)}</option>`).join('')}</select>
  ${q.loc?(us.length?`<div class="f">Unit you worked on</div><div class="row" style="flex-wrap:nowrap"><select id="qx-type" aria-label="Unit type"><option value="">Type of unit</option>${TN.filter(t=>us.some(u=>u.type===t)).map(t=>`<option${q.type===t?' selected':''}>${t}</option>`).join('')}</select><select id="qx-unit" aria-label="Unit number"${q.type?'':' disabled'}><option value="">Unit number</option>${us.filter(u=>u.type===q.type&&!q.units[u.id]).sort((a,b)=>a.tag.localeCompare(b.tag,undefined,{numeric:true})).map(u=>`<option value="${u.id}">${esc(u.tag)}${u.where?' · '+esc(u.where):''}</option>`).join('')}</select></div>
-  ${picked.map(id=>{const e=q.units[id],u=U(id),h=u.history[0];return `<div class="card" style="box-shadow:none;padding:10px;gap:6px"><div class="wtop"><b>${esc(u.tag)} <span class="meta">${esc(u.type)}</span></b>${B('qxu','Remove','ghost',id)}</div>${h?`<div class="meta">Last: ${longDate(h.date)}${h.kind?' · '+esc(h.kind):''} · ${esc(h.by)}</div>`:''}<select id="qk-${id}" data-qk="${id}" aria-label="Work done on ${esc(u.tag)}">${KINDS.map(x=>`<option${e.kind===x?' selected':''}>${x}</option>`).join('')}</select>${tdChips('qx',id,'',u,e.kind,e.done)}<div class="seg">${['Good','Needs','Down'].map(r=>B('qxr',SW[r],r+(e.result===r?' on':''),id+'|'+r)).join('')}</div></div>`}).join('')}`:'<div class="meta">No units listed for this customer yet. Just describe the work.</div>'):''}
+  ${picked.map(id=>{const e=q.units[id],u=U(id),h=u.history[0];return `<div class="card" style="box-shadow:none;padding:10px;gap:6px"><div class="wtop"><b>${esc(u.tag)} <span class="meta">${esc(u.type)}</span></b>${B('qxu','Remove','ghost',id)}</div>${h?`<div class="meta">Last: ${longDate(h.date)}${h.kind?' · '+esc(h.kind):''} · ${esc(h.by)}</div>`:''}<select id="qk-${id}" data-qk="${id}" aria-label="Work done on ${esc(u.tag)}"><option value="">Choose work done</option>${KINDS.map(x=>`<option${e.kind===x?' selected':''}>${x}</option>`).join('')}</select>${tdChips('qx',id,'',u,e.kind,e.done)}<div class="meta">${SW[u.status]?'Previous status · '+SW[u.status]+' · ':''}${e.result?'Result':'Choose a result'}</div><div class="seg">${['Good','Needs','Down'].map(r=>B('qxr',SW[r],r+(e.result===r?' on':''),id+'|'+r)).join('')}</div></div>`}).join('')}`:'<div class="meta">No units listed for this customer yet. Just describe the work.</div>'):''}
  <input id="qx-title" value="${esc(q.title)}" placeholder="${picked.length?'Job name (optional), like: No cooling call':'What did you do? Like: Replaced belt, no cooling call'}" aria-label="${picked.length?'Job name':'What you did'}">
  ${perJob()?hrsBox('Hours on this job',`<input id="qx-hours" type="number" inputmode="decimal" step="0.25" min="0" value="${esc(q.hours)}">`,q.hours,{k:'qx'}):''}
  <div class="row" style="flex-wrap:nowrap">${B('catOpen','Pick','','qx')}<label class="f grow" style="flex:2">Part used (optional)<input id="qx-part" list="pb" placeholder="Like A42 belt" autocomplete="off"></label><span style="align-self:flex-end">${B('qxpart','Add')}</span></div>
@@ -2467,7 +2532,7 @@ function quickForm(has){
  ${q.parts.map((p,i)=>`<div class="row between"><span>${esc(p.name)}</span>${B('qxrm','Remove','ghost',String(i))}</div>`).join('')}
  ${q.loc&&BL(q.loc).bill==='contract'?`<label class="check"><input id="qx-xb" type="checkbox" data-qxb="1"${q.xb?' checked':''}>Extra work, not covered by the agreement</label>`:''}
  <textarea id="qx-note" rows="2" placeholder="Notes for the office (optional)" autocomplete="off">${esc(q.note)}</textarea>
- ${ui.qmsg?`<div class="err">${esc(ui.qmsg)}</div>`:''}${has?`<div class="row">${B('qxClose','Cancel','ghost')}${B('qxadd','Add to my order','primary grow')}</div>`:B('qxadd','Add to my order','primary')}</div>`;
+ ${ui.qmsg?`<div class="err" role="alert">${esc(ui.qmsg)}</div>`:''}${has?`<div class="row">${B('qxClose','Cancel','ghost')}${B('qxadd','Add to my order','primary grow')}</div>`:B('qxadd','Add to my order','primary')}</div>`;
 }
 /* ===== Photos: several per unit, per task and per job ===== */
 const PIC_MAX=8;
@@ -3642,7 +3707,7 @@ function patch(el,html){TPL.innerHTML=html;morphKids(el,TPL.content);TPL.innerHT
 (()=>{if(location.protocol!=='https:')return;const mine=document.querySelector('meta[name=build]')?.content;let last=0,shown=false;
  const busyNow=()=>sheet||document.querySelector('.peek')||/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName||'');
  const check=async()=>{if(Date.now()-last<60000)return;last=Date.now();try{const t=await (await fetch('index.html?b='+Date.now(),{cache:'no-store'})).text();const m=t.match(/<meta name="build" content="([^"]+)"/);if(!m||m[1]===mine)return;
-   if(!busyNow()){location.reload();return}
+   if(!S.me&&!busyNow()){location.reload();return}
    if(!shown){shown=true;const d=document.createElement('div');d.className='upd';d.innerHTML='<span>A newer version is ready.</span><button type="button" class="primary sm">Update</button>';d.querySelector('button').onclick=()=>location.reload();document.body.appendChild(d)}}catch(_){}};
  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')check()});addEventListener('focus',check);setInterval(check,10*60000);setTimeout(check,4000)})();
 /* ===== Phone keyboard: hide fixed bars while typing ===== */
@@ -3851,7 +3916,7 @@ function closeoutScope(w){
   if(open.length&&!done.has(id)){move.push(id);continue}
   pending.push(id);
   const unit=U(id);
-  if(unit&&!unit.ghost&&!unit.retired&&unit.status==='Good'&&!c?.diag&&!c?.note&&!c?.lbs)bulk.push(id);
+  if(bulkGoodOK(unit,c))bulk.push(id);
  }
  return {move,pending,bulk};
 }
@@ -3880,12 +3945,16 @@ function complete(w,stay){
  const openT=(w.tasks||[]).filter(x=>!x.done);if(w.tasks&&w.tasks.length&&openT.length===w.tasks.length)return 'Check off the tasks you finished first.';
  const {move,pending}=closeoutScope(w);
  if(pending.length)return 'Check each remaining unit before finishing.';
- let carry=null;if(openT.length){carry={id:uid(),title:openT.length===1?openT[0].t:w.title+' (not finished)',loc:w.loc,units:move,date:today(),who:w.who,urgent:w.urgent,ot:false,status:'todo',checks:{},hours:'',parts:[],notes:'Left over from '+w.title,tasks:openT.map(x=>({t:x.t,u:x.u,done:false}))};}
+ let carry=null;if(openT.length){
+  const remaining=[...new Set([...move,...openT.flatMap(t=>t.u||[]).filter(id=>w.units.includes(id))])];
+  carry={id:uid(),title:openT.length===1?openT[0].t:w.title+' (not finished)',loc:w.loc,units:remaining,date:today(),who:w.who,urgent:w.urgent,ot:false,status:'todo',checks:{},hours:'',parts:[],notes:'Left over from '+w.title,tasks:openT.map(x=>({t:x.t,u:x.u,done:false}))};}
  if(perJob()&&w.loc&&!(+w.hours>0))return 'Enter the hours on site.';
  if(carry){if(perJob()&&w.loc&&!(+w.hours>0))return 'Enter the hours on site.';w.units=w.units.filter(id=>!move.includes(id));w.tasks=w.tasks.filter(x=>x.done);S.work.push(carry);S.partreq.forEach(r=>{if(r.job===w.id&&move.includes(r.unit))r.job=carry.id})}
  w.status='done';w.doneOn=today();w.doneBy=S.me;S.partreq.forEach(r=>{if((r.install===w.id||w.parts.some(p=>p.req===r.id))&&['requested','ordered','ready'].includes(r.status)){r.status='installed';rqLog(r,'installed')}});const nxSum=[];let fu=0;
- if(w.repeat||w.repeatWk){const d=dObj(w.date>today()?w.date:today());if(w.repeatWk)d.setDate(d.getDate()+7*w.repeatWk);else d.setMonth(d.getMonth()+w.repeat);const nd=new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10);S.work.push({id:uid(),title:w.title,loc:w.loc,units:w.units.slice(),date:nd,who:w.who,urgent:false,ot:false,repeat:w.repeat||0,repeatWk:w.repeatWk||0,status:'todo',checks:{},hours:'',parts:[],notes:''})}
- {const tl=(w.title||'').toLowerCase();w.units.forEach(id=>{const u=U(id);(u&&u.rems||[]).forEach(r=>{const k=(r.what||'').trim().toLowerCase();if(k&&tl.includes(k))r.last=today()})})}
+ if(w.repeat||w.repeatWk){const base=w.date>today()?w.date:today(),anchor=w.repeatDay||dObj(base).getDate();
+  const nd=w.repeatWk?addD(base,7*w.repeatWk):addM(base,w.repeat,anchor);
+  S.work.push({id:uid(),title:w.title,loc:w.loc,units:w.units.slice(),date:nd,who:w.who,urgent:false,ot:false,...(w.repeatWk?{}:{repeatDay:anchor}),repeat:w.repeat||0,repeatWk:w.repeatWk||0,status:'todo',checks:{},hours:'',parts:[],notes:''})}
+ // Titles suggest work. Only recorded service items reset upkeep dates.
  w.units.forEach(id=>upFinish(w,id));
  w.units.forEach(id=>{const u=U(id),c=w.checks[id];u.status=c.result;u.history.unshift({job:w.id,date:today(),by:me().name,kind:c.kind||defKind(w),result:c.result,done:(c.done||[]).slice(),note:[(c.done||[]).join(', '),c.note,dgText(c)].filter(Boolean).join(' · '),lbs:+c.lbs||0,ref:c.lbs?(c.ref||u.ref):''});
   if(c.result!=='Good'&&!w.walk){const r_=followUp(w,id,c);if(r_.j)fu++;nxSum.push(u.tag+': '+r_text(r_,c,w,id))}});
@@ -4440,18 +4509,30 @@ function vList(){
 }
 function selBar(){ui.wsel=ui.wsel.filter(id=>WK(id)&&WK(id).status!=='done');if(!ui.wsel.length||!boss())return '';
  return `<div class="selbar lsel"><b>${ui.wsel.length} job${ui.wsel.length>1?'s':''}</b>${B('selClear','Uncheck','ghost')}${B('bulk','Give to someone','primary')}</div>`}
-function shBulk(){const b=ui.bk,ws=ui.wsel.map(WK).filter(Boolean),locs=[...new Set(ws.map(w=>w.loc))],canMerge=ws.length>1&&locs.length===1&&locs[0];
+function mergeIssue(ws){
+ if(ws.length!==ui.wsel.length||new Set(ws.map(w=>w.id)).size!==ws.length||ws.length<2)return 'Selection changed. Select the jobs again.';
+ if(!ws[0].loc||ws.some(w=>w.loc!==ws[0].loc))return 'Only jobs for one customer can be combined.';
+ if(ws.some(w=>w.status!=='todo'||w.hours&&Number(w.hours)!==0||w.parts?.length||Object.keys(w.checks||{}).length||w.tasks?.some(t=>t.done||picsOf(t).length)||picsOf(w).length))return 'These jobs have work, hours, parts or photos. Assign them separately to keep those records.';
+ if(ws.some(w=>w.walk||w.repeat||w.repeatWk||w.xb||w.rep||w.quote||w.project||w.agreement||w.ot!==ws[0].ot))return 'Keep jobs with different billing, recurring work or linked records separate.';
+ const ids=new Set(ws.map(w=>w.id));
+ if(S.purchases.some(p=>ids.has(p.job))||S.partreq.some(r=>ids.has(r.job)||ids.has(r.install))||[...S.reports,...S.bills].some(r=>r.jobs?.some?.(i=>ids.has(i))))return 'A job has a linked purchase, request or order. Assign separately to preserve its links.';
+ return '';
+}
+function shBulk(){const b=ui.bk,ws=ui.wsel.map(WK).filter(Boolean),locs=[...new Set(ws.map(w=>w.loc))],canMerge=ws.length>1&&locs.length===1&&locs[0],reason=canMerge?mergeIssue(ws):'';
  return `<div class="wtop"><h1>Assign ${ws.length} job${ws.length>1?'s':''}</h1>${B('close','Close','ghost')}</div>
  <div class="wlpick">${ws.map(w=>`<div class="row between" style="flex-wrap:nowrap"><span>${esc(w.title)}<br><span class="meta">${esc(L(w.loc)?.name||'To-do')}${w.who?' · now '+esc(P(w.who)?.name||''):''}</span></span>${B('selRm','×','ghost',w.id)}</div>`).join('')}</div>
  <div class="f">Give them to</div><div class="people">${[{id:'',name:'Nobody yet'},...lanePeople()].map(p=>`<button type="button" class="person${b.who===p.id?' on':''}" data-a="bkWho" data-v="${p.id}"><b>${esc(p.name)}</b><span class="meta">${p.id?openLoad(p.id)+' open now':'Back to Unassigned'}</span></button>`).join('')}</div>
  <div class="grid2"><label class="f">Day<input id="bkd" type="date" data-bk="date" value="${b.date}"></label><label class="f">Urgent<select id="bku" data-bk="urgent"><option value="">Leave as is</option><option value="1"${b.urgent==='1'?' selected':''}>Yes, all urgent</option><option value="0"${b.urgent==='0'?' selected':''}>No</option></select></label></div>
  <div class="meta">Leave the day blank to keep each job's own day.</div>
- ${canMerge?`<label class="check"><input type="checkbox" id="bkm" data-bkc="merge"${b.merge?' checked':''}>Make them one job (one work order at ${esc(L(locs[0]).name)})</label>${b.merge?`<label class="f">Job name<input id="bkt" data-bk="title" value="${esc(b.title)}" placeholder="Work list: ${ws.length} tasks"></label><div class="meta">Each task becomes a line on the job, and every unit is on it.</div>`:''}`:''}
+ ${reason?`<div class="hint">${esc(reason)}</div>`:''}
+ ${canMerge&&(!reason||b.merge)?`<label class="check"><input type="checkbox" id="bkm" data-bkc="merge"${b.merge?' checked':''}>Make them one job (one work order at ${esc(L(locs[0]).name)})</label>${b.merge?`<label class="f">Job name<input id="bkt" data-bk="title" value="${esc(b.title)}" placeholder="Work list: ${ws.length} tasks"></label><div class="meta">Each task becomes a line on the job, and every unit is on it.</div>`:''}`:''}
  ${msg?`<div class="err">${msg}</div>`:''}
  <div class="row">${role()==='admin'?B('bulkDel',ui.bkDel?'Tap again to delete '+ws.length:'Delete','danger'):''}${B('bulkSave',b.who?'Assign to '+esc(P(b.who).name.split(' ')[0]):'Save','primary grow')}</div>`}
 function bulkSave(){const b=ui.bk,ws=ui.wsel.map(WK).filter(Boolean);if(!ws.length){sheet=null;return}
- if(b.merge&&ws.length>1){const first=ws[0],nw={id:uid(),title:b.title.trim()||'Work list: '+ws.length+' tasks',loc:first.loc,units:[...new Set(ws.flatMap(w=>w.units))],date:b.date||ws.map(w=>w.date).sort()[0],who:b.who||null,urgent:b.urgent?b.urgent==='1':ws.some(w=>w.urgent),ot:ws.some(w=>w.ot),status:ws.some(w=>w.status==='doing')?'doing':'todo',checks:Object.assign({},...ws.map(w=>w.checks)),hours:'',parts:ws.flatMap(w=>w.parts),notes:ws.filter(w=>w.notes).map(w=>w.title+': '+w.notes).join('\n'),tasks:ws.map(w=>({t:w.title,u:w.units,done:false}))};
-  S.work.push(nw);const gone=new Set(ws.map(w=>w.id));S.work=S.work.filter(w=>!gone.has(w.id));S.partreq.forEach(r=>{if(gone.has(r.install))r.install=nw.id;if(gone.has(r.job))r.job=nw.id});toast('One job with '+ws.length+' tasks'+(nw.who?' for '+P(nw.who).name:''))}
+ if(b.merge){
+  const issue=mergeIssue(ws);if(issue){msg=issue;b.merge=false;return}
+  const first=ws[0],nw={id:uid(),title:b.title.trim()||'Work list: '+ws.length+' tasks',loc:first.loc,units:[...new Set(ws.flatMap(w=>w.units))],date:b.date||ws.map(w=>w.date).sort()[0],who:b.who||null,urgent:b.urgent?b.urgent==='1':ws.some(w=>w.urgent),ot:ws.some(w=>w.ot),status:ws.some(w=>w.status==='doing')?'doing':'todo',checks:Object.assign({},...ws.map(w=>w.checks)),hours:'',parts:ws.flatMap(w=>w.parts),notes:ws.filter(w=>w.notes).map(w=>w.title+': '+w.notes).join('\n'),tasks:ws.flatMap(w=>w.tasks?.length?w.tasks.map(t=>({...t,u:t.u||w.units})):[{t:w.title,u:w.units,done:false}])};
+  S.work.push(nw);const gone=new Set(ws.map(w=>w.id));S.work=S.work.filter(w=>!gone.has(w.id));S.partreq.forEach(r=>{if(gone.has(r.install))r.install=nw.id;if(gone.has(r.job))r.job=nw.id});toast('One job with '+nw.tasks.length+' tasks'+(nw.who?' for '+P(nw.who).name:''))}
  else{ws.forEach(w=>{w.who=b.who||null;if(b.date)w.date=b.date;if(b.urgent)w.urgent=b.urgent==='1'});toast(ws.length+' job'+(ws.length>1?'s':'')+(b.who?' assigned to '+P(b.who).name:' unassigned'))}
  ui.wsel=[];ui.bk=null;sheet=null;msg='';
 }
@@ -4462,7 +4543,7 @@ function bulkClick(a,v){
  case 'uexp':ui.uexp=ui.uexp||{};ui.uexp[v]=1;setTimeout(()=>document.getElementById('u-'+v.split('|')[1])?.scrollIntoView({behavior:scrollMode(),block:'nearest'}),60);return 1;
  case 'wlAdd':ui.wlAdd=v;setTimeout(()=>document.getElementById('qt-'+v)?.focus(),60);return 1;
  case 'wlMore':ui.wlLim=(ui.wlLim||150)+150;return 1;
- case 'selRm':ui.wsel=ui.wsel.filter(x=>x!==v);if(!ui.wsel.length)sheet=null;return 1;
+ case 'selRm':ui.bk.merge=false;ui.wsel=ui.wsel.filter(x=>x!==v);if(!ui.wsel.length)sheet=null;return 1;
  case 'bulk':if(!ui.wsel.length)return 1;ui.bk={who:'',date:'',urgent:'',merge:false,title:''};ui.bkDel=false;msg='';sheet={k:'bulk',fresh:1};return 1;
  case 'bkWho':ui.bk.who=v;return 1;
  case 'bulkSave':bulkSave();return 1;
@@ -4493,7 +4574,7 @@ function bulkChange(t){
  if(t.dataset.lshare){const l=L(t.dataset.lshare);l.shared=t.checked;save();render();return 1}
  if(t.dataset.pcust){ui.partCust=t.checked;render();return 1}
  if(t.dataset.qa){ui.qa=ui.qa||{};ui.qa[t.dataset.qa]=Math.max(0,Math.min(50,parseInt(t.value)||0));render();return 1}
- if(t.dataset.ocs){if(t.value){ui.ocust=t.value;ui.unsel=[];if(ui.qx&&!ui.qx.title)ui.qx.loc=t.value}render();return 1}
+ if(t.dataset.ocs){if(t.value){ui.ocust=t.value;ui.unsel=[];if(ui.qx&&!quickHasWork(ui.qx))ui.qx.loc=t.value}render();return 1}
  if(t.dataset.nxw||t.dataset.nxd){const[w,u]=(t.dataset.nxw||t.dataset.nxd).split('|'),c=ck(WK(w),u);if(t.dataset.nxw)c.nextWho=t.value;else c.nextDate=t.value;save();render();return 1}
  if(t.dataset.wlf){ui.lf[t.dataset.wlf]=t.value;render();return 1}
  if(t.dataset.bk&&ui.bk){ui.bk[t.dataset.bk]=t.value;rend(t);return 1}
@@ -4674,14 +4755,20 @@ function shRev(){const l=L(ui.ocust),js=ui.sel.map(WK).filter(Boolean),svc=mdY(j
  ${notes?`<h2>Notes</h2><div>${esc(notes)}</div>`:''}${ph?`<div class="meta">${ph} photo${ph>1?'s':''} included</div>`:''}
  <div class="row">${B('close','Fix something','grow')}${B('sendRep','Yes, send it','primary grow big')}</div>`}
 function dayClick(a,v){switch(a){
- case 'ocust':ui.ocust=v;ui.unsel=[];ui.rjOpen=null;if(ui.qx&&!ui.qx.title)ui.qx.loc=v;return 1;
+ case 'ocust':ui.ocust=v;ui.unsel=[];ui.rjOpen=null;if(ui.qx&&!quickHasWork(ui.qx))ui.qx.loc=v;return 1;
  case 'oreview':if(!ui.sel.length){msg='Check at least one job for this order.';return 1}{const js=ui.sel.map(WK).filter(Boolean);if(!perJob()&&js.some(w=>xbOf(w))&&js.some(w=>!xbOf(w))&&js.some(w=>xbOf(w)&&!(+w.hours>0))){msg='Type the hours on the extra work, so it is billed right.';return 1}}msg='';sheet={k:'rev',fresh:1};return 1;
  case 'revCust':sheet=null;setTimeout(()=>{scrollTo({top:0,behavior:scrollMode()});document.getElementById('ocs')?.focus()},60);toast('Pick the right customer at the top');return 1;
  case 'setupHide':try{localStorage.setItem('dunham-setup-done','1')}catch(e){}return 1;
  case 'qaN':{const[t,d]=v.split('|');ui.qa=ui.qa||{};ui.qa[t]=Math.max(0,Math.min(50,(ui.qa[t]||0)+(+d)));return 1}
  case 'qaMore':ui.qaMore=!ui.qaMore;return 1;
  case 'addMany':{let n=0;for(const[t,c] of Object.entries(ui.qa||{})){if(!c)continue;const pre=TYPES[t][0];let last=Math.max(0,...S.units.filter(u=>!u.retired&&u.loc===v&&u.type===t).map(u=>parseInt(u.tag.split('-').pop())||0));for(let i=0;i<c;i++){last++;n++;S.units.push({id:v+'-'+pre+last+'-'+uid().slice(0,4),loc:v,tag:pre+'-'+last,type:t,where:'',size:'',belt:'',make:'',model:'',serial:'',status:'Good',history:[]})}}ui.qa={};save();toast(n+' unit'+(n>1?'s':'')+' added. Tap any unit to add its details.');return 1}
- case 'walkRest':{const w=WK(v),tf=ui.wtype||'All';S.units.filter(u=>!u.retired&&u.loc===w.loc&&(tf==='All'||u.type===tf)&&!w.checks[u.id]).forEach(u=>{w.checks[u.id]={result:'Good',kind:'Inspection'};if(!w.units.includes(u.id))w.units.push(u.id)});toast('Marked Good');return 1}
+ case 'walkRest':{
+  const w=WK(v);
+  if(!w?.walk||w.status==='done'||!w.units.length||viewing()||(!boss()&&w.who!==S.me))return 1;
+  const {eligible}=walkScope(w);
+  eligible.forEach(u=>{const c=ck(w,u.id);c.result='Good';c.kind=c.kind||'Inspection';if(!w.units.includes(u.id))w.units.push(u.id)});
+  if(eligible.length)toast('Marked '+eligible.length+' checked and Good.');
+  return 1}
  case 'usel':{const a=ui.usel=ui.usel||[];const i=a.indexOf(v);i>=0?a.splice(i,1):a.push(v);ui.uselSt=false;return 1}
  case 'uselClear':ui.usel=[];ui.uselSt=false;return 1;
  case 'uselAll':{const ids=v.split(',');const a=ui.usel=ui.usel||[];const all=ids.every(x=>a.includes(x));ui.usel=all?a.filter(x=>!ids.includes(x)):[...new Set([...a,...ids])];return 1}
@@ -5353,6 +5440,7 @@ if(a==='chatLeave'){if(viewing())return;if(!confirm('Leave this chat? You will s
  if(a==='edopen'){if(x==='work')go('work',y);else if(x==='locs')go('place',y);else if(x==='quotes')go('quote',y);else if(x==='units')sheet={k:'unit',id:y,fresh:1};render();return}
  if(a==='myrep'){go('day');render();return}
  if(a==='backme'){location.reload();return}
+ if(a==='qxClose'&&quickHasWork(ui.qx)&&!confirm('Discard this unfinished quick order?'))return;
  if(a==='demo'){startDemo();return}
  if(a==='goDemo'){try{sessionStorage.setItem('dh_demorole',S.demo?'':role())}catch(e){}if(S.demo){toast('You are in the demo now');return}try{history.replaceState(null,'',location.pathname+'#demo')}catch(e){}location.reload();return}
  if(a==='exitdemo'){try{history.replaceState(null,'',location.pathname)}catch(e){}location.reload();return}
@@ -5425,15 +5513,18 @@ if(a==='chatLeave'){if(viewing())return;if(!confirm('Leave this chat? You will s
    draft=d;msg='';sheet={k:'new',fresh:1};break}
   case 'tpl':draft.title=v;break;
   case 'walk':msg='';sheet={k:'walk',fresh:1};break;
-  case 'clockIn':S.shifts.push({id:uid(),who:S.me,date:today(),start:new Date().toISOString(),end:null,breaks:[]});toast('Clocked in at '+fmtT(new Date().toISOString()));break;
-  case 'clockOut':{const sh=shiftOf(S.me,today());(sh.breaks||[]).forEach(b=>{if(!b.e)b.e=new Date().toISOString()});sh.end=new Date().toISOString();toast('Clocked out. '+dur(workedMs(sh))+' today.');break}
-  case 'breakStart':{const sh=shiftOf(S.me,today());(sh.breaks=sh.breaks||[]).push({s:new Date().toISOString()});break}
-  case 'breakEnd':{const sh=shiftOf(S.me,today());const b=sh.breaks.find(x=>!x.e);if(b)b.e=new Date().toISOString();break}
+  case 'clockIn':if(!clockOn()||clockShift(S.me))break;S.shifts.push({id:uid(),who:S.me,date:today(),start:new Date().toISOString(),end:null,breaks:[]});toast('Clocked in at '+fmtT(new Date().toISOString()));break;
+  case 'clockOut':{const sh=activeShift(S.me);if(!sh)break;(sh.breaks||[]).forEach(b=>{if(!b.e)b.e=new Date().toISOString()});sh.end=new Date().toISOString();toast('Clocked out. '+dur(workedMs(sh))+' this shift.');break}
+  case 'breakStart':{const sh=activeShift(S.me);if(!sh||sh.breaks?.some(b=>!b.e))break;(sh.breaks=sh.breaks||[]).push({s:new Date().toISOString()});break}
+  case 'breakEnd':{const sh=activeShift(S.me);if(!sh)break;const b=sh.breaks?.find(x=>!x.e);if(b)b.e=new Date().toISOString();break}
   case 'clockFix':ui.clkFix=v||null;break;
   case 'task':draft={title:'',loc:'',units:[],date:cur().v==='sched'?ui.day:today(),who:S.me,urgent:false};(ui.upt=ui.upt||{}).task='';msg='';sheet={k:'task',fresh:1};break;
   case 'tunrm':draft.units=draft.units.filter(i=>i!==v);break;
   case 'saveTask':if(!draft.title.trim()){msg='Type what needs doing.';break}S.work.push({id:uid(),title:draft.title.trim(),loc:draft.loc||null,units:draft.loc?draft.units:[],date:draft.date||today(),who:S.me,urgent:!!draft.urgent,status:'todo',checks:{},hours:'',parts:[],notes:''});sheet=null;msg='';toast('Added to your list');break;
-  case 'rjOpen':ui.rjOpen=v||null;break;
+  case 'rjOpen':ui.rjDraft=null;ui.rjOpen=v||null;break;
+  case 'rjChoose':if(ui.rjDraft)ui.rjDraft.result=v;break;
+  case 'rjCancel':ui.rjDraft=null;break;
+  case 'rjConfirm':addVisitUnit(v);break;
   case 'rjr':rjSet(WK(x),y,'result',z);break;
   case 'furm':ui.fu.units=ui.fu.units.filter(i=>i!==v);break;
   case 'fuAdd':{const f=ui.fu;ui.fmsg='';if(!f.title.trim()){ui.fmsg='Type the task.';break}S.work.push({id:uid(),title:f.title.trim(),loc:f.loc||null,units:f.loc?f.units:[],date:f.date||D(1),who:f.who||null,urgent:false,status:'todo',checks:{},hours:'',parts:[],notes:''});(ui.fuIds=ui.fuIds||[]).push(S.work[S.work.length-1].id);ui.fu=null;toast('Task added. It is listed in your order.');break}
@@ -5510,13 +5601,13 @@ if(a==='chatLeave'){if(viewing())return;if(!confirm('Leave this chat? You will s
   case 'copyVisit':return copy(visitText(S.bills.find(q=>q.id===v)),b);
   case 'rall':{const free=S.work.filter(w=>w.status==='done'&&w.doneBy===S.me&&!w.rep).map(w=>w.id);ui.unsel=ui.unsel.length?[]:free;break}
   case 'sendRep':submitOrders(b);return;
-  case 'qxu':{const q=ui.qx;if(q.units[v])delete q.units[v];else q.units[v]={result:'Good',kind:'Maintenance'};break}
-  case 'qxr':ui.qx.units[x].result=y;break;
+  case 'qxu':{const q=ui.qx;if(q.units[v])delete q.units[v];else quickUnit(v);ui.qmsg='';break}
+  case 'qxr':ui.qx.units[x].result=y;ui.qmsg='';break;
   case 'qxpart':{const n=canonPart(val('qx-part'));if(n){notePart(n);ui.qx.parts.push({name:n,qty:1})}break}
   case 'qxrm':ui.qx.parts.splice(+v,1);break;
-  case 'qxadd':{const q=ui.qx;ui.qmsg='';if(!q.loc){ui.qmsg='Pick the customer.';break}if(!q.title.trim()){const td=[...new Set(Object.values(q.units).flatMap(x=>x.done||[]))];if(td.length)q.title=td.join(', ').slice(0,90);else{const ids=Object.keys(q.units);if(ids.length)q.title=[...new Set(ids.map(i=>q.units[i].kind||'Work'))].join(', ')+' on '+ids.map(i=>U(i).tag).join(', ')}}if(!q.title.trim()){ui.qmsg='Say what you did, or tap what you did on a unit.';break}if(perJob()&&!(+q.hours>0)){ui.qmsg='Enter your hours.';break}
+  case 'qxadd':{const q=ui.qx;if(!q)break;if(ui.ocust&&q.loc!==ui.ocust){ui.qmsg='Return to the original customer before adding this work.';break}ui.qmsg=quickIssue(q);if(ui.qmsg)break;if(!q.loc){ui.qmsg='Pick the customer.';break}if(!q.title.trim()){const td=[...new Set(Object.values(q.units).flatMap(x=>x.done||[]))];if(td.length)q.title=td.join(', ').slice(0,90);else{const ids=Object.keys(q.units);if(ids.length)q.title=[...new Set(ids.map(i=>q.units[i].kind||'Work'))].join(', ')+' on '+ids.map(i=>U(i).tag).join(', ')}}if(!q.title.trim()){ui.qmsg='Say what you did, or tap what you did on a unit.';break}if(perJob()&&!(+q.hours>0)){ui.qmsg='Enter your hours.';break}
    const ids=Object.keys(q.units),w={id:uid(),title:q.title.trim(),loc:q.loc,units:ids,date:today(),who:S.me,urgent:false,status:'doing',checks:{},hours:q.hours,parts:q.parts,notes:q.note,quick:true};if(q.xb&&BL(q.loc).bill==='contract'){const xf=+BL(q.loc).xflat||0;w.xb=xf>0?'flat':'hourly';if(xf>0)w.xp=xf}
-   ids.forEach(i=>w.checks[i]={result:q.units[i].result,kind:q.units[i].kind,done:(q.units[i].done||[]).slice(),note:q.units[i].result!=='Good'?q.note:''});S.work.push(w);ui.qx=null;ui.qxOpen=false;complete(w,true);toast('Added. It is checked in your order below.');break}
+   ids.forEach(i=>w.checks[i]={result:q.units[i].result,kind:q.units[i].kind,done:(q.units[i].done||[]).slice(),note:q.units[i].result!=='Good'?q.note:''});S.work.push(w);const err=complete(w,true);if(err){S.work=S.work.filter(j=>j!==w);ui.qmsg=err;break}ui.qx=null;ui.qxOpen=false;toast('Added. It is checked in your order below.');break}
   case 'bsplit':{const bl=S.bills.find(x=>x.id===v);if(!bl||bl.status!=='draft')return;splitBill(bl,b);return}
   case 'addExtra':{const l=val('xl'),t=val('xt');if(!l||!t){toast('Pick the customer and say what you did.');return}
    S.work.push({id:uid(),title:t,loc:l,units:[],date:today(),who:S.me,urgent:false,status:'done',doneOn:today(),doneBy:S.me,checks:{},hours:val('xh')||'',parts:[],notes:''});toast('Added and checked');break}
@@ -5606,9 +5697,22 @@ document.addEventListener('change',e=>{
  if(t.dataset.d==='urgent'||t.dataset.d==='ot'){draft[t.dataset.d]=t.checked;return}
  if(t.dataset.qf){const[id,k]=t.dataset.qf.split('|'),q=QQ(id);q[k]=t.value;if(k==='loc'){q.units=[];q.lines=[];q.svc={};q.linesAuto=true;if(q.scope===q.autoScope)q.scope='';if(q.loc)autoLines(q)}save();render();return}
  if(t.dataset.ql){render();return}
- if(t.dataset.sht){const[id,k]=t.dataset.sht.split('|'),sh=S.shifts.find(x=>x.id===id);if(sh&&t.value){const[h,m]=t.value.split(':');const d=dObj(sh.date);d.setHours(+h,+m,0,0);sh[k]=d.toISOString()}else if(sh&&k==='end')sh.end=null;save();render();return}
+ if(t.dataset.sht){
+  const [id,k]=t.dataset.sht.split('|'),sh=S.shifts.find(x=>x.id===id&&x.who===S.me);
+  if(!sh||viewing()||!['start','end'].includes(k))return;
+  if(t.value){
+   const [h,m]=t.value.split(':'),d=sh[k]?new Date(sh[k]):dObj(sh.date);d.setHours(+h,+m,0,0);
+   if(k==='end'&&!sh.end&&d<new Date(sh.start))d.setDate(d.getDate()+1);
+   if(k==='end'&&d<=new Date(sh.start)||k==='start'&&sh.end&&d>=new Date(sh.end)){
+    toast('Clock out must follow clock in. Check the shift times.');render();return
+   }
+   sh[k]=d.toISOString()
+  }else if(k==='end'&&!activeShift(S.me))sh.end=null;
+  save();render();return
+ }
  if(t.dataset.upt){(ui.upt=ui.upt||{})[t.dataset.upt]=t.value;render();return}
  if(t.dataset.upu){if(t.value){onPick(t.dataset.upu,t.value);ui.upt[t.dataset.upu]=''}render();return}
+ if(t.id==='rj-kind'&&ui.rjDraft){ui.rjDraft.kind=t.value;return}
  if(t.dataset.rjk){const[w,u]=t.dataset.rjk.split('|');rjSet(WK(w),u,'kind',t.value);render();return}
  if(t.id==='fu-loc'){ui.fu.loc=t.value;ui.fu.units=[];render();return}
  if(t.id==='fu-date'){ui.fu.date=t.value;return}
@@ -5626,8 +5730,8 @@ document.addEventListener('change',e=>{
  if(t.dataset.bl){render();return}
  if(t.id==='qx-loc'){ui.qx.loc=t.value;ui.qx.units={};ui.qx.type='';render();return}
  if(t.id==='qx-type'){ui.qx.type=t.value;render();return}
- if(t.id==='qx-unit'){if(t.value)ui.qx.units[t.value]={result:'Good',kind:'Maintenance'};render();return}
- if(t.dataset.qk){ui.qx.units[t.dataset.qk].kind=t.value;return}
+ if(t.id==='qx-unit'){if(t.value)quickUnit(t.value);render();return}
+ if(t.dataset.qk){ui.qx.units[t.dataset.qk].kind=t.value;ui.qmsg='';render();return}
  if(t.dataset.pref){S.prefs[t.dataset.pref]=t.checked;save();toast('Saved');render();return}
  if(t.dataset.pm){const[id,k]=t.dataset.pm.split('|'),p=P(id),df=PERMS.find(x=>x.k===k);if(!p||!df||role()!=='admin'||viewing()){render();return}const on=t.checked;
   if(df.db==='pref'){const cur=(k==='partsBy'?orderBy():priceBy()).map(q=>q.id),i=cur.indexOf(id);if(on&&i<0)cur.push(id);if(!on&&i>=0){if(cur.length===1){toast('Keep at least one person here.');render();return}cur.splice(i,1)}S.prefs[k]=cur;save();toast('Saved');render();return}
