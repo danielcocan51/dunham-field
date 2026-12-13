@@ -1694,7 +1694,7 @@ const tcv=k=>(ui.tc||{})[k];
 const tcIn=(k,lab,ph,mode)=>`<label class="f">${lab}<input id="tc-${k}" data-tc="${k}" inputmode="${mode||'decimal'}" value="${esc(String(tcv(k)==null?'':tcv(k)))}" placeholder="${esc(ph||'')}"></label>`;
 const tcChips=(k,list,def)=>`<div class="row">${list.map(([v,t])=>B('tcSet',t,'chip'+(String(tcv(k)==null||tcv(k)===''?def:tcv(k))===v?' on':''),k+'|'+v)).join('')}</div>`;
 const tcRow=(a,b)=>`<dt>${a}</dt><dd>${b}</dd>`;
-const tcRes=(lab,cls,txt,more)=>`<div class="card"><div class="row between"><h2>${lab}</h2>${cls?pill(cls,txt):''}</div>${more||''}</div>`;
+const tcRes=(lab,cls,txt,more)=>`<div class="card" data-tck="${esc(lab+(txt?' ('+txt+')':''))}"><div class="row between"><h2>${lab}</h2>${cls?pill(cls,txt):''}</div>${more||''}</div>`;
 const okP='p-Good',chkP='p-Needs',badP='p-urgent';
 function tcPrefill(u){const n=k=>{const x=fnum(sv(u,k));return x?String(x):''},o={unit:u.id};
  o.ref=refOf(u.ref||sv(u,'ref'));const m=String(sv(u,'meter')||'');o.meter=/piston|cap/i.test(m)?'fixed':/txv|exv/i.test(m)?'txv':'';
@@ -1703,12 +1703,12 @@ function tcPrefill(u){const n=k=>{const x=fnum(sv(u,k));return x?String(x):''},o
  const c1=String(sv(u,'cap')||''),cp=c1.match(/([\d.]+)\s*\/\s*([\d.]+)/);if(cp){o.hr=cp[1];o.fr=cp[2]}else{o.hr=fnum(c1)?String(fnum(c1)):'';o.fr=n('cap2')}
  return o}
 function vTools(){const c=ui.tc||(ui.tc={}),u=c.unit?U(c.unit):null;
- return `<h1>Calculators</h1>${u&&!u.ghost?`<div class="hint">For ${esc(u.tag)}. What the app knows about it is filled in for you.</div>`:'<div class="hint">Tap one to open it. Open Calculators from a unit and its details fill in for you.</div>'}
+ return `<h1>Calculators</h1>${tcDgBar()}${u&&!u.ghost&&!tcDgOn()?`<div class="hint">For ${esc(u.tag)}. What the app knows about it is filled in for you.</div>`:'<div class="hint">Tap one to open it. Open Calculators from a unit and its details fill in for you.</div>'}
  <div class="mlist">${TC.map(([k,t,s])=>`<button type="button" class="mrow" data-a="tcGo" data-v="${k}"><span><b>${t}</b><br><span class="meta">${s}</span></span></button>`).join('')}
  <button type="button" class="mrow" data-a="${u&&!u.ghost?'dcUnit':'dcOpen'}" data-v="${u&&!u.ghost?u.id:''}"><span><b>Duct calculator</b><br><span class="meta">Size a duct, check one, or find the airflow</span></span></button>
  <button type="button" class="mrow" data-a="${u&&!u.ghost?'ccUnit':'ccOpen'}" data-v="${u&&!u.ghost?u.id:''}"><span><b>Filter media cut calculator</b><br><span class="meta">Get the most filters out of a roll</span></span></button></div>`}
 function vCalc(k){const c=ui.tc||(ui.tc={}),u=c.unit?U(c.unit):null,t=(TC.find(x=>x[0]===k)||TC[0]);
- let h=`<h1>${t[1]}</h1>${u&&!u.ghost?`<div class="meta">For ${esc(u.tag)}${u.size?' · '+esc(u.size):''}</div>`:''}`;
+ let h=`<h1>${t[1]}</h1>${tcDgBar()}${u&&!u.ghost?`<div class="meta">For ${esc(u.tag)}${u.size?' · '+esc(u.size):''}</div>`:''}`;
  if(k==='chg'){h+=tcChips('cmode',[['chk','Check the charge'],['pt','Look up a pressure']],'chk')+`<div class="card"><div class="f">Refrigerant</div>${tcChips('ref',PTR.map(r=>[r,r]),'R-410A')}</div>`;
   if((tcv('cmode')||'chk')==='pt')h+=`<div class="card"><div class="meta">Type a pressure to get its temperature, or a temperature to get its pressure.</div><div class="grid2">${tcIn('pp','Pressure (psig)','Like 118')}${tcIn('pt','Or temperature (°F)','Like 40')}</div></div>`;
   else h+=`<div class="card"><div class="f">Metering device</div>${tcChips('meter',[['txv','TXV or EXV'],['fixed','Piston or fixed']],'txv')}</div>
@@ -1732,7 +1732,7 @@ function vCalc(k){const c=ui.tc||(ui.tc={}),u=c.unit?U(c.unit):null,t=(TC.find(x
   <div class="card"><div class="f">Test dial size (cubic feet per turn)</div>${tcChips('dial',[['0.5','1/2'],['1','1'],['2','2'],['5','5']],'1')}${tcIn('sec','Seconds for one turn','Like 36')}${tcIn('hval','Heat value of the gas (BTU per cubic foot)','1030','numeric')}<div class="meta">Natural gas is about 1,000 to 1,050. The gas bill or gas company has the exact number.</div>${tcIn('nin','Input on the nameplate (BTU)','Like 100000','numeric')}</div>`}
  else if(k==='conv'){const g=(cat,lab,us)=>`<div class="card"><h2>${lab}</h2><div class="grid2">${us.map(([uk,ul])=>`<label class="f">${ul}<input id="cv-${cat}-${uk}" data-cv="${cat}|${uk}" inputmode="decimal" value="${esc(cvVal(cat,uk))}"></label>`).join('')}</div></div>`;
   h+='<div class="hint">Type in any box. The others change to match.</div>'+CV.map(([cat,lab,us])=>g(cat,lab,us.map(x=>[x[0],x[1]]))).join('')}
- return h+(k==='conv'?'':`<div id="tcout">${tcOut(k)}</div>`)}
+ return h+(k==='conv'?'':`<div id="tcout">${tcOut(k)}</div><div id="tckeep">${tcKeepH(k)}</div>`)}
 function tcOut(k){k=k||(ui.tc||{}).k;const c=ui.tc||{},n=x=>tn(c[x]);
  if(k==='chg'){const ref=c.ref||'R-410A';
   if((c.cmode||'chk')==='pt'){const p=n('pp'),t=n('pt'),blend=PTCOL[ref][0]!==PTCOL[ref][1];let out='';
@@ -1811,14 +1811,40 @@ const CV=[['temp','Temperature',[['f','°F',x=>(x-32)*5/9,x=>x*9/5+32],['c','°C
 function cvFmt(x){if(x==null||!isFinite(x))return '';const a=Math.abs(x);return tf(x,a>=1000?0:a>=100?1:a>=10?2:a>=1?3:4)}
 function cvVal(cat,uk){const s=((ui.tc||{}).cv||{})[cat];if(!s)return '';if(s.u===uk)return s.raw;const g=CV.find(x=>x[0]===cat),from=g[2].find(x=>x[0]===s.u),to=g[2].find(x=>x[0]===uk),v=tn(s.raw);if(v==null)return '';return cvFmt(to[3](from[2](v))).replace(/,/g,'')}
 function tcInput(t){
- if(t.dataset.tc){const c=ui.tc=ui.tc||{};c[t.dataset.tc]=t.value;if(t.dataset.tc==='pp'&&t.value)c.pt='';if(t.dataset.tc==='pt'&&t.value)c.pp='';const o=document.getElementById('tcout');if(o)o.innerHTML=tcOut();if((t.dataset.tc==='pp'||t.dataset.tc==='pt')&&t.value){const z=document.getElementById(t.dataset.tc==='pp'?'tc-pt':'tc-pp');if(z)z.value=''}return 1}
+ if(t.dataset.tc){const c=ui.tc=ui.tc||{};c[t.dataset.tc]=t.value;if(t.dataset.tc==='pp'&&t.value)c.pt='';if(t.dataset.tc==='pt'&&t.value)c.pp='';const o=document.getElementById('tcout');if(o)o.innerHTML=tcOut();const kp=document.getElementById('tckeep');if(kp)kp.innerHTML=tcKeepH();if((t.dataset.tc==='pp'||t.dataset.tc==='pt')&&t.value){const z=document.getElementById(t.dataset.tc==='pp'?'tc-pt':'tc-pp');if(z)z.value=''}return 1}
  if(t.dataset.cv){const c=ui.tc=ui.tc||{},[cat,uk]=t.dataset.cv.split('|');c.cv=c.cv||{};c.cv[cat]={u:uk,raw:t.value};const g=CV.find(x=>x[0]===cat);g[2].forEach(([k2])=>{if(k2===uk)return;const e=document.getElementById('cv-'+cat+'-'+k2);if(e)e.value=cvVal(cat,k2)});return 1}
  return 0}
+
+const tcDgOn=()=>{const c=ui.tc||{};return !!(c.dg&&ui.dg&&ui.dg.u===c.unit)};
+const tcDgBar=()=>tcDgOn()?`<div class="hint row between" style="flex-wrap:nowrap;align-items:center"><span>Diagnosing ${esc(U(ui.dg.u).tag)}. Results can go back to it.</span>${B('tcDgBack','Back to diagnosis','ghost sm')}</div>`:'';
+const tcUnesc=x=>x.replace(/&quot;/g,'"').replace(/&#39;/g,"'").replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&amp;/g,'&');
+function tcSum(k){k=k||(ui.tc||{}).k;const c=ui.tc||{},n=x=>tn(c[x]),out=tcOut(k),parts=[...out.matchAll(/data-tck="([^"]*)"/g)].map(m=>tcUnesc(m[1])),read={};
+ if(!parts.length)return null;const t=(TC.find(x=>x[0]===k)||[])[1]||'Calculator';let lab=t;
+ if(k==='chg'){const ref=c.ref||'R-410A';lab+=', '+ref;
+  if((c.cmode||'chk')!=='pt'){const sp=n('sp'),st=n('st'),lp=n('lp'),lt=n('lt');
+   if(sp!=null){read['Suction psi']=tf(sp)}if(lp!=null){read['Head psi']=tf(lp)}
+   if(sp!=null&&st!=null){const et=ptT(ref,sp,'vap');if(et!=null)read['Superheat °F']=tf(st-et)}
+   if(lp!=null&&lt!=null){const ct=ptT(ref,lp,'liq');if(ct!=null)read['Subcooling °F']=tf(ct-lt)}}}
+ if(k==='air'){const r=n('ar'),s2=n('as'),hr=n('hr2'),hs=n('hs');if(r!=null&&s2!=null){read['Return air °F']=tf(r);read['Supply air °F']=tf(s2)}if(hr!=null&&hs!=null)read['Temperature rise °F']=tf(hs-hr)}
+ if(k==='cap'){const a=n('ha'),v=n('hv');if(a&&v)read['Capacitor µF']=tf(2652*a/v)}
+ if(k==='volt'){const vs=[n('v12'),n('v23'),n('v13')];if(vs.every(x=>x))read['Volts']=tf((vs[0]+vs[1]+vs[2])/3,0)}
+ return {line:lab+': '+parts.join(', '),read}}
+function tcKeepH(k){const c=ui.tc||{},u=c.unit?U(c.unit):null;if(!u||u.ghost||role()==='office'||viewing())return '';const sm=tcSum(k);if(!sm)return '';
+ const on=tcDgOn();return `<div class="card"><div class="meta">${on?'Put this result in the diagnosis for '+esc(u.tag)+'.':'Keep this result with '+esc(u.tag)+'. It opens a diagnosis with it filled in, and it is saved when you tap Save diagnosis.'}</div><div class="row">${B('tcKeep',on?'Add to diagnosis':'Keep with '+esc(u.tag),'primary grow')}</div></div>`}
+function tcKeep(){const c=ui.tc||{},u=c.unit?U(c.unit):null,sm=tcSum();if(!u||!sm){toast('Fill it in first.');return}
+ if(!tcDgOn()){dgOpenUnit(u.id);c.dg=1}else sheet={k:'diag',fresh:0};
+ const d=ui.dg,names=dgInfo(u.type).read||[],extra=[];
+ Object.entries(sm.read).forEach(([r,v])=>{if(names.includes(r))d.read[r]=v;else extra.push(r+' '+v)});
+ const line=sm.line;if(!String(d.note||'').includes(line))d.note=(d.note?d.note.replace(/\s+$/,'')+'\n':'')+line;
+ if(Object.keys(sm.read).some(r=>names.includes(r)))ui.dgRead=true;msg='';toast('Added to the diagnosis for '+u.tag)}
 function tcClick(a,v){switch(a){
  case 'tcHub':ui.tc={};sheet=null;go('tools','');return 1;
  case 'tcUnit':{const u=U(v);sheet=null;ui.tc=u&&!u.ghost?tcPrefill(u):{};go('tools','');return 1}
  case 'tcGo':ui.tc=ui.tc||{};ui.tc.k=v;go('calc',v);return 1;
  case 'tcSet':{const j=v.indexOf('|');ui.tc=ui.tc||{};ui.tc[v.slice(0,j)]=v.slice(j+1);return 1}
+ case 'tcKeep':tcKeep();return 1;
+ case 'tcDgBack':if(tcDgOn())sheet={k:'diag',fresh:0};return 1;
+ case 'dgCalc':{if(!ui.dg)return 1;const u=U(ui.dg.u);ui.tc=u&&!u.ghost?tcPrefill(u):{};ui.tc.dg=1;sheet=null;go('tools','');return 1}
  }return 0}
 
 const REPK=[['status','Status report','For the customer: how each unit is doing and what is next'],['equip','Equipment list','Model, serial, size and nameplate details for records or accounting'],['filters','Filter list','Every filter by unit, with totals to order'],['attn','Needs attention','Down, needs work, needs a label or a check, past due']];
@@ -3656,6 +3682,7 @@ function shDiag(){
  <div class="row" style="flex-wrap:nowrap"><input id="dgaddx" class="grow" placeholder="A part not listed? Type it" aria-label="Part not listed" list="pb">${B('dgAdd','Add','')}</div>
  <div class="dgsys${ui.dgRead?' open':''}"><button type="button" class="dgh" data-a="dgRead"><span><b>Readings</b></span><span class="meta">${Object.values(d.read).filter(v=>v!=='').length||'Optional'}</span></button>
  ${ui.dgRead?`${(()=>{const sg=dgRSug(u,d.sym);return sg.length?`<div class="meta">Worth taking for what you picked: ${sg.map(esc).join(', ')}.</div>`:''})()}<div class="grid2">${info.read.map((r,i)=>`<label class="f">${esc(r)}<input id="dgr-${i}" data-dgr="${i}" inputmode="decimal" value="${esc(d.read[r]||'')}" placeholder="${esc(RHINT[r]||'')}">${RHINT[r]?`<span class="tip">${esc(RHINT[r])}</span>`:''}</label>`).join('')}</div><div id="dgrange">${dgRangeH(d)}</div>`:''}</div>
+ <div class="row" style="flex-wrap:nowrap;align-items:center">${B('dgCalc','Calculators','ghost')}<span class="meta">Charge, capacitor, airflow and more. The result comes back here.</span></div>
  ${dgAskBlock(u,d)}
  <label class="f">Notes<textarea id="dgn" data-dgn="1" rows="2" placeholder="Anything else. Tap the mic to talk.">${esc(d.note)}</textarea></label>
  ${!d.w?(()=>{const res=d.res||(nb?'Needs':'Good'),open=S.work.find(j=>j.status!=='done'&&j.units.includes(u.id)),mk=d.mkJob??(res!=='Good'&&!open);return `<h2>Unit status now</h2><div class="seg">${['Good','Needs','Down'].map(r=>B('dgRes',SW[r],r+(res===r?' on':''),r)).join('')}</div>${res!=='Good'?(open?`<div class="meta">Already on the list: ${esc(open.title)} (${open.who?esc(P(open.who).name.split(' ')[0]):'not assigned'}).</div>`:`<label class="check"><input type="checkbox" id="dgmk" data-dgmk="1"${mk?' checked':''}>Put a repair job on the board</label>`):''}<div class="meta">This updates ${esc(u.tag)} and its history right away.${Object.values(d.comp).some(x=>x.st==='fixed')?' You fixed something, so it goes on your order for today and gets billed.':' Fixed something? Mark it Fixed and it goes on your order.'}</div>`})():''}
@@ -3672,7 +3699,7 @@ function dgSaveUnit(){const d=ui.dg,u=U(d.u);let made=[];
  for(const [key,x] of Object.entries(d.comp)){if(x.applied||x.act!=='need'||x.st!=='bad')continue;const name=(x.part||dgPart(u,key.split('::')[1])).trim();notePart(name);
   const r={id:uid(),item:name,qty:1,loc:u.loc,unit:u.id,job:null,by:S.me,date:today(),status:'requested',note:(d.sym.join(', ')||'')+(d.note?' · '+d.note:''),log:[{s:'requested',by:S.me,at:new Date().toISOString()}]};S.partreq.push(r);x.req=r.id;x.applied=1;made.push('request for '+name)}
  const nb=Object.values(d.comp).some(x=>x.st==='bad'),res=d.res||(nb?'Needs':'Good'),{note,w:_w,u:_u,res:_r,mkJob:_m,...keep}=d;
- const sum=[note,dgText({diag:keep})].filter(Boolean).join(' · ');
+ const sum=[String(note||'').trim().replace(/\s*\n+\s*/g,' · '),dgText({diag:keep})].filter(Boolean).join(' · ');
  u.status=res;u.history.unshift({job:null,date:today(),by:me().name,kind:'Diagnosis',result:res,note:sum});u.lastDiag={...keep,date:today(),by:S.me};
  const open=S.work.find(j=>j.status!=='done'&&j.units.includes(u.id)),mk=d.mkJob??(res!=='Good'&&!open);
  if(res!=='Good'&&mk&&!open){S.work.push({id:uid(),title:'Repair '+u.tag+(note?': '+note.slice(0,60):''),loc:u.loc,units:[u.id],date:today(),who:null,urgent:res==='Down',ot:false,status:'todo',checks:{},hours:'',parts:[],notes:dgText({diag:keep})});made.push('repair job on the board')}
@@ -4966,7 +4993,7 @@ if(a==='chatLeave'){if(viewing())return;if(!confirm('Leave this chat? You will s
  switch(a){
   case 'tab':stack=[{v}];anim=true;msg='';ui.typeF='All';scrollTo(0,0);break;
   case 'back':back();break;
-  case 'close':sheet=null;msg='';break;
+  case 'close':if(sheet&&sheet.k==='diag')ui.dg=null;sheet=null;msg='';break;
   case 'range':ui.range=v;break;
   case 'day':ui.day=v;break;
   case 'wk':ui.wk=+v;ui.day=v==='0'?today():D(+v*7);break;
