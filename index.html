@@ -1248,7 +1248,8 @@ const TR=[
  'Pick the duct type. Flex duct loses more than sheet metal, so it needs a bigger size.',
  'Check a duct: type the size you have and the CFM. It shows the air speed, the friction, and the pressure lost over the run.',
  'Find the airflow: from an anemometer reading and the duct size, or from the heat output and the temperature rise.',
- 'Friction rate: type what the blower can give, what the coil, filter and grilles take, and the run lengths. Tap Size ducts at this friction to use it.']},
+ 'Friction rate: type what the blower can give, what the coil, filter and grilles take, and the run lengths. Tap Size ducts at this friction to use it.',
+ 'Obstacles and turns: type the duct size, the CFM and the length. Tap + for each elbow or turn, and type anything in the way, like a pipe through the duct, a pinched spot or a damper. It shows what each one costs in air and ways to get it back.']},
 {id:'cut',t:'Cut calculator: filters, sheets and pipe',w:'all',s:[
  'Open Parts and tap Filter media cut calculator. A unit with filters cut from a roll also has Figure out how to cut the filters.',
  'Rolls and sheets: type the filter size, like 24 by 23, and the roll size, like 55 in wide and 20 ft long. The app shows how many fit, the scrap, a drawing, and how to cut it step by step.',
@@ -1615,12 +1616,53 @@ function dRectW(De,H){let lo=1,hi=400;if(dEq(hi,H)<De)return 0;for(let i=0;i<60;
 const d1=x=>x>=100?String(Math.round(x)):String(Math.round(x*10)/10),d3=x=>String(Math.round(x*1000)/1000);
 const dFpm=v=>Math.round(v).toLocaleString('en-US');
 function dSpeedNote(v){return v>2000?'Very fast. Loud, and a lot of pressure lost.':v>1500?'Fast. Fine for a commercial main, loud for a home.':v>900?'OK for a main trunk. Can be noisy near a grille.':v>600?'Good for branch runs and most trunks.':'Quiet. Fine for returns and grilles.'}
+/* Loss coefficients (times velocity pressure), typical values from duct fitting tables */
+const DFIT=[['el90','90° elbow, smooth or round',0.3,'Bent or 5-piece round elbow'],['el90s','90° square turn, no vanes',1.2,'Sharp box turn'],['el90v','90° square turn with turning vanes',0.25,''],['el45','45° elbow',0.2,''],['off','Jog around something',0.5,'Two 45s to go over or around a pipe or beam'],['red','Size change or transition',0.15,'Smooth reducer'],['tee','Takeoff from a trunk',0.6,'Where this run starts'],['boot','Boot and grille at the end',1,'']];
+const DDMP=[[0,0.2],[10,0.52],[20,1.5],[30,4.5],[40,11],[50,29],[60,108]];
+function dDmpC(a){for(let i=1;i<DDMP.length;i++){const [x0,y0]=DDMP[i-1],[x1,y1]=DDMP[i];if(a<=x1)return y0+(a-x0)*(y1-y0)/(x1-x0)}return 108}
+function dRun(c,grow){const eps=(DMAT[c.mat]||DMAT.metal)[1],Q=dcQ();let De,A,lab,cross;grow=grow||0;
+ if(c.shape==='rect'){const w=fnum(c.w),hh=fnum(c.hh);if(!w||!hh)return {err:'Type the width and height.'};const W=w+grow,H=hh+grow;De=dEq(W,H);A=W*H/144;cross=H;lab=d1(W)+' x '+d1(H)}
+ else{const d=fnum(c.d);if(!d)return {err:'Type the diameter.'};const D=d+grow;De=D;A=Math.PI*D*D/4/144;cross=D;lab=d1(D)+' inch round'}
+ if(!Q)return {err:'Type the airflow or the tons.'};
+ const V=Q/A,vp=Math.pow(V/4005,2),fr=dFric(Q,De,eps).dp*(c.mat==='flex'?(+c.sag||1):1),L=fnum(c.len)||0,items=[],f=c.fit||{};
+ DFIT.forEach(([k,t,cv])=>{const n=+f[k]||0;if(n)items.push({k,t:n>1?t+' × '+n:t,dp:n*cv*vp})});
+ const blk=(w,cd,name,n)=>{let b=c.shape==='rect'?w/cross:4*w/(Math.PI*cross);if(b>=0.9)return {t:name,bad:1};const one=cd*b/Math.pow(1-b,2)*vp;items.push({k:name===DOB[0]?'pipe':'bar',t:name+(n>1?' × '+n:''),dp:one*n,b,cd,w,n})};
+ const pd=fnum(c.pd),pn=Math.max(1,Math.round(fnum(c.pn)||1)),bw=fnum(c.bw),sq=fnum(c.sq),bad=[];
+ if(pd){const r=blk(pd,1.2,DOB[0],pn);if(r&&r.bad)bad.push(r.t)}
+ if(bw){const r=blk(bw,2,DOB[1],1);if(r&&r.bad)bad.push(r.t)}
+ if(sq&&sq<100){const r=Math.max(sq,5)/100;items.push({k:'sq',t:'Squeezed to '+tf(sq,0)+'%',dp:(0.5*(1-r)+Math.pow(1-r,2))/(r*r)*vp})}
+ if(c.dmp&&c.dmp!=='none'){const a=+c.dmp;items.push({k:'dmp',t:a?'Damper '+({15:'a little',30:'about a third',45:'half',60:'mostly'}[a]||a+'°')+' closed':'Damper, open',dp:dDmpC(a)*vp})}
+ const straight=fr*L/100,tot=straight+items.reduce((a,x)=>a+x.dp,0);
+ return {Q,V,vp,fr,L,straight,items,tot,lab,bad,cross}}
+const DOB=['Pipe or rod in the way','Flat bar or beam in the way'];
+function dcRunOut(){const c=ui.dc||{},r=dRun(c),row=(a,b)=>`<dt>${a}</dt><dd>${b}</dd>`;if(r.err)return `<div class="empty">${r.err}</div>`;
+ const eq=x=>r.fr>0?' · like '+dFpm(x*100/r.fr)+' ft of duct':'',pct=(a,b)=>b>0?(1-Math.sqrt(a/b))*100:0,gain=(a,b)=>a>0?(Math.sqrt(b/a)-1)*100:0;
+ let h=`<div class="card"><h2>${esc(r.lab)} at ${dFpm(r.Q)} CFM</h2><dl class="specdl">${row('Air speed',dFpm(r.V)+' feet per minute')}${r.L?row('Straight duct, '+d1(r.L)+' ft',d3(r.straight)+' in.'):''}${r.items.map(x=>row(esc(x.t),d3(x.dp)+' in.'+eq(x.dp))).join('')}${row('Total for this run',d3(r.tot)+' in. of water')}</dl>`;
+ if(r.bad.length)h+=`<div class="meta">${esc(r.bad.join(' and '))} is about as big as the duct. Check the size you typed.</div>`;
+ if(!r.items.length){h+=`<div class="meta">${r.L?'Add turns or something in the way to see what each one costs.':'Type the length and add turns or anything in the way.'}</div></div>`;return h}
+ h+=r.fr?`<div class="meta">Same as about ${dFpm(r.tot*100/r.fr)} ft of straight duct.</div>`:'';h+='</div>';
+ const obs=r.items.filter(x=>['pipe','bar','sq','dmp'].includes(x.k)),od=obs.reduce((a,x)=>a+x.dp,0);
+ const SHORT={el90:'The 90° elbows',el90s:'The square turns',el90v:'The turns with vanes',el45:'The 45° elbows',off:'The jogs',red:'The size changes',tee:'The takeoff',boot:'The boot and grille',pipe:'The pipe in the way',bar:'The bar in the way',sq:'The squeezed part',dmp:'The damper'};
+ const how=x=>{let t=SHORT[x.k]||x.t;if(!x.t.includes(' × '))t=t.replace(/elbows$/,'elbow').replace(/turns$/,'turn').replace(/jogs$/,'jog').replace(/changes$/,'change').replace(/turns with vanes$/,'turn with vanes');return t};
+ const big=r.items.filter(x=>!['boot','tee'].includes(x.k)&&(x.k!=='dmp'||/closed/.test(x.t))).slice().sort((a,b)=>b.dp-a.dp).filter(x=>x.dp>0.004).slice(0,4);
+ h+=`<div class="card"><h2>What it does to the air</h2>${obs.length?`<div class="ccbig"><b>${tf(Math.max(0,pct(r.tot-od,r.tot)),0)}%</b><span>less air from what is in the way</span></div><div class="meta">Compared with the same run and turns with nothing in the way, if the blower pushes the same.</div>`:`<div class="meta">The turns and fittings take ${d3(r.tot-r.straight)} in., ${r.straight>0?'about '+tf((r.tot-r.straight)/r.straight,1)+' times what the straight duct takes':'more than the duct itself'}.</div>`}
+ ${big.length?`<ul class="ccsteps">${big.map(x=>`<li>${how(x)} ${x.t.includes(' × ')?'cost':'costs'} about ${tf(pct(r.tot-x.dp,r.tot),0)}% of the air.</li>`).join('')}</ul>`:''}</div>`;
+ const tips=[];const pp=r.items.find(x=>x.k==='pipe');
+ if(pp){const cov=pp.dp*0.3/1.2;tips.push(`A teardrop cover around the pipe (an easement) cuts what the pipe costs to about ${tf(pct(r.tot-pp.dp,r.tot-pp.dp+cov),0)}% of the air.`)}
+ if(r.items.some(x=>x.k==='el90s'))tips.push('Turning vanes in the square turns cut each one to about a fifth.');
+ if(r.items.some(x=>x.k==='sq'))tips.push('Open the pinched part back up. A squeezed spot costs more than it looks.');
+ if(r.items.some(x=>x.k==='dmp'&&/closed/.test(x.t)))tips.push('A closed damper may be on purpose to balance the rooms. Ask before opening it.');
+ const up=dRun(c,2);if(!up.err&&up.tot<r.tot)tips.push(`Going up 2 inches to ${esc(up.lab)} drops the total to ${d3(up.tot)} in.`);
+ if(r.V>1200)tips.push('The air is moving fast, so every fitting costs more. A bigger duct helps most here.');
+ if(tips.length)h+=`<div class="card"><h2>Ways to get it back</h2><ul class="ccsteps">${tips.map(x=>`<li>${x}</li>`).join('')}</ul></div>`;
+ return h+'<div class="meta">Numbers are typical values from duct fitting tables. Real fittings vary, so use them to compare, then check with a reading.</div>'}
+const tcResLine=lose=>`<div class="ccbig"><b>${tf(Math.max(0,lose),0)}%</b><span>less air on this run</span></div>`;
 function vDuct(){const c=ui.dc||(ui.dc={});if(!c.mode)c.mode='size';if(!c.mat)c.mat='metal';if(!c.by)c.by='fric';if(c.fr==null)c.fr='0.08';if(!c.shape)c.shape='round';
  const inp=(k,lab,ph,mode)=>`<label class="f">${lab}<input id="dc-${k}" data-dc="${k}" inputmode="${mode||'decimal'}" value="${esc(String(c[k]||''))}" placeholder="${ph}"></label>`;
  const chips=(a,cur,list)=>`<div class="row">${list.map(([k,t])=>B(a,t,'chip'+(cur===k?' on':''),k)).join('')}</div>`;
  const u=c.unit?U(c.unit):null;
  let h=`<h1>Duct calculator</h1>${u?`<div class="meta">For ${esc(u.tag)}${u.size?' · '+esc(u.size):''}</div>`:''}
- ${chips('dcMode',c.mode,[['size','Size a duct'],['check','Check a duct'],['air','Find the airflow'],['loss','Friction rate']])}`;
+ ${chips('dcMode',c.mode,[['size','Size a duct'],['check','Check a duct'],['air','Find the airflow'],['loss','Friction rate'],['run','Obstacles and turns']])}`;
  const mat=`<label class="f">Duct type<select id="dc-mat" data-dc="mat">${Object.entries(DMAT).map(([k,[t]])=>`<option value="${k}"${c.mat===k?' selected':''}>${t}</option>`).join('')}</select></label>`;
  const cfm=`<div class="grid2">${inp('q','Airflow (CFM)','Like 1200')}${inp('tons','Or tons (400 CFM each)','Like 3')}</div>`;
  if(c.mode==='size')h+=`<div class="hint">Type the airflow. The app finds the round size and rectangle sizes that carry it.</div><div class="card">${cfm}
@@ -1634,6 +1676,19 @@ function vDuct(){const c=ui.dc||(ui.dc={});if(!c.mode)c.mode='size';if(!c.mat)c.
  else if(c.mode==='air')h+=`<div class="hint">Find the CFM a unit or duct is moving.</div>
   <div class="card"><h2>From a speed reading</h2><div class="meta">Read the speed with an anemometer and type the duct size.</div><div class="grid2">${inp('av','Air speed (feet per minute)','Like 750','numeric')}${inp('ad','Round size (inches)','Like 12')}</div><div class="grid2">${inp('aw','Or rectangle width','Like 20')}${inp('ah','Rectangle height','Like 10')}</div></div>
   <div class="card"><h2>From the temperatures</h2><div class="meta">For heat: input BTU times efficiency, or the output BTU off the nameplate.</div><div class="grid2">${inp('hb','Heat output (BTU)','Like 74000','numeric')}${inp('hr','Supply minus return (°F)','Like 45')}</div></div>`;
+ else if(c.mode==='run'){const f=c.fit||{},n=k=>+f[k]||0;
+  h+=`<div class="hint">Add the turns and anything in the way on one duct run. The app shows how much pressure each one takes and how much air you lose.</div>
+  <div class="card"><h2>The duct</h2>${chips('dcShape',c.shape,[['round','Round'],['rect','Rectangle']])}
+  <div class="grid2">${c.shape==='round'?inp('d','Diameter (inches)','Like 12'):inp('w','Width (inches)','Like 20')+inp('hh','Height (inches)','Like 10')}${mat}</div>${cfm}
+  ${inp('len','Straight length of the run (ft)','Like 40','numeric')}</div>
+  <div class="card"><h2>Turns and fittings</h2><div class="meta">Tap + for each one on this run.</div>${DFIT.map(([k,t,cv,sub])=>`<div class="row between" style="flex-wrap:nowrap;align-items:center"><span><b>${t}</b>${sub?`<br><span class="meta">${sub}</span>`:''}</span><span class="row" style="flex-wrap:nowrap;align-items:center;gap:6px">${B('dcFit','−','sm',k+'|-1')}<b style="min-width:22px;text-align:center">${n(k)}</b>${B('dcFit','+','sm',k+'|1')}</span></div>`).join('')}</div>
+  <div class="card"><h2>Things in the way</h2>
+  <div class="grid2">${inp('pd','Pipe or rod through the duct (inches across)','Like 2')}${inp('pn','How many like it','1','numeric')}</div>
+  ${c.shape==='rect'?`<div class="meta">Counted as running across the width, so it blocks part of the height.</div>`:'<div class="meta">Counted as running straight through the middle.</div>'}
+  ${inp('bw','Flat bar or beam edge in the air (inches across)','Like 3')}
+  ${inp('sq','Duct squeezed or pinched to what size (%)','Like 60','numeric')}<div class="meta">100 is full size. A duct squashed to half its height is 50.</div>
+  <div class="f">Damper in the run</div>${chips('dcDmp',c.dmp||'none',[['none','None'],['0','Open'],['15','A little closed'],['30','About a third'],['45','Half closed'],['60','Mostly closed']])}
+  ${c.mat==='flex'?`<div class="f">How the flex is hung</div>${chips('dcSag',c.sag||'1',[['1','Pulled tight'],['1.8','Some sag'],['3','Lots of sag or bunched up']])}`:''}</div>`}
  else h+=`<div class="hint">Find the friction to size the ducts with, from the static pressure the blower can give.</div><div class="card"><div class="grid2">${inp('es','Blower can give (in. of water)','Like 0.5')}${inp('cl','Coil, filter and grilles take','Like 0.25')}</div>
   <div class="grid2">${inp('sl','Longest supply run (ft)','Like 60','numeric')}${inp('rl','Longest return run (ft)','Like 30','numeric')}</div>
   ${inp('fit','Fittings, as extra feet','Like 150','numeric')}<div class="meta">Each elbow adds about 10 to 35 ft, each boot or takeoff about 20 to 50 ft. Add them up.</div></div>`;
@@ -1656,6 +1711,7 @@ function dcOut(){const c=ui.dc||{},eps=(DMAT[c.mat]||DMAT.metal)[1],Q=dcQ(),row=
   if(v&&A){const q=v*A;out+=`<div class="card"><h2>${dFpm(q)} CFM</h2><div class="meta">About ${d1(q/400)} tons worth of air at 400 CFM a ton.</div></div>`}
   const hb=fnum(c.hb),hr=fnum(c.hr);if(hb&&hr){const q=hb/(1.08*hr);out+=`<div class="card"><h2>${dFpm(q)} CFM from the heat</h2><div class="meta">${dFpm(hb)} BTU and a ${d1(hr)}°F rise. Check the rise is inside the range on the nameplate.</div></div>`}
   return out||'<div class="empty">Fill in either box to see the CFM.</div>'}
+ if(c.mode==='run')return dcRunOut();
  const es=fnum(c.es),cl=fnum(c.cl),tl=fnum(c.sl)+fnum(c.rl)+fnum(c.fit);if(!es||!tl)return '<div class="empty">Type what the blower can give and the run lengths.</div>';
  const left=es-cl;if(left<=0)return '<div class="empty">The coil, filter and grilles take all of it. Nothing is left for the ducts.</div>';
  const fr=left*100/tl;return `<div class="card"><h2>Size at ${d3(fr)} in. per 100 ft</h2><div class="meta">${d3(left)} in. left for the ducts over ${dFpm(tl)} ft in all.</div>${fr<0.05?'<div class="meta">Very low. Shorten the runs, cut fittings, or check the blower speed.</div>':fr>0.18?'<div class="meta">High. Using 0.1 to 0.15 keeps it quieter.</div>':''}${B('dcUse','Size ducts at this friction','primary',d3(fr).replace(/^\./,'0.'))}</div>`}
@@ -1927,6 +1983,9 @@ function svClick(a,v){switch(a){
  case 'dcMode':ui.dc=Object.assign(ui.dc||{},{mode:v});return 1;
  case 'dcBy':ui.dc=Object.assign(ui.dc||{},{by:v});return 1;
  case 'dcShape':ui.dc=Object.assign(ui.dc||{},{shape:v});return 1;
+ case 'dcFit':{const [k,dd]=v.split('|'),c=ui.dc=ui.dc||{};c.fit=c.fit||{};c.fit[k]=Math.max(0,Math.min(20,(+c.fit[k]||0)+(+dd)));return 1}
+ case 'dcDmp':ui.dc=Object.assign(ui.dc||{},{dmp:v});return 1;
+ case 'dcSag':ui.dc=Object.assign(ui.dc||{},{sag:v});return 1;
  case 'dcUse':ui.dc=Object.assign(ui.dc||{},{mode:'size',by:'fric',fr:v});return 1;
  case 'ccOpen':ui.cc=Object.assign(ui.cc||{},{a:'',b:'',n:'',unit:null,loc:'',ex:null});go('cut','');return 1;
  case 'ccSite':ui.cc=Object.assign(ui.cc||{},{a:'',b:'',n:'',unit:null,loc:v,ex:null});go('cut',v);return 1;
