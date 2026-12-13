@@ -89,6 +89,12 @@ img.ph{max-width:160px;border-radius:10px}
 .count{background:var(--surface);border:1px solid var(--line);border-radius:99px;min-width:30px;text-align:center;font-weight:700;padding:2px 8px;color:var(--navy);font-variant-numeric:tabular-nums}
 .wcard{background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--line2);border-radius:14px;display:flex;flex-direction:column;overflow:hidden;box-shadow:var(--shadow)}
 .wcard.doing{border-left-color:var(--btn)}.wcard.urgent{border-left-color:var(--red)}.wcard.done{border-left-color:var(--good);opacity:.75}
+.stop{border-left-width:6px}.stop .wmain{padding-bottom:6px}.stopk{display:block;font-size:13px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--blue)}.stop.urgent .stopk,.asg.urgent .stopk{color:var(--red)}
+.stoprow{display:flex;align-items:center;gap:10px;padding:0 12px 10px;font-size:15px}.stopaddr{flex:1;min-width:0;overflow-wrap:anywhere}.stopdir{flex:none;display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border-radius:12px;border:1px solid var(--line2);background:var(--surface);font-weight:600;color:var(--blue);text-decoration:none}
+.stopacc{margin:0 12px 10px;padding-top:8px;border-top:1px solid var(--line);font-size:15px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.stopacc b{color:var(--muted)}
+.asg{border-left:4px solid var(--warn);gap:0;padding-bottom:6px}.asg.urgent{border-left-color:var(--red)}.asg h2{margin-bottom:2px}.asgi{display:flex;align-items:center;gap:8px;border-top:1px solid var(--line);padding:6px 0}.asg h2+.asgi{border-top:0}
+.asgm{flex:1;min-width:0;border:0;border-radius:0;background:transparent;text-align:left;padding:4px 0;display:flex;flex-direction:column;gap:2px;font-weight:400}
+.unseen{color:var(--warn)}.asgst{font-size:15px;color:var(--muted)}.asgst.open b{color:var(--warn)}.asgnote{display:flex;align-items:center;justify-content:space-between;gap:8px}.asgnote>button,.asgi>button:last-child{flex:none;white-space:nowrap}.asgnote.urgent{background:var(--red-soft);color:var(--red)}
 .wmain{border:0;border-radius:0;text-align:left;padding:12px;background:transparent;display:flex;flex-direction:column;gap:4px;font-weight:400;width:100%}
 .wtop{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}.wcard .wtop{flex-wrap:wrap;row-gap:4px}.wcard .wtop .wtitle{flex:1 1 150px;min-width:0}
 main .wtop.chhead{flex-wrap:nowrap}details.edmore{margin-top:6px}details.edmore>summary{cursor:pointer;color:var(--blue);font-weight:600;font-size:14px;padding:6px 0}details.addrem,details.umore{margin:8px 0}details.addrem>summary svg{width:18px;height:18px;margin-right:4px}details.umore>summary{color:var(--muted,#9ab)}details.addrem>summary,details.umore>summary,details.pweek>summary,details.lsec>summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center;gap:6px;list-style:none;color:var(--blue)}details.addrem>summary::-webkit-details-marker,details.umore>summary::-webkit-details-marker,details.pweek>summary::-webkit-details-marker,details.lsec>summary::-webkit-details-marker{display:none}details.addrem>summary::after,details.umore>summary::after,details.pweek>summary::after,details.lsec>summary::after{content:'';width:8px;height:8px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg) translateY(-2px);margin-left:auto;margin-right:4px;flex:none;transition:transform .15s}details[open]>summary::after{transform:rotate(-135deg) translateY(-2px)}details.lsec>summary h2{margin:0;color:var(--ink,inherit)}details.lsec[open]>summary{margin-bottom:6px}details.umore>summary{color:var(--muted,#9ab)}main .wtop.chhead>div:first-child{flex:1 1 auto}main .wtop.chhead>.btn,main .wtop.chhead>button{flex:none}.wcard .wtop .pills{margin-left:auto}
@@ -834,10 +840,11 @@ function edMerge(last,ch,at){const m=new Map();(last.ch||[]).forEach(c=>m.set(ed
  ch.forEach(c=>{if(c[3]){const opp=(c[3]==='add'?'rm':'add')+'|'+c[0]+'|'+(c[1]||c[2]);if(m.has(opp)){m.delete(opp);return}m.set(edKey(c),c);return}const k=edKey(c),p=m.get(k);if(p){p[2]=c[2]}else m.set(k,c.slice())});
  last.ch=[...m.values()].filter(c=>c[3]||c[1]!==c[2]);last.u=at}
 function edAud(e){if(!canAudit())return;S.audit.push(e);audMine.push(e);if(S.audit.length>AUD_MAX)S.audit=S.audit.slice(-AUD_MAX)}
-let edN=0;
-function track(auto){if(!S.me||viewing()||!ix('p',S.people,S.me))return;const at=new Date().toISOString(),by=S.me,now=Date.parse(at);
+let edN=0,asgN=0;
+function track(auto){if(!S.me||viewing()||!ix('p',S.people,S.me))return;const at=new Date().toISOString(),by=S.me,now=Date.parse(at),a0=asgN;
  TABLES.forEach(t=>{const base=lsnap[t]||(lsnap[t]={}),seen=new Set();
-  S[t].forEach(o=>{if(!o||o.ghost||o.id==null)return;seen.add(o.id);const d=docOf(o);if(base[o.id]===d)return;
+  S[t].forEach(o=>{if(!o||o.ghost||o.id==null)return;seen.add(o.id);let d=docOf(o);if(base[o.id]===d)return;
+   if(t==='work'&&asgMark(o,base[o.id])){d=docOf(o);asgN++}
    const log=Array.isArray(o._log)?o._log:[];
    if(base[o.id]==null){edN++;log.push(Object.assign({at,by,k:'add'},auto?{auto:1}:{}));o._log=log.slice(-ED_MAX);base[o.id]=docOf(o);return}
    const ch=[];edDiff(JSON.parse(base[o.id]),o,[],ch);if(!ch.length){base[o.id]=d;return}edN++;
@@ -846,7 +853,7 @@ function track(auto){if(!S.me||viewing()||!ix('p',S.people,S.me))return;const at
    else{const e={at,by,k:'edit',ch:ch.slice(0,60)};if(ch.length>60)e.more=ch.length-60;if(auto)e.auto=1;log.push(e)}
    if(log.length)o._log=log.slice(-ED_MAX);else delete o._log;base[o.id]=docOf(o)});
   for(const id of Object.keys(base))if(!seen.has(id)){edN++;let old={};try{old=JSON.parse(base[id])}catch(e){}edAud({at,by,k:'del',t,id,name:recName(t,old),loc:old.loc||''});delete base[id]}});
- ED_SETK.forEach(k=>{const d=docOf(S[k]);if(lsnap.settings[k]===d)return;if(lsnap.settings[k]!=null&&canAudit()){const ch=[];edDiff(JSON.parse(lsnap.settings[k]),S[k],[],ch);if(ch.length){edN++;const l=S.audit[S.audit.length-1];if(l&&l.t==='settings'&&l.id===k&&l.by===by&&now-Date.parse(l.u||l.at)<180e3){edMerge(l,ch,at);if(!audMine.includes(l))audMine.push(l)}else edAud({at,by,k:'edit',t:'settings',id:k,name:ED_SETN[k],ch:ch.slice(0,60)})}}lsnap.settings[k]=d})}
+ ED_SETK.forEach(k=>{const d=docOf(S[k]);if(lsnap.settings[k]===d)return;if(lsnap.settings[k]!=null&&canAudit()){const ch=[];edDiff(JSON.parse(lsnap.settings[k]),S[k],[],ch);if(ch.length){edN++;const l=S.audit[S.audit.length-1];if(l&&l.t==='settings'&&l.id===k&&l.by===by&&now-Date.parse(l.u||l.at)<180e3){edMerge(l,ch,at);if(!audMine.includes(l))audMine.push(l)}else edAud({at,by,k:'edit',t:'settings',id:k,name:ED_SETN[k],ch:ch.slice(0,60)})}}lsnap.settings[k]=d});if(asgN!==a0)later()}
 function edTeam(p,ch0,verb){if(!canAudit())return;const ch=[];if(ch0)Object.keys(ch0).forEach(k=>{const o=edV(k,p&&p[k]),n=edV(k,ch0[k]);if(o!==n)ch.push([ED_L[k]||edSeg(k),o,n])});if(ch0&&!ch.length&&!verb)return;edAud({at:new Date().toISOString(),by:S.me,k:verb||'edit',t:'team',id:p?p.id:'',name:p?p.name:'',ch})}
 function recName(t,o){if(!o)return '';const ln=id=>{const l=id&&ix('l',S.locs,id);return l?l.name:''};
  switch(t){case 'locs':return (o.name||'Location')+(o.site?' · '+o.site:'');case 'units':return (o.tag||'Unit')+(ln(o.loc)?' at '+ln(o.loc):'');case 'work':return o.title||'Job';case 'reports':return 'Order '+(o.no||'');
@@ -945,7 +952,7 @@ function onChange(t,p){
  if(t==='people'){reloadPeople();return}
  if(t==='settings'){const r=p.new;if(r&&['price','book','billing','partnames','prefs'].includes(r.id)){S[r.id]=r.id==='price'?Object.assign(S.price,r.data):r.data;snap.settings[r.id]=docOf(S[r.id]);lsnap.settings[r.id]=docOf(S[r.id])}if(r&&r.id==='audit'&&Array.isArray(r.data))S.audit=edUnion(r.data,audMine);later();return}
  if(p.eventType==='DELETE'){const id=p.old&&p.old.id;if(!id)return;S[t]=S[t].filter(o=>o.id!==id);delete snap[t][id];lsDel(t,id)}
- else{if(!p.new||!p.new.id)return;if(!p.new.data||typeof p.new.data!=='object'||!Object.keys(p.new.data).length){refetchRow(t,p.new.id);return}const o={...p.new.data,id:p.new.id},d=docOf(o);if(snap[t][o.id]===d)return;const i=S[t].findIndex(x=>x.id===o.id);if(i>=0&&o.id in snap[t]&&docOf(S[t][i])!==snap[t][o.id]){let m=S[t][i];try{track()}catch(e){}try{m=merge3(JSON.parse(snap[t][o.id]),S[t][i],o)}catch(e){}S[t][i]=m;snap[t][o.id]=d;lsSet(t,m);save();later();return}if(i>=0)S[t][i]=o;else S[t].push(o);snap[t][o.id]=d;lsSet(t,o)}
+ else{if(!p.new||!p.new.id)return;if(!p.new.data||typeof p.new.data!=='object'||!Object.keys(p.new.data).length){refetchRow(t,p.new.id);return}const o={...p.new.data,id:p.new.id},d=docOf(o);if(snap[t][o.id]===d)return;const i=S[t].findIndex(x=>x.id===o.id);if(i>=0&&o.id in snap[t]&&docOf(S[t][i])!==snap[t][o.id]){let m=S[t][i];try{track()}catch(e){}try{m=merge3(JSON.parse(snap[t][o.id]),S[t][i],o)}catch(e){}if(t==='work')asgPing(S[t][i],m);S[t][i]=m;snap[t][o.id]=d;lsSet(t,m);save();later();return}if(t==='work')asgPing(i>=0?S[t][i]:null,o);if(i>=0)S[t][i]=o;else S[t].push(o);snap[t][o.id]=d;lsSet(t,o)}
  later();
 }
 async function refetchRow(t,id){try{const{data,error}=await sb.from(t).select('id,data').eq('id',id).maybeSingle();if(error||!data||!data.data)return;onChange(t,{eventType:'UPDATE',new:data})}catch(e){}}
@@ -1012,11 +1019,56 @@ const hrsBox=(label,input,val,o={})=>{const q=o.day?HQ_DAY:HQ_JOB,mx=o.day?16:12
 const groupT=us=>TN.map(t=>[t,us.filter(u=>u.type===t).sort((a,b)=>a.tag.localeCompare(b.tag,undefined,{numeric:true}))]).filter(g=>g[1].length);
 const openLoad=pid=>S.work.filter(w=>w.who===pid&&w.status!=='done').length;
 
+const partWait=w=>w.status!=='done'&&(w.parts||[]).some(p=>{const r=p.req&&S.partreq.find(q=>q.id===p.req);return r&&!['ready','installed','canceled'].includes(r.status)});
 function card(w,assign,here,day){
  const l=w.loc&&L(w.loc),n=w.units.filter(id=>w.checks[id]?.result).length;
- const pw=w.status!=='done'&&(w.parts||[]).some(p=>{const r=p.req&&S.partreq.find(q=>q.id===p.req);return r&&!['ready','installed','canceled'].includes(r.status)});
- const bits=[here?'':l?esc(l.name):'To-do',pw?'Part not here yet':'',w.units.length?(w.status==='todo'?w.units.length+' unit'+(w.units.length>1?'s':''):n+' of '+w.units.length+' checked'):'',day&&w.date===day?'':dayLabel(w.date,w.status==='done'),w.tasks&&w.tasks.length?w.tasks.filter(x=>x.done).length+' of '+w.tasks.length+' tasks':'',w.repeatWk?'Repeats '+everyTxt(w.repeatWk,'w'):w.repeat?'Repeats '+everyTxt(w.repeat,'m'):''].filter(Boolean).join(' · ');
- return `<article class="wcard ${w.status}${w.urgent?' urgent':''}"><button type="button" class="wmain" data-a="work" data-v="${w.id}"><span class="wtop"><span class="wtitle">${esc(w.title)}</span><span class="pills">${stPill(w)}</span></span><span class="meta">${bits}</span></button>${assign&&w.status!=='done'?`<button type="button" class="assignbtn" data-a="assign" data-v="${w.id}">${w.who?'Move or change day':'+ Assign someone'}</button>`:''}</article>`;
+ const pw=partWait(w),mineNew=!assign&&w.who===S.me&&asgOpen(w);
+ const bits=[here?'':l?esc(l.name):'To-do',pw?'Part not here yet':'',assign&&asgOpen(w)?'<b class="unseen">Change not seen yet</b>':'',w.units.length?(w.status==='todo'?w.units.length+' unit'+(w.units.length>1?'s':''):n+' of '+w.units.length+' checked'):'',day&&w.date===day?'':dayLabel(w.date,w.status==='done'),w.tasks&&w.tasks.length?w.tasks.filter(x=>x.done).length+' of '+w.tasks.length+' tasks':'',w.repeatWk?'Repeats '+everyTxt(w.repeatWk,'w'):w.repeat?'Repeats '+everyTxt(w.repeat,'m'):''].filter(Boolean).join(' · ');
+ return `<article class="wcard ${w.status}${w.urgent?' urgent':''}"><button type="button" class="wmain" data-a="work" data-v="${w.id}"><span class="wtop"><span class="wtitle">${esc(w.title)}</span><span class="pills">${mineNew?pill('p-Needs',w._asg.k==='new'?'New':'Changed'):''}${stPill(w)}</span></span><span class="meta">${bits}</span></button>${assign&&w.status!=='done'?`<button type="button" class="assignbtn" data-a="assign" data-v="${w.id}">${w.who?'Move or change day':'+ Assign someone'}</button>`:''}</article>`;
+}
+/* ===== The next stop: the job in progress, or the next site to drive to, above routine work ===== */
+const dirUrl=l=>l&&l.addr?'https://www.google.com/maps/dir/?api=1&destination='+encodeURIComponent(l.addr):'';
+function stopCard(w,on){
+ const l=w.loc&&L(w.loc),url=dirUrl(l),n=w.units.length,c=w.units.filter(id=>w.checks[id]?.result).length,t=w.tasks||[];
+ const bits=[l?esc(l.name)+(l.site?' · '+esc(l.site):''):'To-do',w.date<today()?esc(dayLabel(w.date)):'',n?(on?c+' of '+n+' checked':n+' unit'+(n>1?'s':'')):'',t.length?t.filter(x=>x.done).length+' of '+t.length+' tasks':'',partWait(w)?'Part not here yet':''].filter(Boolean).join(' · ');
+ return `<article class="wcard stop ${w.status}${w.urgent?' urgent':''}" aria-label="${on?'Job in progress':'Next stop'}"><button type="button" class="wmain" data-a="work" data-v="${w.id}"><span class="stopk">${on?'In progress':'Next stop'}</span><span class="wtop"><span class="wtitle">${esc(w.title)}</span><span class="pills">${w.urgent?pill('p-urgent','Urgent'):''}${w.who===S.me&&asgOpen(w)?pill('p-Needs',w._asg.k==='new'?'New':'Changed'):''}</span></span><span class="meta">${bits}</span></button>
+ ${l&&l.addr?`<div class="stoprow"><span class="stopaddr">${esc(l.addr)}</span>${url?`<a class="stopdir" href="${url}" target="_blank" rel="noopener" aria-label="Directions to ${esc(l.name)}">Directions</a>`:''}</div>`:''}
+ ${l&&l.access?`<div class="stopacc"><b>Access</b> ${esc(l.access)}</div>`:''}</article>`;
+}
+/* ===== Changed assignments: dispatch moves or hands over a job, the tech sees it once and taps Got it =====
+   The note lives on the job (w._asg) so it travels with the normal job feed. Keys starting with _ stay out of edit history.
+   who: the person it is for. k: new or move. d0, urg0: what that person last knew. d, urg: what it says now. ack equals at once seen. */
+const asgOpen=w=>!!(w&&w._asg&&w.who&&w._asg.who===w.who&&w._asg.ack!==w._asg.at&&w.status!=='done');
+const asgT=iso=>{if(!iso)return '';const d=new Date(iso),t=fmtT(iso);return d.toDateString()===new Date().toDateString()?t:d.toLocaleDateString('en-US',{month:'short',day:'numeric'})+', '+t};
+const asgSeen=w=>{const a=w&&w._asg;if(!w||!w.who||!a||a.who!==w.who)return '';return a.ack===a.at?'Seen '+asgT(a.ackAt):'Not seen yet'};
+function asgMark(o,baseDoc){
+ if(!o||viewing())return 0;let b=null;if(baseDoc){try{b=JSON.parse(baseDoc)}catch(e){return 0}}
+ const a=o._asg,was=docOf(a??null);
+ if(!o.who){if(a)delete o._asg;return docOf(o._asg??null)!==was}
+ if(o.status==='done'||o.who===S.me)return 0;
+ const live=!!a&&a.who===o.who&&a.ack!==a.at,urg=!!o.urgent;
+ if(live&&a.d===o.date&&!!a.urg===urg)return 0;
+ const known=live?(a.k==='new'?null:{d:a.d0,u:!!a.urg0}):b&&(b.who||null)===o.who?{d:b.date,u:!!b.urgent}:a&&a.who===o.who?{d:a.d,u:!!a.urg}:null;
+ const at=new Date().toISOString(),by=S.me;
+ if(!known)o._asg={who:o.who,k:'new',d:o.date,urg,at,by};
+ else if(known.d!==o.date||(!known.u&&urg))o._asg={who:o.who,k:'move',d0:known.d,urg0:known.u,d:o.date,urg,at,by};
+ else if(live)delete o._asg;
+ return docOf(o._asg??null)!==was;
+}
+const asgNow=w=>{if(w&&!viewing()&&asgMark(w,(lsnap.work||{})[w.id]))save()};
+const asgWhat=w=>{const a=w._asg;return a.k==='new'?'New job':a.d0!==w.date?(a.urg&&!a.urg0?'Moved and now urgent':'Moved'):'Now urgent'};
+const asgWhen=w=>{const a=w._asg;return a.k==='move'&&a.d0&&a.d0!==w.date?`${esc(dayLabel(a.d0))} → <b>${esc(dayLabel(w.date))}</b>`:`<b>${esc(dayLabel(w.date))}</b>`};
+function asgAck(w){if(!w||viewing()||w.who!==S.me||!asgOpen(w))return 0;w._asg.ack=w._asg.at;w._asg.ackAt=new Date().toISOString();return 1}
+function asgBox(){
+ const ws=S.work.filter(w=>w.who===S.me&&asgOpen(w)).sort((a,b)=>b.urgent-a.urgent||String(b._asg.at).localeCompare(String(a._asg.at)));
+ if(!ws.length)return '';
+ return `<section class="card asg${ws.some(w=>w.urgent)?' urgent':''}" aria-label="Changes to your jobs"><h2>${ws.length>1?'Changes to your jobs · '+ws.length:'Change to your job'}</h2>${ws.map(w=>{const a=w._asg,l=w.loc&&L(w.loc);
+  return `<div class="asgi"><button type="button" class="asgm" data-a="asgGo" data-v="${w.id}"><span class="stopk">${asgWhat(w)}${w.urgent?' · Urgent':''}</span><span class="wtitle">${esc(w.title)}</span><span class="meta">${asgWhen(w)}${l?' · '+esc(l.name):''} · ${esc(fName(P(a.by))||'Dispatch')}, ${esc(asgT(a.at))}</span></button>${B('asgAck','Got it',w.urgent?'primary':'',w.id)}</div>`}).join('')}</section>`;
+}
+function asgPing(p,w){
+ if(!w||S.demo||viewing()||w.who!==S.me||!asgOpen(w)||w._asg.by===S.me||(p&&p._asg&&p._asg.at===w._asg.at))return;
+ toast(`${fName(P(w._asg.by))||'Dispatch'}: ${asgWhat(w).toLowerCase()}, ${w.title}, ${dayLabel(w.date).toLowerCase()}`);
+ try{navigator.vibrate&&navigator.vibrate(w.urgent?[40,60,40]:20)}catch(e){}
 }
 
 function dueCard(stats={}){
@@ -2212,7 +2264,8 @@ function vWork(id){
  const w=WK(id);if(!w)return '<div class="empty">This job was removed.</div>';
  const l=w.loc&&L(w.loc),done=w.status==='done',can=boss()||w.who===S.me,lock=done||!can;
  let h=`<div class="card"><div class="wtop"><h1>${esc(w.title)}</h1><span class="pills">${stPill(w)}</span></div>
- <dl><dt>Where</dt><dd>${l?[l.name,l.site].filter(Boolean).map(esc).join(', ')+(l.addr?`<br><a href="https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(l.addr)}" target="_blank" rel="noopener">${esc(l.addr)} · Directions</a>`:''):'No location'}</dd><dt>Day</dt><dd>${dayLabel(w.date,done)}</dd><dt>Assigned</dt><dd>${w.who?`<button type="button" class="linkish clink" data-a="person" data-v="${w.who}">${esc(P(w.who).name)}</button>`:'Nobody yet'}</dd>${w.ot?'<dt>Rate</dt><dd>After hours / emergency</dd>':''}</dl>
+ <dl><dt>Where</dt><dd>${l?[l.name,l.site].filter(Boolean).map(esc).join(', ')+(l.addr?`<br><a href="https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(l.addr)}" target="_blank" rel="noopener">${esc(l.addr)} · Directions</a>`:''):'No location'}</dd><dt>Day</dt><dd>${dayLabel(w.date,done)}</dd><dt>Assigned</dt><dd>${w.who?`<button type="button" class="linkish clink" data-a="person" data-v="${w.who}">${esc(P(w.who).name)}</button>`:'Nobody yet'}${boss()&&w.who!==S.me&&!done&&asgSeen(w)?` <span class="meta">· ${esc(asgSeen(w))}</span>`:''}</dd>${w.ot?'<dt>Rate</dt><dd>After hours / emergency</dd>':''}</dl>
+ ${w.who===S.me&&asgOpen(w)?`<div class="hint asgnote${w.urgent?' urgent':''}"><span>${asgWhat(w)}: ${asgWhen(w)} · ${esc(fName(P(w._asg.by))||'Dispatch')}, ${esc(asgT(w._asg.at))}</span>${B('asgAck','Got it',w.urgent?'primary sm':'sm',w.id)}</div>`:''}
  ${pjQ(w)?`<div class="hint">Part of the install: ${esc(pjQ(w).title||'project')}. Report every buy here so the budget stays right. ${B('projBuy','Report a buy','primary sm',w.proj)}</div>`:''}
  ${l&&(l.access||l.contact)?`<div class="hint">Before you go: ${esc(l.access)}${l.contact?' Contact: '+esc(l.contact)+'.'+` <button type="button" class="linkish clink" data-a="person" data-v="loc:${l.id}">Call or text</button>`:''}</div>`:''}
  ${jobParts(w,done)}${upJobHtml(w,done)}
@@ -2342,13 +2395,19 @@ function unfinishedOrders(office){
 }
 function vMine(){
  const mine=S.work.filter(w=>w.who===S.me);
- const now=mine.filter(w=>w.status!=='done'&&w.date<=today()).sort((a,b)=>b.urgent-a.urgent||a.date.localeCompare(b.date));
+ const now=mine.filter(w=>w.status!=='done'&&w.date<=today()).sort((a,b)=>b.urgent-a.urgent||(b.status==='doing')-(a.status==='doing')||a.date.localeCompare(b.date));
  const next=mine.filter(w=>w.status!=='done'&&w.date>today()).sort((a,b)=>a.date.localeCompare(b.date));
  const done=mine.filter(w=>w.doneOn===today()),hr=new Date().getHours();
- return `${walkBanner()}${clockCard()}<div class="row between" style="align-items:flex-start"><div><h1>Good ${hr<12?'morning':hr<17?'afternoon':'evening'}, ${esc(me().name.split(' ')[0])}</h1><div class="meta">${new Date().toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'})} · ${now.length} job${now.length===1?'':'s'} to go${done.length?', '+done.length+' done':''}</div>${now.length+done.length?`<div class="prog" aria-label="${done.length} of ${now.length+done.length} done today"><i style="width:${Math.round(done.length/(now.length+done.length)*100)}%"></i></div>`:''}</div><span class="row" style="flex-wrap:nowrap">${B('task',I.plus+'New task','icon')}${B('walk',I.check+'Walk-through','icon')}</span></div>
- <h2>Today</h2>${now.map(w=>card(w,false,0,today())).join('')||'<div class="empty">Nothing assigned for today. Check with your foreman.</div>'}
+ // The job in progress, or else the next site to go to, sits above routine work. Walk-throughs keep their own banner.
+ const act=mine.filter(w=>w.status==='doing'&&!w.walk).sort((a,b)=>b.urgent-a.urgent||a.date.localeCompare(b.date))[0];
+ const hero=act||now.find(w=>w.status==='todo'&&w.loc&&!w.walk),rest=now.filter(w=>w!==hero);
+ // Clock in stays first. Once on the clock, the shift card moves under the stop so the job and any urgent change stay on the first screen.
+ const clk=clockCard(),clkTop=!clockShift(S.me);
+ return `${walkBanner()}${clkTop?clk:''}<div class="row between" style="align-items:flex-start"><div><h1>Good ${hr<12?'morning':hr<17?'afternoon':'evening'}, ${esc(me().name.split(' ')[0])}</h1><div class="meta">${new Date().toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'})} · ${now.length} job${now.length===1?'':'s'} to go${done.length?', '+done.length+' done':''}</div>${now.length+done.length?`<div class="prog" aria-label="${done.length} of ${now.length+done.length} done today"><i style="width:${Math.round(done.length/(now.length+done.length)*100)}%"></i></div>`:''}</div><span class="row" style="flex-wrap:nowrap">${B('task',I.plus+'New task','icon')}${B('walk',I.check+'Walk-through','icon')}</span></div>
+ ${asgBox()}${hero?stopCard(hero,hero===act):''}${clkTop?'':clk}
+ ${rest.length||!hero?`<h2>${hero?'Also today':'Today'}</h2>`:''}${rest.map(w=>card(w,false,0,today())).join('')||(hero?'':'<div class="empty">Nothing assigned for today. Check with your foreman.</div>')}
  ${unfinishedOrders(false)}${myPartsCard()}
- ${next.length?'<h2>Coming up</h2>'+next.map(w=>card(w,false)).join(''):''}
+ ${next.some(w=>w!==hero)?'<h2>Coming up</h2>'+next.filter(w=>w!==hero).map(w=>card(w,false)).join(''):''}
  ${done.length?'<h2>Done today</h2>'+done.map(w=>card(w,false)).join(''):''}`;
 }
 
@@ -3800,6 +3859,7 @@ ${(()=>{const RP=[['0','Does not repeat'],['w1','Every week'],['w2','Every 2 wee
 function shAssign(id){
  const w=WK(id);
  return `<h1>${esc(w.title)}</h1><div class="meta">${w.loc?esc(L(w.loc).name)+' · ':''}${dayLabel(w.date)}</div>
+ ${w.who&&w.who!==S.me&&asgSeen(w)?`<div class="asgst${asgOpen(w)?' open':''}" role="status">${esc(fName(P(w.who)))} · changed ${esc(asgT(w._asg.at))} · <b>${esc(asgSeen(w))}</b></div>`:''}
  <div class="f">Assign to</div><div class="people">${[{id:'',name:'Nobody yet',role:''},...lanePeople()].map(p=>`<button type="button" class="person${(w.who||'')===p.id?' on':''}" data-a="setWho" data-v="${p.id}"><b>${esc(p.name)}</b><span class="meta">${p.id?(p.it?'Admin, also works jobs':roleName(p.role))+' · '+openLoad(p.id)+' open':'Back to Unassigned'}</span></button>`).join('')}</div>
  <label class="f">Day<input id="ad" type="date" data-aw="${id}|date" value="${w.date}"></label>
  <label class="check"><input id="au" type="checkbox" data-aw="${id}|urgent"${w.urgent?' checked':''}>Urgent</label>
@@ -4532,8 +4592,8 @@ function bulkSave(){const b=ui.bk,ws=ui.wsel.map(WK).filter(Boolean);if(!ws.leng
  if(b.merge){
   const issue=mergeIssue(ws);if(issue){msg=issue;b.merge=false;return}
   const first=ws[0],nw={id:uid(),title:b.title.trim()||'Work list: '+ws.length+' tasks',loc:first.loc,units:[...new Set(ws.flatMap(w=>w.units))],date:b.date||ws.map(w=>w.date).sort()[0],who:b.who||null,urgent:b.urgent?b.urgent==='1':ws.some(w=>w.urgent),ot:ws.some(w=>w.ot),status:ws.some(w=>w.status==='doing')?'doing':'todo',checks:Object.assign({},...ws.map(w=>w.checks)),hours:'',parts:ws.flatMap(w=>w.parts),notes:ws.filter(w=>w.notes).map(w=>w.title+': '+w.notes).join('\n'),tasks:ws.flatMap(w=>w.tasks?.length?w.tasks.map(t=>({...t,u:t.u||w.units})):[{t:w.title,u:w.units,done:false}])};
-  S.work.push(nw);const gone=new Set(ws.map(w=>w.id));S.work=S.work.filter(w=>!gone.has(w.id));S.partreq.forEach(r=>{if(gone.has(r.install))r.install=nw.id;if(gone.has(r.job))r.job=nw.id});toast('One job with '+nw.tasks.length+' tasks'+(nw.who?' for '+P(nw.who).name:''))}
- else{ws.forEach(w=>{w.who=b.who||null;if(b.date)w.date=b.date;if(b.urgent)w.urgent=b.urgent==='1'});toast(ws.length+' job'+(ws.length>1?'s':'')+(b.who?' assigned to '+P(b.who).name:' unassigned'))}
+  S.work.push(nw);asgNow(nw);const gone=new Set(ws.map(w=>w.id));S.work=S.work.filter(w=>!gone.has(w.id));S.partreq.forEach(r=>{if(gone.has(r.install))r.install=nw.id;if(gone.has(r.job))r.job=nw.id});toast('One job with '+nw.tasks.length+' tasks'+(nw.who?' for '+P(nw.who).name:''))}
+ else{ws.forEach(w=>{w.who=b.who||null;if(b.date)w.date=b.date;if(b.urgent)w.urgent=b.urgent==='1';asgNow(w)});toast(ws.length+' job'+(ws.length>1?'s':'')+(b.who?' assigned to '+P(b.who).name:' unassigned'))}
  ui.wsel=[];ui.bk=null;sheet=null;msg='';
 }
 function bulkClick(a,v){
@@ -5444,11 +5504,11 @@ if(a==='chatLeave'){if(viewing())return;if(!confirm('Leave this chat? You will s
  if(a==='demo'){startDemo();return}
  if(a==='goDemo'){try{sessionStorage.setItem('dh_demorole',S.demo?'':role())}catch(e){}if(S.demo){toast('You are in the demo now');return}try{history.replaceState(null,'',location.pathname+'#demo')}catch(e){}location.reload();return}
  if(a==='exitdemo'){try{history.replaceState(null,'',location.pathname)}catch(e){}location.reload();return}
- if(a==='mymode'){if(S.demo){S.me=S.real;S.mode=v==='admin'?null:v;sheet=null;stack=[{v:home()}];anim=true;scrollTo(0,0);toast('Mode: '+roleLabel());render();return}const was=viewing();S.mode=v==='admin'?null:v;try{v==='admin'?localStorage.removeItem('dunham-mode'):localStorage.setItem('dunham-mode',v)}catch(e){}if(was){location.reload();return}S.me=S.real;sheet=null;stack=[{v:home()}];anim=true;msg='';scrollTo(0,0);toast('Mode: '+roleLabel());render();return}
+ if(a==='mymode'){if(S.demo){try{track()}catch(_){}S.me=S.real;S.mode=v==='admin'?null:v;sheet=null;stack=[{v:home()}];anim=true;scrollTo(0,0);toast('Mode: '+roleLabel());render();return}const was=viewing();S.mode=v==='admin'?null:v;try{v==='admin'?localStorage.removeItem('dunham-mode'):localStorage.setItem('dunham-mode',v)}catch(e){}if(was){location.reload();return}S.me=S.real;sheet=null;stack=[{v:home()}];anim=true;msg='';scrollTo(0,0);toast('Mode: '+roleLabel());render();return}
  if(a==='home'){stack=[{v:home()}];sheet=null;render();return}
  if(a==='viewpick'){sheet={k:'viewas',fresh:1};render();return}
- if(a==='viewas'){if(v===S.real&&!S.demo){location.reload();return}S.me=v;sheet=null;stack=[{v:home()}];anim=true;msg='';scrollTo(0,0);render();return}
- if(viewing()&&/^(res|more|allGood|addPart|rmPart|complete|start|setWho|del|saveNew|bsplit|addLoc|addUnits|verify|unverify|addLine|rmLine|sendRep|addExtra|qxadd|dueNew|qnew|mkquote|qurm|qauto|qlrm|qadd|qpadd|qst|qjob|clockIn|clockOut|breakStart|breakEnd|saveTask|rjr|fuAdd|walkStart|wres|wplan|wfinish|wcancel|bpdrop|design|addArea|rmArea|mapFind|mapToggle|archLoc|retire|addPerson|rmPerson|tSave|move|rall|tpl|pick|pickAll|who)$/.test(a)){toast('View only. Tap Back to me to make changes.');return}
+ if(a==='viewas'){if(v===S.real&&!S.demo){location.reload();return}if(S.demo)try{track()}catch(_){}S.me=v;sheet=null;stack=[{v:home()}];anim=true;msg='';scrollTo(0,0);render();return}
+ if(viewing()&&/^(res|more|allGood|addPart|rmPart|complete|start|setWho|del|saveNew|bsplit|addLoc|addUnits|verify|unverify|addLine|rmLine|sendRep|addExtra|qxadd|dueNew|qnew|mkquote|qurm|qauto|qlrm|qadd|qpadd|qst|qjob|clockIn|clockOut|breakStart|breakEnd|saveTask|rjr|fuAdd|walkStart|wres|wplan|wfinish|wcancel|bpdrop|design|addArea|rmArea|mapFind|mapToggle|archLoc|retire|addPerson|rmPerson|tSave|move|rall|tpl|pick|pickAll|who|asgAck)$/.test(a)){toast('View only. Tap Back to me to make changes.');return}
  if(viewing()&&PARTS_MUT.test(a)){toast('View only. Tap Back to me to make changes.');return}
  if(/^(complete|sendRep|bulkSave|odone|puSave)$/.test(a)){const now=Date.now();if(ui.lastAct===a+v&&now-ui.lastT<400)return;ui.lastAct=a+v;ui.lastT=now}
  if(a==='res'&&/\|Good$/.test(v)&&cur().v==='work')ui.scrollNext=1;
@@ -5502,10 +5562,12 @@ if(a==='chatLeave'){if(viewing())return;if(!confirm('Leave this chat? You will s
    u.x=Math.max(4,Math.min(96,q.x/4));u.y=Math.max(4,Math.min(96,q.y/2.6));u.lv=ui.lv;toast(u.tag+' placed');ui.mv=null;break}
   case 'unit':ui.utab='over';ui.uopen={};ui.uedit=false;ui.uhf='All';sheet={k:'unit',id:v,fresh:1};break;
   case 'work':sheet=null;go('work',v);break;
+  case 'asgGo':{const w=WK(v);if(w&&!w.urgent&&asgAck(w))save();sheet=null;go('work',v);break}
+  case 'asgAck':{const w=WK(v);if(asgAck(w)){save();toast(w.urgent?'Got it. Dispatch can see you saw the change.':'Got it.')}break}
   case 'selAll':{const ids=v.split(',');ui.wsel=ids.every(isSel)?ui.wsel.filter(x=>!ids.includes(x)):[...new Set([...ui.wsel,...ids])];break}
   case 'chAll':ui.chAll=ui.chAll===v?null:v;break;
   case 'assign':sheet={k:'assign',id:v,fresh:1};break;
-  case 'setWho':{WK(sheet.id).who=v||null;sheet=null;toast(v?'Assigned to '+P(v).name:'Moved to Unassigned');break}
+  case 'setWho':{const sw=WK(sheet.id);sw.who=v||null;asgNow(sw);sheet=null;toast(v?'Assigned to '+P(v).name:'Moved to Unassigned');break}
   case 'del':if(sheet.del){const dw=WK(v);if(dw&&dw.auto)dw.units.forEach(i=>{const u=U(i);if(u)(u.autoSkip=u.autoSkip||[]).push(dw.id)});S.work=S.work.filter(w=>w.id!==v);sheet=null;if(cur().v==='work'&&cur().a===v)back();toast('Deleted');break}
    sheet.del=1;b.textContent='Tap again to delete';return;
   case 'new':{const d={title:'',loc:'',units:[],date:cur().v==='sched'?ui.day:today(),who:null,urgent:false};
@@ -5726,7 +5788,7 @@ document.addEventListener('change',e=>{
  if(t.dataset.blchk){const[l,k]=t.dataset.blchk.split('|');BL(l)[k]=t.checked;save();render();return}
  if(t.dataset.pjh){const j=WK(t.dataset.pjh),h=Math.round((+t.value||0)*4)/4;if(j&&h>0&&h<=24){j.hours=String(h);save();toast(hrW(h)+' added to '+j.title)}else if(t.value)toast('Type the hours, like 2 or 1.5');render();return}
  if(t.dataset.payrate||(t.dataset.blf&&/\|(fee|vn)$/.test(t.dataset.blf))){render();return}
- if(t.dataset.aw){const[w,k]=t.dataset.aw.split('|');if(k==='urgent')WK(w).urgent=t.checked;else if(t.value)WK(w).date=t.value;render();return}
+ if(t.dataset.aw){const[w,k]=t.dataset.aw.split('|'),j=WK(w);if(k==='urgent')j.urgent=t.checked;else if(t.value)j.date=t.value;asgNow(j);render();return}
  if(t.dataset.bl){render();return}
  if(t.id==='qx-loc'){ui.qx.loc=t.value;ui.qx.units={};ui.qx.type='';render();return}
  if(t.id==='qx-type'){ui.qx.type=t.value;render();return}
