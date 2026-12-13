@@ -1236,11 +1236,11 @@ const TR=[
  'Charge check: pick the refrigerant and the metering device, then type the suction and liquid pressures and line temps. You get superheat and subcooling and what they point to, like low charge or a restriction. Add the outdoor and return air temps to check both coils. Tap Look up a pressure for the saturation temp.',
  'Belt and pulley: fan speed from the pulley sizes, the pulley size for a new fan speed, or the belt to buy from the shaft distance. For a new speed, add the motor amps and FLA to see if the motor can handle it.',
  'Airflow check: temperature split, heat rise against the nameplate range, and total static pressure. Add the furnace input to get the CFM, and the filter and coil readings to see where the pressure goes.',
- 'Capacitor test: with it running, type the amps and volts for each side. It shows the real µF and whether it passes.',
+ 'Capacitor test: with it running, type the amps and volts for each side. It shows the real µF, whether it passes or is getting weak, and what size to put in. Pick the voltage on the label to see if it needs a 440 V one.',
  '3-phase imbalance: type the volts between each pair of legs. Over 2% is a problem. It shows how much hotter the motor runs, and with high amps, how to tell if it is the power or the motor.',
  'Wire and breaker: type the MCA and max breaker from the nameplate. Add the run length for voltage drop, and the wire you have to see if it is big enough.',
  'Gas input: pick natural gas or propane and time one turn of the gas meter dial to get the real BTU. Add the manifold pressure to see what it should be set to.',
- 'Converter: type in any box and the others change to match.']},
+ 'Converter: type in any box and the others change to match. It covers temperature, tons and BTU, pressure, airflow, air speed, length, area, weight and therms.']},
 {id:'duct',t:'Duct calculator',w:'all',s:[
  'Open Parts or Training and tap Duct calculator. On a unit, tap Size ducts and the tons are filled in for you.',
  'Size a duct: type the CFM or the tons. The app gives the round size to use and rectangle sizes that carry the same air, with the air speed and friction for each.',
@@ -1745,7 +1745,7 @@ function ptP(ref,t,side){const c=PTCOL[ref][side==='liq'?0:1];if(t<PT[0][0]||t>P
 function refOf(s){const t=String(s||'').toUpperCase().replace(/[^0-9A-Z]/g,'');if(/454B/.test(t))return 'R-454B';if(/410|PURON/.test(t))return 'R-410A';if(/^R?32$/.test(t))return 'R-32';if(/^R?22$/.test(t))return 'R-22';return ''}
 const tn=v=>{const n=parseFloat(String(v==null?'':v).replace(/[^\d.\-]/g,''));return isFinite(n)?n:null};
 const tf=(x,d=1)=>{if(x==null||!isFinite(x))return '';const r=Math.round(x*Math.pow(10,d))/Math.pow(10,d);return (Object.is(r,-0)?0:r).toLocaleString('en-US',{maximumFractionDigits:d})};
-const TC=[['chg','Charge check','Superheat and subcooling from your gauges and line temps'],['belt','Belt and pulley','Fan speed, belt length and pulley size'],['air','Airflow check','Temperature split, heat rise and static pressure'],['cap','Capacitor test','See if a capacitor is still good while it runs'],['volt','3-phase imbalance','Voltage and amp imbalance between the legs'],['wire','Wire and breaker','Wire and breaker size from the nameplate, and voltage drop'],['gas','Gas input','Time the gas meter to find the real BTU'],['conv','Converter','Tons, BTU, kW, °F and °C, pressure, airflow, weight']];
+const TC=[['chg','Charge check','Superheat and subcooling from your gauges and line temps'],['belt','Belt and pulley','Fan speed, belt length and pulley size'],['air','Airflow check','Temperature split, heat rise and static pressure'],['cap','Capacitor test','See if a capacitor is still good while it runs'],['volt','3-phase imbalance','Voltage and amp imbalance between the legs'],['wire','Wire and breaker','Wire and breaker size from the nameplate, and voltage drop'],['gas','Gas input','Time the gas meter to find the real BTU'],['conv','Converter','Tons, BTU, °F and °C, pressure, airflow, length, weight and more']];
 const tcv=k=>(ui.tc||{})[k];
 const tcIn=(k,lab,ph,mode)=>`<label class="f">${lab}<input id="tc-${k}" data-tc="${k}" inputmode="${mode||'decimal'}" value="${esc(String(tcv(k)==null?'':tcv(k)))}" placeholder="${esc(ph||'')}"></label>`;
 const tcChips=(k,list,def)=>`<div class="row">${list.map(([v,t])=>B('tcSet',t,'chip'+(String(tcv(k)==null||tcv(k)===''?def:tcv(k))===v?' on':''),k+'|'+v)).join('')}</div>`;
@@ -1780,7 +1780,7 @@ function vCalc(k){const c=ui.tc||(ui.tc={}),u=c.unit?U(c.unit):null,t=(TC.find(x
  else if(k==='cap'){h+=`<div class="hint">With it running, read the amps on the wire to the HERM or FAN terminal, and the volts across that terminal and C.</div>
   <div class="card"><h2>Compressor side (HERM)</h2><div class="grid2">${tcIn('ha','Amps','Like 4.2')}${tcIn('hv','Volts','Like 370')}</div>${tcIn('hr','Rated µF on the capacitor','Like 45')}</div>
   <div class="card"><h2>Fan side (FAN)</h2><div class="grid2">${tcIn('fa','Amps','Like 0.5')}${tcIn('fv','Volts','Like 330')}</div>${tcIn('fr','Rated µF on the capacitor','Like 5')}</div>
-  <div class="card">${tcIn('tol','Allowed off from rated (%)','6')}<div class="meta">Most run capacitors say ±5% or ±6% on the label.</div></div>`}
+  <div class="card">${tcIn('tol','Allowed off from rated (%)','6')}<div class="meta">Most run capacitors say ±5% or ±6% on the label.</div><div class="f">Voltage on the capacitor label</div>${tcChips('cvr',[['370','370 V'],['440','440 V']],'')}${tcIn('lv','Line voltage at the contactor (optional)','Like 240','numeric')}<div class="meta">The volts across the capacitor should read higher than the line voltage.</div></div>`}
  else if(k==='volt'){h+=`<div class="card"><h2>Volts between legs</h2><div class="grid2">${tcIn('v12','L1 to L2','Like 208','numeric')}${tcIn('v23','L2 to L3','Like 210','numeric')}</div>${tcIn('v13','L1 to L3','Like 206','numeric')}</div>
   <div class="card"><h2>Amps on each leg (optional)</h2><div class="grid2">${tcIn('a1','L1','Like 31')}${tcIn('a2','L2','Like 33')}</div>${tcIn('a3','L3','Like 30')}</div>`}
  else if(k==='wire'){h+=`<div class="card"><h2>From the nameplate</h2><div class="grid2">${tcIn('mca','MCA (min circuit amps)','Like 38')}${tcIn('mocp','Max fuse or breaker','Like 60','numeric')}</div></div>
@@ -1847,7 +1847,12 @@ function tcOut(k){k=k||(ui.tc||{}).k;const c=ui.tc||{},n=x=>tn(c[x]);
   return out||'<div class="empty">Fill in any section to see the result.</div>'}
  if(k==='cap'){const tol=n('tol')||6;let out='';[['h','Compressor side'],['f','Fan side']].forEach(([p,lab])=>{const a=n(p+'a'),v=n(p+'v'),r=n(p+'r');if(!a||!v)return;const uf=2652*a/v;let cls=null,tx='',m='<div class="meta">Type the rated µF to see if it passes.</div>';
    if(r){const off=(uf-r)/r*100;if(Math.abs(off)<=tol){cls=okP;tx='Good';m=`<div class="meta">${tf(off)}% from the rated ${tf(r)} µF.</div>`}else{cls=badP;tx='Replace';m=`<div class="meta">${tf(off)}% from the rated ${tf(r)} µF. More than ${tf(tol)}% off.</div>`}}
+   if(r&&cls===okP){const off=(uf-r)/r*100;if(off<-tol*0.6){cls=chkP;tx='Getting weak';m+='<div class="meta">Still passes, but it is near the bottom. Plan to replace it at the next visit.</div>'}}
+   const lv=n('lv'),cvr=n('cvr');if(lv&&v<lv){cls=chkP;tx='Check the reading';m=''}if(lv&&v<lv)m+=`<div class="meta">The capacitor reads lower than the ${tf(lv,0)} V line. Check the meter leads are on ${p==='h'?'HERM':'FAN'} and C, and that it is running.</div>`;
+   if(cvr&&v>cvr)m+=`<div class="meta">${tf(v,0)} V is over the ${tf(cvr,0)} V label. Use a 440 V capacitor.</div>`;
    out+=tcRes(lab+': '+tf(uf)+' µF',cls,tx,m)});
+  const hr=n('hr'),fr=n('fr'),bad=/Replace|Getting weak/.test(out);
+  if(out&&bad&&(hr||fr))out+=tcRes('New one: '+(hr&&fr?tf(hr,0)+'/'+tf(fr,0):tf(hr||fr,0))+' µF, 440 V',null,null,`<div class="meta">${hr&&fr?'A dual capacitor, same µF on each side. ':'Same µF as the label. '}A 440 V one can replace a 370 V one, but not the other way. Also replace any capacitor that is swollen on top or leaking, even if it reads good.</div>`);
   return out||'<div class="empty">Type the amps and volts for either side.</div>'}
  if(k==='volt'){let out='';const vs=[n('v12'),n('v23'),n('v13')];
   if(vs.every(x=>x)){const av=(vs[0]+vs[1]+vs[2])/3,dv=Math.max(...vs.map(x=>Math.abs(x-av))),pc=dv/av*100;let cls,tx,m;if(pc<=2){cls=okP;tx='Good';m='Under 2% is fine.'}else if(pc<=5){cls=chkP;tx='High';m='Over 2%. Motors run hot and wear out sooner. Check the connections, then call the power company.'}else{cls=badP;tx='Too high';m='Over 5%. Don\'t run the motors like this. Check the connections and call the power company.'}
@@ -1879,7 +1884,11 @@ const CV=[['temp','Temperature',[['f','°F',x=>(x-32)*5/9,x=>x*9/5+32],['c','°C
  ['cap','Cooling and heat',[['ton','Tons',x=>x*12000,x=>x/12000],['btu','BTU an hour',x=>x,x=>x],['kw','kW',x=>x*3412.14,x=>x/3412.14]]],
  ['pres','Pressure',[['inwc','in. of water',x=>x/27.68,x=>x*27.68],['psi','psi',x=>x,x=>x],['kpa','kPa',x=>x/6.89476,x=>x*6.89476],['pa','Pa',x=>x/6894.76,x=>x*6894.76]]],
  ['air','Airflow',[['cfm','CFM',x=>x,x=>x],['m3h','m³ an hour',x=>x/1.69901,x=>x*1.69901],['ls','Liters a second',x=>x/0.471947,x=>x*0.471947]]],
- ['wt','Weight',[['lb','Pounds',x=>x,x=>x],['oz','Ounces',x=>x/16,x=>x*16],['kg','Kilograms',x=>x*2.20462,x=>x/2.20462],['g','Grams',x=>x/453.592,x=>x*453.592]]]];
+ ['wt','Weight',[['lb','Pounds',x=>x,x=>x],['oz','Ounces',x=>x/16,x=>x*16],['kg','Kilograms',x=>x*2.20462,x=>x/2.20462],['g','Grams',x=>x/453.592,x=>x*453.592]]],
+ ['vel','Air speed',[['fpm','Feet a minute',x=>x,x=>x],['ms','Meters a second',x=>x*196.85,x=>x/196.85]]],
+ ['len','Length',[['in','Inches',x=>x,x=>x],['ft','Feet',x=>x*12,x=>x/12],['mm','Millimeters',x=>x/25.4,x=>x*25.4],['m','Meters',x=>x*39.3701,x=>x/39.3701]]],
+ ['area','Area',[['sqft','Square feet',x=>x,x=>x],['sqin','Square inches',x=>x/144,x=>x*144],['sqm','Square meters',x=>x*10.7639,x=>x/10.7639]]],
+ ['en','Energy',[['th','Therms',x=>x*100000,x=>x/100000],['btu2','BTU',x=>x,x=>x],['kwh','kWh',x=>x*3412.14,x=>x/3412.14]]]];
 function cvFmt(x){if(x==null||!isFinite(x))return '';const a=Math.abs(x);return tf(x,a>=1000?0:a>=100?1:a>=10?2:a>=1?3:4)}
 function cvVal(cat,uk){const s=((ui.tc||{}).cv||{})[cat];if(!s)return '';if(s.u===uk)return s.raw;const g=CV.find(x=>x[0]===cat),from=g[2].find(x=>x[0]===s.u),to=g[2].find(x=>x[0]===uk),v=tn(s.raw);if(v==null)return '';return cvFmt(to[3](from[2](v))).replace(/,/g,'')}
 function tcInput(t){
