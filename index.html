@@ -891,7 +891,7 @@ const leadOf=l=>l&&l.lead?S.people.find(p=>p.id===l.lead)||null:null;
 const whoOrders=()=>{const o=orderBy(),pr=priceBy().filter(p=>!o.includes(p));return andJoin(o.map(fName))+(o.length>1?' get':' gets')+' reminded to order it until it is here.'+(pr.length?' '+andJoin(pr.map(fName))+' '+(pr.length>1?'help':'helps')+' with pricing and finding the part.':'')};
 const tabsFor=()=>role()==='office'?[['reports','Orders','bill'],['parts','Parts','box'],['places','Locations','pin']]:role()==='admin'||role()==='foreman'?[['board','Board','board'],['sched','Schedule','cal'],['places','Locations','pin'],['parts','Parts','box'],['reports','Orders','bill']]
  :[['mine','My work','check'],['sched','Schedule','cal'],['places','Locations','pin'],['parts','Parts','box'],['day','Orders','bill']];
-const NAMES={parts:'Parts',walk:'Walk-through',team:'Team',edits:'Edit history',board:'Board',sched:'Schedule',places:'Locations',bills:'Invoices',mine:'My work',day:'Orders',reports:'Orders',quotes:'Quotes',quote:'Quote',work:'Job',survey:'Site survey',labels:'Labels',cut:'Cut calculator',duct:'Duct calculator',train:'Training',ureport:'Report',chat:'Messages',perms:'Who can do what'};
+const NAMES={parts:'Parts',walk:'Walk-through',team:'Team',edits:'Edit history',board:'Board',sched:'Schedule',places:'Locations',bills:'Invoices',mine:'My work',day:'Orders',reports:'Orders',quotes:'Quotes',quote:'Quote',work:'Job',survey:'Site survey',labels:'Labels',cut:'Cut calculator',tools:'Calculators',calc:'Calculator',duct:'Duct calculator',train:'Training',ureport:'Report',chat:'Messages',perms:'Who can do what'};
 const unread=()=>S.reports.filter(r=>!r.read&&(role()==='admin'||role()==='office'||P(r.by).crew===S.me||r.by===S.me)).length;
 const home=()=>tabsFor()[0][0];
 let stack=[{v:'board'}],sheet=null,draft=null,msg='',anim=true,toastT;
@@ -1231,6 +1231,16 @@ const TR=[
  'If good leftovers have to be thrown away, tap Throw them away and say why, like torn or dirty. The scrap is then on the line with the reason.',
  'On the invoice tap Take it out of stock. The app takes what was used off the roll or coil, and spare whole pieces go into inventory.',
  'Tap + 1 roll (or coil, spool) when you buy more. Tap Change or count to fix what is left.']},
+{id:'calcs',t:'Calculators',w:'all',s:[
+ 'Open Menu and tap Calculators. On a unit, tap Calculators and what the app knows about it fills in, like the refrigerant, pulleys, MCA and the nameplate gas input.',
+ 'Charge check: pick the refrigerant and the metering device, then type the suction and liquid pressures and line temps. You get superheat and subcooling and what they could mean. Tap Look up a pressure for the saturation temp.',
+ 'Belt and pulley: fan speed from the pulley sizes, the pulley size for a new fan speed, or the belt to buy from the shaft distance.',
+ 'Airflow check: temperature split, heat rise against the nameplate range, and total static pressure.',
+ 'Capacitor test: with it running, type the amps and volts for each side. It shows the real µF and whether it passes.',
+ '3-phase imbalance: type the volts between each pair of legs. Over 2% is a problem.',
+ 'Wire and breaker: type the MCA and max breaker from the nameplate. Add the run length for voltage drop.',
+ 'Gas input: time one turn of the gas meter dial to get the real BTU and compare it with the nameplate.',
+ 'Converter: type in any box and the others change to match.']},
 {id:'duct',t:'Duct calculator',w:'all',s:[
  'Open Parts or Training and tap Duct calculator. On a unit, tap Size ducts and the tons are filled in for you.',
  'Size a duct: type the CFM or the tons. The app gives the round size to use and rectangle sizes that carry the same air, with the air speed and friction for each.',
@@ -1330,7 +1340,7 @@ function vTrain(){const q=(ui.trq||'').trim().toLowerCase(),me=trWho();
  const list=TR.filter(x=>trOk(x,me)&&(!q||(x.t+' '+x.s.join(' ')).toLowerCase().includes(q)));
  return `<h1>Training</h1><div class="hint">How to use the app, step by step. Tap a topic to open it.</div>
  <div class="card"><h2>Practice in the demo</h2><div class="meta">${S.demo?'You are in the demo now. Try anything, nothing is saved. Tap Exit demo at the top to go back.':'A sample company with a full year of work. Nothing you do there is saved or seen by anyone, and real customers are not in it. Tap Exit demo at the top to come back.'}</div>${S.demo?'':B('goDemo','Practice in the demo','primary')}</div>
- <div class="card"><h2>Calculators</h2><div class="row">${B('dcOpen','Duct calculator','ghost sm')}${B('ccOpen','Filter media cut calculator','ghost sm')}</div></div>
+ <div class="card"><h2>Calculators</h2><div class="row">${B('tcHub','All calculators','primary sm')}${B('dcOpen','Duct calculator','ghost sm')}${B('ccOpen','Filter media cut calculator','ghost sm')}</div></div>
  <input id="trq" type="search" data-trq="1" placeholder="Search, like hours or labels" value="${esc(ui.trq||'')}" aria-label="Search training">
  <div class="row">${[['all','Everything'],['tech','Techs'],['boss','Foreman and admin'],['office','Accounting']].map(([k,t])=>B('trWho',t,'chip'+(me===k?' on':''),k)).join('')}</div>
  <div class="card"><h2>Topics</h2><ol class="trtoc">${list.map(x=>`<li><button type="button" class="trlink" data-a="trGo" data-v="${x.id}">${esc(x.t)}</button></li>`).join('')}</ol></div>
@@ -1670,6 +1680,147 @@ function vCut(loc){const c=ui.cc||(ui.cc={});if(c.W==null){let r={};try{r=JSON.p
  <label class="f">Extra for a snug fit (in)<input id="cc-ex" data-cc="ex" inputmode="decimal" value="${esc(c.ex==null?fin(snugIn()):String(c.ex))}" placeholder="${fin(snugIn())}"></label><div class="meta">Added to the width and the length of each piece. Type 0 if you already typed the cut size.</div><div id="ccsnug">${ccSnugBtn()}</div></div>
  <div class="card"><h2>Your roll or sheet</h2><div class="grid2">${inp('W','Width (in)','Like 55')}${inp('Lft','Length (ft)','Like 20')}</div><div class="meta">The app remembers your roll size on this phone.</div></div>
  <div id="ccout">${ccOut()}</div>`}
+/* ===== Calculators: charge, belt, airflow, capacitor, 3-phase, wire, gas, converter ===== */
+/* Saturation pressures (psig) by °F, from the maker's A2L pressure-temperature chart: R-22, R-410A liquid, R-410A vapor, R-32, R-454B liquid, R-454B vapor */
+const PT='-38,1.4,12.1,12,12.4,11.2,10;-36,2.2,13.4,13.3,13.7,12.5,11.2;-34,3.1,14.8,14.7,15.2,13.8,12.5;-32,4,16.3,16.2,16.6,15.3,13.9;-30,4.9,17.8,17.7,18.2,16.7,15.3;-28,5.9,19.4,19.3,19.8,18.2,16.7;-26,6.9,21,20.9,21.4,19.8,18.2;-24,8,22.7,22.6,23.2,21.4,19.8;-22,9.1,24.5,24.4,25,23.1,21.4;-20,10.2,26.3,26.2,26.8,24.9,23;-18,11.4,28.2,28.1,28.7,26.7,24.8;-16,12.6,30.2,30,30.7,28.6,26.6;-14,13.9,32.2,32,32.8,30.5,28.4;-12,15.2,34.3,34.1,34.9,32.5,30.3;-10,16.5,36.5,36.3,37.1,34.6,32.3;-8,17.9,38.7,38.5,39.4,36.7,34.4;-6,19.4,41,40.8,41.7,39,36.5;-4,20.9,43.4,43.2,44.1,41.2,38.7;-2,22.4,45.9,45.7,46.7,43.6,40.9;0,24,48.4,48.2,49.2,46.1,43.3;2,25.7,51.1,50.8,51.9,48.6,45.7;4,27.4,53.8,53.5,54.7,51.2,48.1;6,29.2,56.6,56.3,57.5,53.8,50.7;8,31,59.5,59.2,60.5,56.6,53.3;10,32.8,62.4,62.2,63.5,59.5,56.1;12,34.8,65.5,65.2,66.6,62.4,58.9;14,36.8,68.6,68.4,69.8,65.4,61.8;16,38.8,71.9,71.6,73.1,68.5,64.7;18,40.9,75.2,74.9,76.5,71.7,67.8;20,43.1,78.7,78.4,80,75,70.9;22,45.3,82.2,81.9,83.6,78.4,74.2;24,47.6,85.8,85.5,87.3,81.8,77.5;26,50,89.6,89.2,91.1,85.4,80.9;28,52.4,93.4,93.1,95.1,89.1,84.4;30,55,97.4,97,99.1,92.9,88.1;32,57.5,101.4,101.1,103.2,96.8,91.8;34,60.2,105.6,105.2,107.5,100.7,95.6;36,62.9,109.9,109.5,111.8,104.8,99.5;38,65.7,114.3,113.9,116.3,109,103.6;40,68.6,118.8,118.4,121,113.3,107.7;42,71.5,123.4,123,125.7,117.8,112;44,74.5,128.2,127.7,130.5,122.3,116.3;46,77.6,133,132.6,135.5,126.9,120.8;48,80.8,138,137.5,140.6,131.7,125.4;50,84.1,143.2,142.6,145.8,136.6,130.1;52,87.4,148.4,147.9,151.2,141.6,134.9;54,90.8,153.8,153.2,156.7,146.7,139.8;56,94.4,159.3,158.7,162.4,152,144.9;58,98,164.9,164.4,168.1,157.4,150.1;60,101.6,170.7,170.1,174,162.9,155.4;62,105.4,176.7,176,180.1,168.6,160.8;64,109.3,182.7,182.1,186.3,174.3,166.4;66,113.2,188.9,188.3,192.7,180.2,172.1;68,117.3,195.3,194.6,199.2,186.3,178;70,121.4,201.8,201.1,205.8,192.5,184;72,125.7,208.4,207.7,212.6,198.8,190.1;74,130,215.2,214.5,219.6,205.3,196.4;76,134.5,222.2,221.4,226.7,211.9,202.8;78,139,229.3,228.5,234,218.7,209.3;80,143.6,236.5,235.8,241.5,225.6,216.1;82,148.4,244,243.2,249.1,232.7,222.9;84,153.2,251.6,250.7,256.9,239.9,229.9;86,158.2,259.3,258.5,264.9,247.3,237.1;88,163.2,267.3,266.4,273,254.8,244.4;90,168.4,275.4,274.5,281.3,262.5,251.9;92,173.7,283.6,282.7,289.8,270.4,259.6;94,179.1,292.1,291.2,298.5,278.4,267.4;96,184.6,300.7,299.8,307.4,286.6,275.4;98,190.2,309.5,308.6,316.4,295,283.6;100,195.9,318.6,317.6,325.7,303.6,291.6;105,210.8,341.9,340.9,349.6,325.7,313.6;110,226.4,366.4,365.4,374.9,348.9,336.4;115,242.8,392.3,391.2,401.4,373.4,360.5;120,260,419.4,418.3,429.3,399.1,385.8;125,278,447.9,446.8,458.7,426,412.4;130,296.9,477.9,476.8,489.5,454.2,440.5;135,316.7,509.4,508.3,521.8,483.8,470;140,337.4,542.5,541.4,555.8,514.9,501;145,359,577.3,576.3,591.4,547.3,533.7;150,381.7,613.9,613,628.8,581.4,568.2'.split(';').map(r=>r.split(',').map(Number));
+const PTCOL={'R-22':[1,1],'R-410A':[2,3],'R-32':[4,4],'R-454B':[5,6]},PTR=Object.keys(PTCOL);
+function ptT(ref,p,side){const c=PTCOL[ref][side==='liq'?0:1];if(p<PT[0][c]||p>PT[PT.length-1][c])return null;for(let i=1;i<PT.length;i++){const a=PT[i-1],b=PT[i];if(p<=b[c])return a[0]+(p-a[c])*(b[0]-a[0])/(b[c]-a[c])}return null}
+function ptP(ref,t,side){const c=PTCOL[ref][side==='liq'?0:1];if(t<PT[0][0]||t>PT[PT.length-1][0])return null;for(let i=1;i<PT.length;i++){const a=PT[i-1],b=PT[i];if(t<=b[0])return a[c]+(t-a[0])*(b[c]-a[c])/(b[0]-a[0])}return null}
+function refOf(s){const t=String(s||'').toUpperCase().replace(/[^0-9A-Z]/g,'');if(/454B/.test(t))return 'R-454B';if(/410|PURON/.test(t))return 'R-410A';if(/^R?32$/.test(t))return 'R-32';if(/^R?22$/.test(t))return 'R-22';return ''}
+const tn=v=>{const n=parseFloat(String(v==null?'':v).replace(/[^\d.\-]/g,''));return isFinite(n)?n:null};
+const tf=(x,d=1)=>{if(x==null||!isFinite(x))return '';const r=Math.round(x*Math.pow(10,d))/Math.pow(10,d);return (Object.is(r,-0)?0:r).toLocaleString('en-US',{maximumFractionDigits:d})};
+const TC=[['chg','Charge check','Superheat and subcooling from your gauges and line temps'],['belt','Belt and pulley','Fan speed, belt length and pulley size'],['air','Airflow check','Temperature split, heat rise and static pressure'],['cap','Capacitor test','See if a capacitor is still good while it runs'],['volt','3-phase imbalance','Voltage and amp imbalance between the legs'],['wire','Wire and breaker','Wire and breaker size from the nameplate, and voltage drop'],['gas','Gas input','Time the gas meter to find the real BTU'],['conv','Converter','Tons, BTU, kW, °F and °C, pressure, airflow, weight']];
+const tcv=k=>(ui.tc||{})[k];
+const tcIn=(k,lab,ph,mode)=>`<label class="f">${lab}<input id="tc-${k}" data-tc="${k}" inputmode="${mode||'decimal'}" value="${esc(String(tcv(k)==null?'':tcv(k)))}" placeholder="${esc(ph||'')}"></label>`;
+const tcChips=(k,list,def)=>`<div class="row">${list.map(([v,t])=>B('tcSet',t,'chip'+(String(tcv(k)==null||tcv(k)===''?def:tcv(k))===v?' on':''),k+'|'+v)).join('')}</div>`;
+const tcRow=(a,b)=>`<dt>${a}</dt><dd>${b}</dd>`;
+const tcRes=(lab,cls,txt,more)=>`<div class="card"><div class="row between"><h2>${lab}</h2>${cls?pill(cls,txt):''}</div>${more||''}</div>`;
+const okP='p-Good',chkP='p-Needs',badP='p-urgent';
+function tcPrefill(u){const n=k=>{const x=fnum(sv(u,k));return x?String(x):''},o={unit:u.id};
+ o.ref=refOf(u.ref||sv(u,'ref'));const m=String(sv(u,'meter')||'');o.meter=/piston|cap/i.test(m)?'fixed':/txv|exv/i.test(m)?'txv':'';
+ o.rpm=n('bmRpm');o.dm=n('mPulley');o.df=n('bPulley');o.mca=n('mca');o.mocp=n('mocp');o.nin=n('heatIn');
+ const vs=String(sv(u,'volts')||'').match(/\d+/);o.v=vs?vs[0]:'';o.ph=String(sv(u,'phase')||'')==='1'?'1':String(sv(u,'phase')||'')==='3'?'3':'';
+ const c1=String(sv(u,'cap')||''),cp=c1.match(/([\d.]+)\s*\/\s*([\d.]+)/);if(cp){o.hr=cp[1];o.fr=cp[2]}else{o.hr=fnum(c1)?String(fnum(c1)):'';o.fr=n('cap2')}
+ return o}
+function vTools(){const c=ui.tc||(ui.tc={}),u=c.unit?U(c.unit):null;
+ return `<h1>Calculators</h1>${u&&!u.ghost?`<div class="hint">For ${esc(u.tag)}. What the app knows about it is filled in for you.</div>`:'<div class="hint">Tap one to open it. Open Calculators from a unit and its details fill in for you.</div>'}
+ <div class="mlist">${TC.map(([k,t,s])=>`<button type="button" class="mrow" data-a="tcGo" data-v="${k}"><span><b>${t}</b><br><span class="meta">${s}</span></span></button>`).join('')}
+ <button type="button" class="mrow" data-a="${u&&!u.ghost?'dcUnit':'dcOpen'}" data-v="${u&&!u.ghost?u.id:''}"><span><b>Duct calculator</b><br><span class="meta">Size a duct, check one, or find the airflow</span></span></button>
+ <button type="button" class="mrow" data-a="${u&&!u.ghost?'ccUnit':'ccOpen'}" data-v="${u&&!u.ghost?u.id:''}"><span><b>Filter media cut calculator</b><br><span class="meta">Get the most filters out of a roll</span></span></button></div>`}
+function vCalc(k){const c=ui.tc||(ui.tc={}),u=c.unit?U(c.unit):null,t=(TC.find(x=>x[0]===k)||TC[0]);
+ let h=`<h1>${t[1]}</h1>${u&&!u.ghost?`<div class="meta">For ${esc(u.tag)}${u.size?' · '+esc(u.size):''}</div>`:''}`;
+ if(k==='chg'){h+=tcChips('cmode',[['chk','Check the charge'],['pt','Look up a pressure']],'chk')+`<div class="card"><div class="f">Refrigerant</div>${tcChips('ref',PTR.map(r=>[r,r]),'R-410A')}</div>`;
+  if((tcv('cmode')||'chk')==='pt')h+=`<div class="card"><div class="meta">Type a pressure to get its temperature, or a temperature to get its pressure.</div><div class="grid2">${tcIn('pp','Pressure (psig)','Like 118')}${tcIn('pt','Or temperature (°F)','Like 40')}</div></div>`;
+  else h+=`<div class="card"><div class="f">Metering device</div>${tcChips('meter',[['txv','TXV or EXV'],['fixed','Piston or fixed']],'txv')}</div>
+  <div class="card"><h2>Suction side</h2><div class="grid2">${tcIn('sp','Suction pressure (psig)','Like 118')}${tcIn('st','Suction line temp (°F)','Like 50')}</div><div class="meta">Clamp the probe on the big line near the service valve.</div></div>
+  <div class="card"><h2>Liquid side</h2><div class="grid2">${tcIn('lp','Liquid pressure (psig)','Like 340')}${tcIn('lt','Liquid line temp (°F)','Like 95')}</div>${(tcv('meter')||'txv')==='txv'?tcIn('tsc','Target subcooling from the nameplate (°F)','Like 10'):''}</div>
+  ${tcv('meter')==='fixed'?`<div class="card"><h2>For the target superheat</h2><div class="grid2">${tcIn('wb','Indoor wet bulb (°F)','Like 63')}${tcIn('odb','Outdoor temp (°F)','Like 85')}</div><div class="meta">Wet bulb is read at the return.</div></div>`:''}`}
+ else if(k==='belt'){h+=tcChips('bmode',[['speed','Fan speed'],['pulley','Pulley for a new speed'],['len','Belt length']],'speed');const m=tcv('bmode')||'speed';
+  h+=`<div class="card"><div class="grid2">${tcIn('rpm','Motor RPM (on the motor)','Like 1725','numeric')}${tcIn('dm','Motor pulley (inches across)','Like 4')}</div>${tcIn('df','Fan pulley (inches across)','Like 9')}${m==='pulley'?tcIn('trpm','Fan speed you want (RPM)','Like 850','numeric'):''}${m==='len'?tcIn('cd','Center of motor shaft to center of fan shaft (inches)','Like 18'):''}<div class="meta">Measure each pulley across the outside edge.</div></div>`}
+ else if(k==='air'){h+=`<div class="card"><h2>Cooling split</h2><div class="grid2">${tcIn('ar','Return air (°F)','Like 75')}${tcIn('as','Supply air (°F)','Like 56')}</div></div>
+  <div class="card"><h2>Heat rise</h2><div class="grid2">${tcIn('hr2','Return air (°F)','Like 68')}${tcIn('hs','Supply air (°F)','Like 118')}</div><div class="grid2">${tcIn('rlo','Nameplate rise from (°F)','Like 35')}${tcIn('rhi','Nameplate rise to (°F)','Like 65')}</div></div>
+  <div class="card"><h2>Static pressure</h2><div class="grid2">${tcIn('sr','Return static (in. of water)','Like 0.3')}${tcIn('ss','Supply static (in. of water)','Like 0.25')}</div>${tcIn('srt','Most the blower is rated for (in. of water)','0.5')}<div class="meta">Type both readings as plain numbers, no minus sign.</div></div>`}
+ else if(k==='cap'){h+=`<div class="hint">With it running, read the amps on the wire to the HERM or FAN terminal, and the volts across that terminal and C.</div>
+  <div class="card"><h2>Compressor side (HERM)</h2><div class="grid2">${tcIn('ha','Amps','Like 4.2')}${tcIn('hv','Volts','Like 370')}</div>${tcIn('hr','Rated µF on the capacitor','Like 45')}</div>
+  <div class="card"><h2>Fan side (FAN)</h2><div class="grid2">${tcIn('fa','Amps','Like 0.5')}${tcIn('fv','Volts','Like 330')}</div>${tcIn('fr','Rated µF on the capacitor','Like 5')}</div>
+  <div class="card">${tcIn('tol','Allowed off from rated (%)','6')}<div class="meta">Most run capacitors say ±5% or ±6% on the label.</div></div>`}
+ else if(k==='volt'){h+=`<div class="card"><h2>Volts between legs</h2><div class="grid2">${tcIn('v12','L1 to L2','Like 208','numeric')}${tcIn('v23','L2 to L3','Like 210','numeric')}</div>${tcIn('v13','L1 to L3','Like 206','numeric')}</div>
+  <div class="card"><h2>Amps on each leg (optional)</h2><div class="grid2">${tcIn('a1','L1','Like 31')}${tcIn('a2','L2','Like 33')}</div>${tcIn('a3','L3','Like 30')}</div>`}
+ else if(k==='wire'){h+=`<div class="card"><h2>From the nameplate</h2><div class="grid2">${tcIn('mca','MCA (min circuit amps)','Like 38')}${tcIn('mocp','Max fuse or breaker','Like 60','numeric')}</div></div>
+  <div class="card"><h2>Long runs (optional)</h2>${tcIn('len','One-way length of the wire run (ft)','Like 120','numeric')}<div class="grid2">${tcIn('v','Voltage','Like 208','numeric')}<div><div class="f">Phase</div>${tcChips('ph',[['1','1'],['3','3']],'3')}</div></div></div>`}
+ else if(k==='gas'){h+=`<div class="hint">Turn off every other gas appliance on that meter. Time one full turn of the smallest test dial while the burner is on high fire.</div>
+  <div class="card"><div class="f">Test dial size (cubic feet per turn)</div>${tcChips('dial',[['0.5','1/2'],['1','1'],['2','2'],['5','5']],'1')}${tcIn('sec','Seconds for one turn','Like 36')}${tcIn('hval','Heat value of the gas (BTU per cubic foot)','1030','numeric')}<div class="meta">Natural gas is about 1,000 to 1,050. The gas bill or gas company has the exact number.</div>${tcIn('nin','Input on the nameplate (BTU)','Like 100000','numeric')}</div>`}
+ else if(k==='conv'){const g=(cat,lab,us)=>`<div class="card"><h2>${lab}</h2><div class="grid2">${us.map(([uk,ul])=>`<label class="f">${ul}<input id="cv-${cat}-${uk}" data-cv="${cat}|${uk}" inputmode="decimal" value="${esc(cvVal(cat,uk))}"></label>`).join('')}</div></div>`;
+  h+='<div class="hint">Type in any box. The others change to match.</div>'+CV.map(([cat,lab,us])=>g(cat,lab,us.map(x=>[x[0],x[1]]))).join('')}
+ return h+(k==='conv'?'':`<div id="tcout">${tcOut(k)}</div>`)}
+function tcOut(k){k=k||(ui.tc||{}).k;const c=ui.tc||{},n=x=>tn(c[x]);
+ if(k==='chg'){const ref=c.ref||'R-410A';
+  if((c.cmode||'chk')==='pt'){const p=n('pp'),t=n('pt'),blend=PTCOL[ref][0]!==PTCOL[ref][1];let out='';
+   if(p!=null){const tv=ptT(ref,p,'vap'),tl=ptT(ref,p,'liq');out+=tv==null?`<div class="empty">${tf(p)} psig is off the chart for ${ref}.</div>`:tcRes(tf(p)+' psig',null,null,`<div class="ccbig"><b>${tf(tv)}°F</b><span>${blend?'vapor, for superheat':'saturation'}</span></div>${blend?`<div class="meta">${tf(tl)}°F liquid, for subcooling.</div>`:''}`)}
+   if(t!=null){const pv=ptP(ref,t,'vap'),pl=ptP(ref,t,'liq');out+=pv==null?`<div class="empty">${tf(t)}°F is off the chart.</div>`:tcRes(tf(t)+'°F',null,null,`<div class="ccbig"><b>${tf(pv)}</b><span>psig${blend?' vapor':''}</span></div>${blend?`<div class="meta">${tf(pl)} psig liquid.</div>`:''}`)}
+   return out||'<div class="empty">Type a pressure or a temperature.</div>'}
+  const sp=n('sp'),st=n('st'),lp=n('lp'),lt=n('lt'),fixed=c.meter==='fixed';let out='',sh=null,sc=null,et=null;
+  if(sp!=null&&st!=null){et=ptT(ref,sp,'vap');if(et==null)out+='<div class="empty">The suction pressure is off the chart. Check the refrigerant and the gauge.</div>';else sh=st-et}
+  if(lp!=null&&lt!=null){const ct=ptT(ref,lp,'liq');if(ct==null)out+='<div class="empty">The liquid pressure is off the chart. Check the refrigerant and the gauge.</div>';else sc=ct-lt}
+  if(sh==null&&sc==null)return out||'<div class="empty">Type the suction pressure and line temp, the liquid pressure and line temp, or both.</div>';
+  const notes=[];
+  if(sh!=null){let cls=null,tx='',m=`<dl class="specdl">${tcRow('Coil boils at',tf(et)+'°F')}${tcRow('Suction line',tf(st)+'°F')}</dl>`;
+   if(sh<0){cls=badP;tx='Check';m+='<div class="meta">The line is colder than the coil. Recheck the probe and the gauge.</div>'}
+   else if(fixed){const wb=n('wb'),od=n('odb');if(wb!=null&&od!=null){const tgt=(3*wb-80-od)/2;if(tgt<5){m+=`<div class="meta">Target works out under 5°F. Too hot outside or too dry inside to set the charge by superheat right now.</div>`}else{m+=`<div class="meta">Target is about ${tf(tgt,0)}°F for ${tf(wb,0)}°F wet bulb and ${tf(od,0)}°F outside.</div>`;if(sh<tgt-5){cls=chkP;tx='Low';notes.push('Superheat is low. It could be too much charge or not enough air across the indoor coil.')}else if(sh>tgt+5){cls=chkP;tx='High';notes.push('Superheat is high. It could be low on charge or a restriction.')}else{cls=okP;tx='On target'}}}else m+='<div class="meta">Type the wet bulb and outdoor temp to get the target.</div>'}
+   else{if(sh<3){cls=badP;tx='Very low';notes.push('Superheat is very low. Liquid could be getting back to the compressor. Check airflow and the TXV.')}else if(sh<5){cls=chkP;tx='Low'}else if(sh>20){cls=chkP;tx='High';notes.push('Superheat is high. It could be low on charge, a restriction, or the TXV.')}else{cls=okP;tx='Normal'}}
+   if(et!=null&&et<32)notes.push('The coil is below freezing. Check the filter, belt and blower first.');
+   out+=tcRes('Superheat '+tf(sh)+'°F',cls,tx,m)}
+  if(sc!=null){const ct=ptT(ref,lp,'liq');let cls=null,tx='',m=`<dl class="specdl">${tcRow('Condensing at',tf(ct)+'°F')}${tcRow('Liquid line',tf(lt)+'°F')}</dl>`;
+   if(sc<0){cls=badP;tx='Check';m+='<div class="meta">The line is warmer than condensing. Recheck the probe and the gauge, or the liquid line has bubbles.</div>'}
+   else if(!fixed){const tg=n('tsc');const tgt=tg!=null?tg:10;if(tg==null)m+='<div class="meta">Using 10°F. Type the target from the nameplate for a better check.</div>';
+    if(sc<tgt-3){cls=chkP;tx='Low';notes.push('Subcooling is low. It could be low on charge.')}else if(sc>tgt+3){cls=chkP;tx='High';notes.push('Subcooling is high. It could be overcharged, or a restriction in the liquid line.')}else{cls=okP;tx='On target'}}
+   out+=tcRes('Subcooling '+tf(sc)+'°F',cls,tx,m)}
+  if(notes.length)out+=`<div class="card"><h2>What it could mean</h2><ul class="ccsteps">${notes.map(x=>`<li>${x}</li>`).join('')}<li>Check the filters, coils and airflow before you add or pull any charge.</li></ul></div>`;
+  return out}
+ if(k==='belt'){const rpm=n('rpm')||1725,dm=n('dm'),df=n('df'),m=c.bmode||'speed',useR=n('rpm')?'':'<div class="meta">Using 1,725 RPM. Type the motor speed from its nameplate if it is different.</div>';
+  if(m==='speed'){if(!dm||!df)return '<div class="empty">Type both pulley sizes.</div>';const f=rpm*dm/df;return tcRes(tf(f,0)+' RPM',null,null,`<div class="meta">Fan speed with a ${tf(dm,2)} in motor pulley and a ${tf(df,2)} in fan pulley.</div>${useR}`)}
+  if(m==='pulley'){const tr=n('trpm');if(!tr)return '<div class="empty">Type the fan speed you want.</div>';let out='';
+   if(dm){const nf=rpm*dm/tr;out+=tcRes('Fan pulley '+tf(nf,2)+' in',null,null,`<div class="meta">Keeps the ${tf(dm,2)} in motor pulley.</div>`)}
+   if(df){const nm=tr*df/rpm;out+=tcRes('Or motor pulley '+tf(nm,2)+' in',null,null,`<div class="meta">Keeps the ${tf(df,2)} in fan pulley.</div>`)}
+   if(dm&&df){const now=rpm*dm/df,r=tr/now;out+=`<div class="card"><div class="meta">Now about ${tf(now,0)} RPM. ${r>1?'Speeding it up '+tf((r-1)*100,0)+'% takes about '+tf((Math.pow(r,3)-1)*100,0)+'% more power. Check the motor amps after.':'Slowing it down '+tf((1-r)*100,0)+'% moves about that much less air.'}</div></div>`}
+   return (out||'<div class="empty">Type the motor pulley or the fan pulley size.</div>')+useR}
+  const cd=n('cd');if(!dm||!df||!cd)return '<div class="empty">Type both pulley sizes and the distance between the shafts.</div>';
+  const D=Math.max(dm,df),d=Math.min(dm,df),L_=2*cd+1.5708*(D+d)+Math.pow(D-d,2)/(4*cd);
+  return tcRes('About '+tf(L_,1)+' in around',null,null,`<dl class="specdl">${tcRow('4L belt','4L'+Math.round(L_)*10)}${tcRow('A belt','A'+Math.round(L_-2))}${tcRow('B belt','B'+Math.round(L_-3))}</dl><div class="meta">Hold the old belt next to the new one before you leave the shop. Leave room to adjust the motor both ways.</div>`)}
+ if(k==='air'){let out='';const r=n('ar'),s=n('as');
+  if(r!=null&&s!=null){const dt=r-s;let cls,tx,m='';if(dt<14){cls=chkP;tx='Low';m='Low split. It could be low on charge, too much air, or the coil not getting cold.'}else if(dt>24){cls=chkP;tx='High';m='High split. Usually not enough air. Check the filter, belt, blower and coil.'}else{cls=okP;tx='Normal';m='Most units run 16 to 22°F. Dry hot days run higher, humid days lower.'}
+   out+=tcRes('Split '+tf(dt)+'°F',cls,tx,`<div class="meta">${m}</div>`)}
+  const hr=n('hr2'),hs=n('hs');if(hr!=null&&hs!=null){const ri=hs-hr,lo=n('rlo'),hi=n('rhi');let cls=null,tx='',m='<div class="meta">Type the rise range from the furnace nameplate to check it.</div>';
+   if(lo!=null&&hi!=null){if(ri<lo){cls=chkP;tx='Low';m='<div class="meta">Under the nameplate range. Too much air, or not firing enough. Check the gas input.</div>'}else if(ri>hi){cls=badP;tx='High';m='<div class="meta">Over the nameplate range. Not enough air. This can crack the heat exchanger. Check the filter and blower.</div>'}else{cls=okP;tx='In range';m=`<div class="meta">Inside ${tf(lo,0)} to ${tf(hi,0)}°F.</div>`}}
+   out+=tcRes('Heat rise '+tf(ri)+'°F',cls,tx,m)}
+  const sr=n('sr'),ss=n('ss');if(sr!=null&&ss!=null){const tot=Math.abs(sr)+Math.abs(ss),rt=n('srt')||0.5,pc=tot/rt;let cls,tx;if(pc>1.1){cls=badP;tx='Too high'}else if(pc>0.9){cls=chkP;tx='At the limit'}else{cls=okP;tx='OK'}
+   out+=tcRes('Total static '+tf(tot,2)+' in.',cls,tx,`<div class="meta">Rated for ${tf(rt,2)} in.${pc>0.9?' Look for a dirty filter or coil, closed dampers, or ducts that are too small.':''}</div>`)}
+  return out||'<div class="empty">Fill in any section to see the result.</div>'}
+ if(k==='cap'){const tol=n('tol')||6;let out='';[['h','Compressor side'],['f','Fan side']].forEach(([p,lab])=>{const a=n(p+'a'),v=n(p+'v'),r=n(p+'r');if(!a||!v)return;const uf=2652*a/v;let cls=null,tx='',m='<div class="meta">Type the rated µF to see if it passes.</div>';
+   if(r){const off=(uf-r)/r*100;if(Math.abs(off)<=tol){cls=okP;tx='Good';m=`<div class="meta">${tf(off)}% from the rated ${tf(r)} µF.</div>`}else{cls=badP;tx='Replace';m=`<div class="meta">${tf(off)}% from the rated ${tf(r)} µF. More than ${tf(tol)}% off.</div>`}}
+   out+=tcRes(lab+': '+tf(uf)+' µF',cls,tx,m)});
+  return out||'<div class="empty">Type the amps and volts for either side.</div>'}
+ if(k==='volt'){let out='';const vs=[n('v12'),n('v23'),n('v13')];
+  if(vs.every(x=>x)){const av=(vs[0]+vs[1]+vs[2])/3,dv=Math.max(...vs.map(x=>Math.abs(x-av))),pc=dv/av*100;let cls,tx,m;if(pc<=2){cls=okP;tx='Good';m='Under 2% is fine.'}else if(pc<=5){cls=chkP;tx='High';m='Over 2%. Motors run hot and wear out sooner. Check the connections, then call the power company.'}else{cls=badP;tx='Too high';m='Over 5%. Don\'t run the motors like this. Check the connections and call the power company.'}
+   out+=tcRes('Voltage imbalance '+tf(pc)+'%',cls,tx,`<div class="meta">Average ${tf(av)} V, furthest leg ${tf(dv)} V off. ${m}</div>`)}
+  const as=[n('a1'),n('a2'),n('a3')];if(as.every(x=>x)){const aa=(as[0]+as[1]+as[2])/3,da=Math.max(...as.map(x=>Math.abs(x-aa))),pa=da/aa*100;let cls,tx,m;if(pa<=10){cls=okP;tx='Good';m='Under 10% is fine.'}else{cls=chkP;tx='High';m='Over 10%. Check the voltage first, then the contactor, wiring and motor windings.'}
+   out+=tcRes('Amp imbalance '+tf(pa)+'%',cls,tx,`<div class="meta">Average ${tf(aa)} A. ${m}</div>`)}
+  return out||'<div class="empty">Type the three voltage readings.</div>'}
+ if(k==='wire'){const mca=n('mca'),mocp=n('mocp');if(!mca)return '<div class="empty">Type the MCA from the nameplate.</div>';
+  const W=[['14',20,4110],['12',25,6530],['10',35,10380],['8',50,16510],['6',65,26240],['4',85,41740],['3',100,52620],['2',115,66360],['1',130,83690],['1/0',150,105600],['2/0',175,133100],['3/0',200,167800],['4/0',230,211600],['250 kcmil',255,250000],['300 kcmil',285,300000],['350 kcmil',310,350000],['400 kcmil',335,400000],['500 kcmil',380,500000]];
+  const BR=[15,20,25,30,35,40,45,50,60,70,80,90,100,110,125,150,175,200,225,250,300,350,400,450,500,600];
+  let i=W.findIndex(w=>w[1]>=mca);if(i<0)return '<div class="empty">That is more than one 500 kcmil wire carries. Run parallel wires and size them with an electrician.</div>';
+  const aw=(x)=>x.includes('kcmil')?x:x+' AWG';let out='',vdTxt='';const len=n('len'),v=n('v'),ph=(c.ph||'3')==='3';
+  if(len&&v){const vd=j=>(ph?1.732:2)*12.9*mca*len/W[j][2];let j=i;while(j<W.length-1&&vd(j)/v>0.03)j++;const p=vd(j)/v*100;
+   vdTxt=j>i?`<div class="meta">For ${tf(len,0)} ft, go up to ${aw(W[j][0])} to keep the voltage drop at ${tf(p)}%. ${aw(W[i][0])} would drop ${tf(vd(i)/v*100)}%.</div>`:`<div class="meta">Voltage drop over ${tf(len,0)} ft is ${tf(p)}%. Under 3% is good.</div>`;if(j>i)i=j}
+  out+=tcRes('Wire: '+aw(W[i][0])+' copper',null,null,`<div class="meta">Carries ${W[i][1]} A, more than the ${tf(mca)} A MCA. Rated 75°C, like THHN.</div>${vdTxt}`);
+  if(mocp){const br=BR.filter(b=>b<=mocp).pop();if(!br||br<mca)out+=tcRes('Breaker',badP,'Check','<div class="meta">The max breaker is smaller than the MCA. Recheck the nameplate numbers.</div>');
+   else out+=tcRes('Breaker: '+br+' A',null,null,`<div class="meta">The biggest standard size that is not over the ${tf(mocp,0)} A max. Never go bigger than the nameplate max.</div>`)}
+  return out+'<div class="meta">Follow local code and the unit\'s install guide. Use the disconnect and breaker type the nameplate asks for.</div>'}
+ if(k==='gas'){const sec=n('sec'),dial=tn(c.dial||'1')||1,hval=n('hval')||1030,nin=n('nin');if(!sec)return '<div class="empty">Type how many seconds one turn of the dial takes.</div>';
+  const btu=3600/sec*dial*hval;let cls=null,tx='',m=n('hval')?'':'<div class="meta">Using 1,030 BTU per cubic foot.</div>';
+  if(nin){const off=(btu-nin)/nin*100;m+=`<div class="meta">${tf(off)}% from the ${Math.round(nin).toLocaleString('en-US')} BTU on the nameplate.</div>`;
+   if(off>5){cls=badP;tx='Over-firing';m+='<div class="meta">Check the manifold pressure and the orifice size.</div>'}else if(off<-10){cls=chkP;tx='Under-firing';m+='<div class="meta">Check the gas pressure in and the manifold pressure.</div>'}else{cls=okP;tx='OK'}}
+  return tcRes(Math.round(btu).toLocaleString('en-US')+' BTU an hour',cls,tx,m)}
+ return ''}
+const CV=[['temp','Temperature',[['f','°F',x=>(x-32)*5/9,x=>x*9/5+32],['c','°C',x=>x,x=>x]]],
+ ['cap','Cooling and heat',[['ton','Tons',x=>x*12000,x=>x/12000],['btu','BTU an hour',x=>x,x=>x],['kw','kW',x=>x*3412.14,x=>x/3412.14]]],
+ ['pres','Pressure',[['inwc','in. of water',x=>x/27.68,x=>x*27.68],['psi','psi',x=>x,x=>x],['kpa','kPa',x=>x/6.89476,x=>x*6.89476],['pa','Pa',x=>x/6894.76,x=>x*6894.76]]],
+ ['air','Airflow',[['cfm','CFM',x=>x,x=>x],['m3h','m³ an hour',x=>x/1.69901,x=>x*1.69901],['ls','Liters a second',x=>x/0.471947,x=>x*0.471947]]],
+ ['wt','Weight',[['lb','Pounds',x=>x,x=>x],['oz','Ounces',x=>x/16,x=>x*16],['kg','Kilograms',x=>x*2.20462,x=>x/2.20462],['g','Grams',x=>x/453.592,x=>x*453.592]]]];
+function cvFmt(x){if(x==null||!isFinite(x))return '';const a=Math.abs(x);return tf(x,a>=1000?0:a>=100?1:a>=10?2:a>=1?3:4)}
+function cvVal(cat,uk){const s=((ui.tc||{}).cv||{})[cat];if(!s)return '';if(s.u===uk)return s.raw;const g=CV.find(x=>x[0]===cat),from=g[2].find(x=>x[0]===s.u),to=g[2].find(x=>x[0]===uk),v=tn(s.raw);if(v==null)return '';return cvFmt(to[3](from[2](v))).replace(/,/g,'')}
+function tcInput(t){
+ if(t.dataset.tc){const c=ui.tc=ui.tc||{};c[t.dataset.tc]=t.value;if(t.dataset.tc==='pp'&&t.value)c.pt='';if(t.dataset.tc==='pt'&&t.value)c.pp='';const o=document.getElementById('tcout');if(o)o.innerHTML=tcOut();if((t.dataset.tc==='pp'||t.dataset.tc==='pt')&&t.value){const z=document.getElementById(t.dataset.tc==='pp'?'tc-pt':'tc-pp');if(z)z.value=''}return 1}
+ if(t.dataset.cv){const c=ui.tc=ui.tc||{},[cat,uk]=t.dataset.cv.split('|');c.cv=c.cv||{};c.cv[cat]={u:uk,raw:t.value};const g=CV.find(x=>x[0]===cat);g[2].forEach(([k2])=>{if(k2===uk)return;const e=document.getElementById('cv-'+cat+'-'+k2);if(e)e.value=cvVal(cat,k2)});return 1}
+ return 0}
+function tcClick(a,v){switch(a){
+ case 'tcHub':ui.tc={};sheet=null;go('tools','');return 1;
+ case 'tcUnit':{const u=U(v);sheet=null;ui.tc=u&&!u.ghost?tcPrefill(u):{};go('tools','');return 1}
+ case 'tcGo':ui.tc=ui.tc||{};ui.tc.k=v;go('calc',v);return 1;
+ case 'tcSet':{const j=v.indexOf('|');ui.tc=ui.tc||{};ui.tc[v.slice(0,j)]=v.slice(j+1);return 1}
+ }return 0}
+
 const REPK=[['status','Status report','For the customer: how each unit is doing and what is next'],['equip','Equipment list','Model, serial, size and nameplate details for records or accounting'],['filters','Filter list','Every filter by unit, with totals to order'],['attn','Needs attention','Down, needs work, needs a label or a check, past due']];
 function repUnits(sc){return S.units.filter(u=>!u.retired&&(sc==='all'?!L(u.loc).ghost&&!L(u.loc).archived:u.loc===sc)).sort((a,b)=>(sc==='all'?L(a.loc).name.localeCompare(L(b.loc).name):0)||a.type.localeCompare(b.type)||a.tag.localeCompare(b.tag,undefined,{numeric:true}))}
 const repFil=u=>{const out=[],kind=isMedia(u)?'Cut from a roll':isMetal(u)?'Washable metal':'Ready-made',ev=every(u,'filter'),evT=ev?everyTxt(ev,perOf(u,'filter')):'';
@@ -2848,7 +2999,7 @@ function vPerms(a){
 function shMenu(){const real=P(S.real),it=real&&real.it;let th='auto';try{const t=localStorage.getItem('dunham-theme');if(t==='light'||t==='dark')th=t}catch(_){}
  const row=(a,ic,t,sub,v='')=>`<button type="button" class="mrow" data-a="${a}" data-v="${esc(v)}"><span class="mic" aria-hidden="true">${ic}</span><span><b>${t}</b>${sub?`<br><span class="meta">${sub}</span>`:''}</span></button>`;
  return `<div class="wtop"><div><h1>Menu</h1><div class="meta">${esc(me().name)} · ${esc(pTitle(me()))}</div></div>${B('close','Close','ghost')}</div>
- <div class="mlist">${row('train','<b>?</b>','Training','How to use the app')}${row('contacts',I.phone,'Phone list','Call or text the team')}${it?row('viewpick',I.board,S.me!==S.real?(S.demo?'Acting as ':'Viewing as ')+esc(me().name.split(' ')[0]):'Mode: '+esc(roleLabel()),'See the app the way each person does'):''}${role()==='admin'&&!viewing()?row('team',I.clip,'Team','People and sign-ins')+row('permsGo',I.check,'Who can do what','Pick what each person is allowed to do'):''}</div>
+ <div class="mlist">${row('train','<b>?</b>','Training','How to use the app')}${row('tcHub','<b>±</b>','Calculators','Charge, belts, wire, gas and more')}${row('contacts',I.phone,'Phone list','Call or text the team')}${it?row('viewpick',I.board,S.me!==S.real?(S.demo?'Acting as ':'Viewing as ')+esc(me().name.split(' ')[0]):'Mode: '+esc(roleLabel()),'See the app the way each person does'):''}${role()==='admin'&&!viewing()?row('team',I.clip,'Team','People and sign-ins')+row('permsGo',I.check,'Who can do what','Pick what each person is allowed to do'):''}</div>
  <div class="f" style="margin-top:12px">Screen</div><div class="segsm" role="tablist">${[['auto','Auto'],['light','Light'],['dark','Dark']].map(([k,t])=>B('theme',t,th===k?'on':'',k)).join('')}</div>
  <div class="row" style="margin-top:16px">${S.demo?B('exitdemo','Exit demo','grow'):viewing()?B('backme','Back to me','grow'):B('signout','Sign out','grow')}</div>`}
 function teamEdit(p){const foremen=S.people.filter(f=>f.role==='foreman'&&f.id!==p.id),self=p.id===S.me,rv=p.role==='office'&&p.acct_admin?'office-admin':p.role;
@@ -3356,7 +3507,7 @@ function shUnit(id){
   const q=[['Make',u.make],['Model',u.model],['Serial',u.serial],['Size',u.size],['Filters',fdesc(u)],['Installed',u.installed?longDate(u.installed)+(ageOf(u)?' · '+ageOf(u)+' old':''):''],['Warranty',u.warranty?(warr(u)?'Until ':'Ended ')+longDate(u.warranty):''],['Replaced',st.rp?longDate(st.rp.date)+' · counts below are the new unit. The old unit\'s visits stay in History.':'']].filter(x=>x[1]);
   h+=`${phAll(u).length?`<div class="pstrip">${phAll(u).map((m,n)=>`<span class="pthumb big"><img class="ph" src="${th(m.src)}" data-full="${m.src}" alt="${esc((m.pl?'Nameplate':'Photo')+(m.cap?': '+m.cap:' '+(n+1))+' of '+u.tag)}"></span>`).join('')}</div>${phAll(u).some(m=>m.cap)?`<div class="meta">${phAll(u).filter(m=>m.cap).map(m=>(m.pl&&!/plate|chart|diagram/i.test(m.cap)?'Nameplate: ':'')+esc(m.cap)).join(' · ')}</div>`:''}`:''}${needChk(u)?`<div class="hint" style="background:var(--warn-soft);color:var(--warn)"><b>Needs a check by an admin or foreman.</b> ${esc(pFirst(u.chk.by))} added or changed this unit in a site survey${u.chk.at?' on '+longDate(String(u.chk.at).slice(0,10)):''}. ${boss()?'Look over the photos, kinds, nameplate details, filters and label. Fix anything wrong in Specs, then tap Details are right.':'An admin or foreman will look it over.'}${boss()&&canEd?`<div class="row" style="margin-top:6px">${B('uChk','Details are right','sm primary',id)}${phAll(u).length?B('plcOpen','Check against the photo','sm',id):''}${B('uChkEd','Fix in Specs','sm',id)}</div>`:''}</div>`:u.chk&&u.chk.ok&&boss()&&u.chk.by&&u.chk.at?`<div class="meta">Details checked by ${esc(pFirst(u.chk.by))} on ${longDate(String(u.chk.at).slice(0,10))}</div>`:''}${labOff(u)?`<div class="hint" style="background:var(--warn-soft);color:var(--warn)"><b>Label does not match.</b> The label on the unit says ${esc(u.labTxt)}, but in the app it is ${esc(u.tag)}. Check you are at the right unit. Then fix the label, or tap Fix details and change the number.${canEd?`<div class="row" style="margin-top:6px">${B('uFix','Fix details','sm primary',id)}</div>`:''}</div>`:u.labeled!==false&&u.labTxt?`<div class="meta">Label on the unit says ${esc(u.labTxt)}</div>`:''}${u.labeled===false?`<div class="hint" style="background:var(--warn-soft);color:var(--warn)"><b>Needs a number label.</b> No label seen on this unit yet. Write ${esc(u.tag)} on it, or put a printed label on it, then tap Label is on now. If it already has a different number on it, tap Fix details and change the unit number to match.${canEd?`<div class="row" style="margin-top:6px">${B('uLab','Label is on now','sm primary',id)}${B('uFix','Fix details','sm',id)}</div>`:''}</div>`:''}
   ${q.length?`<dl class="specdl">${q.map(([a,b])=>`<dt>${a}</dt><dd>${esc(b)}</dd>`).join('')}</dl>`:`<div class="hint">No specs yet. ${canEd?B('utab','Add the nameplate info','primary','specs'):''}</div>`}
-  ${canEd||specGroups(u.type).includes('air')?`<div class="row">${canEd?B('uPhotos',I.plus+((u.photo||u.plate||(u.more||[]).length)?'Add more photos':'Add photos'),'ghost icon',id):''}${specGroups(u.type).includes('air')?B('dcUnit','Size ducts','ghost',id):''}</div>`:''}
+  <div class="row">${canEd?B('uPhotos',I.plus+((u.photo||u.plate||(u.more||[]).length)?'Add more photos':'Add photos'),'ghost icon',id):''}${specGroups(u.type).includes('air')?B('dcUnit','Size ducts','ghost',id):''}${B('tcUnit','Calculators','ghost',id)}</div>
   ${isMedia(u)&&fdims(u)?B('ccUnit','Figure out how to cut the filters','',id):''}
   ${chatOn()&&!viewing()?`<div class="row">${chAboutBtn('unit',id,'Talk about '+esc(u.tag)+' in chat')}</div>`:''}${role()!=='office'?`<div class="row">${B('dgUnit','Diagnose '+esc(u.tag),'primary grow',id)}</div>${u.lastDiag?`<div class="meta">Last diagnosed ${longDate(u.lastDiag.date)} by ${esc(P(u.lastDiag.by)?.name||'')}.</div>`:''}`:''}
   <div class="stat ustat"><div><b>${st.visits}</b>Visits</div><div><b>${st.year}</b>Last 12 months</div><div><b>${st.repairs}</b>Repairs</div><div><b>${st.downs}</b>Times down</div></div>
@@ -3585,7 +3736,7 @@ function vParts(){
  const nOpen=openReqs().length,nLow=S.stock.filter(s=>s.min&&s.qty<=s.min).length,nPur=myPur().filter(p=>purFlags(p).length).length;
  let h=`<div class="row between"><h1>Parts</h1><span class="row" style="flex-wrap:nowrap">${B('pqNew',I.plus+'Request','icon')}${B('puNew',I.plus+'Purchase','icon primary')}</span></div>
  <div class="row">${B('psTab','Needed'+(nOpen?' '+nOpen:''),'chip'+(t==='need'?' on':''),'need')}${B('psTab','Inventory'+(nLow?' · '+nLow+' low':''),'chip'+(t==='stock'?' on':''),'stock')}${B('psTab','Bulk'+(bulks().some(x=>x.bulk.low&&(+x.left||0)<x.bulk.low)?' · low':''),'chip'+(t==='bulk'?' on':''),'bulk')}${B('psTab','Purchases'+(nPur?' '+nPur:''),'chip'+(t==='buy'?' on':''),'buy')}</div>
- <div class="row">${B('ccOpen','Filter media cut calculator','ghost sm')}${B('dcOpen','Duct calculator','ghost sm')}</div>`;
+ <div class="row">${B('tcHub','Calculators','ghost sm')}${B('ccOpen','Filter media cut calculator','ghost sm')}${B('dcOpen','Duct calculator','ghost sm')}</div>`;
  if(t==='need'){const f=ui.pqf||'open',rs=S.partreq.filter(r=>f==='open'?['requested','ordered','ready'].includes(r.status):!['requested','ordered','ready'].includes(r.status)).sort((a,b)=>(U(b.unit)?.status==='Down')-(U(a.unit)?.status==='Down')||Object.keys(RQ).indexOf(a.status)-Object.keys(RQ).indexOf(b.status)||a.date.localeCompare(b.date));
   h+=`<div class="meta">Anything someone needs. Start one from a diagnosis or tap Request. It stays here until it is installed, and ${esc(andJoin(orderBy().map(fName)))} ${orderBy().length>1?'get':'gets'} reminded to order it.</div>
   <div class="row">${B('pqf','Open','chip'+(f==='open'?' on':''),'open')}${B('pqf','Done and canceled','chip'+(f==='closed'?' on':''),'closed')}</div>
@@ -4721,7 +4872,7 @@ function render_(){
  if(!S.me||!me())return;
  if(Date.now()-(ui.autoT||0)>6e4){ui.autoT=Date.now();try{track();if(autoSched())track(1)}catch(e){console.error(e)}}
  const tabs=tabsFor();
- if(![...tabs.map(t=>t[0]),'work','place','team','day','walk','quotes','quote','parts','edits','survey','labels','cut','duct','train','ureport','chat','perms'].includes(cur().v)||!tabs.some(t=>t[0]===stack[0].v))stack=[{v:home()}];
+ if(![...tabs.map(t=>t[0]),'work','place','team','day','walk','quotes','quote','parts','edits','survey','labels','cut','duct','train','ureport','chat','perms','tools','calc'].includes(cur().v)||!tabs.some(t=>t[0]===stack[0].v))stack=[{v:home()}];
  const c=cur();
  if(sheet&&sheet.k==='unit'&&!S.units.some(o=>o.id===sheet.id))sheet=null;
  const real=P(S.real);
@@ -4729,7 +4880,7 @@ function render_(){
  const sy=document.getElementById('sync');if(S.demo)sy.innerHTML=`<div class="hint" style="margin-top:6px;background:var(--warn-soft);color:var(--warn)"><b>Demo</b> · sample data, nothing is saved${S.me!==S.real?' · acting as '+esc(me().name.split(' ')[0]):''}</div>`;else if(viewing())sy.innerHTML=`<div class="hint" style="margin-top:6px">Viewing as ${esc(me().name)} (${roleName(me().role)}). View only: nothing you tap is saved. <button type="button" class="ghost" data-a="backme">Back to me</button></div>`;else if(sy.querySelector('[data-a=backme]'))sy.innerHTML='';
  patch(navEl,'<div class="tabsin">'+tabs.map(([k,t,i])=>`<button type="button" class="tab${stack[0].v===k?' on':''}" data-a="tab" data-v="${k}"${stack[0].v===k?' aria-current="page"':''}>${I[i]}${t}${navBadge(k)}</button>`).join('')+'</div>');
  const prev=stack[stack.length-2];
- const body={parts:vParts,quotes:vQuotes,quote:()=>vQuote(c.a)+edLink('quotes',c.a),walk:()=>vWalk(c.a),team:vTeam,edits:()=>vEdits(c.a),reports:vReports,board:vBoard,sched:vSched,places:vPlaces,bills:vBills,mine:vMine,day:vDay,work:()=>vWork(c.a)+edLink('work',c.a),place:()=>vPlace(c.a)+edLink('locs',c.a),survey:()=>vSurvey(c.a),labels:()=>vLabels(c.a),cut:()=>vCut(c.a),duct:()=>vDuct(),train:()=>vTrain(),ureport:()=>vReport(c.a),chat:()=>vChat(c.a),perms:()=>vPerms(c.a)}[c.v]();
+ const body={parts:vParts,quotes:vQuotes,quote:()=>vQuote(c.a)+edLink('quotes',c.a),walk:()=>vWalk(c.a),team:vTeam,edits:()=>vEdits(c.a),reports:vReports,board:vBoard,sched:vSched,places:vPlaces,bills:vBills,mine:vMine,day:vDay,work:()=>vWork(c.a)+edLink('work',c.a),place:()=>vPlace(c.a)+edLink('locs',c.a),survey:()=>vSurvey(c.a),labels:()=>vLabels(c.a),cut:()=>vCut(c.a),tools:()=>vTools(),calc:()=>vCalc(c.a),duct:()=>vDuct(),train:()=>vTrain(),ureport:()=>vReport(c.a),chat:()=>vChat(c.a),perms:()=>vPerms(c.a)}[c.v]();
  patch(pageEl,(prev?`<button type="button" class="backbtn" data-a="back">${I.back}${prev.v==='place'?esc(L(prev.a).name):NAMES[prev.v]}</button>`:'')+body);
  mountMap();
  if(anim){pageEl.classList.remove('enter');void pageEl.offsetWidth;pageEl.classList.add('enter');anim=false}
@@ -4797,7 +4948,7 @@ if(a==='chatLeave'){if(viewing())return;if(!confirm('Leave this chat? You will s
  if(UNDO.test(a)&&!viewing())ui.undoSnap=JSON.stringify({quotes:S.quotes,locs:S.locs,work:S.work,partreq:S.partreq,stock:S.stock,purchases:S.purchases,units:S.units,reports:S.reports,bills:S.bills});else if(a!=='undo')ui.undoSnap=null;
  if(a==='undo'){if(ui.undoSnap){Object.assign(S,JSON.parse(ui.undoSnap));ui.undoSnap=null;sheet=null;if(cur().v==='work'&&!WK(cur().a))back();if(cur().v==='place'&&L(cur().a)&&L(cur().a).archived)back();toast('Undone');render()}return}
  if(a==='close'&&ui.sheetBack&&sheet&&sheet.k==='unit'){sheet=ui.sheetBack;sheet.fresh=0;ui.sheetBack=null;render();return}
- if(a!=='close'&&(bkClick(a,v)||svClick(a,v)||tdClick(a,v)||moneyClick(a,v,b)||invClick(a,v)||catClick(a,v)||dayClick(a,v)||bulkClick(a,v)||parts2Click(a,v)||partsClick(a,v,b,e))){render();return}
+ if(a!=='close'&&(tcClick(a,v)||bkClick(a,v)||svClick(a,v)||tdClick(a,v)||moneyClick(a,v,b)||invClick(a,v)||catClick(a,v)||dayClick(a,v)||bulkClick(a,v)||parts2Click(a,v)||partsClick(a,v,b,e))){render();return}
  if(a==='addPerson'){const n=val('tn'),em=val('te').toLowerCase();if(!n||!/^\S+@\S+\.\S+$/.test(em)){msg='Add a name and a full email.';render();return}
   if(S.demo){const id=n.toLowerCase().replace(/[^a-z]+/g,'-').replace(/^-|-$/g,'')+'-'+uid().slice(0,3),np={id,name:n,email:em,phone:val('tp'),role:val('tr').replace('-admin',''),acct_admin:val('tr')==='office-admin',crew:val('tc')||null,active:true};S.people.push(np);edTeam({name:n},null,'addp');msg='';toast(n+' added. In the demo nothing is saved.');render();return}
   sb.from('people').insert({id:n.toLowerCase().replace(/[^a-z]+/g,'-').replace(/^-|-$/g,'')+'-'+uid().slice(0,3),name:n,email:em,phone:val('tp'),role:val('tr').replace('-admin',''),acct_admin:val('tr')==='office-admin',crew:val('tc')||null}).then(({error})=>{msg=error?(error.code==='23505'?'That email is already on the team.':'Could not add: '+error.message):'';if(!error){toast(n+' added. They can sign in now.');edTeam({name:n},null,'addp')}reloadPeople().then(render)});return}
@@ -4971,7 +5122,7 @@ document.addEventListener('input',e=>{
  if(t.dataset.gq){ui.gq=t.value;clearTimeout(ui.gqT);ui.gqT=setTimeout(()=>{render();const e=document.getElementById('gq');if(e){e.focus();e.setSelectionRange(e.value.length,e.value.length)}},180);return}
  if(t.dataset.cq){ui.cq=t.value;clearTimeout(ui.cqT);ui.cqT=setTimeout(()=>{render();const e=document.getElementById('cq');if(e){e.focus();e.setSelectionRange(e.value.length,e.value.length)}},200);return}
  if(moneyInput(t))return;
- if(catInput(t)||partsInput(t)||bulkInput(t))return;
+ if(tcInput(t)||catInput(t)||partsInput(t)||bulkInput(t))return;
  if(t.dataset.d==='rpn'){draft.rpn=t.value;const n=Math.max(1,+t.value||1);if(draft.rpp==='w'){draft.repeatWk=n;draft.repeat=0}else{draft.repeat=n;draft.repeatWk=0}return}
  if(t.id==='qsq'){ui.qsq=t.value;render();const o=document.getElementById('qsq');if(o){o.focus();try{o.setSelectionRange(ui.qsq.length,ui.qsq.length)}catch(err){}}return}
  if(t.id==='oq'){ui.oq=t.value;render();const o=document.getElementById('oq');o.focus();try{o.setSelectionRange(ui.oq.length,ui.oq.length)}catch(err){}return}
