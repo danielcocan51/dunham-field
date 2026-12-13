@@ -1761,7 +1761,7 @@ function tcPrefill(u){const n=k=>{const x=fnum(sv(u,k));return x?String(x):''},o
 function vTools(){const c=ui.tc||(ui.tc={}),u=c.unit?U(c.unit):null;
  return `<h1>Calculators</h1>${tcDgBar()}${u&&!u.ghost&&!tcDgOn()?`<div class="hint">For ${esc(u.tag)}. What the app knows about it is filled in for you.</div>`:'<div class="hint">Tap one to open it. Open Calculators from a unit and its details fill in for you.</div>'}
  <div class="mlist">${TC.map(([k,t,s])=>`<button type="button" class="mrow" data-a="tcGo" data-v="${k}"><span><b>${t}</b><br><span class="meta">${s}</span></span></button>`).join('')}
- <button type="button" class="mrow" data-a="${u&&!u.ghost?'dcUnit':'dcOpen'}" data-v="${u&&!u.ghost?u.id:''}"><span><b>Duct calculator</b><br><span class="meta">Size a duct, check one, or find the airflow</span></span></button>
+ <button type="button" class="mrow" data-a="${u&&!u.ghost?'dcUnit':'dcOpen'}" data-v="${u&&!u.ghost?u.id:''}"><span><b>Duct calculator</b><br><span class="meta">Size a duct, check one, and see what turns and things in the way cost</span></span></button>
  <button type="button" class="mrow" data-a="${u&&!u.ghost?'ccUnit':'ccOpen'}" data-v="${u&&!u.ghost?u.id:''}"><span><b>Filter media cut calculator</b><br><span class="meta">Get the most filters out of a roll</span></span></button></div>`}
 function vCalc(k){const c=ui.tc||(ui.tc={}),u=c.unit?U(c.unit):null,t=(TC.find(x=>x[0]===k)||TC[0]);
  let h=`<h1>${t[1]}</h1>${tcDgBar()}${u&&!u.ghost?`<div class="meta">For ${esc(u.tag)}${u.size?' · '+esc(u.size):''}</div>`:''}`;
