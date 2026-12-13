@@ -448,6 +448,7 @@ html{overflow-x:hidden}@supports (overflow:clip){body{overflow-x:clip}}
 @media (max-width:380px){#who.as>button{font-size:14px}#who.as>button.ghost:not(.icon):not(.hcontacts){overflow:hidden;text-overflow:ellipsis}#who.as .hcontacts .hl{font-size:12px}}
 /* Menu sheet, permissions page, filters in specs */
 #who .thbtn{display:none}
+@media (max-width:600px){#who.as{flex:1 1 100%;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);justify-items:center;gap:4px}#who.as>button{max-width:100%}}
 .hcontacts svg{width:22px;height:22px}
 .mlist{display:grid;gap:6px;margin-top:6px}
 .mrow{display:flex;align-items:center;gap:12px;width:100%;text-align:left;justify-content:flex-start;font-weight:400;padding:10px 12px;min-height:56px;border:1px solid var(--line);background:var(--surface);border-radius:12px;color:var(--ink)}
