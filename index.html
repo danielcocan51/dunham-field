@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="20261213120000">
+<meta name="build" content="20261213130000">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <script>try{var t=localStorage.getItem("dunham-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
@@ -150,12 +150,12 @@ body.fsmode{overflow:hidden;overscroll-behavior:none}
 .fsed.aligning svg.fsbp{pointer-events:none;opacity:.5}
 .fsed .fsmk{cursor:pointer}.fsed.editing .fsmk.sel{cursor:move}
 .fsattr{position:absolute;left:max(8px,env(safe-area-inset-left));bottom:calc(84px + env(safe-area-inset-bottom));z-index:2;font-size:11px;line-height:1.3;color:#fff;background:rgba(0,0,0,.5);padding:2px 6px;border-radius:6px;pointer-events:none}
-.fsempty{position:absolute;left:50%;top:45%;transform:translate(-50%,-50%);z-index:2;color:#cfe8ff;background:rgba(6,22,41,.8);padding:8px 14px;border-radius:12px;font-size:15px;pointer-events:none}
+.fsgone{position:absolute;left:16px;right:16px;top:40%;z-index:2;color:#e8f1fb;background:rgba(15,44,79,.95);padding:16px;border-radius:14px;font-size:16px;display:grid;gap:6px}.fsempty{position:absolute;left:50%;top:45%;transform:translate(-50%,-50%);z-index:2;color:#cfe8ff;background:rgba(6,22,41,.8);padding:8px 14px;border-radius:12px;font-size:15px;pointer-events:none}
 .fstop{position:absolute;top:0;left:0;right:0;z-index:5;display:flex;align-items:center;gap:8px;padding:calc(6px + env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) 6px max(10px,env(safe-area-inset-left));background:rgba(6,22,41,.88);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border-bottom:1px solid rgba(207,232,255,.14)}
 .fstop .fsdone{min-height:48px;min-width:64px;padding:8px 12px;font-size:17px;flex:none}
 .fstop select{width:auto;flex:0 1 auto;min-width:96px;min-height:48px;padding:8px 26px 8px 10px;font-size:16px;font-weight:700;background-color:#0f2c4f;color:#fff;border-color:rgba(207,232,255,.35)}
 .fsname{flex:1;min-width:0;font-weight:700;font-size:15px;color:#cfe8ff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.fssave{flex:0 1 auto;min-width:0;margin-left:auto;font-size:13px;font-weight:700;padding:4px 9px;border-radius:99px;background:rgba(207,232,255,.12);color:#cfe8ff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.fssave.ok{color:#8fe3b5}.fssave.busy{color:#ffd28a}.fssave.local{color:#ffd28a}.fssave.bad{background:#7a2730;color:#fff}.fssave.demo{color:#ffd28a}
+.fssave{flex:0 1 auto;min-width:0;min-height:48px;margin-left:auto;padding:0 2px;border:0;background:transparent;display:flex;align-items:center}.fsst{display:block;min-width:0;font-size:13px;font-weight:700;padding:4px 9px;border-radius:99px;background:rgba(207,232,255,.12);color:#cfe8ff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.fsst.ok{color:#8fe3b5}.fsst.busy,.fsst.local,.fsst.demo{color:#ffd28a}.fsst.bad{background:#7a2730;color:#fff}
 .fstool{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(10px + env(safe-area-inset-bottom));z-index:5;display:flex;gap:0;padding:3px;max-width:calc(100% - 16px);background:rgba(10,30,55,.94);border:1px solid rgba(207,232,255,.18);border-radius:18px;box-shadow:0 8px 24px rgba(0,0,0,.35)}
 .fstool button{width:54px;min-width:48px;height:56px;min-height:48px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:4px 2px;border:0;border-radius:14px;background:transparent;color:#e8f1fb;font-size:11px;font-weight:700;line-height:1.1}
 .fstool button svg{width:22px;height:22px}.fstool button span{max-width:100%;overflow:hidden;white-space:nowrap}.fstool button.on{background:#3f70a8;color:#fff}.fstool button.dis{opacity:.4}
@@ -983,7 +983,7 @@ async function sync(){
  if(again){again=false;sync()}
 }
 addEventListener('online',()=>sync());
-let laterT;function later(){clearTimeout(laterT);laterT=setTimeout(()=>{const a=document.activeElement;if(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)&&a.id!=='q'){a.addEventListener('blur',later,{once:true});return}render()},250)}
+let laterT;function later(){clearTimeout(laterT);laterT=setTimeout(()=>{if(fsGest&&fsGest.k==='obj'){later();return}const a=document.activeElement;if(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)&&a.id!=='q'){a.addEventListener('blur',later,{once:true});return}render()},250)}
 /* Two phones changed the same record at once: keep both sets of changes. Lists like photos keep what each side added and drop what each side removed. */
 function merge3(base,loc,rem){const isO=x=>x&&typeof x==='object'&&!Array.isArray(x),J=x=>JSON.stringify(x),out={...rem};
  new Set([...Object.keys(loc),...Object.keys(rem)]).forEach(k=>{const b=base?base[k]:undefined,l=loc[k],r=rem[k];if(J(l)===J(b))return;if(J(r)===J(b)||J(r)===J(l)){if(l===undefined)delete out[k];else out[k]=l;return}
@@ -1043,8 +1043,8 @@ function restoreBoard(){
  if(jump&&cur().jumpX!=null)jump.scrollLeft=cur().jumpX;
  if(panel&&cur().follow!=null)panel.open=cur().follow;
 }
-const go=(v,a)=>{rememberBoard();cur().y=scrollY;stack.push({v,a});anim=true;msg='';scrollTo(0,0)};
-const back=()=>{if(stack.length>1)stack.pop();anim=true;msg='';ui.restoreY=stack[stack.length-1].y||0;scrollTo(0,0)};
+const go=(v,a)=>{ui.scrollTok=null;rememberBoard();cur().y=scrollY;stack.push({v,a});anim=true;msg='';scrollTo(0,0)};
+const back=()=>{ui.scrollTok=null;if(stack.length>1)stack.pop();anim=true;msg='';ui.restoreY=stack[stack.length-1].y||0;scrollTo(0,0)};
 const val=id=>(document.getElementById(id)?.value||'').trim();
 const ck=(w,id)=>w.checks[id]||(w.checks[id]={items:{}});
 const pill=(c,t)=>`<span class="pill ${c}">${t}</span>`;
@@ -1320,7 +1320,10 @@ function blueprint(id){
    Pinch to zoom, drag or two fingers to pan. Tap a unit to select it. While editing, drag the selected unit or area with one finger;
    a second finger or an interrupted touch puts it back. Units keep a steady size on screen so crowded labels pull apart as you zoom. */
 const FS_KEY='dunham-fsv-v1',FS_MAX=8;
-let fsMapObj=null,fsRaf=0,fsSaveT=0,fsMapC=null;
+let fsMapObj=null,fsRaf=0,fsSaveT=0,fsMapC=null,fsGest=null,fsMapProg=0,fsAlignAt=0;const fsPtrs=new Map();
+/* Discard any finger gesture in progress. A drag goes back to where it started and nothing is saved. */
+function fsAbort(m,quiet){const d=fsGest;fsGest=null;fsPtrs.clear();fsG.busy=0;if(d&&d.k==='obj'){fsDragUndo(d,true);if(m)toast(m);if(!quiet)render()}}
+function fsTimers(){clearTimeout(ui.fsMT);clearTimeout(ui.fsWT);ui.fsMT=ui.fsWT=0}
 const fsCan=()=>boss()&&!viewing();
 const fsOn=()=>cur().v==='plan';
 const fsUnits=lid=>S.units.filter(u=>!u.retired&&u.loc===lid);
@@ -1336,7 +1339,8 @@ function fsG(){const st=document.getElementById('fsstage');if(!st)return null;co
  let it=tb?Math.max(0,tb.bottom-r.top):0,ib=0,ir=0;if(tl){if(tl.height>tl.width)ir=Math.max(0,r.right-tl.left);else ib=Math.max(0,r.bottom-tl.top)}
  const aw=W-ir,ah=H-it-ib,k0=Math.max(.2,Math.min(aw/400,ah/260)*.94);
  return {left:r.left,top:r.top,W,H,k0,axs:aw/2,ays:it+ah/2,ax:r.left+aw/2,ay:r.top+it+ah/2}}
-function fsClamp(v){v.s=Math.max(1,Math.min(FS_MAX,+v.s||1));v.cx=Math.max(0,Math.min(400,+v.cx||200));v.cy=Math.max(0,Math.min(260,+v.cy||130))}
+const fsNum=(x,d)=>typeof x==='number'&&Number.isFinite(x)?x:d;
+function fsClamp(v){v.s=Math.max(1,Math.min(FS_MAX,fsNum(v.s,1)));v.cx=Math.max(0,Math.min(400,fsNum(v.cx,200)));v.cy=Math.max(0,Math.min(260,fsNum(v.cy,130)))}
 const fsToD=(G,v,x,y)=>{const k=G.k0*v.s;return [v.cx+(x-G.ax)/k,v.cy+(y-G.ay)/k]};
 function fsFit(){const lid=cur().a,G=fsG(),v=fsView();if(!G)return;const plan=((L(lid).plan||{})[ui.lv])||[],us=fsUnits(lid).filter(u=>lvOf(u)===ui.lv),at=spots(us,ui.lv);
  let x0=400,y0=260,x1=0,y1=0;plan.forEach(a=>{x0=Math.min(x0,a.x*4);y0=Math.min(y0,a.y*2.6);x1=Math.max(x1,(a.x+a.w)*4);y1=Math.max(y1,(a.y+a.h)*2.6)});us.forEach(u=>{const[x,y]=at(u);x0=Math.min(x0,x*4-20);y0=Math.min(y0,y*2.6-14);x1=Math.max(x1,x*4+20);y1=Math.max(y1,y*2.6+14)});
@@ -1345,23 +1349,32 @@ function fsFit(){const lid=cur().a,G=fsG(),v=fsView();if(!G)return;const plan=((
 function fsMarks(us,lv,k,selId){const at=spots(us,lv),ms=24/(20*k),pk=ui.usel||[];
  return us.slice().sort((a,b)=>(a.id===selId)-(b.id===selId)).map(u=>{const[x,y]=at(u),w=u.tag.length*6.8+12,sel=u.id===selId;
   return `<g class="mk fsmk${sel?' sel':''}" data-fsu="${u.id}" data-x="${x*4}" data-y="${y*2.6}" transform="translate(${x*4} ${y*2.6}) scale(${ms})" aria-label="${esc(u.tag)}, ${SW[u.status]}">${sel?`<rect x="${-w/2-5}" y="-15" width="${w+10}" height="30" rx="9" fill="none" stroke="#fff" stroke-width="2" stroke-dasharray="4 3"/>`:''}<rect class="mkr" x="${-w/2}" y="-10" width="${w}" height="20" rx="5" fill="${sel||pk.includes(u.id)?'#3f70a8':'#0c2747'}" stroke="${sel?'#fff':ST[u.status]||ST.Good}" stroke-width="${sel?2.6:1.8}"/><text y="3.6" fill="#fff" font-size="10" font-weight="700" font-family="Plus Jakarta Sans,system-ui,sans-serif" text-anchor="middle">${esc(u.tag)}</text></g>`}).join('')}
+/* Save state says only what this phone knows. The server does not confirm each change yet (SY-02, SY-04), so nothing here claims a change is saved for everyone or kept on this phone. */
 function fsSaveTxt(){if(S.demo)return ['Sample only','demo','Sample data. Nothing is saved.'];if(viewing())return ['View only','ro','View only. Nothing you do is saved.'];
  let p=false;try{p=Object.keys(pendingRows()).length>0}catch(e){}
- if(syncing)return ['Syncing…','busy','Sending your changes now.'];if(!p)return ['Synced','ok','All changes are saved.'];
- if(S.offline||!navigator.onLine)return ['On this phone','local','Saved on this phone. It syncs when you have signal.'];
- if(/not saved/i.test(document.getElementById('sync')?.textContent||''))return ['Not synced','bad','Not synced yet. Kept on this phone and retrying.'];return ['Saving…','busy','Saving your changes.']}
-function fsSaveUpd(){const el=document.getElementById('fssave');if(!el)return;const[t,k,d]=fsSaveTxt();if(el.textContent!==t){el.textContent=t;el.title=d;el.setAttribute('aria-label',d)}el.className='fssave '+k}
-function fsUndoAdd(e){(ui.fsU=ui.fsU||[]).push(e);if(ui.fsU.length>60)ui.fsU.shift();ui.fsR=[]}
+ if(syncing)return ['Sending…','busy','Sending your changes now.'];if(!p)return ['Sent','ok','Your changes were sent with no errors. The server does not confirm each change yet.'];
+ if(S.offline||!navigator.onLine)return ['Pending','local','Not sent yet. Waiting for signal. Keep the app open until it sends.'];
+ if(/not saved/i.test(document.getElementById('sync')?.textContent||''))return ['Not sent · Retry','bad','Not sent yet. Tap to try again.'];return ['Pending','busy','Waiting to send your changes.']}
+function fsSaveUpd(){const b=document.getElementById('fssave'),el=b&&b.firstElementChild;if(!el)return;const[t,k,d]=fsSaveTxt();if(el.textContent!==t){el.textContent=t;b.title=d;b.setAttribute('aria-label','Save state: '+d)}el.className='fsst '+k;b.dataset.st=k}
+/* Undo history belongs to one editor session, one person, one role, one site and one level. Opening the editor starts a fresh session. */
+function fsHist(){const k=[ui.fsSess||0,S.me,role(),cur().a,ui.lv].join('|'),h=ui.fsH||(ui.fsH={});return h[k]||(h[k]={u:[],r:[]})}
+function fsUndoAdd(e){const h=fsHist();Object.assign(e,{sess:ui.fsSess||0,by:S.me,lid:cur().a,lv:ui.lv});h.u.push(e);if(h.u.length>60)h.u.shift();h.r=[]}
 const fsAreaOf=(lid,lv,id)=>(((L(lid).plan||{})[lv])||[]).find(a=>a.id===id);
 const fsAreaSnap=a=>a?{id:a.id,x:a.x,y:a.y,w:a.w,h:a.h,label:a.label||'',dash:!!a.dash}:null;
 const fsSame=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 /* Undo only puts back a change when the item still looks the way this phone left it, so someone else's later edit is never undone. */
-function fsStep(back){const from=back?ui.fsU:ui.fsR,to=back?ui.fsR:ui.fsU;const e=(from||[]).pop();if(!e)return;const want=back?e.to:e.from,put=back?e.from:e.to;
- if(e.t==='unit'){const u=U(e.id);const now={x:u.x??null,y:u.y??null,lv:u.lv??null};if(u.ghost||!fsSame(now,want)){toast(u.tag+' was changed again since. Nothing undone.');ui.fsU=[];ui.fsR=[];return}
-  if(put.x==null){delete u.x;delete u.y}else{u.x=put.x;u.y=put.y}if(put.lv==null)delete u.lv;else u.lv=put.lv;ui.lv=lvOf(u);fsView().sel=u.id}
- if(e.t==='area'){const l=L(e.lid);l.plan=l.plan||{};const pl=l.plan[e.lv]=l.plan[e.lv]||[];const i=pl.findIndex(a=>a.id===e.id);if(!fsSame(fsAreaSnap(pl[i]),want)){toast('That area was changed again since. Nothing undone.');ui.fsU=[];ui.fsR=[];return}
-  if(!put){pl.splice(i,1);if(ui.selArea===e.id)ui.selArea=null}else if(i<0)pl.push({...put});else Object.assign(pl[i],put);ui.lv=e.lv}
- (to||[]).push(e);if(back)ui.fsR=to;else ui.fsU=to;save();toast(back?'Undone':'Redone')}
+function fsStep(back){const h=fsHist(),from=back?h.u:h.r,to=back?h.r:h.u,e=from[from.length-1];if(!e)return;
+ const drop=m=>{h.u=[];h.r=[];toast(m)};
+ if(!fsCan()||!ui.design||!fsOn())return;
+ if(e.sess!==(ui.fsSess||0)||e.by!==S.me||e.lid!==cur().a||e.lv!==ui.lv)return drop('That change belongs to another layout. Nothing undone.');
+ const want=back?e.to:e.from,put=back?e.from:e.to;
+ if(e.t==='unit'){const u=ix('u',S.units,e.id),now=u&&{x:u.x??null,y:u.y??null,lv:u.lv??null};
+  if(!u||u.ghost||u.retired||u.loc!==e.lid||lvOf(u)!==e.lv||!fsSame(now,want))return drop((u&&!u.ghost?u.tag:'That unit')+' changed since. Nothing undone.');
+  if(put.x==null){delete u.x;delete u.y}else{u.x=put.x;u.y=put.y}if(put.lv==null)delete u.lv;else u.lv=put.lv;fsView().sel=u.id}
+ if(e.t==='area'){const l=L(e.lid);if(!l||l.ghost)return drop('That location is gone. Nothing undone.');l.plan=l.plan||{};const pl=l.plan[e.lv]=l.plan[e.lv]||[];const i=pl.findIndex(a=>a.id===e.id);
+  if(!fsSame(fsAreaSnap(pl[i]),want))return drop('That area changed since. Nothing undone.');
+  if(!put){pl.splice(i,1);if(ui.selArea===e.id)ui.selArea=null}else if(i<0)pl.push({...put});else Object.assign(pl[i],put)}
+ from.pop();to.push(e);save();toast(back?'Undone':'Redone')}
 function fsHits(x,y){const out=[];document.querySelectorAll('#fssvg [data-fsu]').forEach(g=>{const r=g.querySelector('.mkr').getBoundingClientRect(),p=8;if(x>=r.left-p&&x<=r.right+p&&y>=r.top-p&&y<=r.bottom+p)out.push([g.dataset.fsu,Math.hypot(x-(r.left+r.right)/2,y-(r.top+r.bottom)/2)])});return out.sort((a,b)=>a[1]-b[1]).map(a=>a[0])}
 /* Draw one frame from the view: SVG viewBox, steady-size units, labels and handles, and the satellite photo. */
 function fsApply(){const G=fsG(),svg=document.getElementById('fssvg');if(!G||!svg)return;const v=fsView();fsClamp(v);const k=G.k0*v.s,ms=24/(20*k);
@@ -1374,30 +1387,33 @@ function fsFrame(){if(fsRaf)return;fsRaf=requestAnimationFrame(()=>{fsRaf=0;fsAp
 function fsSettle(){fsMapSync();fsKeep()}
 /* Satellite photo. While a finger moves, the photo is shifted and scaled to follow; when it stops, the map redraws at the new zoom. */
 function fsGeo(m,lm,dx,dy){const kin=fsInW()/400,z0=lm.zoom||19,c=m.project([lm.lat,lm.lng],z0);return m.unproject(c.add([(dx-200)*kin,(dy-130)*kin]),z0)}
-function fsMapSync(){const m=fsMapObj,el=document.getElementById('fsmap');if(!m||!el||!el._fsMap)return;const l=L(cur().a),G=fsG();if(!G||!l.map)return;const v=fsView(),k=G.k0*v.s,kin=fsInW()/400;
- el.style.transform='';fsMapC={cx:v.cx,cy:v.cy,k,ox:0,oy:0};try{m.invalidateSize({pan:false});const ll=fsGeo(m,l.map,v.cx+(G.W/2-G.axs)/k,v.cy+(G.H/2-G.ays)/k);m.setView(ll,(l.map.zoom||19)+Math.log2(k/kin),{animate:false});
-  const p=m.project(ll,m.getZoom()).subtract(m.getPixelOrigin()).subtract(m.containerPointToLayerPoint([0,0])),sz=m.getSize();fsMapC.ox=sz.x/2-p.x;fsMapC.oy=sz.y/2-p.y;el.style.transform=`translate(${fsMapC.ox}px,${fsMapC.oy}px)`}catch(e){}}
+function fsMapSync(){const m=fsMapObj,el=document.getElementById('fsmap');if(!m||!el||!el._fsMap||!fsOn())return;const l=L(cur().a),G=fsG();if(!G||!l||l.ghost||!l.map||el.dataset.k!==cur().a+'|'+ui.lv)return;
+ fsMapProg++;try{
+  if(ui.mapMove){m.invalidateSize({pan:false});return} /* while aligning, the person moves the photo; only its size is updated */
+  const v=fsView(),k=G.k0*v.s,kin=fsInW()/400;el.style.transform='';fsMapC={cx:v.cx,cy:v.cy,k,ox:0,oy:0};
+  m.invalidateSize({pan:false});const ll=fsGeo(m,l.map,v.cx+(G.W/2-G.axs)/k,v.cy+(G.H/2-G.ays)/k);m.setView(ll,(l.map.zoom||19)+Math.log2(k/kin),{animate:false});
+  const p=m.project(ll,m.getZoom()).subtract(m.getPixelOrigin()).subtract(m.containerPointToLayerPoint([0,0])),sz=m.getSize();fsMapC.ox=sz.x/2-p.x;fsMapC.oy=sz.y/2-p.y;el.style.transform=`translate(${fsMapC.ox}px,${fsMapC.oy}px)`}catch(e){}finally{fsMapProg--}}
 function fsMapFollow(G,v){const el=document.getElementById('fsmap');if(!el||!fsMapC||ui.mapMove)return;const k=G.k0*v.s,r=k/fsMapC.k;
- el.style.transformOrigin=`${G.axs}px ${G.ays}px`;el.style.transform=`translate(${(fsMapC.cx-v.cx)*k}px,${(fsMapC.cy-v.cy)*k}px) scale(${r}) translate(${fsMapC.ox||0}px,${fsMapC.oy||0}px)`;clearTimeout(ui.fsMT);ui.fsMT=setTimeout(()=>{if(!fsG.busy)fsMapSync()},350)}
+ el.style.transformOrigin=`${G.axs}px ${G.ays}px`;el.style.transform=`translate(${(fsMapC.cx-v.cx)*k}px,${(fsMapC.cy-v.cy)*k}px) scale(${r}) translate(${fsMapC.ox||0}px,${fsMapC.oy||0}px)`;clearTimeout(ui.fsMT);const key=cur().a+'|'+ui.lv;ui.fsMT=setTimeout(()=>{if(!fsG.busy&&!ui.mapMove&&fsOn()&&cur().a+'|'+ui.lv===key)fsMapSync()},350)}
 function fsMount(){
  if(!fsOn()){if(fsMapObj){try{fsMapObj.remove()}catch(e){}fsMapObj=null;fsMapC=null}clearInterval(fsSaveT);fsSaveT=0;return}
  window.fsVV&&window.fsVV();
  const el=document.getElementById('fsmap');
  if(el&&!el._fsMap&&window.L&&window.L.map){if(fsMapObj){try{fsMapObj.remove()}catch(e){}}const l=L(cur().a);
-  const m=window.L.map(el,{zoomControl:false,attributionControl:false,dragging:false,scrollWheelZoom:false,touchZoom:false,doubleClickZoom:false,boxZoom:false,keyboard:false,zoomSnap:0,maxZoom:24,minZoom:3,fadeAnimation:false,zoomAnimation:false,inertia:false}).setView([l.map.lat,l.map.lng],l.map.zoom||19);
+  fsMapProg++;try{const m=window.L.map(el,{zoomControl:false,attributionControl:false,dragging:false,scrollWheelZoom:false,touchZoom:false,doubleClickZoom:false,boxZoom:false,keyboard:false,zoomSnap:0,maxZoom:24,minZoom:3,fadeAnimation:false,zoomAnimation:false,inertia:false}).setView([l.map.lat,l.map.lng],l.map.zoom||19);
   window.L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:24,maxNativeZoom:19}).addTo(m);
-  m.on('moveend zoomend',()=>{if(!ui.mapMove||!fsOn())return;const G=fsG(),v=fsView();if(!G)return;const k=G.k0*v.s,kin=fsInW()/400,
+  m.on('moveend zoomend',()=>{if(fsMapProg||!ui.mapMove||!fsOn()||!fsCan()||!ui.design||Date.now()-fsAlignAt>1500||el.dataset.k!==cur().a+'|'+ui.lv||L(cur().a).ghost)return;const G=fsG(),v=fsView();if(!G)return;const k=G.k0*v.s,kin=fsInW()/400,
     pt=window.L.point(G.axs+(200-v.cx)*k-(fsMapC?.ox||0),G.ays+(130-v.cy)*k-(fsMapC?.oy||0)),ll=m.containerPointToLatLng(pt),lm=L(cur().a).map;
    lm.lat=ll.lat;lm.lng=ll.lng;lm.zoom=m.getZoom()-Math.log2(k/kin);save();fsMapC={cx:v.cx,cy:v.cy,k,ox:fsMapC?.ox||0,oy:fsMapC?.oy||0}});
-  el._fsMap=1;fsMapObj=m}
- if(fsMapObj&&el){const h=fsMapObj;['dragging','touchZoom','scrollWheelZoom','doubleClickZoom'].forEach(n=>h[n]&&(ui.mapMove?h[n].enable():h[n].disable()))}
+  el._fsMap=1;fsMapObj=m}finally{fsMapProg--}}
+ if(fsMapObj&&el){const h=fsMapObj,on=ui.mapMove&&fsCan()&&ui.design;['dragging','touchZoom','scrollWheelZoom','doubleClickZoom'].forEach(n=>h[n]&&(on?h[n].enable():h[n].disable()))}
  if(!el&&fsMapObj){try{fsMapObj.remove()}catch(e){}fsMapObj=null;fsMapC=null}
  fsApply();if(!ui.mapMove)fsMapSync();fsSaveUpd();if(!fsSaveT)fsSaveT=setInterval(fsSaveUpd,2000);
 }
 function fsList(){const lid=cur().a,q=nk(ui.fsQ||''),us=fsUnits(lid).filter(u=>!q||nk(u.tag+' '+u.type+' '+(u.where||'')).includes(q)).sort((a,b)=>LV.indexOf(lvOf(a))-LV.indexOf(lvOf(b))||a.tag.localeCompare(b.tag,undefined,{numeric:true}));
  return us.length?us.map(u=>`<button type="button" class="fsrow${fsView().sel===u.id&&lvOf(u)===ui.lv?' on':''}" data-a="fsPick" data-v="${u.id}"><b>${esc(u.tag)}</b><span class="meta">${esc(u.type)} · ${esc(lvOf(u))}${u.x==null?' · not placed yet':''}</span><span class="fsdot" style="background:${ST[u.status]||ST.Good}" aria-label="${SW[u.status]}"></span></button>`).join(''):`<div class="meta">No unit matches “${esc(ui.fsQ)}”.</div>`}
 function vPlan(lid){
- const l=L(lid);if(!l||l.ghost)return '<div class="empty">This location was removed.</div>';
+ const l=L(lid);if(!l||l.ghost){fsAbort('',true);fsTimers();ui.mapMove=false;return `<div class="fsed" id="fsed"><div class="fstop">${B('fsGone','Back to Locations','primary fsdone')}</div><div class="fsgone" role="alert"><b>This location is no longer available.</b><div>It was removed or you no longer have access. Nothing more was changed here.</div></div></div>`}
  if(!LV.includes(ui.lv))ui.lv='Roof';const can=fsCan(),ed=can&&!!ui.design,all=fsUnits(lid),here=all.filter(u=>lvOf(u)===ui.lv),v=fsView(),sel=fsSel();
  if(!ed){ui.selArea=null;ui.mapMove=false}
  const sm=!!(l.map&&l.map.show&&ui.lv!=='Inside'&&!ui.fsNoImg),plan=((l.plan||{})[ui.lv])||[],area=ed&&plan.find(a=>a.id===ui.selArea);
@@ -1420,30 +1436,38 @@ function vPlan(lid){
   <div class="bplegend"><span><i style="background:${ST.Good}"></i>Good</span><span><i style="background:${ST.Needs}"></i>Needs work</span><span><i style="background:${ST.Down}"></i>Down</span></div>
   <div class="meta">Pinch to zoom. Drag to look around. Tap a unit to select it${ed?', then drag it to move it':''}. Your zoom stays on this phone.</div></div>`;
  const tools=[tb('fsDraw',I.search,'Units',dr==='units'?'on':'','units','Find a unit'),tb('fsFit',I.fit,'Fit','','','Fit the building')];
- if(ed)tools.push(tb('fsUndo',I.undo,'Undo',(ui.fsU||[]).length?'':'dis','','Undo'),tb('fsRedo',I.redo,'Redo',(ui.fsR||[]).length?'':'dis','','Redo'));
+ if(ed){const hh=fsHist();tools.push(tb('fsUndo',I.undo,'Undo',hh.u.length?'':'dis','','Undo'),tb('fsRedo',I.redo,'Redo',hh.r.length?'':'dis','','Redo'))}
  if(can)tools.push(tb('fsEdit',I.pen,ed?'Editing':'Edit',ed?'on':'','',ed?'Stop editing':'Edit the layout'));
  tools.push(tb('fsDraw',I.layers,'More',dr==='more'?'on':'','more','More options'));
  return `<div class="fsed${ed?' editing':''}${ui.mapMove&&ed?' aligning':''}" id="fsed">
  <div class="fsstage" id="fsstage">${sm?`<div id="fsmap" data-k="${esc(lid+'|'+ui.lv)}"></div>`:''}<svg class="bp fsbp${ed?' designing':''}" id="fssvg" viewBox="0 0 400 260" preserveAspectRatio="none" role="img" aria-label="${esc(l.name)} ${ui.lv.toLowerCase()} blueprint">${drawing(ui.lv,'s',lid,sm,k)}${fsMarks(here,ui.lv,k,sel&&sel.id)}</svg>${sm?'<div class="fsattr">Imagery © Esri, Maxar, Earthstar Geographics</div>':''}${here.length?'':`<div class="fsempty">No units on the ${ui.lv.toLowerCase()} yet.</div>`}</div>
- <div class="fstop">${B('fsDone','Done','primary fsdone')}<select id="fslv" aria-label="Level">${LV.map(x=>`<option value="${x}"${x===ui.lv?' selected':''}>${x} · ${all.filter(u=>lvOf(u)===x).length}</option>`).join('')}</select><span class="fsname">${esc(l.name)}</span><span id="fssave" class="fssave" role="status" aria-live="polite"></span></div>
+ <div class="fstop">${B('fsDone','Done','primary fsdone')}<select id="fslv" aria-label="Level">${LV.map(x=>`<option value="${x}"${x===ui.lv?' selected':''}>${x} · ${all.filter(u=>lvOf(u)===x).length}</option>`).join('')}</select><span class="fsname">${esc(l.name)}</span><button type="button" id="fssave" class="fssave" data-a="fsRetry" role="status" aria-live="polite"><span class="fsst"></span></button></div>
  ${card}${drawer}<div class="fstool" role="toolbar" aria-label="Blueprint tools">${tools.join('')}</div></div>`;
 }
-function fsDragStart(g){const G=fsG(),v=fsView();if(!G)return null;
- if(g.mk){const u=U(g.mk),el=document.querySelector(`#fssvg [data-fsu="${g.mk}"]`);if(!u||!el)return null;el.dataset.drag='1';
-  return {k:'obj',t:'unit',id:u.id,el,x0:g.x0,y0:g.y0,bx:+el.dataset.x,by:+el.dataset.y,nx:+el.dataset.x,ny:+el.dataset.y,kk:G.k0*v.s,ms:24/(20*G.k0*v.s)}}
+/* A drag only moves the picture. The unit or area changes once, on a valid release, after checking the site, level, edit rights and that nobody else changed it meanwhile. */
+const fsUnitAt=u=>({x:u.x??null,y:u.y??null,lv:u.lv??null});
+function fsDragStart(g){const G=fsG(),v=fsView();if(!G||!fsCan()||!ui.design)return null;const base={k:'obj',lid:cur().a,lv:ui.lv,x0:g.x0,y0:g.y0,kk:G.k0*v.s};
+ if(g.mk){const u=ix('u',S.units,g.mk),el=document.querySelector(`#fssvg [data-fsu="${g.mk}"]`);if(!u||!el)return null;el.dataset.drag='1';
+  return {...base,t:'unit',id:u.id,el,start:fsUnitAt(u),bx:+el.dataset.x,by:+el.dataset.y,nx:+el.dataset.x,ny:+el.dataset.y,ms:24/(20*G.k0*v.s)}}
  const a=fsAreaOf(cur().a,ui.lv,g.hd||g.ar),el=a&&document.querySelector(`#fssvg [data-area="${a.id}"]`);if(!a||!el)return null;
- return {k:'obj',t:g.hd?'size':'area',a,el,x0:g.x0,y0:g.y0,kk:G.k0*v.s,from:fsAreaSnap(a)}}
+ const from=fsAreaSnap(a);return {...base,t:g.hd?'size':'area',id:a.id,el,from,p:{...from}}}
 function fsDragMove(d,x,y){const dx=(x-d.x0)/d.kk,dy=(y-d.y0)/d.kk,cl=(v,a,b)=>Math.max(a,Math.min(b,v));
  if(d.t==='unit'){d.nx=cl(d.bx+dx,10,390);d.ny=cl(d.by+dy,10,250);d.el.setAttribute('transform',`translate(${d.nx} ${d.ny}) scale(${d.ms})`);return}
- const a=d.a,f=d.from;
- if(d.t==='area'){a.x=cl(f.x+dx/4,0,100-a.w);a.y=cl(f.y+dy/2.6,0,100-a.h);d.el.setAttribute('transform',`translate(${(a.x-f.x)*4} ${(a.y-f.y)*2.6})`);return}
- a.w=cl(f.w+dx/4,5,100-a.x);a.h=cl(f.h+dy/2.6,5,100-a.y);const r=d.el.querySelector('.arect');r.setAttribute('width',a.w*4);r.setAttribute('height',a.h*2.6);
- d.el.querySelectorAll('[data-handle]').forEach(h=>{const sz=+h.getAttribute('width');h.setAttribute('x',(a.x+a.w)*4-sz/2);h.setAttribute('y',(a.y+a.h)*2.6-sz/2)})}
-function fsDragUndo(d){if(!d)return;if(d.t==='unit'){delete d.el.dataset.drag;d.el.setAttribute('transform',`translate(${d.bx} ${d.by}) scale(${d.ms})`)}else{Object.assign(d.a,{x:d.from.x,y:d.from.y,w:d.from.w,h:d.from.h});d.el.removeAttribute('transform')}render()}
+ const p=d.p,f=d.from;
+ if(d.t==='area'){p.x=cl(f.x+dx/4,0,100-f.w);p.y=cl(f.y+dy/2.6,0,100-f.h);d.el.setAttribute('transform',`translate(${(p.x-f.x)*4} ${(p.y-f.y)*2.6})`);return}
+ p.w=cl(f.w+dx/4,5,100-f.x);p.h=cl(f.h+dy/2.6,5,100-f.y);const r=d.el.querySelector('.arect');r.setAttribute('width',p.w*4);r.setAttribute('height',p.h*2.6);
+ d.el.querySelectorAll('[data-handle]').forEach(h=>{const sz=+h.getAttribute('width');h.setAttribute('x',(f.x+p.w)*4-sz/2);h.setAttribute('y',(f.y+p.h)*2.6-sz/2)})}
+function fsDragUndo(d,quiet){if(!d)return;try{if(d.t==='unit'){delete d.el.dataset.drag;d.el.setAttribute('transform',`translate(${d.bx} ${d.by}) scale(${d.ms})`)}else{d.el.removeAttribute('transform');const r=d.el.querySelector('.arect');if(r){r.setAttribute('width',d.from.w*4);r.setAttribute('height',d.from.h*2.6)}}}catch(e){}if(!quiet)render()}
 function fsDragEnd(d){
- if(d.t==='unit'){const u=U(d.id);delete d.el.dataset.drag;if(Math.abs(d.nx-d.bx)<.01&&Math.abs(d.ny-d.by)<.01){render();return}
-  const from={x:u.x??null,y:u.y??null,lv:u.lv??null},to={x:d.nx/4,y:d.ny/2.6,lv:ui.lv};u.x=to.x;u.y=to.y;u.lv=to.lv;fsUndoAdd({t:'unit',id:u.id,from,to})}
- else{const to=fsAreaSnap(d.a);if(fsSame(to,d.from)){render();return}fsUndoAdd({t:'area',lid:cur().a,lv:ui.lv,id:d.a.id,from:d.from,to})}
+ const fail=m=>{fsDragUndo(d,true);toast(m);render()};
+ if(!fsOn()||cur().a!==d.lid||ui.lv!==d.lv)return fail('Move not saved. You left that layout.');
+ if(!fsCan()||!ui.design)return fail('Move not saved. Editing is off.');
+ if(d.t==='unit'){const u=ix('u',S.units,d.id);delete d.el.dataset.drag;if(Math.abs(d.nx-d.bx)<.01&&Math.abs(d.ny-d.by)<.01){render();return}
+  if(!u||u.ghost||u.retired||u.loc!==d.lid||lvOf(u)!==d.lv||!fsSame(fsUnitAt(u),d.start))return fail('Move not saved. '+(u&&!u.ghost?u.tag:'That unit')+' changed while you were moving it.');
+  const to={x:d.nx/4,y:d.ny/2.6,lv:d.lv};u.x=to.x;u.y=to.y;u.lv=to.lv;fsUndoAdd({t:'unit',id:u.id,from:d.start,to})}
+ else{const a=fsAreaOf(d.lid,d.lv,d.id);if(!a||!fsSame(fsAreaSnap(a),d.from))return fail('Move not saved. That area changed while you were moving it.');
+  if(['x','y','w','h'].every(k=>Math.abs(d.p[k]-d.from[k])<1e-9)){fsDragUndo(d);return}
+  Object.assign(a,{x:d.p.x,y:d.p.y,w:d.p.w,h:d.p.h});fsUndoAdd({t:'area',id:a.id,from:d.from,to:fsAreaSnap(a)})}
  save();render()}
 function fsTap(d,x,y){
  const hits=fsHits(x,y);
@@ -1452,36 +1476,42 @@ function fsTap(d,x,y){
  if(d.ar&&ui.design&&fsCan()){ui.selArea=d.ar;fsView().sel=null;ui.fsPick=null;ui.fsDel=null;render();return}
  if(fsView().sel||ui.selArea||ui.fsPick||ui.fsDraw){fsView().sel=null;ui.selArea=null;ui.fsPick=null;ui.fsDraw=null;fsKeep();render()}
 }
-(()=>{const P=new Map();let g=null;
+(()=>{const P=fsPtrs;
  const inStage=t=>t&&t.closest&&t.closest('#fsstage');
  document.addEventListener('pointerdown',e=>{
   if(!fsOn()||!inStage(e.target)||ui.mapMove||sheet)return;
   P.set(e.pointerId,{x:e.clientX,y:e.clientY});try{document.getElementById('fsstage').setPointerCapture(e.pointerId)}catch(_){}
+  const g=fsGest;
   if(P.size===1){const sel=fsView().sel,hits=fsHits(e.clientX,e.clientY),hd=e.target.closest('[data-handle]'),ar=e.target.closest('[data-area]');
-   g={k:'tap',x0:e.clientX,y0:e.clientY,t0:Date.now(),mk:sel&&hits.includes(sel)?sel:null,hd:hd&&hd.dataset.handle,ar:ar&&ar.dataset.area,v0:{...fsView()}}}
+   fsGest={k:'tap',x0:e.clientX,y0:e.clientY,t0:Date.now(),mk:sel&&hits.includes(sel)?sel:null,hd:hd&&hd.dataset.handle,ar:ar&&ar.dataset.area,v0:{...fsView()}}}
   else if(P.size===2){if(g&&g.k==='obj'){fsDragUndo(g);toast('Move canceled. Two fingers zoom and pan.')}
-   const[a,b]=[...P.values()];fsG.busy=1;g={k:'pinch',d0:Math.max(10,Math.hypot(a.x-b.x,a.y-b.y)),m0:{x:(a.x+b.x)/2,y:(a.y+b.y)/2},v0:{...fsView()}}}
-  else g={k:'none'};
+   const[a,b]=[...P.values()];fsG.busy=1;fsGest={k:'pinch',d0:Math.max(10,Math.hypot(a.x-b.x,a.y-b.y)),m0:{x:(a.x+b.x)/2,y:(a.y+b.y)/2},v0:{...fsView()}}}
+  else fsGest={k:'none'};
   e.preventDefault()},{passive:false});
  document.addEventListener('pointermove',e=>{
-  if(!P.has(e.pointerId))return;P.set(e.pointerId,{x:e.clientX,y:e.clientY});if(!g||!fsOn())return;
+  if(!P.has(e.pointerId))return;P.set(e.pointerId,{x:e.clientX,y:e.clientY});let g=fsGest;if(!g||!fsOn())return;
   const G=fsG();if(!G)return;
   if(g.k==='pinch'&&P.size>=2){const[a,b]=[...P.values()],d=Math.hypot(a.x-b.x,a.y-b.y),m={x:(a.x+b.x)/2,y:(a.y+b.y)/2},v=fsView(),v0=g.v0;
    const s=Math.max(1,Math.min(FS_MAX,v0.s*d/g.d0)),[dx,dy]=fsToD(G,v0,g.m0.x,g.m0.y),k=G.k0*s;v.s=s;v.cx=dx-(m.x-G.ax)/k;v.cy=dy-(m.y-G.ay)/k;fsFrame();return}
   if(g.k==='tap'){if(Math.hypot(e.clientX-g.x0,e.clientY-g.y0)<8)return;
-   const own=ui.design&&fsCan()&&(g.mk||g.hd||(g.ar&&g.ar===ui.selArea));g=(own&&fsDragStart(g))||{k:'pan',x0:g.x0,y0:g.y0,v0:g.v0};if(g.k==='pan')fsG.busy=1}
+   const own=ui.design&&fsCan()&&(g.mk||g.hd||(g.ar&&g.ar===ui.selArea));g=fsGest=(own&&fsDragStart(g))||{k:'pan',x0:g.x0,y0:g.y0,v0:g.v0};if(g.k==='pan')fsG.busy=1}
   if(g.k==='pan'){const v=fsView(),k=G.k0*g.v0.s;v.s=g.v0.s;v.cx=g.v0.cx-(e.clientX-g.x0)/k;v.cy=g.v0.cy-(e.clientY-g.y0)/k;fsFrame();return}
   if(g.k==='obj')fsDragMove(g,e.clientX,e.clientY)},{passive:true});
  const end=(e,cancel)=>{
-  if(!P.has(e.pointerId))return;P.delete(e.pointerId);const d=g;
-  if(!d||!fsOn()){if(!P.size)g=null;return}
-  if(d.k==='pinch'){if(P.size===1){const[p]=[...P.values()];g={k:'pan',x0:p.x,y0:p.y,v0:{...fsView()}}}else if(!P.size){g=null;fsG.busy=0;fsSettle()}return}
-  if(P.size)return;g=null;fsG.busy=0;
+  if(!P.has(e.pointerId))return;P.delete(e.pointerId);const d=fsGest;
+  if(!d||!fsOn()){if(!P.size)fsGest=null;return}
+  if(d.k==='pinch'){if(P.size===1){const[p]=[...P.values()];fsGest={k:'pan',x0:p.x,y0:p.y,v0:{...fsView()}}}else if(!P.size){fsGest=null;fsG.busy=0;fsSettle()}return}
+  if(P.size)return;fsGest=null;fsG.busy=0;
   if(d.k==='pan'){fsSettle();return}
   if(d.k==='obj'){if(cancel){fsDragUndo(d);toast('Move canceled')}else fsDragEnd(d);return}
   if(d.k==='tap'&&!cancel)fsTap(d,e.clientX,e.clientY)};
  document.addEventListener('pointerup',e=>end(e,false));
  document.addEventListener('pointercancel',e=>end(e,true));
+ /* Losing the finger to the system, leaving the app or rotating throws an unfinished move away. */
+ document.addEventListener('lostpointercapture',e=>{if(fsPtrs.has(e.pointerId)&&fsGest&&fsGest.k==='obj')fsAbort('Move canceled')},true);
+ document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&fsGest)fsAbort('',true)});
+ /* Alignment saves only follow a real touch, click or wheel on the photo, never a redraw. */
+ ['pointerdown','pointermove','wheel','touchstart','touchmove'].forEach(k=>document.addEventListener(k,e=>{if(ui.mapMove&&fsOn()&&e.target&&e.target.closest&&e.target.closest('#fsmap')&&(k!=='pointermove'||e.buttons||e.pointerType==='touch'))fsAlignAt=Date.now()},{capture:true,passive:true}));
  document.addEventListener('gesturestart',e=>{if(fsOn())e.preventDefault()},{passive:false});
  document.addEventListener('wheel',e=>{if(!fsOn()||!inStage(e.target)||ui.mapMove)return;e.preventDefault();const G=fsG();if(!G)return;const v=fsView(),v0={...v},s=Math.max(1,Math.min(FS_MAX,v.s*Math.exp(-e.deltaY*(e.ctrlKey?.012:.0025)))),[dx,dy]=fsToD(G,v0,e.clientX,e.clientY),k=G.k0*s;v.s=s;v.cx=dx-(e.clientX-G.ax)/k;v.cy=dy-(e.clientY-G.ay)/k;fsFrame();clearTimeout(ui.fsWT);ui.fsWT=setTimeout(fsSettle,250)},{passive:false});
  document.addEventListener('keydown',e=>{if(!fsOn()||sheet||/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName||''))return;
@@ -1489,23 +1519,27 @@ function fsTap(d,x,y){
   if(e.key==='Escape'){e.preventDefault();document.querySelector('[data-a="fsDone"]')?.click()}
   if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='z'&&ui.design){e.preventDefault();fsStep(!e.shiftKey);render()}});
  /* The editor follows the visible part of the screen: browser bars, the keyboard and rotation. */
- const vv=window.visualViewport;let t=0;
- const set=()=>{if(!document.body.classList.contains('fsmode'))return;const h=vv?vv.height:innerHeight,top=vv?vv.offsetTop:0,r=document.documentElement.style;r.setProperty('--fs-h',Math.round(h)+'px');r.setProperty('--fs-t',Math.round(top)+'px');cancelAnimationFrame(t);t=requestAnimationFrame(()=>{fsApply();fsMapSync()})};
+ const vv=window.visualViewport;let t=0,lastW=innerWidth;
+ const set=()=>{if(!document.body.classList.contains('fsmode'))return;const h=vv?vv.height:innerHeight,top=vv?vv.offsetTop:0,r=document.documentElement.style;r.setProperty('--fs-h',Math.round(h)+'px');r.setProperty('--fs-t',Math.round(top)+'px');
+  if(innerWidth!==lastW){lastW=innerWidth;if(fsGest)fsAbort(fsGest.k==='obj'?'Move canceled':'',true)}
+  cancelAnimationFrame(t);const key=cur().a+'|'+ui.lv;t=requestAnimationFrame(()=>{if(!fsOn()||cur().a+'|'+ui.lv!==key)return;fsApply();fsMapSync()})};
  window.fsVV=set;vv&&vv.addEventListener('resize',set);vv&&vv.addEventListener('scroll',set);addEventListener('resize',set);addEventListener('orientationchange',()=>setTimeout(set,300));
 })();
 document.addEventListener('input',e=>{if(e.target.id==='fsq'&&fsOn()){ui.fsQ=e.target.value;const l=document.getElementById('fslist');if(l)l.innerHTML=fsList()}});
 document.addEventListener('change',e=>{const t=e.target;if(!fsOn())return;
- if(t.id==='fslv'){e.stopPropagation();ui.lv=LV.includes(t.value)?t.value:'Roof';ui.fsPick=null;ui.selArea=null;ui.fsDel=null;ui.mapMove=false;render();return}
+ if(t.id==='fslv'){e.stopPropagation();fsTimers();fsAbort('',true);ui.lv=LV.includes(t.value)?t.value:'Roof';ui.fsPick=null;ui.selArea=null;ui.fsDel=null;ui.mapMove=false;render();return}
  if(t.id==='fsimg'){e.stopPropagation();ui.fsNoImg=!t.checked;render();return}
  if(t.dataset&&t.dataset.arl&&!viewing()&&ui.design){const[l,id]=t.dataset.arl.split('|'),a=fsAreaOf(l,ui.lv,id);if(a&&(t.dataset.was||'')!==(a.label||'')){fsUndoAdd({t:'area',lid:l,lv:ui.lv,id,from:{...fsAreaSnap(a),label:t.dataset.was||''},to:fsAreaSnap(a)});t.dataset.was=a.label||''}}},true);
-function fsNudge(dir){const u=fsSel(),G=fsG();if(!u||!G)return;const at=spots(fsUnits(cur().a).filter(x=>lvOf(x)===ui.lv),ui.lv)(u),k=G.k0*fsView().s,st=Math.max(.25,2/k);
+function fsNudge(dir){const u=fsSel(),G=fsG();if(!u||!G||!fsCan()||!ui.design||!fsOn())return;const at=spots(fsUnits(cur().a).filter(x=>lvOf(x)===ui.lv),ui.lv)(u),k=G.k0*fsView().s,st=Math.max(.25,2/k);
  const from={x:u.x??null,y:u.y??null,lv:u.lv??null},x=Math.max(10,Math.min(390,at[0]*4+(dir==='l'?-st:dir==='r'?st:0))),y=Math.max(10,Math.min(250,at[1]*2.6+(dir==='u'?-st:dir==='d'?st:0)));
  const to={x:x/4,y:y/2.6,lv:ui.lv};u.x=to.x;u.y=to.y;u.lv=to.lv;
- const last=(ui.fsU||[]).slice(-1)[0];if(last&&last.t==='unit'&&last.id===u.id&&last.nudge&&Date.now()-last.at<4000){last.to=to;last.at=Date.now();ui.fsR=[]}else{fsUndoAdd({t:'unit',id:u.id,from,to,nudge:1,at:Date.now()})}save()}
+ const hh=fsHist(),last=hh.u[hh.u.length-1];if(last&&last.t==='unit'&&last.id===u.id&&last.nudge&&Date.now()-last.at<4000&&fsSame(last.to,from)){last.to=to;last.at=Date.now();hh.r=[]}else{fsUndoAdd({t:'unit',id:u.id,from,to,nudge:1,at:Date.now()})}save()}
 function fsClick(a,v){
  if(!/^fs/.test(a))return 0;
- if(a==='fsOpen'){ui.fsPrevDesign=!!ui.design;ui.d3=false;ui.mapMove=false;ui.fsPick=null;ui.fsDraw=null;ui.fsDel=null;sheet=null;go('plan',v);return 1}
+ if(a==='fsOpen'){ui.fsSess=(ui.fsSess||0)+1;ui.fsH={};ui.fsPrevDesign=!!ui.design;ui.d3=false;ui.mapMove=false;ui.fsPick=null;ui.fsDraw=null;ui.fsDel=null;sheet=null;go('plan',v);return 1}
  if(a==='fsDone'){back();return 1}
+ if(a==='fsGone'){stack=[{v:tabsFor().some(t=>t[0]==='places')?'places':home()}];anim=true;msg='';scrollTo(0,0);return 1}
+ if(a==='fsRetry'){const k=document.getElementById('fssave')?.dataset.st;if(k==='bad'&&!S.demo&&!viewing()){clearTimeout(saveT);sync();toast('Trying again…')}else toast(fsSaveTxt()[2]);return 1}
  if(a==='fsDraw'){ui.fsDraw=ui.fsDraw===v||!v?null:v;ui.fsPick=null;if(ui.fsDraw==='units')setTimeout(()=>{const q=document.getElementById('fsq');if(q&&matchMedia('(pointer:fine)').matches)q.focus()},30);return 1}
  if(a==='fsFit'){fsFit();fsKeep();return 1}
  if(a==='fsClear'){fsView().sel=null;ui.selArea=null;ui.fsPick=null;ui.fsDel=null;fsKeep();return 1}
@@ -1515,7 +1549,7 @@ function fsClick(a,v){
  if(a==='fsUndo'){if(ui.design)fsStep(true);return 1}
  if(a==='fsRedo'){if(ui.design)fsStep(false);return 1}
  if(a==='fsNudge'){if(ui.design&&fsCan())fsNudge(v);return 1}
- if(a==='fsAlign'){if(!fsCan()||!ui.design)return 1;ui.mapMove=!ui.mapMove;ui.fsDraw=null;fsView().sel=null;ui.selArea=null;if(!ui.mapMove)toast('Photo lined up and saved for everyone.');return 1}
+ if(a==='fsAlign'){if(!fsCan()||!ui.design)return 1;fsTimers();fsAbort('',true);fsAlignAt=0;ui.mapMove=!ui.mapMove;ui.fsDraw=null;fsView().sel=null;ui.selArea=null;if(!ui.mapMove)toast('Photo lined up and saved for everyone.');return 1}
  if(a==='fsAreaDel'){if(!fsCan()||!ui.design)return 1;if(ui.fsDel!==v){ui.fsDel=v;return 1}const l=L(cur().a),pl=(l.plan||{})[ui.lv]||[],i=pl.findIndex(x=>x.id===v);if(i>=0){fsUndoAdd({t:'area',lid:l.id,lv:ui.lv,id:v,from:fsAreaSnap(pl[i]),to:null});pl.splice(i,1)}ui.selArea=null;ui.fsDel=null;save();toast('Area deleted. Tap Undo to bring it back.');return 1}
  return 0}
 
@@ -5345,6 +5379,8 @@ let histD=0,skipPop=0;try{history.replaceState({d:0},'')}catch(e){}
 const hDepth=()=>(stack.length-1)+(stack[0]&&stack[0].v!==home()?1:0)+(sheet?1:0);
 /* The app keeps its own scroll positions for Back and reload, so the browser should not jump the page when the history entry changes. */
 try{history.scrollRestoration='manual'}catch(_){}
+/* The person scrolling or typing takes over from any pending position restore. */
+['wheel','touchstart','keydown','pointerdown'].forEach(k=>addEventListener(k,()=>{ui.scrollTok=null},{capture:true,passive:true}));
 function syncHist(){if(!S.me)return;const t=hDepth();try{if(t>histD){while(histD<t){histD++;history.pushState({d:histD},'')}}else if(t<histD){const n=histD-t;histD=t;skipPop++;history.go(-n)}}catch(e){}}
 addEventListener('popstate',e=>{if(skipPop){skipPop--;return}if(!S.me)return;histD=(e.state&&e.state.d)||0;const t=hDepth();if(t<=histD)return;
  {const pk=document.querySelector('.peek:not(.out)');if(pk){closePeek(pk);histD++;try{history.pushState({d:histD},'')}catch(_){}return}}
@@ -5692,7 +5728,7 @@ function render_(){
  const c=cur();
  if(sheet&&sheet.k==='unit'&&!S.units.some(o=>o.id===sheet.id))sheet=null;
  /* Full-screen blueprint: hide the app header and tabs. Leaving it puts the inline designer back the way it was. */
- if(c.v!=='plan'&&document.body.classList.contains('fsmode')){ui.design=!!ui.fsPrevDesign;ui.mapMove=false;ui.fsDraw=null;ui.fsPick=null;ui.fsDel=null;ui.selArea=null}
+ if(c.v!=='plan'&&document.body.classList.contains('fsmode')){fsAbort('',true);fsTimers();ui.fsH={};ui.design=!!ui.fsPrevDesign;ui.mapMove=false;ui.fsDraw=null;ui.fsPick=null;ui.fsDel=null;ui.selArea=null}
  document.body.classList.toggle('fsmode',c.v==='plan');
  const real=P(S.real);
  whoEl.innerHTML=B('search',(I.search||'')+'<span class="hl">Search</span>','icon ghost hcontacts')+(chatOn()?B('chats',chIcon+'<span class="hl">Chat</span>'+(chUnreadAll()?`<span class="nb">${chUnreadAll()>99?'99+':chUnreadAll()}</span>`:''),'icon ghost hcontacts'):'')+(real&&real.it&&S.me!==S.real?B('viewpick',(S.demo?'As ':'Viewing ')+esc(me().name.split(' ')[0]),'chip on'):'')+B('hmenu','<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span class="hl">Menu</span>','icon ghost hcontacts');
@@ -5707,7 +5743,8 @@ function render_(){
  const st=sheetEl.querySelector('.sheet')?.scrollTop||0;
  patch(sheetEl,sheet?`<div class="sheetwrap${sheet.fresh?' anim':''} sk-${sheet.k}" data-a="close"><div class="sheet" role="dialog" aria-modal="true"><div class="grab"></div>${sheet.k==='sentOrder'?sentOrder(sheet.id):sheet.k==='recv'?shRecv():sheet.k==='search'?shSearch():sheet.k==='person'?shPerson(sheet.id):sheet.k==='contacts'?shContacts():sheet.k==='cat'?shCat():sheet.k==='rev'?shRev():sheet.k==='bulk'?shBulk():sheet.k==='pqd'?shPq(sheet.id):sheet.k==='bchk'?shBchk(sheet.id):sheet.k==='std'?shStd(sheet.id):sheet.k==='diag'?shDiag():sheet.k==='buy'?shBuy():sheet.k==='preq'?shReq():sheet.k==='stock'?shStock():sheet.k==='task'?shTask():sheet.k==='walk'?shWalk():sheet.k==='viewas'?shViewAs():sheet.k==='menu'?shMenu():sheet.k==='new'?shNew():sheet.k==='assign'?shAssign(sheet.id):shUnit(sheet.id)+edLink('units',sheet.id)}</div></div>`:'');
  if(sheet){const se=sheetEl.querySelector('.sheet');if(!sheet.fresh)se.scrollTop=st;else se.scrollTop=0;sheet.fresh=0}
- if(ui.restoreY!=null){const y=ui.restoreY;ui.restoreY=null;restoreBoard();void document.documentElement.scrollHeight;scrollTo(0,y);requestAnimationFrame(()=>{if(!sheet&&Math.abs(scrollY-y)>2)scrollTo(0,y)})}
+ if(ui.restoreY!=null){const y=ui.restoreY;ui.restoreY=null;restoreBoard();void document.documentElement.scrollHeight;scrollTo(0,y);
+  const tok=ui.scrollTok={c:cur(),n:stack.length,sh:!!sheet};requestAnimationFrame(()=>{if(ui.scrollTok!==tok)return;ui.scrollTok=null;if(cur()!==tok.c||stack.length!==tok.n||!!sheet!==tok.sh)return;if(Math.abs(scrollY-y)>2)scrollTo(0,y)})}
  document.body.style.overflow=sheet?'hidden':'';document.body.classList.toggle('sheet-open',!!sheet);document.body.classList.toggle('has-bar',!!document.querySelector('main .selbar, #page .selbar'));
  save();
 }
