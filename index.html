@@ -4302,7 +4302,7 @@ function r2Key(){const a='abcdefghijklmnopqrstuvwxyz0123456789',b=crypto.getRand
 function toJpg(src,W,H,max,q){return new Promise(ok=>{try{const k=Math.min(1,max/Math.max(W,H)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(W*k));c.height=Math.max(1,Math.round(H*k));const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(src,0,0,c.width,c.height);c.toBlob(b=>ok(b),'image/jpeg',q)}catch(e){ok(null)}})}
 async function r2Put(key,blob,tok){const ac=new AbortController(),t=setTimeout(()=>ac.abort(),60000);try{const r=await fetch(R2+'/'+key,{method:'PUT',headers:{Authorization:'Bearer '+tok,'Content-Type':'image/jpeg'},body:blob,signal:ac.signal});return r.ok}catch(e){return false}finally{clearTimeout(t)}}
 async function r2Up(src,W,H){if(navigator.onLine===false)return null;const tok=await r2Tok();if(!tok)return null;
- try{const full=await toJpg(src,W,H,2400,.86);if(!full||full.size>15e6)return null;const small=await toJpg(src,W,H,640,.78),key=r2Key();
+ try{let full=await toJpg(src,W,H,4096,.9);if(!full||full.size>15e6)full=await toJpg(src,W,H,2400,.86);if(!full||full.size>15e6)return null;const small=await toJpg(src,W,H,640,.78),key=r2Key();
   const [a]=await Promise.all([r2Put(key+'.jpg',full,tok),small?r2Put(key+'_t.jpg',small,tok):Promise.resolve(false)]);return a?R2+'/'+key+'.jpg':null}catch(e){return null}}
 /* Move photos saved inside records (the old way) into R2, a few at a time, so the app loads faster. Runs quietly for the office admin. */
 let pmRun=false;
