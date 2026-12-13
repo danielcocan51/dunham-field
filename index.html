@@ -504,6 +504,13 @@ button:focus-visible,summary:focus-visible,a:focus-visible{outline:3px solid var
 @media(min-width:1024px){
  nav.tabs{top:var(--top-h);overflow-y:auto}
  .tab.on{box-shadow:inset 3px 0 var(--blue)}
+ .lanes{scroll-padding-inline:0}
+ .lanes .lane{flex:0 0 calc((100% - 24px)/3)}
+ .lanehead h2,.wmain .wtitle,.wmain .meta{min-width:0;overflow-wrap:anywhere}
+ .lanehead h2 .linkish{white-space:normal;text-align:left}
+ .lanejump .chip{min-height:46px}
+ .lanejump .chip:focus-visible,.lanejump .chip:focus{outline:0;box-shadow:inset 0 0 0 2px var(--blue);color:var(--blue)}
+
 }
 @media(max-width:600px){
  .topin{padding:5px max(10px,env(safe-area-inset-right)) 5px max(10px,env(safe-area-inset-left));gap:6px}
@@ -529,7 +536,7 @@ button:focus-visible,summary:focus-visible,a:focus-visible{outline:3px solid var
 .pulse>summary::-webkit-details-marker{display:none}
 .pulse>summary::after{content:"";width:9px;height:9px;border-right:2px solid var(--blue);border-bottom:2px solid var(--blue);transform:rotate(45deg);transition:transform .16s;margin:0 4px 4px auto;flex:none}
 .pulse[open]>summary::after{transform:rotate(225deg);margin-block:5px 0}
-.pulse b{color:var(--navy)}
+.pulse>summary>b{color:var(--navy)}
 .pulseInfo{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .pulseInfo span{font-size:14px;font-weight:700;padding:5px 9px;border-radius:8px;background:var(--blue-soft);color:var(--navy)}
 .pulseInfo .attention{color:var(--red);background:var(--red-soft)}
@@ -540,8 +547,11 @@ button:focus-visible,summary:focus-visible,a:focus-visible{outline:3px solid var
 .jobstrip{display:flex;align-items:center;gap:7px;position:sticky;top:calc(var(--top-h) + 5px);z-index:3;padding:6px;background:var(--surface);box-shadow:0 3px 14px #12345a18;border:1px solid var(--line2);border-radius:15px}
 .jobstrip>div{flex:1;min-width:0;padding-inline:6px;font-weight:800;color:var(--navy);font-size:15px;font-variant-numeric:tabular-nums}
 .jobstrip button{font-size:15px;min-height:46px;padding:7px 12px}
-.jobstrip .prog{height:5px;margin-top:5px}
+.jobstrip .prog{height:5px;margin:5px 0 0}
+.jobstrip~.unit button,.jobstrip button{scroll-margin-top:72px}
+.jobstrip~.unit input,.jobstrip~.unit textarea,.jobstrip~#job-summary :is(input,textarea,button){scroll-margin-top:76px}
 .jobstrip~.unit,.jobstrip~#job-summary,.jobstrip~#job-units{scroll-margin-top:68px}
+@media(max-width:540px){.checked-label{display:none}}
 @media(max-width:365px){.jobstrip button{font-size:14px;padding:6px 8px}.jobstrip{gap:4px}.jobstrip>div{font-size:14px;padding:0 2px}}
 @media(max-height:500px){.jobstrip{position:static}.jobstrip~.unit,.jobstrip~#job-summary,.jobstrip~#job-units{scroll-margin-top:0}}
 @media(prefers-reduced-motion:reduce){button:active,.tab:active,.chip:active,.pchip:active,.tile:active{transform:none!important}}
@@ -570,7 +580,7 @@ const I={
  check:'<svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="3"/><path d="M8 12.5l3 3 5-6"/></svg>',
  clip:'<svg viewBox="0 0 24 24"><path d="M9 4h6v3H9zM7 5.5H5.5v15h13v-15H17M8.5 12h7M8.5 16h4.5"/></svg>',
  back:'<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>',
- search:'<svg viewBox="0 0 24 24" aria-label="Search"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>',
+ search:'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>',
  phone:'<svg viewBox="0 0 24 24" aria-label="Contacts"><path d="M6.6 3.5l2.6 3.2-1.6 2.3a12 12 0 0 0 6.9 6.9l2.3-1.6 3.2 2.6-1.3 3A3 3 0 0 1 16 21 14 14 0 0 1 3 8a3 3 0 0 1 1.6-3.2z"/></svg>',
  box:'<svg viewBox="0 0 24 24"><path d="M3.5 7.5L12 3l8.5 4.5v9L12 21l-8.5-4.5z"/><path d="M3.5 7.5L12 12l8.5-4.5M12 12v9"/></svg>',
  plus:'<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>'
@@ -2187,7 +2197,7 @@ function jobStrip(w){
  if(total<2)return '';
  const checked=w.units.filter(id=>w.checks[id]?.result).length;
  const next=w.units.find(id=>!w.checks[id]?.result);
- return `<div class="jobstrip" role="group" aria-label="Job shortcuts"><div role="status" aria-label="${checked} of ${total} units checked">${checked} / ${total}<div class="prog" style="margin-bottom:0"><i style="width:${Math.round(100*checked/total)}%"></i></div></div>
+ return `<div class="jobstrip" role="group" aria-label="Job shortcuts"><div role="status" aria-label="${checked} of ${total} units checked">${checked} / ${total}<span class="checked-label"> checked</span><div class="prog"><i style="width:${Math.round(100*checked/total)}%"></i></div></div>
  ${next?B('jobJump','Next unchecked','primary','u-'+next):B('jobJump','Units','','job-units')}${B('jobJump','Summary',next?'':'primary','job-summary')}</div>`;
 }
 function vWork(id){
@@ -2592,7 +2602,10 @@ function vOrders(){
  let rs=S.reports.filter(r=>!crew||crew.includes(r.by));
  const nd=rs.filter(r=>{const b=billOf(r);return b&&b.status==='draft'}).length;
  if(showPrice&&f!=='all')rs=rs.filter(r=>{const b=billOf(r);return f==='draft'?b&&b.status==='draft':b&&b.status!=='draft'});
- if(q)rs=rs.filter(r=>qmatch(q,r.no+' '+r.title+' '+r.locs+' '+(P(r.by)?.name||'')+' '+(r.text||'')));
+ if(q){
+  const exact=orderNumberKey(q),found=exact?rs.filter(r=>orderNumberKey(r.no)===exact):[];
+  rs=found.length?found:rs.filter(r=>qmatch(q,r.no+' '+r.title+' '+r.locs+' '+(P(r.by)?.name||'')+' '+(r.text||'')));
+ }
  const days0=[...new Set(rs.map(r=>r.date))].sort().reverse(),cut=!q&&!ui.oAll&&days0.length>12,days=cut?days0.slice(0,10):days0;
  const myFree=S.work.filter(w=>w.status==='done'&&w.doneBy===S.me&&!w.rep).length;
  const tot=st=>S.bills.filter(b=>st==='draft'?b.status==='draft':b.status!=='draft').reduce((a,b)=>a+calc(b).charge,0);
@@ -3581,10 +3594,17 @@ function demoLong(){
  S.book.push({name:'20x25x2 pleated filter',cost:7},{name:'A36 belt',cost:11},{name:'Defrost control board',cost:95});
  S.quotes=S.quotes||[];
 }
+// Entry points for reviewing only the local sample workspace. Real sign-in ignores preview.
+function demoPreview(){
+ if(location.hash!=='#demo')return '';
+ const match=/(?:^|[?&])preview=(owner|tech|accounting)(?:&|$)/.exec(location.search||'');
+ return match?{owner:'mark',tech:'chris',accounting:'pat'}[match[1]]:'';
+}
 function startDemo(){
- S.demo=true;uidSeed=1;demoSeed();S.me=S.real='daniel';chDemo();let picked=false;{let r='';try{r=sessionStorage.getItem('dh_demorole')||'';sessionStorage.removeItem('dh_demorole')}catch(e){}const p=r==='admin'?'daniel':r==='tech'?'chris':r==='foreman'?'david':r==='office'?(S.people.find(x=>x.role==='office')||{}).id:'';if(p&&ix('p',S.people,p)){S.me=p;picked=true}}
+ const preview=demoPreview();
+ S.demo=true;uidSeed=1;demoSeed();S.me=S.real='daniel';chDemo();let picked=false;{let r='';try{r=sessionStorage.getItem('dh_demorole')||'';sessionStorage.removeItem('dh_demorole')}catch(e){}const p=preview||(r==='admin'?'daniel':r==='tech'?'chris':r==='foreman'?'david':r==='office'?(S.people.find(x=>x.role==='office')||{}).id:'');if(p&&ix('p',S.people,p)){S.me=p;picked=true}}
  [['rfp',['rfp-EF3'],'Replace EF-3 belt and bearings','draft'],['rfp',['rfp-CH2'],'Replace CH-2 condenser fan motor','sent']].forEach(([loc,us,title,st])=>{const q={id:uid(),no:qNo(),qd:mdY(today()),date:today(),by:'david',loc,units:us,title,scope:'',lines:[],status:st,valid:D(30),notes:''};autoLines(q);S.quotes.push(q)});[['ivc-RTU1',150,'Replace RTU-1 (2007 Trane, compressor failed) with a new Carrier 10 ton'],['ivc-RTU4',120,'Replace RTU-4 (cracked heat exchanger) with a new Carrier 5 ton']].forEach(([u,d,title])=>{const q={id:uid(),no:qNo(),qd:mdY(D(-d)),date:D(-d),by:'david',loc:'ivc',units:[u],title,scope:'',lines:[],status:'accepted',valid:D(-d+30),notes:'Customer approved by email.'};autoLines(q);S.quotes.push(q)});S.mode=null;sheet=null;stack=[{v:home()}];anim=true;
- uidSeed=0;lsInit();S.audit=[];audMine=[];if(picked)stack=[{v:home()}];else restorePlace();try{history.replaceState(null,'','#demo')}catch(e){}render();
+ uidSeed=0;lsInit();S.audit=[];audMine=[];if(picked)stack=[{v:home()}];else restorePlace();try{history.replaceState(null,'',preview?location.pathname+'#demo':'#demo')}catch(e){}render();
 }
 
 
@@ -4961,6 +4981,11 @@ document.addEventListener('keydown',e=>{
  if(document.querySelector('.peek,.lightbox,.thmenu')||plc)return;
  const b=whoEl.querySelector('[data-a=search]');if(b){e.preventDefault();b.click()}
 });
+// A full date and letter are one identifier. Do not match an arbitrary letter in notes.
+function orderNumberKey(value){
+ const m=/^(?:order\s*#?\s*)?(\d{1,2})\/(\d{1,2})\/(\d{4})\s*([a-z]+)$/i.exec(String(value||'').trim());
+ return m?Number(m[1])+'/'+Number(m[2])+'/'+m[3]+' '+m[4].toUpperCase():'';
+}
 function canOpenOrder(r){
  return !!r&&(role()==='admin'||role()==='office'||r.by===S.me||(role()==='foreman'&&P(r.by)?.crew===S.me));
 }
@@ -5007,7 +5032,8 @@ function shSearch(){const q=(ui.gq||'').trim().toLowerCase(),qw=q.split(/\s+/).m
  const locs=S.locs.filter(l=>!l.archived&&has(l.name,l.site,l.addr,l.contact)).slice(0,6);
  const units=S.units.filter(u=>!u.retired&&has(L(u.loc)?.name,u.tag,u.type,u.where,u.model,u.serial,(u.feats||[]).join(' '))).slice(0,10);
  const jobs=S.work.filter(w=>has(w.title,w.notes,w.loc?L(w.loc)?.name:'')).sort((a,b)=>(a.status==='done')-(b.status==='done')||b.date.localeCompare(a.date)).slice(0,8);
- const ords=S.reports.filter(r=>canOpenOrder(r)&&has(r.no,r.title,r.locs,!tg&&r.text)).slice(0,6);
+ const exact=orderNumberKey(q),found=exact?S.reports.filter(r=>canOpenOrder(r)&&orderNumberKey(r.no)===exact):[];
+ const ords=(found.length?found:S.reports.filter(r=>canOpenOrder(r)&&has(r.no,r.title,r.locs,!tg&&r.text))).slice(0,6);
  const reqs=S.partreq.filter(r=>has(r.item)).slice(0,6),ppl=S.people.filter(p=>has(p.name,p.phone,p.email)).slice(0,5),stk=invItems().filter(it=>has(it.name,it.pn,it.cat)).slice(0,6);
  const sec=(t,a)=>a.length?`<h2>${t}</h2>${a.join('')}`:'';
  const out=sec('Customers',locs.map(l=>R('place',l.id,l.name,[l.site,l.addr].filter(Boolean).join(' · ')||'Customer')))+sec('Units',units.map(u=>R('unit',u.id,u.tag+' · '+u.type,L(u.loc).name+(u.where?' · '+u.where:'')+' · '+SW[u.status])))+sec('Jobs',jobs.map(w=>R('work',w.id,w.title,(w.loc?L(w.loc).name+' · ':'')+(w.status==='done'?'Done '+short(w.doneOn||w.date):dayLabel(w.date))+(w.who?' · '+P(w.who).name.split(' ')[0]:''))))+sec('Orders',ords.map(r=>R('order',r.id,'Order '+(r.no||''),r.title)))+sec('In stock',stk.map(it=>R('stock',it.rows[0].id,it.name,it.qty+' on hand · '+it.rows.map(x=>x.place.replace(/^At /,'')).join(', '))))+sec('Part requests',reqs.map(r=>R('pqOpen',r.id,r.item,reqFor(r)+' · '+RQ[r.status])))+sec('People',ppl.map(p=>R('person',p.id,p.name,p.it?'Admin and IT':roleName(p.role))));
@@ -5423,7 +5449,16 @@ if(a==='chatLeave'){if(viewing())return;if(!confirm('Leave this chat? You will s
   case 'wfinish':msg=finishWalk(WK(v));break;
   case 'wcancel':if(ui.wdel!==v){ui.wdel=v;b.textContent='Tap again to discard';return}S.work=S.work.filter(w=>w.id!==v);ui.wdel=null;back();toast('Walk-through discarded');break;
   case 'dueAll':ui.dueAll=!ui.dueAll;break;
-  case 'laneGo':{const el=document.getElementById('lane-'+v);if(el){const box=el.parentElement;box.scrollTo({left:el.offsetLeft-box.offsetLeft-parseFloat(getComputedStyle(box).paddingLeft||0),behavior:scrollMode()});box.scrollIntoView({behavior:scrollMode(),block:'start'})}return}
+  case 'laneGo':{
+   const el=document.getElementById('lane-'+v);
+   if(el){
+    const box=el.parentElement;
+    box.scrollTo({left:el.offsetLeft-box.offsetLeft-parseFloat(getComputedStyle(box).paddingLeft||0),behavior:scrollMode()});
+    box.scrollIntoView({behavior:scrollMode(),block:'start'});
+    if(!motionOff()&&el.animate)el.animate([{boxShadow:'inset 0 0 0 3px var(--blue)'},{boxShadow:'inset 0 0 0 3px transparent'}],{duration:1500,easing:'ease-in'});
+   }
+   return
+  }
   case 'dueNew':{const u=U(x);draft={title:y+' '+u.tag,loc:u.loc,units:[u.id],date:z,who:null,urgent:false};msg='';sheet={k:'new',fresh:1};break}
   case 'pick':draft.units=draft.units.includes(v)?draft.units.filter(i=>i!==v):[...draft.units,v];break;
   case 'pickAll':{const ids=S.units.filter(u=>!u.retired&&u.loc===draft.loc&&u.type===v).map(u=>u.id),all=ids.every(i=>draft.units.includes(i));draft.units=all?draft.units.filter(i=>!ids.includes(i)):[...new Set([...draft.units,...ids])];break}
