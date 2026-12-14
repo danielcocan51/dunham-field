@@ -1395,13 +1395,20 @@ function mountMap(){
  window.L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:21,maxNativeZoom:19}).addTo(m);
  if(mv)m.on('moveend',()=>{const c=m.getCenter();l.map.lat=c.lat;l.map.lng=c.lng;l.map.zoom=m.getZoom();save()});
 }
+let mapRequest=0;
 async function findMap(lid){
- const l=L(lid);if(!l.addr){toast('Add the address in Site notes first.');return}
+ const l=L(lid),page=cur(),by=S.me,level=ui.lv,wasRole=role(),full=fsOn(),session=ui.fsSess;
+ if(!l||l.ghost||page.a!==lid||(!full&&page.v!=='place')||!fsCan()||!ui.design||level==='Inside')return;
+ const id=++mapRequest,addr=l.addr,original=JSON.stringify(l.map),active=()=>id===mapRequest&&page===cur()&&cur().a===lid&&ui.lv===level&&session===ui.fsSess&&by===S.me&&wasRole===role()&&fsCan()&&ui.design&&L(lid)===l&&!l.ghost&&l.addr===addr&&JSON.stringify(l.map)===original&&(!full||(ui.fsDraw==='more'&&!ui.bpDraft));
+ if(!l.addr){toast('Add the address in Site notes first.');return}
  toast('Finding the address…');
  try{const r=await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&q='+encodeURIComponent(l.addr));const j=await r.json();
-  if(!j.length){toast('Could not find that address. Check it in Site notes.');return}
+  if(!active())return;
+  const coord=(v,max)=>(typeof v==='number'||(typeof v==='string'&&v.trim()!==''))&&Number.isFinite(+v)&&Math.abs(+v)<=max;
+  if(!Array.isArray(j)||!coord(j[0]?.lat,90)||!coord(j[0]?.lon,180)){toast('Could not find that address. Check it in Site notes.');return}
+  if(full){fsTimers();fsAbort('',true);fsAlignAt=0;ui.fsDraw=null;ui.fsNoImg=false;document.getElementById('fsmap')?.remove()}
   l.map={lat:+j[0].lat,lng:+j[0].lon,zoom:19,show:true};ui.mapMove=true;save();render();toast('Map found. Move and zoom it to line up the building.')}
- catch(e){toast('Could not reach the map service. Check your signal.')}
+ catch(e){if(active())toast('Could not reach the map service. Check your signal.')}
 }
 function svgPt(svg,e){const pt=svg.createSVGPoint();pt.x=e.clientX;pt.y=e.clientY;return pt.matrixTransform(svg.getScreenCTM().inverse())}
 let drag=null;
@@ -1687,7 +1694,7 @@ function fsTap(d,x,y){
 document.addEventListener('input',e=>{if(e.target.id==='fsq'&&fsOn()){ui.fsQ=e.target.value;const l=document.getElementById('fslist');if(l)l.innerHTML=fsList()}});
 document.addEventListener('change',e=>{const t=e.target;if(!fsOn())return;
  if(t.id==='fslv'){e.stopPropagation();bpSwitch(t.value);render();return}
- if(t.id==='fsimg'){e.stopPropagation();ui.fsNoImg=!t.checked;render();return}
+ if(t.id==='fsimg'){e.stopPropagation();ui.fsNoImg=!t.checked;if(ui.fsNoImg){ui.mapMove=false;fsAlignAt=0}render();return}
  if(t.dataset&&t.dataset.arl&&!viewing()&&ui.design){const[l,id]=t.dataset.arl.split('|'),a=fsAreaOf(l,ui.lv,id);if(a&&(t.dataset.was||'')!==(a.label||'')){fsUndoAdd({t:'area',lid:l,lv:ui.lv,id,from:{...fsAreaSnap(a),label:t.dataset.was||''},to:fsAreaSnap(a)});t.dataset.was=a.label||''}}},true);
 function fsNudge(dir){const u=fsSel(),G=fsG();if(!u||!G||!fsCan()||!ui.design||!fsOn())return;const at=spots(fsUnits(cur().a).filter(x=>lvOf(x)===ui.lv),ui.lv)(u),k=G.k0*fsView().s,st=Math.max(.25,2/k);
  const from={x:u.x??null,y:u.y??null,lv:u.lv??null},x=Math.max(10,Math.min(390,at[0]*4+(dir==='l'?-st:dir==='r'?st:0))),y=Math.max(10,Math.min(250,at[1]*2.6+(dir==='u'?-st:dir==='d'?st:0)));
@@ -1709,16 +1716,18 @@ function fsClick(a,v){
  if(a==='fsDone'){if(ui.bpDraft){ui.bpDraft=null;return 1}back();return 1}
  if(a==='fsGone'){stack=[{v:tabsFor().some(t=>t[0]==='places')?'places':home()}];anim=true;msg='';scrollTo(0,0);return 1}
  if(a==='fsRetry'){const k=document.getElementById('fssave')?.dataset.st;if(k==='bad'&&!S.demo&&!viewing()){clearTimeout(saveT);sync();toast('Trying again…')}else toast(fsSaveTxt()[2]);return 1}
- if(a==='fsDraw'){fsTimers();fsAbort('',true);fsAlignAt=0;ui.fsDraw=ui.fsDraw===v||!v?null:v;ui.fsPick=null;if(ui.fsDraw==='units')setTimeout(()=>{const q=document.getElementById('fsq');if(q&&matchMedia('(pointer:fine)').matches)q.focus()},30);return 1}
+ if(a==='fsDraw'){mapRequest++;fsTimers();fsAbort('',true);fsAlignAt=0;ui.fsDraw=ui.fsDraw===v||!v?null:v;ui.fsPick=null;if(ui.fsDraw==='units')setTimeout(()=>{const q=document.getElementById('fsq');if(q&&matchMedia('(pointer:fine)').matches)q.focus()},30);return 1}
  if(a==='fsFit'){ui.fsDraw=null;fsFit();fsKeep();return 1}
  if(a==='fsClear'){fsView().sel=null;ui.selArea=null;ui.fsPick=null;ui.fsDel=null;fsKeep();return 1}
  if(a==='fsPick'){const u=U(v);if(!u||u.ghost||u.retired||u.loc!==cur().a)return 1;const searching=ui.fsDraw==='units';bpSwitch(lvOf(u));const vw=fsView();vw.sel=u.id;ui.selArea=null;ui.fsPick=null;if(searching){const at=spots(fsUnits(cur().a).filter(x=>lvOf(x)===ui.lv),ui.lv)(u);vw.cx=at[0]*4;vw.cy=at[1]*2.6;vw.s=Math.max(vw.s,3);ui.fsDraw=null}fsKeep();return 1}
  if(a==='fsOpenU'){ui.utab='over';ui.uedit=false;ui.uopen={};ui.uhf='All';sheet={k:'unit',id:v,fresh:1};return 1}
- if(a==='fsEdit'){if(!fsCan())return 1;ui.design=!ui.design;ui.mapMove=false;ui.selArea=null;ui.fsDraw=null;ui.fsDel=null;toast(ui.design?'Tap Draw or select an item to move it.':'Editing off.');return 1}
+ if(a==='fsEdit'){if(!fsCan())return 1;mapRequest++;ui.design=!ui.design;ui.mapMove=false;ui.selArea=null;ui.fsDraw=null;ui.fsDel=null;toast(ui.design?'Tap Draw or select an item to move it.':'Editing off.');return 1}
  if(a==='fsUndo'){if(ui.design)fsStep(true);return 1}
  if(a==='fsRedo'){if(ui.design)fsStep(false);return 1}
  if(a==='fsNudge'){if(ui.design&&fsCan())fsNudge(v);return 1}
- if(a==='fsAlign'){if(!fsCan()||!ui.design)return 1;fsTimers();fsAbort('',true);fsAlignAt=0;ui.mapMove=!ui.mapMove;ui.fsDraw=null;fsView().sel=null;ui.selArea=null;if(!ui.mapMove)toast('Alignment mode closed.');return 1}
+ if(a==='fsAlign'){if(!fsCan()||!ui.design)return 1;
+  if(!ui.mapMove){const m=L(cur().a)?.map;if(!m?.show||ui.lv==='Inside')return 1;ui.fsNoImg=false}
+  mapRequest++;fsTimers();fsAbort('',true);fsAlignAt=0;ui.mapMove=!ui.mapMove;ui.fsDraw=null;fsView().sel=null;ui.selArea=null;if(!ui.mapMove)toast('Alignment mode closed.');return 1}
  if(a==='fsAreaDel'){if(!fsCan()||!ui.design)return 1;if(ui.fsDel!==v){ui.fsDel=v;return 1}const l=L(cur().a),pl=(l.plan||{})[ui.lv]||[],i=pl.findIndex(x=>x.id===v);if(i>=0){fsUndoAdd({t:'area',lid:l.id,lv:ui.lv,id:v,from:fsAreaSnap(pl[i]),to:null});pl.splice(i,1)}ui.selArea=null;ui.fsDel=null;save();toast('Area deleted. Tap Undo to bring it back.');return 1}
  return 0}
 
@@ -6013,15 +6022,15 @@ if(a==='chatLeave'){if(viewing())return;if(!confirm('Leave this chat? You will s
   case 'place':sheet=null;ui.typeF='All';ui.move=false;ui.mv=null;ui.design=false;ui.mapMove=false;go('place',v);break;
   case 'typeF':ui.typeF=v;break;
   case 'pv':ui.pv=v;ui.move=false;ui.mv=null;break;
-  case 'lv':ui.lv=v;ui.mv=null;ui.selArea=null;ui.mapMove=false;break;
+  case 'lv':mapRequest++;ui.lv=v;ui.mv=null;ui.selArea=null;ui.mapMove=false;break;
   case 'd3':ui.d3=!ui.d3;ui.move=false;ui.mv=null;break;
   case 'move':ui.move=!ui.move;ui.mv=null;break;
-  case 'design':ui.design=!ui.design;ui.selArea=null;ui.mapMove=false;break;
+  case 'design':mapRequest++;ui.design=!ui.design;ui.selArea=null;ui.mapMove=false;break;
   case 'mapFind':findMap(cur().a);return;
   case 'archLoc':if(role()!=='admin')break;if(ui.arch!==v){ui.arch=v;break}L(v).archived=true;ui.arch=null;back();toast('Customer removed');break;
   case 'retire':if(ui.ret!==v){ui.ret=v;break}U(v).retired=true;ui.ret=null;sheet=null;toast('Unit retired');break;
-  case 'mapToggle':{const l=L(cur().a);l.map.show=!l.map.show;ui.mapMove=false;break}
-  case 'mapMove':ui.mapMove=!ui.mapMove;break;
+  case 'mapToggle':{mapRequest++;const l=L(cur().a);l.map.show=!l.map.show;ui.mapMove=false;break}
+  case 'mapMove':mapRequest++;ui.mapMove=!ui.mapMove;break;
   case 'rmArea':{const l=L(cur().a);l.plan[ui.lv]=l.plan[ui.lv].filter(a=>a.id!==v);ui.selArea=null;break}
   case 'mk':if(ui.design)return;if(ui.move&&!ui.d3){ui.mv=ui.mv===v?null:v;break}if(ui.d3){sheet={k:'unit',id:v,fresh:1};break}{const a=ui.usel=ui.usel||[];const i=a.indexOf(v);i>=0?a.splice(i,1):a.push(v)}break;
   case 'bpdrop':{if(ui.design||!ui.move||!ui.mv)return;const sv=b,pt=sv.createSVGPoint();pt.x=e.clientX;pt.y=e.clientY;const q=pt.matrixTransform(sv.getScreenCTM().inverse()),u=U(ui.mv);
