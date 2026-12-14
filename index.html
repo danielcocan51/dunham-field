@@ -3827,6 +3827,15 @@ function vBooks(){
   <div class="row">${B('bkDl','Invoices','grow','inv')}${B('bkDl','Payments','grow','pay')}${B('bkDl','Spending','grow','pur')}</div></div>${qbCard()}`;
 }
 /* QuickBooks Online link: read only. Keys and tokens stay on the server (edge function qbo). */
+/* Only Daniel can unlink QuickBooks. The server enforces it too. */
+const qbOwner=()=>S.real==='daniel'&&!viewing()&&!S.demo;
+function shQbLink(){
+ if(!qbOwner())return '';
+ const q=ui.qb;if(!q)setTimeout(()=>qbo('status'),0);
+ const body=!q||q.busy?`<div class="meta">${esc(q?q.busy:'Checking the QuickBooks link…')}</div>`:q.err?`<div class="err">${esc(q.err)}</div>${B('qbo','Try again','','status')}`:!q.connected?'<div class="meta">QuickBooks is not linked. Connect it from the Books tab.</div>':
+  `<div class="meta">Linked${q.co?' to '+esc(q.co):''}. Only you can unlink it. Unlinking stops the app reading QuickBooks until it is connected again.</div>${B('qbo',q.sure?'Tap again to unlink':'Unlink QuickBooks',q.sure?'danger':'','disconnect')}`;
+ return `<div class="wtop"><h1>QuickBooks link</h1>${B('close','Close','ghost')}</div>${body}`;
+}
 function qbCard(){
  if(S.demo||viewing()||!acctAdmin()||!sb)return '';
  const q=ui.qb;if(!q){setTimeout(()=>qbo('status'),0);return `<div class="card"><h2>QuickBooks</h2><div class="meta">Checking the QuickBooks link…</div></div>`}
@@ -3838,11 +3847,11 @@ function qbCard(){
  else if(!q.connected)body=`<div class="meta">Link QuickBooks so the app can read customers, invoices and payments. It only reads. Nothing in QuickBooks changes.</div>${prac}${B('qbo','Connect QuickBooks','primary','start')}`;
  else body=`<div class="kv"><span>Linked${q.co?' to <b>'+esc(q.co)+'</b>':''}</span><b>${pill('p-done','Connected')}</b></div><div class="meta">Since ${esc(short((q.connected.at||'').slice(0,10)))}. It only reads. Nothing in QuickBooks changes.</div>${prac}
   <div class="row">${B('qbr','See QuickBooks records','primary grow')}</div>
-  <div class="row">${B('qbo','Check the link','grow','company')}${B('qbo',q.sure?'Tap again to unlink':'Unlink',(q.sure?'danger ':'')+'grow','disconnect')}</div>`;
+  <div class="row">${B('qbo','Check the link','grow','company')}</div>`;
  return `<div class="card"><h2>QuickBooks</h2>${body}</div>`;
 }
 async function qbo(act){
- if(!sb||S.demo||viewing()||!acctAdmin())return;
+ if(!sb||S.demo||viewing()||!acctAdmin()||(act==='disconnect'&&!qbOwner()))return;
  const q=ui.qb=ui.qb||{};
  if(act==='disconnect'&&!q.sure){q.sure=1;render();return}
  q.sure=0;q.err='';q.busy=act==='start'?'Opening QuickBooks…':act==='disconnect'?'Unlinking…':'Checking the QuickBooks link…';render();
@@ -3852,7 +3861,7 @@ async function qbo(act){
   const d=await r.json().catch(()=>({}));
   if(r.status===403)throw new Error('Only the owner or accounting admin can manage QuickBooks.');
   if(act==='start'){if(!d.url)throw new Error(d.error==='not_configured'?'The QuickBooks keys are not on the server yet.':'Could not open QuickBooks. Try again.');location.href=d.url;return}
-  if(act==='company'){if(!r.ok)throw new Error(r.status===409?'QuickBooks is not linked.':'QuickBooks did not answer. Try again, or unlink and connect again.');q.co=d.name||'';q.busy='';toast('QuickBooks link works');return render()}
+  if(act==='company'){if(!r.ok)throw new Error(r.status===409?'QuickBooks is not linked.':'QuickBooks did not answer. Try again, or ask Daniel to connect it again.');q.co=d.name||'';q.busy='';toast('QuickBooks link works');return render()}
   if(act==='disconnect'){if(!r.ok)throw new Error('Could not unlink. Try again.');ui.qb={busy:''};toast('QuickBooks unlinked');return qbo('status')}
   if(!r.ok)throw new Error('Could not reach the QuickBooks link. Try again.');
   Object.assign(q,{configured:!!d.configured,env:d.env,connected:d.connected||null,busy:''});
@@ -4268,7 +4277,7 @@ function moneyClick(a,v,btn){
  case 'bp':ui.bp=v;return 1;
  case 'bcAll':ui.bcAll=!ui.bcAll;return 1;
  case 'bkDl':booksDownload(v);return 0;
- case 'qbo':qbo(v);return 0;case 'qbr':qbrOpen();return 0;
+ case 'qbo':qbo(v);return 0;case 'qbr':qbrOpen();return 0;case 'qblink':if(ui.qb)ui.qb.sure=0;sheet={k:'qblink',fresh:1};return 1;
  case 'bizNew':ui.pu=puBlank({for:'biz',cat:'Fuel'});ui.ocr='';msg='';sheet={k:'buy',fresh:1};return 1;
  case 'inf':ui.inf=v;return 1;
  case 'instNew':newQuote({install:true});return 1;
@@ -4394,7 +4403,7 @@ function vPerms(a){
 function shMenu(){const real=P(S.real),it=real&&real.it;let th='auto';try{const t=localStorage.getItem('dunham-theme');if(t==='light'||t==='dark')th=t}catch(_){}
  const row=(a,ic,t,sub,v='')=>`<button type="button" class="mrow" data-a="${a}" data-v="${esc(v)}"><span class="mic" aria-hidden="true">${ic}</span><span><b>${t}</b>${sub?`<br><span class="meta">${sub}</span>`:''}</span></button>`;
  return `<div class="wtop"><div><h1>Menu</h1><div class="meta">${esc(me().name)} · ${esc(pTitle(me()))}</div></div>${B('close','Close','ghost')}</div>
- <div class="mlist">${row('train','<b>?</b>','Training','How to use the app')}${row('tcHub','<b>±</b>','Calculators','Charge, belts, wire, gas and more')}${row('contacts',I.phone,'Phone list','Call or text the team')}${acctAdmin()&&clockOn()?row('clockPage','<b>⏱</b>','Time clock','Who is on, bypass codes, fix times'):''}${it?row('viewpick',I.board,S.me!==S.real?(S.demo?'Acting as ':'Viewing as ')+esc(me().name.split(' ')[0]):'Mode: '+esc(roleLabel()),'See the app the way each person does'):''}${role()==='admin'&&!viewing()?row('team',I.clip,'Team','People and sign-ins')+row('permsGo',I.check,'Who can do what','Pick what each person is allowed to do'):''}</div>
+ <div class="mlist">${row('train','<b>?</b>','Training','How to use the app')}${row('tcHub','<b>±</b>','Calculators','Charge, belts, wire, gas and more')}${row('contacts',I.phone,'Phone list','Call or text the team')}${acctAdmin()&&clockOn()?row('clockPage','<b>⏱</b>','Time clock','Who is on, bypass codes, fix times'):''}${it?row('viewpick',I.board,S.me!==S.real?(S.demo?'Acting as ':'Viewing as ')+esc(me().name.split(' ')[0]):'Mode: '+esc(roleLabel()),'See the app the way each person does'):''}${qbOwner()?row('qblink',I.clip,'QuickBooks link','Only you can see this'):''}${role()==='admin'&&!viewing()?row('team',I.clip,'Team','People and sign-ins')+row('permsGo',I.check,'Who can do what','Pick what each person is allowed to do'):''}</div>
  <div class="f" style="margin-top:12px">Screen</div><div class="segsm" role="tablist">${[['auto','Auto'],['light','Light'],['dark','Dark']].map(([k,t])=>B('theme',t,th===k?'on':'',k)).join('')}</div>
  <div class="row" style="margin-top:16px">${S.demo?B('exitdemo','Exit demo','grow'):viewing()?B('backme','Back to me','grow'):B('pwChange','Change password','grow')+B('signout','Sign out','grow')}</div>`}
 function teamEdit(p){const foremen=S.people.filter(f=>f.role==='foreman'&&f.id!==p.id),self=p.id===S.me,rv=p.role==='office'&&p.acct_admin?'office-admin':p.role;
@@ -6475,7 +6484,7 @@ function render_(){
  mountMap();fsMount();
  screenTransition(c,tabs);
  const st=sheetEl.querySelector('.sheet')?.scrollTop||0;
- patch(sheetEl,sheet?`<div class="sheetwrap${sheet.fresh?' anim':''} sk-${sheet.k}" data-a="close"><div class="sheet" role="dialog" aria-modal="true"><div class="grab"></div>${sheet.k==='sentOrder'?sentOrder(sheet.id):sheet.k==='recv'?shRecv():sheet.k==='search'?shSearch():sheet.k==='person'?shPerson(sheet.id):sheet.k==='contacts'?shContacts():sheet.k==='cat'?shCat():sheet.k==='rev'?shRev():sheet.k==='bulk'?shBulk():sheet.k==='blist'?shBList(sheet.id):sheet.k==='pqd'?shPq(sheet.id):sheet.k==='bchk'?shBchk(sheet.id):sheet.k==='std'?shStd(sheet.id):sheet.k==='diag'?shDiag():sheet.k==='buy'?shBuy():sheet.k==='preq'?shReq():sheet.k==='stock'?shStock():sheet.k==='task'?shTask():sheet.k==='walk'?shWalk():sheet.k==='viewas'?shViewAs():sheet.k==='menu'?shMenu():sheet.k==='new'?shNew():sheet.k==='assign'?shAssign(sheet.id):shUnit(sheet.id)+edLink('units',sheet.id)}</div></div>`:'');
+ patch(sheetEl,sheet?`<div class="sheetwrap${sheet.fresh?' anim':''} sk-${sheet.k}" data-a="close"><div class="sheet" role="dialog" aria-modal="true"><div class="grab"></div>${sheet.k==='sentOrder'?sentOrder(sheet.id):sheet.k==='recv'?shRecv():sheet.k==='search'?shSearch():sheet.k==='person'?shPerson(sheet.id):sheet.k==='contacts'?shContacts():sheet.k==='cat'?shCat():sheet.k==='rev'?shRev():sheet.k==='bulk'?shBulk():sheet.k==='blist'?shBList(sheet.id):sheet.k==='pqd'?shPq(sheet.id):sheet.k==='bchk'?shBchk(sheet.id):sheet.k==='std'?shStd(sheet.id):sheet.k==='diag'?shDiag():sheet.k==='buy'?shBuy():sheet.k==='preq'?shReq():sheet.k==='stock'?shStock():sheet.k==='task'?shTask():sheet.k==='walk'?shWalk():sheet.k==='viewas'?shViewAs():sheet.k==='menu'?shMenu():sheet.k==='qblink'?shQbLink():sheet.k==='new'?shNew():sheet.k==='assign'?shAssign(sheet.id):shUnit(sheet.id)+edLink('units',sheet.id)}</div></div>`:'');
  if(sheet){const se=sheetEl.querySelector('.sheet');if(!sheet.fresh)se.scrollTop=st;else se.scrollTop=0;sheet.fresh=0}
  if(ui.restoreY!=null){const y=ui.restoreY;ui.restoreY=null;restoreBoard();void document.documentElement.scrollHeight;scrollTo(0,y);
   const tok=ui.scrollTok={c:cur(),n:stack.length,sh:!!sheet};requestAnimationFrame(()=>{if(ui.scrollTok!==tok)return;ui.scrollTok=null;if(cur()!==tok.c||stack.length!==tok.n||!!sheet!==tok.sh)return;if(Math.abs(scrollY-y)>2)scrollTo(0,y)})}
