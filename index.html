@@ -4094,8 +4094,8 @@ function moneyChange(t){
  return 0;
 }
 
-/* Passwords: owner and admins make new ones (edge function set-password); anyone can change their own. */
-function canPw(p){const me=P(S.real);return !S.demo&&!viewing()&&!!me&&(me.role==='super'||(me.role==='admin'&&p.role!=='super'))}
+/* Passwords: owner and admins make new ones (edge function set-password); only the owner or the IT admin can reset the owner's. Anyone can change their own. */
+function canPw(p){const me=P(S.real);return !S.demo&&!viewing()&&!!me&&(me.role==='super'||(me.role==='admin'&&(p.role!=='super'||!!me.it)))}
 function pwBox(html){let d=document.getElementById('pwbox');if(!d){d=document.createElement('dialog');d.id='pwbox';d.style.cssText='border:0;padding:0;background:transparent;width:min(420px,92vw);color:inherit';document.body.appendChild(d)}d.innerHTML=`<div class="card" style="margin:0">${html}</div>`;if(!d.open)d.showModal();return d}
 function pwChange(){const d=pwBox(`<h2>Change password</h2><input id="pw1" type="password" autocomplete="new-password" placeholder="New password" aria-label="New password"><input id="pw2" type="password" autocomplete="new-password" placeholder="Type it again" aria-label="Type it again"><div class="err" id="pwe" hidden></div><div class="row"><button type="button" class="primary grow" data-x="ok">Save</button><button type="button" class="grow" data-x="no">Cancel</button></div>`);
  const say=t=>{const e=d.querySelector('#pwe');e.textContent=t;e.hidden=false};
