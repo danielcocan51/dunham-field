@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="20261214111900">
+<meta name="build" content="20261214113500">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <script>try{var t=localStorage.getItem("dunham-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
@@ -626,6 +626,7 @@ button:focus-visible,summary:focus-visible,a:focus-visible{outline:3px solid var
 .pulse[open] .boardtop{animation:openPanel .15s ease-out}
 @media(max-width:620px){.pulse>summary{display:grid;grid-template-columns:1fr auto;gap:8px}.pulseInfo{grid-row:2;grid-column:1/-1}.pulse>summary::after{grid-column:2;grid-row:1}.pulseInfo span{font-size:13px}}
 /* The job strip only navigates. The last step still requires a separate confirmation. */
+.jsplit{display:block;font-size:12px;font-weight:700;color:var(--muted);line-height:1.2}.tile .tbld{display:block;font-size:11px;font-weight:700;color:var(--muted);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .jobstrip{display:flex;align-items:center;gap:7px;position:sticky;top:calc(var(--top-h) + 5px);z-index:3;padding:6px;background:var(--surface);box-shadow:0 3px 14px #12345a18;border:1px solid var(--line2);border-radius:15px}
 .jobstrip>div{flex:1;min-width:0;padding-inline:6px;font-weight:800;color:var(--navy);font-size:15px;font-variant-numeric:tabular-nums}
 .jobstrip button{font-size:15px;min-height:46px;padding:7px 12px}
@@ -2887,8 +2888,10 @@ function jobStrip(w){
  const total=w.units.length;
  if(total<2)return '';
  const checked=w.units.filter(id=>w.checks[id]?.result).length;
- const next=w.units.find(id=>!w.checks[id]?.result);
- return `<div class="jobstrip" role="group" aria-label="Job shortcuts"><div role="status" aria-label="${checked} of ${total} units checked">${checked} / ${total}<span class="checked-label"> checked</span><div class="prog"><i style="width:${Math.round(100*checked/total)}%"></i></div></div>
+ // Return-visit units (open tasks) are neither checked nor next; they carry over at Finish.
+ const {move,pending}=closeoutScope(w),next=pending[0];
+ const split=[pending.length?pending.length+' to check':'',move.length?move.length+' for return':''].filter(Boolean).join(' · ');
+ return `<div class="jobstrip" role="group" aria-label="Job shortcuts"><div role="status" aria-label="${checked} of ${total} units checked${split?', '+split:''}">${checked} / ${total}<span class="checked-label"> checked</span>${split?`<small class="jsplit">${split}</small>`:''}<div class="prog"><i style="width:${Math.round(100*checked/total)}%"></i></div></div>
  ${next?B('jobJump','Next unchecked','primary','u-'+next):B('jobJump','Units','','job-units')}${B('jobJump','Summary',next?'':'primary','job-summary')}</div>`;
 }
 function vWork(id){
@@ -2905,7 +2908,11 @@ function vWork(id){
  ${!lock||picsOf(w).length?`<div class="f">${w.tasks&&w.tasks.length?'Other photos for this job':'Photos for this job'}</div>${picStrip('j|'+id,w,{lock,label:w.title})}`:''}
  ${!lock&&w.status==='todo'?B('start','Start job','primary',id):''}${(()=>{const g=x=>'<span class="tgs">'+x+'</span>',t=[];if(boss()&&!lock)t.push(B('assign','Assign or move'+g('Change the person or day'),'tg',id));if(!lock&&!(w.tasks&&w.tasks.length)&&ui.wtShow!==id)t.push(B('wtNew','Split into tasks'+g('A short list to check off'),'tg',id));if(priceRead()&&w.loc)t.push(B('mkquote','Make a quote'+g('Price it for the customer'),'tg','w:'+id));if(chatOn()&&!viewing())t.push(B('chatAbout','Talk about it'+g(chTalkSub('work',id,'Chat about this job')),'tg','work|'+id));return t.length?'<div class="toolgrid">'+t.join('')+'</div>':''})()}</div>`;
  if(w.units.length){
-  h+=`${lock?'':jobStrip(w)}<div class="tiles" id="job-units">${w.units.map(x=>{const r=w.checks[x]?.result;return `<button type="button" class="tile${r?' chk '+r:''}" data-a="jump" data-v="${x}" data-lp="peek">${esc(U(x).tag)}<small>${r?SW[r]:'Unchecked'}</small>${tileMore(U(x))}</button>`}).join('')}</div>`;
+  const sc=closeoutScope(w),ret=new Set(sc.move),grp={pend:sc.pending,rev:sc.pending.filter(x=>!sc.bulk.includes(x)),ret:sc.move};
+  let jf=!lock&&ui.jf&&ui.jf.id===id?ui.jf.f:'';if(jf&&!(grp[jf]||[]).length)jf='';
+  const shown=jf?w.units.filter(x=>grp[jf].includes(x)):w.units;
+  const chips=!lock&&w.units.length>1&&(sc.pending.length||sc.move.length)?`<div class="row chipscroll" role="group" aria-label="Show units">${[['','All',w.units.length],['pend','To check',grp.pend.length],['rev','Review individually',grp.rev.length],['ret','For return',grp.ret.length]].filter(([k,,n])=>!k||n).map(([k,t,n])=>B('jobF',t+' ('+n+')','chip'+(jf===k?' on':''),id+'|'+k)).join('')}</div>${jf?`<div class="meta">Showing ${shown.length} of ${w.units.length} units. Unit details below and Mark Good still cover the whole job.</div>`:''}`:'';
+  h+=`${lock?'':jobStrip(w)}${chips}<div class="tiles" id="job-units">${shown.map(x=>{const r=w.checks[x]?.result,u=U(x),b=l&&u?unitBuilding(l,u):'';return `<button type="button" class="tile${r?' chk '+r:''}" data-a="jump" data-v="${x}" data-lp="peek">${esc(u.tag)}<small>${r?SW[r]:ret.has(x)?'For return':'Unchecked'}</small>${b?`<span class="tbld">${esc(b)}</span>`:''}${tileMore(u)}</button>`}).join('')}</div>`;
   if(!lock)h+=`<div class="meta">Choose Good, Needs or Down for each checked unit. Hold a tile for history.</div>`;
   h+=w.units.map(x=>unitCard(w,x,lock)).join('');
  }
@@ -4632,7 +4639,7 @@ function closeoutHint(w){
  return `<div class="hint" aria-live="polite">
   ${pending.length?`<b>${pending.length} unchecked</b> · ${pending.slice(0,4).map(id=>esc(U(id)?.tag||id)).join(', ')}${pending.length>4?' and '+(pending.length-4)+' more':''}.`:''}
   ${protectedCount?`<div>Review ${protectedCount} individually for a prior issue or new finding.</div>`:''}
-  ${move.length?`<div>${move.length} will stay open with unfinished tasks.</div>`:''}
+  ${move.length?`<div>${move.length} will stay open with unfinished tasks${pending.length?'':' and carry over to a return visit'}: ${move.slice(0,4).map(id=>esc(U(id)?.tag||id)).join(', ')}${move.length>4?' and '+(move.length-4)+' more':''}.</div>`:''}
   ${bulk.length&&!viewing()?B('oAllGood','I checked '+(bulk.length===1?esc(U(bulk[0]).tag):'all '+bulk.length+' eligible units')+' · Mark Good','ghost',w.id):''}
  </div>`;
 }
@@ -6243,6 +6250,7 @@ if(a==='chatLeave'){if(viewing())return;if(!confirm('Leave this chat? You will s
   case 'walkStart':{const l=val('wl');if(!l){msg='Pick the customer.';break}const w={id:uid(),title:'Walk-through',loc:l,units:[],date:today(),who:S.me,urgent:false,status:'doing',checks:{},hours:'',parts:[],notes:'',walk:true};S.work.push(w);sheet=null;msg='';ui.wu=null;ui.wtype='All';go('walk',w.id);break}
   case 'wopen':ui.wu=null;ui.wtype='All';go('walk',v);break;
   case 'wtype':ui.wtype=v;break;
+  case 'jobF':ui.jf={id:x,f:y||''};break;
   case 'wu':{const w=WK(cur().a);ui.wu=ui.wu===v?null:v;render();if(ui.wu)document.getElementById('wcard')?.scrollIntoView({behavior:scrollMode(),block:'start'});return}
   case 'wres':{const w=WK(x),c=ck(w,y);c.result=z;if(z==='Good')delete c.plan;else if(!c.plan){c.plan='later';c.date=c.date||D(1)}if(!w.units.includes(y))w.units.push(y);break}
   case 'wplan':{const c=ck(WK(x),y);c.plan=z;if(z==='later'&&!c.date)c.date=D(1);break}
