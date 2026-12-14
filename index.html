@@ -5133,19 +5133,19 @@ function mergeIssue(ws){
 function shBulk(){const b=ui.bk,ws=ui.wsel.map(WK).filter(Boolean),locs=[...new Set(ws.map(w=>w.loc))],canMerge=ws.length>1&&locs.length===1&&locs[0],reason=canMerge?mergeIssue(ws):'';
  return `<div class="wtop"><h1>Assign ${ws.length} job${ws.length>1?'s':''}</h1>${B('close','Close','ghost')}</div>
  <div class="wlpick">${ws.map(w=>`<div class="row between" style="flex-wrap:nowrap"><span>${esc(w.title)}<br><span class="meta">${esc(L(w.loc)?.name||'To-do')}${w.who?' · now '+esc(P(w.who)?.name||''):''}</span></span>${B('selRm','×','ghost',w.id)}</div>`).join('')}</div>
- <div class="f">Give them to</div><div class="people">${[{id:'',name:'Nobody yet'},...lanePeople()].map(p=>`<button type="button" class="person${b.who===p.id?' on':''}" data-a="bkWho" data-v="${p.id}"><b>${esc(p.name)}</b><span class="meta">${p.id?openLoad(p.id)+' open now':'Back to Unassigned'}</span></button>`).join('')}</div>
+ <div class="f">Give them to</div><div class="people">${[{id:'keep',name:'Keep each person'},{id:'',name:'Nobody yet'},...lanePeople()].map(p=>`<button type="button" class="person${b.who===p.id?' on':''}" data-a="bkWho" data-v="${p.id}"><b>${esc(p.name)}</b><span class="meta">${p.id==='keep'?'No change to who has them':p.id?openLoad(p.id)+' open now':'Back to Unassigned'}</span></button>`).join('')}</div>
  <div class="grid2"><label class="f">Day<input id="bkd" type="date" data-bk="date" value="${b.date}"></label><label class="f">Urgent<select id="bku" data-bk="urgent"><option value="">Leave as is</option><option value="1"${b.urgent==='1'?' selected':''}>Yes, all urgent</option><option value="0"${b.urgent==='0'?' selected':''}>No</option></select></label></div>
  <div class="meta">Leave the day blank to keep each job's own day.</div>
  ${reason?`<div class="hint">${esc(reason)}</div>`:''}
  ${canMerge&&(!reason||b.merge)?`<label class="check"><input type="checkbox" id="bkm" data-bkc="merge"${b.merge?' checked':''}>Make them one job (one work order at ${esc(L(locs[0]).name)})</label>${b.merge?`<label class="f">Job name<input id="bkt" data-bk="title" value="${esc(b.title)}" placeholder="Work list: ${ws.length} tasks"></label><div class="meta">Each task becomes a line on the job, and every unit is on it.</div>`:''}`:''}
  ${msg?`<div class="err">${msg}</div>`:''}
- <div class="row">${role()==='admin'?B('bulkDel',ui.bkDel?'Tap again to delete '+ws.length:'Delete','danger'):''}${B('bulkSave',b.who?'Assign to '+esc(P(b.who).name.split(' ')[0]):'Save','primary grow')}</div>`}
+ <div class="row">${role()==='admin'?B('bulkDel',ui.bkDel?'Tap again to delete '+ws.length:'Delete','danger'):''}${B('bulkSave',b.who&&b.who!=='keep'?'Assign to '+esc(P(b.who).name.split(' ')[0]):b.who==='keep'?'Save':'Unassign','primary grow')}</div>`}
 function bulkSave(){const b=ui.bk,ws=ui.wsel.map(WK).filter(Boolean);if(!ws.length){sheet=null;return}
  if(b.merge){
   const issue=mergeIssue(ws);if(issue){msg=issue;b.merge=false;return}
-  const first=ws[0],nw={id:uid(),title:b.title.trim()||'Work list: '+ws.length+' tasks',loc:first.loc,units:[...new Set(ws.flatMap(w=>w.units))],date:b.date||ws.map(w=>w.date).sort()[0],who:b.who||null,urgent:b.urgent?b.urgent==='1':ws.some(w=>w.urgent),ot:ws.some(w=>w.ot),status:ws.some(w=>w.status==='doing')?'doing':'todo',checks:Object.assign({},...ws.map(w=>w.checks)),hours:'',parts:ws.flatMap(w=>w.parts),notes:ws.filter(w=>w.notes).map(w=>w.title+': '+w.notes).join('\n'),tasks:ws.flatMap(w=>w.tasks?.length?w.tasks.map(t=>({...t,u:t.u||w.units})):[{t:w.title,u:w.units,done:false}])};
+  const first=ws[0],nw={id:uid(),title:b.title.trim()||'Work list: '+ws.length+' tasks',loc:first.loc,units:[...new Set(ws.flatMap(w=>w.units))],date:b.date||ws.map(w=>w.date).sort()[0],who:b.who==='keep'?(new Set(ws.map(w=>w.who||null)).size===1?ws[0].who||null:null):b.who||null,urgent:b.urgent?b.urgent==='1':ws.some(w=>w.urgent),ot:ws.some(w=>w.ot),status:ws.some(w=>w.status==='doing')?'doing':'todo',checks:Object.assign({},...ws.map(w=>w.checks)),hours:'',parts:ws.flatMap(w=>w.parts),notes:ws.filter(w=>w.notes).map(w=>w.title+': '+w.notes).join('\n'),tasks:ws.flatMap(w=>w.tasks?.length?w.tasks.map(t=>({...t,u:t.u||w.units})):[{t:w.title,u:w.units,done:false}])};
   S.work.push(nw);asgNow(nw);const gone=new Set(ws.map(w=>w.id));S.work=S.work.filter(w=>!gone.has(w.id));S.partreq.forEach(r=>{if(gone.has(r.install))r.install=nw.id;if(gone.has(r.job))r.job=nw.id});toast('One job with '+nw.tasks.length+' tasks'+(nw.who?' for '+P(nw.who).name:''))}
- else{ws.forEach(w=>{w.who=b.who||null;if(b.date)w.date=b.date;if(b.urgent)w.urgent=b.urgent==='1';asgNow(w)});toast(ws.length+' job'+(ws.length>1?'s':'')+(b.who?' assigned to '+P(b.who).name:' unassigned'))}
+ else{const keep=b.who==='keep';ws.forEach(w=>{if(!keep)w.who=b.who||null;if(b.date)w.date=b.date;if(b.urgent)w.urgent=b.urgent==='1';asgNow(w)});toast(ws.length+' job'+(ws.length>1?'s':'')+(keep?' saved':b.who?' assigned to '+P(b.who).name:' unassigned'))}
  ui.wsel=[];ui.bk=null;sheet=null;msg='';
 }
 function bulkClick(a,v){
@@ -5156,7 +5156,7 @@ function bulkClick(a,v){
  case 'wlAdd':ui.wlAdd=v;setTimeout(()=>document.getElementById('qt-'+v)?.focus(),60);return 1;
  case 'wlMore':ui.wlLim=(ui.wlLim||150)+150;return 1;
  case 'selRm':ui.bk.merge=false;ui.wsel=ui.wsel.filter(x=>x!==v);if(!ui.wsel.length)sheet=null;return 1;
- case 'bulk':if(!ui.wsel.length)return 1;ui.bk={who:'',date:'',urgent:'',merge:false,title:''};ui.bkDel=false;msg='';sheet={k:'bulk',fresh:1};return 1;
+ case 'bulk':if(!ui.wsel.length)return 1;ui.bk={who:'keep',date:'',urgent:'',merge:false,title:''};ui.bkDel=false;msg='';sheet={k:'bulk',fresh:1};return 1;
  case 'bkWho':ui.bk.who=v;return 1;
  case 'bulkSave':bulkSave();return 1;
  case 'bulkDel':if(!ui.bkDel){ui.bkDel=true;return 1}{const gone=new Set(ui.wsel);S.work=S.work.filter(w=>!gone.has(w.id))}toast(ui.wsel.length+' deleted');ui.wsel=[];sheet=null;return 1;
