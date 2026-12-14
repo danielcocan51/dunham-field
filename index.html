@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="20261214150500">
+<meta name="build" content="20261214153500">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <script>try{var t=localStorage.getItem("dunham-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
@@ -132,6 +132,9 @@ button[data-a="walkRest"]{width:100%}
 .bp .mk{cursor:pointer}.bp .mk:hover .mkr{fill:#ffffff12}
 .bp3{height:min(560px,118vw);display:grid;place-items:center;perspective:1100px;overflow:hidden;background:#0c2747;border-radius:var(--r);border:1px solid #1d4a78}
 .stack{position:relative;width:78%;aspect-ratio:400/260;transform-style:preserve-3d;transform:translateY(70px) rotateX(56deg) rotateZ(-32deg);transition:transform .4s}
+.stack .plane{--z:calc(var(--i) * 40px)}
+.bp3v{width:100%;height:100%;display:grid;place-items:center;perspective:1100px}
+@supports (width:1cqw){.bp3{container-type:size}.bp3v{--sw:min(78cqw,80cqh);perspective:calc(var(--sw) * 3.93)}.bp3v .stack{width:var(--sw);transform:translateY(calc(var(--sw) * .25)) rotateX(56deg) rotateZ(-32deg)}.bp3v .stack .plane{--z:calc(var(--sw) * var(--i) * .143)}}
 .plane{position:absolute;inset:0;transition:opacity .25s,transform .4s}.plane svg{width:100%;height:100%;display:block}
 .plane.off{opacity:.28;pointer-events:none}
 .bplegend{display:flex;gap:12px;flex-wrap:wrap;font-size:14px;color:var(--muted)}.bplegend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:-1px}
@@ -1497,6 +1500,7 @@ function bpStrip(ed,d){
  if(ui.mapMove)return '<div class="bpstrip bpguide">Align photo · Shared across exterior levels</div>';
  return `<div class="bpstrip" role="group" aria-label="Active editing level">${OUTDOOR.map(l=>`<button type="button" style="--layer:${bpColors[l]}" data-a="fsLayer" data-v="${l}" aria-pressed="${l===ui.lv}">${l===ui.lv?'✓ ':''}${l}</button>`).join('')}</div>`
 }
+function mapHintSeen(id){try{return localStorage.getItem('df_maphint_'+id)==='1'}catch(e){return true}}
 function designBar(id){
  if(!ui.design)return B('design',I.board+'Design layout','icon');
  const l=L(id),plan=(l.plan||{})[ui.lv]||[],a=plan.find(x=>x.id===ui.selArea);
@@ -1504,14 +1508,28 @@ function designBar(id){
  <div class="meta">Draw in full screen. Tap a shape to name it. Drag its white corner to resize it.</div>
  ${bpMenu()}
  ${a?`<div class="row" style="flex-wrap:nowrap"><input id="arl" data-arl="${id}|${a.id}" value="${esc(a.label||'')}" placeholder="Name, like Production roof" aria-label="Area name">${B('rmArea','Delete area','danger',a.id)}</div>`:''}
- ${ui.lv!=='Inside'?`<div class="row">${B('mapFind',l.map?'Re-center map on address':'Show satellite map',l.map?'ghost':'')}${l.map?B('mapToggle',l.map.show?'Hide map':'Show map','ghost'):''}${l.map&&l.map.show?B('mapMove',ui.mapMove?'Done moving map':'Move and zoom map',ui.mapMove?'primary':''):''}</div>${ui.mapMove?'<div class="hint">Drag and pinch the map to line the building up. Tap Done moving map, then trace areas and place units on top.</div>':''}`:''}
+ ${ui.lv!=='Inside'?`<div class="row">${B('mapFind',l.map?'Re-center map on address':'Show satellite map',l.map?'ghost':'')}${l.map?B('mapToggle',l.map.show?'Hide map':'Show map','ghost'):''}${l.map&&l.map.show?B('mapMove',ui.mapMove?'Done moving map':'Move and zoom map',ui.mapMove?'primary':''):''}</div>${ui.mapMove?'<div class="hint">Drag and pinch the map to line the building up. Tap Done moving map, then trace areas and place units on top.</div>':''}${l.map&&l.map.show&&!mapRef(l.map)&&!mapHintSeen(id)?`<div class="hint">The photo may sit a little differently on a phone and a computer. Line it up once more, on the device you first used, and it will match everywhere. ${B('mapHint','Got it','ghost',id)}</div>`:''}`:''}
  <div class="meta">Dashed outlines show other levels. A dotted ring with a question mark is a unit waiting for placement.</div></div>`;
 }
+/* The satellite photo and the drawing must line up the same on every screen. refWidth is the width (CSS px) of the inline plan when the photo was last lined up on purpose; zoom is stored for that width. Maps without it keep the behavior they had. */
+function mapRef(lm){const r=+(lm&&lm.refWidth);return Number.isFinite(r)&&r>=200&&r<=2400?r:0}
+function mapInZ(lm,w){const r=mapRef(lm),z=+lm.zoom||19;return r&&w>0?z+Math.log2(w/r):z}
+function mapInW(el){const sv=el&&el.parentNode&&el.parentNode.querySelector('svg.bp'),w=sv&&sv.getBoundingClientRect?sv.getBoundingClientRect().width:0;return w>0?w:(el&&el.clientWidth)||0}
+let mapInRT=0;
+function mapInFit(){const el=document.getElementById('bpmap'),m=el&&el._m;if(!m)return;const lm=L(cur().a)&&L(cur().a).map;if(!lm||lm!==el._lm)return;
+ el._prog=(el._prog||0)+1;try{m.invalidateSize({pan:false});if(!ui.mapMove)m.setView([lm.lat,lm.lng],mapInZ(lm,mapInW(el)),{animate:false})}catch(e){}finally{el._prog--}}
+addEventListener('resize',()=>{clearTimeout(mapInRT);mapInRT=setTimeout(mapInFit,250)});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){clearTimeout(mapInRT);mapInRT=setTimeout(mapInFit,250)}});
 function mountMap(){
- const el=document.getElementById('bpmap');if(!el||!window.L||!window.L.map)return;const l=L(cur().a),m0=l.map;if(!m0)return;
- const mv=!!ui.mapMove,m=window.L.map(el,{zoomControl:mv,attributionControl:false,dragging:mv,scrollWheelZoom:mv,touchZoom:mv,doubleClickZoom:mv,boxZoom:false,keyboard:false,zoomSnap:0.25}).setView([m0.lat,m0.lng],m0.zoom||19);
- window.L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:21,maxNativeZoom:19}).addTo(m);
- if(mv)m.on('moveend',()=>{const c=m.getCenter();l.map.lat=c.lat;l.map.lng=c.lng;l.map.zoom=m.getZoom();save()});
+ const el=document.getElementById('bpmap');if(!el||!window.L||!window.L.map||el._m)return;const l=L(cur().a),m0=l.map;if(!m0)return;
+ const mv=!!ui.mapMove;el._prog=1;el._lm=m0;let m;
+ try{m=window.L.map(el,{zoomControl:mv,attributionControl:false,dragging:mv,scrollWheelZoom:mv,touchZoom:mv,doubleClickZoom:mv,boxZoom:false,keyboard:false,zoomSnap:0,zoomDelta:0.5,maxZoom:24,minZoom:3}).setView([m0.lat,m0.lng],mapInZ(m0,mapInW(el)),{animate:false});
+ window.L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:24,maxNativeZoom:19}).addTo(m);el._m=m}finally{el._prog=0}
+ if(!mv)return;
+ let touched=0;const mark=()=>{touched=Date.now()};['pointerdown','wheel','touchstart','keydown'].forEach(t=>el.addEventListener(t,mark,{capture:true,passive:true}));
+ /* Only a move the person makes while lining up writes. Resizing, opening, closing and switching never do. */
+ m.on('moveend',()=>{const lm=L(cur().a)&&L(cur().a).map;if(el._prog||!ui.mapMove||!ui.design||!fsCan()||!touched||Date.now()-touched>2500||lm!==m0||L(cur().a).ghost||!el.isConnected)return;
+  const w=mapInW(el);if(!(w>0))return;const r=mapRef(lm)||w,c=m.getCenter();lm.lat=c.lat;lm.lng=c.lng;lm.zoom=m.getZoom()-Math.log2(w/r);if(!mapRef(lm))lm.refWidth=Math.round(w*100)/100;save()});
 }
 let mapRequest=0;
 async function findMap(lid){
@@ -1556,7 +1574,7 @@ document.addEventListener('pointerup',e=>{
 function blueprint(id){
  const all=S.units.filter(u=>!u.retired&&u.loc===id),on=lv=>all.filter(u=>lvOf(u)===lv),cur=on(ui.lv);
  const lvChips=`<div class="row">${LV.map(l=>B('lv',l+' '+on(l).length,'chip'+(ui.lv===l?' on':''),l)).join('')}<span class="grow"></span>${B('d3',ui.d3?'Flat plan':'3D view','chip'+(ui.d3?' on':''))}</div>`;
- const view=ui.d3?`<div class="bp3"><div class="stack">${['Outside','Inside','Roof','Upper roof'].map((l,i)=>`<div class="plane${l===ui.lv?'':' off'}" style="transform:translateZ(${i*40}px)"><svg viewBox="0 0 400 260" aria-label="${l} level">${drawing(l,'3'+i,id)}${marks(on(l),l)}</svg></div>`).join('')}</div></div>`
+ const view=ui.d3?`<div class="bp3"><div class="bp3v"><div class="stack">${['Outside','Inside','Roof','Upper roof'].map((l,i)=>`<div class="plane${l===ui.lv?'':' off'}" style="--i:${i};transform:translateZ(var(--z))"><svg viewBox="0 0 400 260" aria-label="${l} level">${drawing(l,'3'+i,id)}${marks(on(l),l)}</svg></div>`).join('')}</div></div></div>`
   :(()=>{const lm=L(id).map,sm=lm&&lm.show&&ui.lv!=='Inside';return `<div class="bpwrap${sm?' hasmap':''}${ui.mapMove?' mapmove':''}">${ui.mapMove?'':`<button type="button" class="bpfs" data-a="fsOpen" data-v="${id}" aria-label="Open the blueprint full screen">${I.fs}<span>Full screen</span></button>`}${sm?'<div id="bpmap"></div>':''}<svg class="bp${ui.design?' designing':''}" viewBox="0 0 400 260" data-a="bpdrop" aria-label="${ui.lv} blueprint">${drawing(ui.lv,'f',id,sm)}${marks(cur,ui.lv)}</svg></div>${sm?'<div class="meta">Imagery © Esri, Maxar, Earthstar Geographics</div>':''}`})();
  return lvChips+view+(ui.d3?'':bpOptions())+`<div class="bplegend"><span><i style="background:${ST.Good}"></i>Good</span><span><i style="background:${ST.Needs}"></i>Needs work</span><span><i style="background:${ST.Down}"></i>Down</span><span><i style="background:${ST.Unknown}"></i>Not checked</span></div>`+
   (cur.length?'':`<div class="empty">No units on the ${ui.lv.toLowerCase()} yet.${boss()?' Open a unit and change its level to put it here.':''}</div>`)+
@@ -1664,11 +1682,11 @@ function fsLabAt(g,ms){const lx=+g.dataset.ox/ms,ly=+g.dataset.oy/ms,[a,b]=tagLe
 function fsFrame(){if(fsRaf)return;fsRaf=requestAnimationFrame(()=>{fsRaf=0;fsApply()})}
 function fsSettle(){fsMapSync();fsKeep()}
 /* Satellite photo. While a finger moves, the photo is shifted and scaled to follow; when it stops, the map redraws at the new zoom. */
-function fsGeo(m,lm,dx,dy){const kin=fsInW()/400,z0=lm.zoom||19,c=m.project([lm.lat,lm.lng],z0);return m.unproject(c.add([(dx-200)*kin,(dy-130)*kin]),z0)}
+function fsGeo(m,lm,dx,dy){const kin=(mapRef(lm)||fsInW())/400,z0=lm.zoom||19,c=m.project([lm.lat,lm.lng],z0);return m.unproject(c.add([(dx-200)*kin,(dy-130)*kin]),z0)}
 function fsMapSync(){const m=fsMapObj,el=document.getElementById('fsmap');if(!m||!el||!el._fsMap||!fsOn())return;const l=L(cur().a),G=fsG();if(!G||!l||l.ghost||!l.map||el.dataset.k!==cur().a+'|'+ui.lv)return;
  fsMapProg++;try{
   if(ui.mapMove){m.invalidateSize({pan:false});return} /* while aligning, the person moves the photo; only its size is updated */
-  const v=fsView(),k=G.k0*v.s,kin=fsInW()/400;el.style.transform='';fsMapC={cx:v.cx,cy:v.cy,k,ox:0,oy:0};
+  const v=fsView(),k=G.k0*v.s,kin=(mapRef(l.map)||fsInW())/400;el.style.transform='';fsMapC={cx:v.cx,cy:v.cy,k,ox:0,oy:0};
   m.invalidateSize({pan:false});const ll=fsGeo(m,l.map,v.cx+(G.W/2-G.axs)/k,v.cy+(G.H/2-G.ays)/k);m.setView(ll,(l.map.zoom||19)+Math.log2(k/kin),{animate:false});
   const p=m.project(ll,m.getZoom()).subtract(m.getPixelOrigin()).subtract(m.containerPointToLayerPoint([0,0])),sz=m.getSize();fsMapC.ox=sz.x/2-p.x;fsMapC.oy=sz.y/2-p.y;el.style.transform=`translate(${fsMapC.ox}px,${fsMapC.oy}px)`}catch(e){}finally{fsMapProg--}}
 function fsMapFollow(G,v){const el=document.getElementById('fsmap');if(!el||!fsMapC||ui.mapMove)return;const k=G.k0*v.s,r=k/fsMapC.k;
@@ -1680,9 +1698,9 @@ function fsMount(){
  if(el&&!el._fsMap&&window.L&&window.L.map){if(fsMapObj){try{fsMapObj.remove()}catch(e){}}const l=L(cur().a);
   fsMapProg++;try{const m=window.L.map(el,{zoomControl:false,attributionControl:false,dragging:false,scrollWheelZoom:false,touchZoom:false,doubleClickZoom:false,boxZoom:false,keyboard:false,zoomSnap:0,maxZoom:24,minZoom:3,fadeAnimation:false,zoomAnimation:false,inertia:false}).setView([l.map.lat,l.map.lng],l.map.zoom||19);
   window.L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:24,maxNativeZoom:19}).addTo(m);
-  m.on('moveend zoomend',()=>{if(fsMapProg||ui.fsDraw||!ui.mapMove||!fsOn()||!fsCan()||!ui.design||Date.now()-fsAlignAt>1500||el.dataset.k!==cur().a+'|'+ui.lv||L(cur().a).ghost)return;const G=fsG(),v=fsView();if(!G)return;const k=G.k0*v.s,kin=fsInW()/400,
+  m.on('moveend zoomend',()=>{if(fsMapProg||ui.fsDraw||!ui.mapMove||!fsOn()||!fsCan()||!ui.design||Date.now()-fsAlignAt>1500||el.dataset.k!==cur().a+'|'+ui.lv||L(cur().a).ghost)return;const G=fsG(),v=fsView();if(!G)return;const lm0=L(cur().a).map,r0=mapRef(lm0)||fsInW(),k=G.k0*v.s,kin=r0/400,
     pt=window.L.point(G.axs+(200-v.cx)*k-(fsMapC?.ox||0),G.ays+(130-v.cy)*k-(fsMapC?.oy||0)),ll=m.containerPointToLatLng(pt),lm=L(cur().a).map;
-   lm.lat=ll.lat;lm.lng=ll.lng;lm.zoom=m.getZoom()-Math.log2(k/kin);save();fsMapC={cx:v.cx,cy:v.cy,k,ox:fsMapC?.ox||0,oy:fsMapC?.oy||0}});
+   lm.lat=ll.lat;lm.lng=ll.lng;lm.zoom=m.getZoom()-Math.log2(k/kin);if(!mapRef(lm))lm.refWidth=Math.round(r0*100)/100;save();fsMapC={cx:v.cx,cy:v.cy,k,ox:fsMapC?.ox||0,oy:fsMapC?.oy||0}});
   el._fsMap=1;fsMapObj=m}finally{fsMapProg--}}
  if(fsMapObj&&el){const h=fsMapObj,on=ui.mapMove&&fsCan()&&ui.design;['dragging','touchZoom','scrollWheelZoom','doubleClickZoom'].forEach(n=>h[n]&&(on?h[n].enable():h[n].disable()))}
  if(!el&&fsMapObj){try{fsMapObj.remove()}catch(e){}fsMapObj=null;fsMapC=null}
@@ -6647,6 +6665,7 @@ if(a==='chatLeave'){if(viewing())return;if(!confirm('Leave this chat? You will s
   case 'retire':if(ui.ret!==v){ui.ret=v;break}U(v).retired=true;ui.ret=null;sheet=null;toast('Unit retired');break;
   case 'mapToggle':{mapRequest++;const l=L(cur().a);l.map.show=!l.map.show;ui.mapMove=false;break}
   case 'mapMove':mapRequest++;ui.mapMove=!ui.mapMove;break;
+  case 'mapHint':try{localStorage.setItem('df_maphint_'+v,'1')}catch(e){}break;
   case 'rmArea':{const l=L(cur().a);l.plan[ui.lv]=l.plan[ui.lv].filter(a=>a.id!==v);ui.selArea=null;break}
   case 'mk':if(ui.design)return;if(ui.move&&!ui.d3){ui.mv=ui.mv===v?null:v;break}if(ui.d3){sheet={k:'unit',id:v,fresh:1};break}{const a=ui.usel=ui.usel||[];const i=a.indexOf(v);i>=0?a.splice(i,1):a.push(v)}break;
   case 'bpdrop':{if(ui.design||!ui.move||!ui.mv)return;const sv=b,pt=sv.createSVGPoint();pt.x=e.clientX;pt.y=e.clientY;const q=pt.matrixTransform(sv.getScreenCTM().inverse()),u=U(ui.mv);
