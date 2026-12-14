@@ -26,7 +26,7 @@
 :root{--solid:#2b4a6f;--bar:#22405f;--bg:#f8f7f5;--surface:#fff;--ink:#2f3b4c;--navy:#2b4a6f;--muted:#667385;--blue:#3f70a8;--btn:#3f70a8;--blue-soft:#e8f0f8;--line:#e4e6ea;--line2:#cfd8e3;--red:#bf4f54;--red-soft:#fbeceb;--good:#2f7d55;--good-soft:#e6f3ec;--warn:#a8650f;--warn-soft:#fbf0e1;--shadow:0 6px 20px rgba(20,35,60,.07);--r:18px;--f:"Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--solid:#3a6497;--bar:#24395a;--bg:#0d1523;--surface:#172338;--ink:#d6deea;--navy:#e6edf6;--muted:#9bacc1;--blue:#7fb0e6;--blue-soft:#1a2b43;--line:#26364d;--line2:#334762;--red:#f0898d;--red-soft:#3a2327;--good:#6fcf9b;--good-soft:#173528;--warn:#f0b98d;--warn-soft:#3a2b1f;--shadow:0 6px 20px rgba(0,0,0,.35)}}
 :root[data-theme="dark"]{color-scheme:dark;--solid:#3a6497;--bar:#24395a;--bg:#0d1523;--surface:#172338;--ink:#d6deea;--navy:#e6edf6;--muted:#9bacc1;--blue:#7fb0e6;--blue-soft:#1a2b43;--line:#26364d;--line2:#334762;--red:#f0898d;--red-soft:#3a2327;--good:#6fcf9b;--good-soft:#173528;--warn:#f0b98d;--warn-soft:#3a2b1f;--shadow:0 6px 20px rgba(0,0,0,.35)}
-*{box-sizing:border-box}html{scroll-padding-top:124px;-webkit-tap-highlight-color:transparent}body{overscroll-behavior-y:none;margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 var(--f);-webkit-text-size-adjust:100%}
+*{box-sizing:border-box}html{scroll-padding-top:124px;-webkit-tap-highlight-color:transparent;touch-action:manipulation}body{overscroll-behavior-y:none;margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 var(--f);-webkit-text-size-adjust:100%}
 h1,h2,h3{color:var(--navy);margin:0;line-height:1.2;text-wrap:balance}h1{font-size:22px;font-weight:800}h2{font-size:17px;font-weight:700}h3{font-size:17px;font-weight:700}
 svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
@@ -1824,6 +1824,8 @@ function featTog(list,f){list=(list||[]).slice();const i=list.indexOf(f);if(i>=0
 function featChips(cur,type,act,pre){cur=cur||[];return `<div class="row">${FEATS.filter(f=>f!==type).map(f=>B(act,f,'chip'+(cur.includes(f)?' on':''),pre+f)).join('')}</div>`}
 const SV_MAKES=['Aaon','Bryant','Carrier','Daikin','Goodman','Greenheck','Heil','Lennox','LG','Mitsubishi','Payne','Rheem','Ruud','Trane','York'];
 function svNum(loc,type,skip){const pre=TYPES[type][0],P=pre.toUpperCase()+'-';let n=0;S.units.forEach(u=>{if(u.retired||u.loc!==loc||u.id===skip)return;const t=String(u.tag||'').toUpperCase();if(t.startsWith(P)){const k=parseInt(t.slice(P.length));if(k>n)n=k}});return pre+'-'+(n+1)}
+/* iPhone keeps a pinch zoom when the screen changes. A tab tap puts the screen back to normal size; pinch zoom still works. */
+function unzoom(){const vv=window.visualViewport,m=document.querySelector('meta[name=viewport]');if(!vv||!m||vv.scale<=1.01)return;const c=m.getAttribute('content');m.setAttribute('content',c+', maximum-scale=1');setTimeout(()=>m.setAttribute('content',c),400)}
 function svFollow(loc,prev){const m=String(prev||'').match(/^(.*?)(\d+)$/);if(!m)return '';let k=+m[2];const w=m[2].length;for(let i=0;i<500;i++){k++;const t=m[1]+String(k).padStart(w,'0');if(!S.units.some(u=>!u.retired&&u.loc===loc&&nk(u.tag)===nk(t)))return t}return ''}
 function svNew(loc,prev){const type=prev?prev.type:'Rooftop unit',d={loc,type,tag:'',auto:true,lab:prev?prev.lab:'none',lv:prev?prev.lv:'Roof',where:'',make:prev?prev.make:'',model:'',serial:'',size:'',ref:prev?prev.ref:'',filters:'',fm:prev?prev.fm:'ready',fe:'',fx:[],feats:[],status:'Unknown',reach:'yes',note:'',photo:'',plate:'',more:[],edit:null};d.tag=svNum(loc,type);if(prev&&prev.lab==='has'&&!prev.edit){const f=svFollow(loc,prev.tag);d.tag=f;d.auto=false;d.guess=!!f}return d}
 /* A survey draft is kept on this phone, per person and site, so a survey can stop at any point and pick up at the same unit and field. */
@@ -6066,11 +6068,11 @@ if(a==='chatLeave'){if(viewing())return;if(!confirm('Leave this chat? You will s
  if(a==='close'&&b.classList.contains('sheetwrap')&&e.target!==b)return;
  switch(a){
   case 'tab':
-   if(stack.length===1&&cur().v===v&&!sheet){
+   if(stack.length===1&&cur().v===v&&!sheet){unzoom();
     if(v==='reports'&&curSeg()!=='orders'){ui.ot='orders';ui.ivopen=null;ui.ivpay=null;anim=true;scrollTo(0,0);break}
     scrollTo({top:0,behavior:scrollMode()});return
    }
-   stack=[{v}];anim=true;msg='';ui.typeF='All';scrollTo(0,0);break;
+   unzoom();stack=[{v}];anim=true;msg='';ui.typeF='All';scrollTo(0,0);break;
   case 'back':back();break;
   case 'close':if(sheet&&sheet.k==='diag')ui.dg=null;sheet=null;msg='';break;
   case 'range':ui.range=v;break;
