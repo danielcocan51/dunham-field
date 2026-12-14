@@ -213,6 +213,7 @@ html.fslock body.fsmode{position:fixed;inset:0;width:100%}
 .hist{font-size:16px;padding:8px 0;border-top:1px solid var(--line)}
 </style>
 <main id="page"><div class="boot" aria-busy="true" aria-label="Loading"><div class="sk sk-t"></div><div class="sk sk-s"></div><div class="sk sk-c"></div><div class="sk sk-c"></div><div class="sk sk-c short"></div><div class="meta" style="text-align:center">Loading your work…</div></div></main>
+<script>setTimeout(function(){var b=document.querySelector('#page .boot');if(!b||b.querySelector('button'))return;var x=document.createElement('button');x.type='button';x.className='primary';x.textContent='Taking too long? Tap to try again';x.style.cssText='display:block;width:100%;margin-top:12px';x.onclick=function(){location.reload()};b.appendChild(x)},12000)</script>
 
 <style>
 .sheetwrap{position:fixed;inset:0;z-index:10;background:rgba(10,18,30,.45);display:flex;align-items:flex-end;justify-content:center}
@@ -4567,7 +4568,7 @@ async function boot(){
  if(!sb)return showDown();
  let session=null;try{session=(await sb.auth.getSession()).data.session}catch(e){}
  if(!session){booting=false;return showLogin()}
- let st;const hasCache=!!(await idb.get('cache-'+session.user.id));try{st=await withTimeout(load(),hasCache?8000:25000)}catch(e){
+ let st;const hasCache=!!(await withTimeout(idb.get('cache-'+session.user.id),3000).catch(()=>null));try{st=await withTimeout(load(),hasCache?8000:25000)}catch(e){
   const ok=await bootCached(session.user.id);booting=false;if(ok)return;return showDown()}
  if(st==='notlisted'){await sb.auth.signOut();return showLogin('That email is not on the Dunham team list. Ask Mark or Daniel to add you.')}
  if(st!=='ok')return showLogin();
