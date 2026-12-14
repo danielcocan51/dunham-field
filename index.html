@@ -857,6 +857,9 @@ async function load(){
 }
 const acctAdmin=()=>role()==='admin'||(role()==='office'&&(me().acct_admin||me().it));
 const canPrice=()=>acctAdmin();
+/* Checked again when the tap runs, not only when the button is drawn. */
+const canVerify=()=>sp_()&&!viewing(),canReopen=()=>acctAdmin()&&!viewing(),canPayDl=()=>acctAdmin(),canBulkDel=()=>role()==='admin'&&!viewing();
+const PAY_NO='Only accounting can download pay.';
 const permOf=(p,k)=>{const v=((p||{}).perms||{})[k];return v===true||v===false?v:null};
 const canLoc=()=>{const r=role();if(r==='admin')return true;const v=permOf(me(),'locs');return v!=null?v:r==='foreman'};
 const priceRead=()=>role()==='admin'||role()==='office'||(role()==='foreman'&&me().can_price);
@@ -3673,7 +3676,7 @@ function payCard(k){const rs=payRows(k),tot=rs.reduce((a,r)=>a+r.pay,0),miss=rs.
  <div class="meta">${clockOn()?'Pay uses clocked hours. If someone did not clock in, it uses their hours on jobs.':'Pay uses the hours on each job. After-hours jobs are paid at '+PR().ot+' times.'}</div>
  ${miss.length?`<div class="hint warnh">Set pay for ${miss.map(r=>esc(r.p.name)).join(', ')}. Until then their jobs use ${money(PR().cost)} an hour as the cost.</div>`:''}
  <div class="row">${B('payDl','Download for payroll','grow')}</div></details>`}
-function payDownload(k){invDownload('team-pay-'+PAYN[k].toLowerCase().replace(/\s+/g,'-')+'.csv',[['Name','Jobs','Hours on jobs','After-hours hours','Clocked hours','Pay an hour','Pay'],...payRows(k).map(r=>[r.p.name,r.n,r.hrs.toFixed(2),r.otH.toFixed(2),r.clk==null?'':r.clk.toFixed(2),r.rate?r.rate.toFixed(2):'',r.pay.toFixed(2)])])}
+function payDownload(k){if(!canPayDl())return;invDownload('team-pay-'+PAYN[k].toLowerCase().replace(/\s+/g,'-')+'.csv',[['Name','Jobs','Hours on jobs','After-hours hours','Clocked hours','Pay an hour','Pay'],...payRows(k).map(r=>[r.p.name,r.n,r.hrs.toFixed(2),r.otH.toFixed(2),r.clk==null?'':r.clk.toFixed(2),r.rate?r.rate.toFixed(2):'',r.pay.toFixed(2)])])}
 /* ----- Payroll by week ----- */
 const PLW=a=>(S.price.payroll||{})[a]||{};
 const PADJ=a=>(S.price.payadj||{})[a]||{};
@@ -3724,9 +3727,9 @@ function vPayroll(){
   ${yr.length?`<div class="row">${B('pYDl','Download the year','grow')}</div>`:''}</div>
  <div class="meta">${clockOn()?'Pay uses clocked hours. If someone did not clock in, it uses their hours on jobs.':'Pay uses the hours on each finished job. After-hours jobs are paid at '+PR().ot+' times.'}${role()==='admin'?' Performance for the month or year is on the Team tab.':''}</div>`;
 }
-function payWeekDl(a){const rs=payWeek(a);invDownload('payroll-week-of-'+a+'.csv',[['Week','Name','Jobs','Hours on jobs','After-hours hours','Clocked hours','Pay an hour','Pay for jobs','Bonus or expense','Total pay','Paid','Paid on','Paid by','Hours a job','Billed','Profit an hour','Done on the planned day'],...rs.map(r=>[wkLabel(a),r.p.name,r.n,r.hrs.toFixed(2),r.otH.toFixed(2),r.clk==null?'':r.clk.toFixed(2),r.rate?r.rate.toFixed(2):'',r.pay.toFixed(2),r.adjT.toFixed(2),r.tot.toFixed(2),r.paid?(+r.paid.amt).toFixed(2):'',r.paid?r.paid.on:'',r.paid&&PMETH[r.paid.how]?PMETH[r.paid.how]:'',r.o.n?r.o.hpj.toFixed(2):'',r.o.n?r.o.ch.toFixed(2):'',r.o.n?r.o.pph.toFixed(2):'',r.o.n?Math.round(r.o.otr*100)+'%':''])])}
-function payStubDl(a,pid){const r=payWeek(a).find(x=>x.p.id===pid);if(!r)return;invDownload('pay-stub-'+r.p.name.toLowerCase().replace(/[^a-z0-9]+/g,'-')+'-'+a+'.csv',[['Pay stub','Dunham HVAC'],['Name',r.p.name],['Week',wkLabel(a)+', '+a.slice(0,4)],['Pay an hour',r.rate?r.rate.toFixed(2):''],[],['Date','Customer','Job','Hours','After hours','Pay'],...r.js.map(w=>[w.doneOn||w.date,L(w.loc)?.name||'',w.title,(+w.hours||0).toFixed(2),w.ot?'Yes':'',r.useClk&&!r.xset.has(w.id)?'':jobPay(w,r).toFixed(2)]),...(r.useClk?[['Clocked hours','','',r.clk.toFixed(2),'',(r.clk*(r.rate||0)).toFixed(2)]]:[]),[],...r.adj.map(x=>[(ADJK[x.kind]||['Change'])[0],x.why||'','','','',(+x.amt).toFixed(2)]),['Total pay','','','','',r.tot.toFixed(2)],...(r.paid?[['Paid',mdY(r.paid.on),PMETH[r.paid.how]||'','','',(+r.paid.amt).toFixed(2)]]:[])])}
-function payYearDl(){const t0=wkStart(today());invDownload('payroll-'+today().slice(0,4)+'-so-far.csv',[['Name','Jobs','Hours on jobs','Pay an hour','Pay for jobs','Bonus or expense','Total pay','Marked paid'],...payYear(t0).map(r=>[r.p.name,r.n,r.hrs.toFixed(2),r.rate?r.rate.toFixed(2):'',r.pay.toFixed(2),r.adjT.toFixed(2),r.tot.toFixed(2),r.pd.toFixed(2)])])}
+function payWeekDl(a){if(!canPayDl())return;const rs=payWeek(a);invDownload('payroll-week-of-'+a+'.csv',[['Week','Name','Jobs','Hours on jobs','After-hours hours','Clocked hours','Pay an hour','Pay for jobs','Bonus or expense','Total pay','Paid','Paid on','Paid by','Hours a job','Billed','Profit an hour','Done on the planned day'],...rs.map(r=>[wkLabel(a),r.p.name,r.n,r.hrs.toFixed(2),r.otH.toFixed(2),r.clk==null?'':r.clk.toFixed(2),r.rate?r.rate.toFixed(2):'',r.pay.toFixed(2),r.adjT.toFixed(2),r.tot.toFixed(2),r.paid?(+r.paid.amt).toFixed(2):'',r.paid?r.paid.on:'',r.paid&&PMETH[r.paid.how]?PMETH[r.paid.how]:'',r.o.n?r.o.hpj.toFixed(2):'',r.o.n?r.o.ch.toFixed(2):'',r.o.n?r.o.pph.toFixed(2):'',r.o.n?Math.round(r.o.otr*100)+'%':''])])}
+function payStubDl(a,pid){if(!canPayDl())return;const r=payWeek(a).find(x=>x.p.id===pid);if(!r)return;invDownload('pay-stub-'+r.p.name.toLowerCase().replace(/[^a-z0-9]+/g,'-')+'-'+a+'.csv',[['Pay stub','Dunham HVAC'],['Name',r.p.name],['Week',wkLabel(a)+', '+a.slice(0,4)],['Pay an hour',r.rate?r.rate.toFixed(2):''],[],['Date','Customer','Job','Hours','After hours','Pay'],...r.js.map(w=>[w.doneOn||w.date,L(w.loc)?.name||'',w.title,(+w.hours||0).toFixed(2),w.ot?'Yes':'',r.useClk&&!r.xset.has(w.id)?'':jobPay(w,r).toFixed(2)]),...(r.useClk?[['Clocked hours','','',r.clk.toFixed(2),'',(r.clk*(r.rate||0)).toFixed(2)]]:[]),[],...r.adj.map(x=>[(ADJK[x.kind]||['Change'])[0],x.why||'','','','',(+x.amt).toFixed(2)]),['Total pay','','','','',r.tot.toFixed(2)],...(r.paid?[['Paid',mdY(r.paid.on),PMETH[r.paid.how]||'','','',(+r.paid.amt).toFixed(2)]]:[])])}
+function payYearDl(){if(!canPayDl())return;const t0=wkStart(today());invDownload('payroll-'+today().slice(0,4)+'-so-far.csv',[['Name','Jobs','Hours on jobs','Pay an hour','Pay for jobs','Bonus or expense','Total pay','Marked paid'],...payYear(t0).map(r=>[r.p.name,r.n,r.hrs.toFixed(2),r.rate?r.rate.toFixed(2):'',r.pay.toFixed(2),r.adjT.toFixed(2),r.tot.toFixed(2),r.pd.toFixed(2)])])}
 function vPerf(){
  if(priceRead())priceBills();
  const k=ui.pfp||'y',ppl=S.people.filter(p=>p.role==='tech'||p.role==='foreman'),rows=ppl.map(p=>({p,o:perfOf(p.id,k)})).filter(r=>r.o.n||ui.pfZero);
@@ -3863,13 +3866,13 @@ function moneyClick(a,v,btn){
  case 'projJob':{const q=QQ(v),n=qJobs(q).length+1,w={id:uid(),title:'Install: '+(q.title||'project')+' (part '+n+')',loc:q.loc||null,units:q.units.slice(),date:D(1),who:null,urgent:false,status:'todo',checks:{},hours:'',parts:[],notes:q.scope||'',proj:q.id};S.work.push(w);(q.jobs=q.jobs||[]).push(w.id);toast('Job added for tomorrow, nobody assigned yet.');return 1}
  case 'projBill':projBill(QQ(x),y);return 1;
  case 'agBill':agBill(v);return 1;
- case 'payDl':payDownload(ui.payp||'w');return 0;
+ case 'payDl':if(!canPayDl()){toast(PAY_NO);return 1}payDownload(ui.payp||'w');return 0;
  case 'payp':ui.payp=v;return 1;
  case 'pwk':ui.pwk=v;ui.pjobs=null;if(btn&&btn.classList.contains('linkrow'))setTimeout(()=>scrollTo({top:0,behavior:scrollMode()}),0);return 1;
  case 'pjobs':ui.pjobs=ui.pjobs===v?null:v;return 1;
- case 'pDl':payWeekDl(v);return 0;
- case 'pStub':payStubDl(x,y);return 0;
- case 'pYDl':payYearDl();return 0;
+ case 'pDl':if(!canPayDl()){toast(PAY_NO);return 1}payWeekDl(v);return 0;
+ case 'pStub':if(!canPayDl()){toast(PAY_NO);return 1}payStubDl(x,y);return 0;
+ case 'pYDl':if(!canPayDl()){toast(PAY_NO);return 1}payYearDl();return 0;
  case 'pMeth':if(!acctAdmin())return 1;S.price.paymeth=v;save();return 1;
  case 'pAdj':ui.padj=ui.padj===v?null:v;ui.padjk='bonus';ui.padjA='';ui.padjW='';return 1;
  case 'pAdjK':ui.padjA=document.getElementById('padj-amt')?.value||'';ui.padjW=document.getElementById('padj-why')?.value||'';ui.padjk=v;return 1;
@@ -5171,7 +5174,7 @@ function bulkClick(a,v){
  case 'bulk':if(!ui.wsel.length)return 1;ui.bk={who:'keep',date:'',urgent:'',merge:false,title:''};ui.bkDel=false;msg='';sheet={k:'bulk',fresh:1};return 1;
  case 'bkWho':ui.bk.who=v;return 1;
  case 'bulkSave':bulkSave();return 1;
- case 'bulkDel':if(!ui.bkDel){ui.bkDel=true;return 1}{const gone=new Set(ui.wsel);S.work=S.work.filter(w=>!gone.has(w.id))}toast(ui.wsel.length+' deleted');ui.wsel=[];sheet=null;return 1;
+ case 'bulkDel':{if(!canBulkDel()){ui.bkDel=false;toast(viewing()?'View only. Tap Back to me to make changes.':'Only an admin can delete jobs.');return 1}if(!ui.bkDel){ui.bkDel=true;return 1}const onBill=new Set(S.bills.flatMap(q=>q.jobs||[])),all=ui.wsel.filter(i=>WK(i)),gone=new Set(all.filter(i=>WK(i).status!=='done'&&!onBill.has(i))),kept=all.length-gone.size;if(!gone.size){ui.bkDel=false;toast(all.length?'Nothing deleted. Finished jobs and jobs on an invoice stay.':'Those jobs are not here anymore.');return 1}S.work.forEach(w=>{if(gone.has(w.id)&&w.auto)(w.units||[]).forEach(i=>{const u=U(i);if(u&&!(u.autoSkip||[]).includes(w.id))(u.autoSkip=u.autoSkip||[]).push(w.id)})});S.work=S.work.filter(w=>!gone.has(w.id));toast(gone.size+' deleted'+(kept?'. '+kept+' kept because they are finished or on an invoice.':''));ui.wsel=[];ui.bkDel=false;sheet=null;return 1}
  case 'qtAdd':{const u=U(v),el=document.getElementById('qt-'+v),t=(el?.value||'').trim();if(!t){el?.focus();return 0}S.work.push({id:uid(),title:t+' '+u.tag,loc:u.loc,units:[u.id],date:today(),who:null,urgent:false,ot:false,status:'todo',checks:{},hours:'',parts:[],notes:''});toast('Added to '+u.tag);return 1}
  case 'wtAdd':{const w=WK(v),el=document.getElementById('wta-'+v),t=(el?.value||'').trim();if(!t){el?.focus();return 0}(w.tasks=w.tasks||[]).push({t,u:w.units.length===1?w.units.slice():[],done:false});return 1}
  case 'rhq':ui.rh=v;return 1;
@@ -6005,6 +6008,7 @@ if(fieldHeader&&typeof ResizeObserver!=='undefined'){
 function render_(){
  IXV++;
  if(!S.me||!me())return;
+ {const rk=S.me+'|'+role()+'|'+(me().acct_admin?1:0)+(me().it?1:0)+'|'+(viewing()?1:0);if(ui.rk&&ui.rk!==rk){ui.wsel=[];ui.bkDel=false;if(sheet&&sheet.k==='bulk')sheet=null}ui.rk=rk}
  if(Date.now()-(ui.autoT||0)>6e4){ui.autoT=Date.now();try{track();if(autoSched())track(1)}catch(e){console.error(e)}}
  const tabs=tabsFor();
  if(![...tabs.map(t=>t[0]),'work','place','plan','team','day','walk','quotes','quote','parts','edits','survey','labels','cut','duct','train','ureport','chat','perms','tools','calc'].includes(cur().v)||!tabs.some(t=>t[0]===stack[0].v))stack=[{v:home()}];
@@ -6085,7 +6089,7 @@ if(a==='chatLeave'){if(viewing())return;if(!confirm('Leave this chat? You will s
  if(a==='home'){stack=[{v:home()}];sheet=null;render();return}
  if(a==='viewpick'){sheet={k:'viewas',fresh:1};render();return}
  if(a==='viewas'){if(v===S.real&&!S.demo){location.reload();return}if(S.demo)try{track()}catch(_){}S.me=v;sheet=null;stack=[{v:home()}];anim=true;msg='';scrollTo(0,0);render();return}
- if(viewing()&&/^(res|more|allGood|addPart|rmPart|complete|start|setWho|del|saveNew|bsplit|addLoc|addUnits|verify|unverify|addLine|rmLine|sendRep|addExtra|qxadd|dueNew|qnew|mkquote|qurm|qauto|qlrm|qadd|qpadd|qst|qjob|clockIn|clockOut|breakStart|breakEnd|saveTask|rjr|fuAdd|walkStart|wres|wplan|wfinish|wcancel|bpdrop|design|addArea|rmArea|mapFind|mapToggle|archLoc|retire|addPerson|rmPerson|tSave|move|rall|tpl|pick|pickAll|who|asgAck)$/.test(a)){toast('View only. Tap Back to me to make changes.');return}
+ if(viewing()&&/^(res|more|allGood|addPart|rmPart|complete|start|setWho|del|saveNew|bsplit|addLoc|addUnits|verify|unverify|addLine|rmLine|sendRep|addExtra|qxadd|dueNew|qnew|mkquote|qurm|qauto|qlrm|qadd|qpadd|qst|qjob|clockIn|clockOut|breakStart|breakEnd|saveTask|rjr|fuAdd|walkStart|wres|wplan|wfinish|wcancel|bpdrop|design|addArea|rmArea|mapFind|mapToggle|archLoc|retire|addPerson|rmPerson|tSave|move|rall|tpl|pick|pickAll|who|asgAck|bulkSave)$/.test(a)){toast('View only. Tap Back to me to make changes.');return}
  if(viewing()&&PARTS_MUT.test(a)){toast('View only. Tap Back to me to make changes.');return}
  if(/^(complete|sendRep|bulkSave|odone|puSave)$/.test(a)){const now=Date.now();if(ui.lastAct===a+v&&now-ui.lastT<400)return;ui.lastAct=a+v;ui.lastT=now}
  if(a==='res'&&/\|Good$/.test(v)&&cur().v==='work')ui.scrollNext=1;
@@ -6231,8 +6235,8 @@ if(a==='chatLeave'){if(viewing())return;if(!confirm('Leave this chat? You will s
   case 'qdup':{const o=QQ(v),q=JSON.parse(JSON.stringify(o));delete q._log;Object.assign(q,{id:uid(),no:qNo(),qd:mdY(today()),date:today(),by:S.me,status:'draft',valid:D(30)});delete q.job;S.quotes.unshift(q);stack[stack.length-1]={v:'quote',a:q.id};anim=true;scrollTo(0,0);toast('Copied as quote '+q.no);break}
   case 'qprint':{const q=QQ(v),pq=document.getElementById('printq');pq.innerHTML=`<div class="qdoc"><img src="logo-light.svg" alt="Dunham HVAC" style="width:200px"><pre>${esc(quoteText(q))}</pre></div>`;document.body.classList.add('pq');setTimeout(()=>{try{window.print()}catch(e){}document.body.classList.remove('pq')},50);return}
   case 'quotes':go('quotes');break;
-  case 'verify':S.bills.find(q=>q.id===v).status='verified';if(sheet&&sheet.k==='bchk')sheet=null;toast('Verified');break;
-  case 'unverify':S.bills.find(q=>q.id===v).status='draft';ui.bf='draft';break;
+  case 'verify':{const bl=S.bills.find(q=>q.id===v);if(!bl){toast('That invoice is not here anymore.');return}if(bl.status!=='draft'){toast('That invoice is already verified.');return}if(!canVerify()){toast('You do not have access to verify invoices.');return}bl.status='verified';if(sheet&&sheet.k==='bchk')sheet=null;toast('Verified');break}
+  case 'unverify':{const bl=S.bills.find(q=>q.id===v);if(!bl){toast('That invoice is not here anymore.');return}if(bl.status==='draft'){toast('That invoice is already open.');return}if(!canReopen()){toast('Only accounting can reopen an invoice.');return}bl.status='draft';ui.bf='draft';break}
   case 'addLine':S.bills.find(q=>q.id===v).lines.push({desc:'',qty:1,cost:0,price:0});break;
   case 'rmLine':S.bills.find(q=>q.id===x).lines.splice(+y,1);break;
   case 'blPrice':{const[bid,li,k]=v.split('|'),bl=S.bills.find(q=>q.id===bid),l=bl&&bl.lines[+li];if(!l||bl.status!=='draft'||!acctAdmin())break;l.price=k==='cost'?+l.cost:mkPrice(l.cost);break}
