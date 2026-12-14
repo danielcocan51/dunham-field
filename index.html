@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="20261213130000">
+<meta name="build" content="20261214105200">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <script>try{var t=localStorage.getItem("dunham-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
@@ -184,6 +184,11 @@ html.fslock body.fsmode{position:fixed;inset:0;width:100%}
 .fsnudge{display:flex;gap:4px;flex:none;margin-left:auto}.fsnudge button{width:48px;padding:0;font-size:20px}
 .fspick{display:flex;flex-wrap:wrap;gap:6px}.fspick .chip{min-height:48px;display:inline-flex;align-items:center;gap:6px}
 .fsdot{display:inline-block;width:12px;height:12px;border-radius:4px;flex:none;border:1px solid rgba(0,0,0,.25)}
+.fsfilters{display:flex;gap:6px}.fsfilters select{flex:1;min-width:0;min-height:48px;font-size:16px}
+#fslist .fsrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 8px;align-items:center;overflow-wrap:anywhere;background:transparent;border:0;border-radius:0;border-top:1px solid var(--line);padding:10px 4px}
+#fslist .fsrow.on{background:var(--blue-soft)}
+#fslist .fscondition{grid-column:2;grid-row:1/3;display:flex;align-items:center;gap:5px;font-size:13px;font-weight:650;max-width:100px}
+#fslist .fsdot{flex:none}
 .fslist{display:flex;flex-direction:column}.fsrow{display:grid;grid-template-columns:1fr auto;grid-template-rows:auto auto;column-gap:10px;text-align:left;border:0;border-top:1px solid var(--line);border-radius:0;background:transparent;padding:8px 4px;min-height:52px;font-weight:400}.fsrow b{grid-column:1}.fsrow .meta{grid-column:1}.fsrow .fsdot{grid-column:2;grid-row:1/3;align-self:center}.fsrow.on{background:var(--blue-soft)}
 @media (orientation:landscape) and (max-height:540px){
  .fstop{padding-top:calc(4px + env(safe-area-inset-top));padding-bottom:4px}
@@ -1598,8 +1603,22 @@ function fsMount(){
  if(!el&&fsMapObj){try{fsMapObj.remove()}catch(e){}fsMapObj=null;fsMapC=null}
  fsApply();if(!ui.mapMove)fsMapSync();fsSaveUpd();if(!fsSaveT)fsSaveT=setInterval(fsSaveUpd,2000);
 }
-function fsList(){const lid=cur().a,q=nk(ui.fsQ||''),us=fsUnits(lid).filter(u=>!q||nk(u.tag+' '+u.type+' '+(u.where||'')).includes(q)).sort((a,b)=>LV.indexOf(lvOf(a))-LV.indexOf(lvOf(b))||a.tag.localeCompare(b.tag,undefined,{numeric:true}));
- return us.length?us.map(u=>`<button type="button" class="fsrow${fsView().sel===u.id&&lvOf(u)===ui.lv?' on':''}" data-a="fsPick" data-v="${u.id}"><b>${esc(u.tag)}</b><span class="meta">${esc(u.type)} · ${esc(lvOf(u))}${u.x==null?' · not placed yet':''}</span><span class="fsdot" style="background:${ST[u.status]||ST.Unknown}" aria-label="${SW[u.status]}"></span></button>`).join(''):`<div class="meta">No unit matches “${esc(ui.fsQ)}”.</div>`}
+// Local blueprint filters never modify equipment, the map or shared settings.
+function fsList(){
+ const all=fsUnits(cur().a),q=(ui.fsQ||'').trim(),key=x=>String(x||'').toLowerCase().replace(/[^a-z0-9]/g,''),needle=key(q);
+ const mode=ui.fsFilter||'all',scope=u=>mode==='all'||(mode==='here'?lvOf(u)===ui.lv:mode==='free'?u.x==null:u.status===mode);
+ const us=all.filter(u=>scope(u)&&(!q||[u.tag,u.type,u.where,lvOf(u),u.make,u.model,u.serial,SW[u.status]].some(x=>needle?key(x).includes(needle):String(x||'').includes(q))||nk([u.tag,u.type,u.where].join(' ')).includes(nk(q))&&!!nk(q)))
+ .sort((a,b)=>Number(key(b.tag)===needle)-Number(key(a.tag)===needle)||LV.indexOf(lvOf(a))-LV.indexOf(lvOf(b))||String(a.tag).localeCompare(String(b.tag),undefined,{numeric:true}));
+ const count='<div class="meta" role="status">'+us.length+' of '+all.length+' units</div>';
+ return count+(us.length?us.map(u=>{
+  const detail=q&&needle?[u.make,u.model,u.serial].filter(x=>x&&key(x).includes(needle)).map(x=>esc(x)).join(' · '):'';
+  return `<button type="button" class="fsrow${fsView().sel===u.id&&lvOf(u)===ui.lv?' on':''}" data-a="fsPick" data-v="${esc(u.id)}"><b>${esc(u.tag)}</b><span class="meta">${esc(u.type)} · ${esc(lvOf(u))}${u.x==null?' · Unplaced':''}${detail?'<br>'+detail:''}</span><span class="fscondition"><span class="fsdot" style="background:${ST[u.status]||ST.Unknown}"></span>${SW[u.status]||SW.Unknown}</span></button>`
+ }).join(''):'<div class="meta">No matching units. Try another filter or clear the search.</div>')
+}
+function fsFilters(all){
+ const count=fn=>all.filter(fn).length,opts=[['all','All levels',all.length],['here',ui.lv+' only',count(u=>lvOf(u)===ui.lv)],['free','Unplaced',count(u=>u.x==null)],...['Down','Needs','Unknown','Good'].map(k=>[k,SW[k],count(u=>u.status===k)])];
+ return `<div class="fsfilters"><select id="fsfilter" aria-label="Filter units">${opts.map(([k,t,n])=>`<option value="${k}"${(ui.fsFilter||'all')===k?' selected':''}>${esc(t)} · ${n}</option>`).join('')}</select>${B('fsResetList','Clear','ghost')}</div>`
+}
 function vPlan(lid){
  const l=L(lid);if(!l||l.ghost){fsAbort('',true);fsTimers();ui.mapMove=false;return `<div class="fsed" id="fsed"><div class="fstop">${B('fsGone','Back to Locations','primary fsdone')}</div><div class="fsgone" role="alert"><b>This location is no longer available.</b><div>It was removed or you no longer have access. Nothing more was changed here.</div></div></div>`}
  if(!LV.includes(ui.lv))ui.lv='Roof';const can=fsCan(),ed=can&&!!ui.design,all=fsUnits(lid),here=all.filter(u=>lvOf(u)===ui.lv),v=fsView(),sel=fsSel();
@@ -1620,7 +1639,7 @@ function vPlan(lid){
   ${ed?`<div class="meta">${ui.fsLabel===sel.id?'Tap where you want the tag. The unit stays where it is.':'Drag to move. Use two fingers to zoom.'}</div>`:''}</div>`;
  else if(area)card=`<div class="fscard"><div class="row between" style="flex-wrap:nowrap"><b>Area</b>${'<button type="button" class="ghost fsx" data-a="fsClear" aria-label="Clear selection">×</button>'}</div><div class="row" style="flex-wrap:nowrap"><input id="arl" data-arl="${lid}|${area.id}" data-was="${esc(area.label||'')}" value="${esc(area.label||'')}" placeholder="Name, like Production roof" aria-label="Area name" autocomplete="off">${B('fsAreaDel',ui.fsDel===area.id?'Tap again':'Delete','danger',area.id)}</div><div class="meta">Drag it to move. Drag the white corner to resize.</div></div>`;
  let drawer='';
- if(dr==='units')drawer=`<div class="fsdrawer" id="fs-panel-units" role="dialog" aria-label="Find a unit"><div class="row between" style="flex-wrap:nowrap"><h2>Units · ${all.length}</h2>${B('fsDraw','Close','ghost','')}</div><input id="fsq" value="${esc(ui.fsQ||'')}" placeholder="Search, like A/C-8" aria-label="Search units" autocomplete="off" enterkeyhint="search"><div class="fslist" id="fslist">${fsList()}</div></div>`;
+ if(dr==='units')drawer=`<div class="fsdrawer" id="fs-panel-units" role="dialog" aria-label="Find a unit"><div class="row between" style="flex-wrap:nowrap"><h2>Units · ${all.length}</h2>${B('fsDraw','Close','ghost','')}</div><input id="fsq" value="${esc(ui.fsQ||'')}" placeholder="Tag, model, serial or location" aria-label="Search units by tag, model, serial or location" autocorrect="off" spellcheck="false" autocomplete="off" enterkeyhint="search">${fsFilters(all)}<div class="fslist" id="fslist">${fsList()}</div></div>`;
  if(dr==='more')drawer=`<div class="fsdrawer" id="fs-panel-more" role="dialog" aria-label="More"><div class="row between" style="flex-wrap:nowrap"><h2>${ed?'Layout tools':'View'}</h2>${B('fsDraw','Close','ghost','')}</div>
   ${l.map&&ui.lv!=='Inside'&&l.map.show?`<label class="check"><input type="checkbox" id="fsimg"${ui.fsNoImg?'':' checked'}>Show the satellite photo on this phone</label>`:''}
   ${bpOptions()}
@@ -1739,6 +1758,7 @@ function fsTap(d,x,y){
 })();
 document.addEventListener('input',e=>{if(e.target.id==='fsq'&&fsOn()){ui.fsQ=e.target.value;const l=document.getElementById('fslist');if(l)l.innerHTML=fsList()}});
 document.addEventListener('change',e=>{const t=e.target;if(!fsOn())return;
+ if(t.id==='fsfilter'){e.stopPropagation();ui.fsFilter=t.value;const l=document.getElementById('fslist');if(l)l.innerHTML=fsList();return}
  if(t.id==='fslv'){e.stopPropagation();bpSwitch(t.value);render();return}
  if(t.id==='fsimg'){e.stopPropagation();ui.fsNoImg=!t.checked;if(ui.fsNoImg){ui.mapMove=false;fsAlignAt=0}render();return}
  if(t.dataset&&t.dataset.arl&&!viewing()&&ui.design){const[l,id]=t.dataset.arl.split('|'),a=fsAreaOf(l,ui.lv,id);if(a&&(t.dataset.was||'')!==(a.label||'')){fsUndoAdd({t:'area',lid:l,lv:ui.lv,id,from:{...fsAreaSnap(a),label:t.dataset.was||''},to:fsAreaSnap(a)});t.dataset.was=a.label||''}}},true);
@@ -1758,7 +1778,8 @@ function fsClick(a,v){
  if(a==='fsCancel'){ui.bpDraft=null;return 1}
  if(a==='fsCorner'){if(bpValid(ui.bpDraft))ui.bpDraft.pts.pop();return 1}
  if(a==='fsFinish'){bpFinish();return 1}
- if(a==='fsOpen'){ui.bpDraft=null;ui.selArea=null;ui.fsSess=(ui.fsSess||0)+1;ui.fsH={};ui.fsPrevDesign=!!ui.design;ui.d3=false;ui.mapMove=false;ui.fsPick=null;ui.fsDraw=null;ui.fsDel=null;sheet=null;go('plan',v);return 1}
+ if(a==='fsResetList'){ui.fsQ='';ui.fsFilter='all';const q=document.getElementById('fsq');if(q)q.value='';return 1}
+ if(a==='fsOpen'){ui.fsFilter='all';ui.fsQ='';ui.bpDraft=null;ui.selArea=null;ui.fsSess=(ui.fsSess||0)+1;ui.fsH={};ui.fsPrevDesign=!!ui.design;ui.d3=false;ui.mapMove=false;ui.fsPick=null;ui.fsDraw=null;ui.fsDel=null;sheet=null;go('plan',v);return 1}
  if(a==='fsDone'){if(ui.bpDraft){ui.bpDraft=null;return 1}back();return 1}
  if(a==='fsGone'){stack=[{v:tabsFor().some(t=>t[0]==='places')?'places':home()}];anim=true;msg='';scrollTo(0,0);return 1}
  if(a==='fsRetry'){const k=document.getElementById('fssave')?.dataset.st;if(k==='bad'&&!S.demo&&!viewing()){clearTimeout(saveT);sync();toast('Trying again…')}else toast(fsSaveTxt()[2]);return 1}
