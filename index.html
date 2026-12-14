@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="20261214120500">
+<meta name="build" content="20261214123000">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <script>try{var t=localStorage.getItem("dunham-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
@@ -5208,12 +5208,20 @@ const selBox=(id,lab)=>`<input type="checkbox" class="selbox" id="sel-${id}" dat
 function wlRow(w){const who=w.who&&P(w.who),us=w.units.map(id=>ix('u',S.units,id)).filter(Boolean),down=us.some(u=>u.status==='Down'),pw=us.some(u=>S.partreq.some(r=>r.unit===u.id&&['requested','ordered'].includes(r.status))),ph=us.some(u=>S.partreq.some(r=>r.unit===u.id&&r.status==='ready'));
  const ut=us.length===0?'':us.length<=3?us.map(u=>u.tag).join(', '):us.length+' units';
  return `<div class="wlrow${isSel(w.id)?' on':''}${w.urgent?' urgent':''}"><label class="selhit" aria-label="Select ${esc(w.title)}">${selBox(w.id,w.title)}</label><button type="button" class="wlmain" data-a="work" data-v="${w.id}"><span class="wtitle">${esc(w.title)}</span><span class="meta">${who?esc(who.name.split(' ')[0]):'<b style="color:var(--warn)">Unassigned</b>'} · ${dayLabel(w.date)}${ut?' · '+esc(ut):''}</span>${w.urgent||w.status==='doing'||w.tasks?.length||down||pw||ph?`<span class="pills">${w.urgent?pill('p-Down','Urgent'):''}${down&&!w.urgent?pill('p-Down','Unit down'):''}${w.status==='doing'?pill('p-doing','In progress'):''}${ph?pill('p-Good','Part is here'):pw?pill('p-Needs','Waiting on a part'):''}${w.tasks?.length?pill('p-todo',w.tasks.filter(x=>x.done).length+' of '+w.tasks.length+' tasks'):''}</span>`:''}</button></div>`}
-function vList(){
+// The jobs the Work list matches and the ones it actually draws (first ui.wlLim, 150 by default).
+function listScope(){
  const f=ui.lf||(ui.lf={loc:'',who:'all',q:''});
  let ws=S.work.filter(w=>w.status!=='done');
  if(f.loc)ws=ws.filter(w=>w.loc===f.loc);if(f.who==='none')ws=ws.filter(w=>!w.who);else if(f.who!=='all')ws=ws.filter(w=>w.who===f.who);
  if(f.q){const q=f.q.toLowerCase();ws=ws.filter(w=>qmatch(q,w.title+' '+w.units.map(id=>{const u=U(id);return u?u.tag+' '+u.type:''}).join(' ')+' '+(L(w.loc)?.name||'')+' '+(P(w.who)?.name||'')))}
- ws.sort((a,b)=>b.urgent-a.urgent||a.date.localeCompare(b.date));const total=ws.length,lim=ui.wlLim||150;if(ws.length>lim)ws=ws.slice(0,lim);
+ ws.sort((a,b)=>b.urgent-a.urgent||a.date.localeCompare(b.date));const lim=ui.wlLim||150;
+ return {f,matched:ws,shown:ws.length>lim?ws.slice(0,lim):ws,lim};
+}
+// Selected jobs that are not on screen right now: filtered out, or past the shown limit.
+function selHidden(){const sc=listScope(),on=new Set(sc.shown.map(w=>w.id)),m=new Set(sc.matched.map(w=>w.id));return ui.wsel.filter(id=>WK(id)&&!on.has(id)).map(id=>({id,why:m.has(id)?'past the first '+sc.lim+' shown':'hidden by your search or filters'}))}
+function bkSig(){const ws=ui.wsel.map(id=>WK(id)||{id,gone:1});return JSON.stringify({me:S.me,boss:boss(),view:viewing(),admin:role()==='admin',ws:ws.map(w=>[w.id,w.gone||0,w.who||'',w.date||'',w.status||'',!!w.urgent,w.loc||'']),hid:selHidden().map(x=>x.id).sort()})}
+function vList(){
+ const sc=listScope(),f=sc.f,total=sc.matched.length;let ws=sc.shown;
  const byLoc=new Map();ws.forEach(w=>{const k=w.loc||'';if(!byLoc.has(k))byLoc.set(k,[]);byLoc.get(k).push(w)});
  let h=`<div class="wlfilters"><input id="wlq" type="search" placeholder="Search jobs, units, people" value="${esc(f.q)}" data-wlf="q" aria-label="Search" enterkeyhint="search">
  <select id="wll" data-wlf="loc" aria-label="Customer"><option value="">All customers</option>${S.locs.filter(l=>!l.archived).map(l=>`<option value="${l.id}"${f.loc===l.id?' selected':''}>${esc(l.name)}</option>`).join('')}</select>
@@ -5225,8 +5233,8 @@ function vList(){
  if(total>ws.length)h+=B('wlMore','Show more · '+(total-ws.length)+' left','grow');
  return h+selBar();
 }
-function selBar(){ui.wsel=ui.wsel.filter(id=>WK(id)&&WK(id).status!=='done');if(!ui.wsel.length||!boss())return '';
- return `<div class="selbar lsel"><b>${ui.wsel.length} job${ui.wsel.length>1?'s':''}</b>${B('selClear','Uncheck','ghost')}${B('bulk','Give to someone','primary')}</div>`}
+function selBar(){ui.wsel=ui.wsel.filter(id=>WK(id)&&WK(id).status!=='done');if(!ui.wsel.length||!boss())return '';const hid=selHidden().length;
+ return `<div class="selbar lsel"><b>${ui.wsel.length} selected${hid?`<span class="meta" style="display:block;font-weight:700">${hid} not shown</span>`:''}</b>${B('selClear','Uncheck','ghost')}${B('bulk','Give to someone','primary')}</div>`}
 function mergeIssue(ws){
  if(ws.length!==ui.wsel.length||new Set(ws.map(w=>w.id)).size!==ws.length||ws.length<2)return 'Selection changed. Select the jobs again.';
  if(!ws[0].loc||ws.some(w=>w.loc!==ws[0].loc))return 'Only jobs for one customer can be combined.';
@@ -5237,16 +5245,23 @@ function mergeIssue(ws){
  return '';
 }
 function shBulk(){const b=ui.bk,ws=ui.wsel.map(WK).filter(Boolean),locs=[...new Set(ws.map(w=>w.loc))],canMerge=ws.length>1&&locs.length===1&&locs[0],reason=canMerge?mergeIssue(ws):'';
+ const hid=selHidden(),hm=new Map(hid.map(x=>[x.id,x.why])),wait=hid.length&&!b.allOk;
  return `<div class="wtop"><h1>Assign ${ws.length} job${ws.length>1?'s':''}</h1>${B('close','Close','ghost')}</div>
- <div class="wlpick">${ws.map(w=>`<div class="row between" style="flex-wrap:nowrap"><span>${esc(w.title)}<br><span class="meta">${esc(L(w.loc)?.name||'To-do')}${w.who?' · now '+esc(P(w.who)?.name||''):''}</span></span>${B('selRm','×','ghost',w.id)}</div>`).join('')}</div>
+ <div class="wlpick">${ws.map(w=>`<div class="row between" style="flex-wrap:nowrap"><span>${esc(w.title)}${hm.has(w.id)?' '+pill('p-Needs','Not shown'):''}<br><span class="meta">${esc(L(w.loc)?.name||'To-do')}${w.who?' · now '+esc(P(w.who)?.name||''):''}${hm.has(w.id)?' · '+esc(hm.get(w.id)):''}</span></span>${B('selRm','×','ghost',w.id)}</div>`).join('')}</div>
+ ${hid.length?`<div class="hint" role="alert"><b>${hid.length} of ${ws.length} selected ${hid.length===1?'job is':'jobs are'} not on your screen.</b> ${wait?'Pick one before saving.':'You chose to include them.'}${wait?`<div class="row" style="margin-top:8px">${B('bkVisible','Keep visible only','grow')}${B('bkAll','Review all selected','grow')}</div>`:''}</div>`:''}
  <div class="f">Give them to</div><div class="people">${[{id:'keep',name:'Keep each person'},{id:'',name:'Nobody yet'},...lanePeople()].map(p=>`<button type="button" class="person${b.who===p.id?' on':''}" data-a="bkWho" data-v="${p.id}"><b>${esc(p.name)}</b><span class="meta">${p.id==='keep'?'No change to who has them':p.id?openLoad(p.id)+' open now':'Back to Unassigned'}</span></button>`).join('')}</div>
  <div class="grid2"><label class="f">Day<input id="bkd" type="date" data-bk="date" value="${b.date}"></label><label class="f">Urgent<select id="bku" data-bk="urgent"><option value="">Leave as is</option><option value="1"${b.urgent==='1'?' selected':''}>Yes, all urgent</option><option value="0"${b.urgent==='0'?' selected':''}>No</option></select></label></div>
  <div class="meta">Leave the day blank to keep each job's own day.</div>
  ${reason?`<div class="hint">${esc(reason)}</div>`:''}
  ${canMerge&&(!reason||b.merge)?`<label class="check"><input type="checkbox" id="bkm" data-bkc="merge"${b.merge?' checked':''}>Make them one job (one work order at ${esc(L(locs[0]).name)})</label>${b.merge?`<label class="f">Job name<input id="bkt" data-bk="title" value="${esc(b.title)}" placeholder="Work list: ${ws.length} tasks"></label><div class="meta">Each task becomes a line on the job, and every unit is on it.</div>`:''}`:''}
  ${msg?`<div class="err">${msg}</div>`:''}
- <div class="row">${role()==='admin'?B('bulkDel',ui.bkDel?'Tap again to delete '+ws.length:'Delete','danger'):''}${B('bulkSave',b.who&&b.who!=='keep'?'Assign to '+esc(P(b.who).name.split(' ')[0]):b.who==='keep'?'Save':'Unassign','primary grow')}</div>`}
+ ${wait?'<div class="meta">Choose Keep visible only or Review all selected to continue.</div>':`<div class="row">${role()==='admin'?B('bulkDel',ui.bkDel?'Tap again to delete '+ws.length:'Delete','danger'):''}${B('bulkSave',b.who&&b.who!=='keep'?'Assign to '+esc(P(b.who).name.split(' ')[0]):b.who==='keep'?'Save':'Unassign','primary grow')}</div>`}`}
+// Stop if anything that matters changed since the sheet was drawn: selection, jobs, permissions or what is on screen.
+function bkStale(){const b=ui.bk;if(!b)return 'Selection changed. Select the jobs again.';if(viewing()||!boss())return 'View only. Nothing was changed.';
+ if(b.snap!==undefined&&bkSig()!==b.snap){ui.wsel=ui.wsel.filter(id=>WK(id)&&WK(id).status!=='done');b.merge=false;b.snap=bkSig();b.allOk=false;ui.bkDel=false;return 'Something changed while this was open. Review the jobs again, then save.'}
+ if(selHidden().length&&!b.allOk)return 'Some selected jobs are not on your screen. Pick Keep visible only or Review all selected.';return ''}
 function bulkSave(){const b=ui.bk,ws=ui.wsel.map(WK).filter(Boolean);if(!ws.length){sheet=null;return}
+ const st=bkStale();if(st){msg=st;return}
  if(b.merge){
   const issue=mergeIssue(ws);if(issue){msg=issue;b.merge=false;return}
   const first=ws[0],nw={id:uid(),title:b.title.trim()||'Work list: '+ws.length+' tasks',loc:first.loc,units:[...new Set(ws.flatMap(w=>w.units))],date:b.date||ws.map(w=>w.date).sort()[0],who:b.who==='keep'?(new Set(ws.map(w=>w.who||null)).size===1?ws[0].who||null:null):b.who||null,urgent:b.urgent?b.urgent==='1':ws.some(w=>w.urgent),ot:ws.some(w=>w.ot),status:ws.some(w=>w.status==='doing')?'doing':'todo',checks:Object.assign({},...ws.map(w=>w.checks)),hours:'',parts:ws.flatMap(w=>w.parts),notes:ws.filter(w=>w.notes).map(w=>w.title+': '+w.notes).join('\n'),tasks:ws.flatMap(w=>w.tasks?.length?w.tasks.map(t=>({...t,u:t.u||w.units})):[{t:w.title,u:w.units,done:false}])};
@@ -5261,11 +5276,13 @@ function bulkClick(a,v){
  case 'uexp':ui.uexp=ui.uexp||{};ui.uexp[v]=1;setTimeout(()=>document.getElementById('u-'+v.split('|')[1])?.scrollIntoView({behavior:scrollMode(),block:'nearest'}),60);return 1;
  case 'wlAdd':ui.wlAdd=v;setTimeout(()=>document.getElementById('qt-'+v)?.focus(),60);return 1;
  case 'wlMore':ui.wlLim=(ui.wlLim||150)+150;return 1;
- case 'selRm':ui.bk.merge=false;ui.wsel=ui.wsel.filter(x=>x!==v);if(!ui.wsel.length)sheet=null;return 1;
- case 'bulk':if(!ui.wsel.length)return 1;ui.bk={who:'keep',date:'',urgent:'',merge:false,title:''};ui.bkDel=false;msg='';sheet={k:'bulk',fresh:1};return 1;
+ case 'selRm':ui.bk.merge=false;ui.wsel=ui.wsel.filter(x=>x!==v);if(!ui.wsel.length)sheet=null;else{ui.bk.snap=bkSig();ui.bkDel=false}return 1;
+ case 'bkVisible':{if(!ui.bk)return 1;const h=new Set(selHidden().map(x=>x.id));ui.wsel=ui.wsel.filter(x=>!h.has(x));ui.bk.merge=false;ui.bk.allOk=false;ui.bkDel=false;msg='';if(!ui.wsel.length){sheet=null;ui.bk=null;toast('No jobs on screen were selected. Nothing changed.')}else ui.bk.snap=bkSig();return 1}
+ case 'bkAll':if(ui.bk){ui.bk.allOk=true;ui.bk.snap=bkSig();ui.bkDel=false;msg=''}return 1;
+ case 'bulk':if(!ui.wsel.length)return 1;ui.bk={who:'keep',date:'',urgent:'',merge:false,title:'',allOk:false};ui.bkDel=false;msg='';ui.bk.snap=bkSig();sheet={k:'bulk',fresh:1};return 1;
  case 'bkWho':ui.bk.who=v;return 1;
  case 'bulkSave':bulkSave();return 1;
- case 'bulkDel':{if(!canBulkDel()){ui.bkDel=false;toast(viewing()?'View only. Tap Back to me to make changes.':'Only an admin can delete jobs.');return 1}if(!ui.bkDel){ui.bkDel=true;return 1}const onBill=new Set(S.bills.flatMap(q=>q.jobs||[])),all=ui.wsel.filter(i=>WK(i)),gone=new Set(all.filter(i=>WK(i).status!=='done'&&!onBill.has(i))),kept=all.length-gone.size;if(!gone.size){ui.bkDel=false;toast(all.length?'Nothing deleted. Finished jobs and jobs on an invoice stay.':'Those jobs are not here anymore.');return 1}S.work.forEach(w=>{if(gone.has(w.id)&&w.auto)(w.units||[]).forEach(i=>{const u=U(i);if(u&&!(u.autoSkip||[]).includes(w.id))(u.autoSkip=u.autoSkip||[]).push(w.id)})});S.work=S.work.filter(w=>!gone.has(w.id));toast(gone.size+' deleted'+(kept?'. '+kept+' kept because they are finished or on an invoice.':''));ui.wsel=[];ui.bkDel=false;sheet=null;return 1}
+ case 'bulkDel':{if(!canBulkDel()){ui.bkDel=false;toast(viewing()?'View only. Tap Back to me to make changes.':'Only an admin can delete jobs.');return 1}{const st=bkStale();if(st){msg=st;ui.bkDel=false;return 1}}if(!ui.bkDel){ui.bkDel=true;return 1}const onBill=new Set(S.bills.flatMap(q=>q.jobs||[])),all=ui.wsel.filter(i=>WK(i)),gone=new Set(all.filter(i=>WK(i).status!=='done'&&!onBill.has(i))),kept=all.length-gone.size;if(!gone.size){ui.bkDel=false;toast(all.length?'Nothing deleted. Finished jobs and jobs on an invoice stay.':'Those jobs are not here anymore.');return 1}S.work.forEach(w=>{if(gone.has(w.id)&&w.auto)(w.units||[]).forEach(i=>{const u=U(i);if(u&&!(u.autoSkip||[]).includes(w.id))(u.autoSkip=u.autoSkip||[]).push(w.id)})});S.work=S.work.filter(w=>!gone.has(w.id));toast(gone.size+' deleted'+(kept?'. '+kept+' kept because they are finished or on an invoice.':''));ui.wsel=[];ui.bkDel=false;sheet=null;return 1}
  case 'qtAdd':{const u=U(v),el=document.getElementById('qt-'+v),t=(el?.value||'').trim();if(!t){el?.focus();return 0}S.work.push({id:uid(),title:t+' '+u.tag,loc:u.loc,units:[u.id],date:today(),who:null,urgent:false,ot:false,status:'todo',checks:{},hours:'',parts:[],notes:''});toast('Added to '+u.tag);return 1}
  case 'wtAdd':{const w=WK(v),el=document.getElementById('wta-'+v),t=(el?.value||'').trim();if(!t){el?.focus();return 0}(w.tasks=w.tasks||[]).push({t,u:w.units.length===1?w.units.slice():[],done:false});return 1}
  case 'rhq':ui.rh=v;return 1;
