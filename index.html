@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="20261214164500">
+<meta name="build" content="20261214165000">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <script>try{var t=localStorage.getItem("dunham-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
@@ -3721,7 +3721,7 @@ function makeBill(loc,ws,r){
 const offNote=w=>w?String(w.quick?(w.onote??w.notes??''):(w.onote||'')):'';
 const custNote=w=>w&&!w.quick?String(w.notes||''):'';
 const offUnit=(w,c)=>!!(w&&w.quick&&c&&c.note&&c.note===offNote(w));
-function visitJob(w,out,pv){out.push(w.title+(xbOf(w)?' (extra work, outside your service agreement)':''));(w.tasks||[]).filter(x=>x.done).forEach(x=>out.push('  Done: '+x.t));(w.units||[]).forEach(i=>{const u=U(i),c=(w.checks||{})[i]||{};if(!u)return;out.push('  '+u.tag+' ('+String(u.type||'').toLowerCase()+'): '+(pv&&!c.result?'not checked yet':SW[c.result||'Good'])+((c.done||[]).length?'. '+c.done.join(', '):'')+(c.note&&!offUnit(w,c)?'. '+c.note:'')+(+c.lbs>0?'. Added '+c.lbs+' lb '+(c.ref||u.ref||'refrigerant'):''))});
+function visitJob(w,out,pv){out.push(w.title+(xbOf(w)?' (extra work, outside your service agreement)':''));(w.tasks||[]).filter(x=>x.done).forEach(x=>out.push('  Done: '+x.t));(w.units||[]).forEach(i=>{const u=U(i),c=(w.checks||{})[i]||{};if(!u)return;out.push('  '+u.tag+' ('+String(u.type||'').toLowerCase()+'): '+(Object.prototype.hasOwnProperty.call(SW,c.result)?SW[c.result]:'No result recorded')+((c.done||[]).length?'. '+c.done.join(', '):'')+(c.note&&!offUnit(w,c)?'. '+c.note:'')+(+c.lbs>0?'. Added '+c.lbs+' lb '+(c.ref||u.ref||'refrigerant'):''))});
   if((w.parts||[]).length)out.push('  Parts used: '+w.parts.map(p=>(p.qty>1?p.qty+' × ':'')+p.name).join(', '));if(custNote(w))out.push('  Notes: '+custNote(w));out.push('');return out}
 function visitText(b){const ws=(b.jobs||[]).map(WK).filter(Boolean),l=L(b.loc),bl=BL(b.loc),who=[...new Set(ws.map(payWho).filter(Boolean))].map(pName).join(' and ');
  const out=['Dunham HVAC · (951) 312-5767','Visit report for '+(l?.name||'')+(l?.site?', '+l.site:''),longDate(ws[0]?.doneOn||b.date)+(who?' · '+who:''),''];
