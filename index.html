@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="20261214165000">
+<meta name="build" content="20261214170000">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <script>try{var t=localStorage.getItem("dunham-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
@@ -619,6 +619,7 @@ button:focus-visible,summary:focus-visible,a:focus-visible{outline:3px solid var
 @media(max-width:380px){.topin:has([data-a=viewpick]) .brand{width:62px}.row.seggrid>.chip{font-size:14px;padding-inline:3px}}
 @media(max-height:500px) and (orientation:landscape){.tabsin .tab{min-height:44px}}
 /* Dispatch keeps every follow-up accessible without pushing crew lanes down. */
+.keptl{margin:6px 0 10px;padding-left:20px}.keptl li{margin:3px 0}
 .finsum{display:grid;gap:4px;padding:10px 12px;border-radius:12px;background:var(--soft,rgba(127,127,127,.08))}.finsum b{margin-right:6px}.nextcard .row{gap:14px}
 .pulse{border:1px solid var(--line2);background:var(--surface);border-radius:var(--r);box-shadow:var(--shadow)}
 .pulse>summary{list-style:none;display:flex;align-items:center;gap:10px;padding:11px 14px;cursor:pointer;min-height:54px;border-radius:inherit}
@@ -1181,6 +1182,22 @@ const offKey=()=>'dunham-off|'+(S.demo?'demo|':'')+S.me;
 const offSeen=()=>{try{return JSON.parse(localStorage.getItem(offKey())||'[]')}catch(e){return []}};
 const offMine=w=>{const x=w&&w.status!=='done'&&Array.isArray(w._off)&&w._off.find(x=>x.who===S.me);return x&&w.who!==S.me&&!offSeen().includes(w.id+'|'+x.at)?x:null};
 function offAck(w){const x=offMine(w);if(!x)return 0;const k=offSeen().concat(w.id+'|'+x.at).slice(-200);try{localStorage.setItem(offKey(),JSON.stringify(k))}catch(e){}return 1}
+/* A tech who was taken off a job keeps no access to its address or notes. Anything they type on a screen that was still open stays on their own phone for the office to look at. */
+const goneJob=w=>!!(w&&!boss()&&w.status!=='done'&&w.who!==S.me&&Array.isArray(w._off)&&w._off.some(x=>x&&x.who===S.me));
+const goneLast=w=>(w._off||[]).filter(x=>x&&x.who===S.me).slice(-1)[0]||{};
+const goneMsg=w=>'This job left your list'+(w.who?' and is now with '+(fName(P(w.who))||'someone else'):'')+'. Nothing was changed.';
+const keptKey=()=>'dunham-kept|'+(S.demo?'demo|':'')+S.me;
+const keptAll=()=>{try{const o=JSON.parse(localStorage.getItem(keptKey())||'{}');return o&&typeof o==='object'?o:{}}catch(e){return {}}};
+function keepEdit(wid,k,v){const all=keptAll(),o=all[wid]=all[wid]||{};o[k]=v;o._at=new Date().toISOString();const ids=Object.keys(all);if(ids.length>30)ids.sort((a,b)=>String(all[a]._at).localeCompare(String(all[b]._at))).slice(0,ids.length-30).forEach(i=>delete all[i]);try{localStorage.setItem(keptKey(),JSON.stringify(all))}catch(e){}}
+function keptClear(wid){const all=keptAll();delete all[wid];try{localStorage.setItem(keptKey(),JSON.stringify(all))}catch(e){}}
+let goneT=0;function goneSay(w){if(Date.now()-goneT>3000){goneT=Date.now();toast(goneMsg(w))}}
+function keptRows(w,kp){const T=(w.tasks||[]);return Object.keys(kp).filter(k=>k!=='_at').map(k=>{const[a,b]=k.split(':'),v=kp[k],tag=U(b)?.tag||'Unit';
+ const t=a==='w'?(b==='hours'?'Hours on site: '+v:b==='notes'?'Notes: '+v:b+': '+v):a==='note'?tag+' note: '+v:a==='lbs'?tag+' refrigerant: '+v+' lb':a==='wt'?'Task '+(T[+b]?.t||'')+': '+(v?'checked':'unchecked'):a==='wset'?(U(String(b).split('|')[0])?.tag||'Unit')+' '+String(b).split('|')[1]+': '+v:a==='pic'?v+' photo'+(v>1?'s':'')+' not added. '+(v>1?'They are':'It is')+' still in your phone photos.':'';
+ return t?`<li>${esc(t)}</li>`:''}).join('')}
+function vGone(w){const x=goneLast(w),kp=keptAll()[w.id],rows=kp?keptRows(w,kp):'';
+ return `<div class="card gone"><h1>${esc(w.title)}</h1><div class="hint">This job left your list${x.at?' '+esc(asgT(x.at)):''}. ${w.who?'It is now with '+esc(fName(P(w.who))||'someone else')+'.':'Nobody has it right now.'} You can no longer change it.</div>
+ ${rows?`<h2>What you typed after it left</h2><div class="meta">This was not saved to the job. It is only on this phone. If the office needs it, tell them.</div><ul class="keptl">${rows}</ul>`:''}
+ <div class="row">${offMine(w)?B('offAck','Got it','primary grow',w.id):''}${rows?B('keptClr','Clear it from this phone','grow',w.id):''}</div></div>`}
 const asgNow=w=>{if(w&&!viewing()&&asgMark(w,(lsnap.work||{})[w.id]))save()};
 const asgWhat=w=>{const a=w._asg;return a.k==='new'?'New job':a.d0!==w.date?(a.urg&&!a.urg0?'Moved and now urgent':'Moved'):'Now urgent'};
 const asgWhen=w=>{const a=w._asg;return a.k==='move'&&a.d0&&a.d0!==w.date?`${esc(dayLabel(a.d0))} → <b>${esc(dayLabel(w.date))}</b>`:`<b>${esc(dayLabel(w.date))}</b>`};
@@ -1188,7 +1205,7 @@ function asgAck(w){if(!w||viewing()||w.who!==S.me||!asgOpen(w))return 0;w._asg.a
 function asgBox(){
  const ws=S.work.filter(w=>w.who===S.me&&asgOpen(w)).sort((a,b)=>b.urgent-a.urgent||String(b._asg.at).localeCompare(String(a._asg.at))),gone=S.work.filter(offMine);
  if(!ws.length&&!gone.length)return '';
- const n=ws.length+gone.length,goneH=gone.map(w=>{const x=offMine(w),l=w.loc&&L(w.loc);return `<div class="asgi"><div class="asgm"><span class="stopk">Taken off your list</span><span class="wtitle">${esc(w.title)}</span><span class="meta">${x.to?'Now with '+esc(fName(P(x.to))||'someone else'):'Now unassigned'}${l?' · '+esc(l.name):''} · ${esc(fName(P(x.by))||'Dispatch')}, ${esc(asgT(x.at))}</span></div>${B('offAck','Got it','',w.id)}</div>`}).join('');
+ const n=ws.length+gone.length,goneH=gone.map(w=>{const x=offMine(w),l=w.loc&&L(w.loc);return `<div class="asgi"><div class="asgm"><span class="stopk">Taken off your list</span><span class="wtitle">${esc(w.title)}</span><span class="meta">${w.who?'Now with '+esc(fName(P(w.who))||'someone else'):'Now unassigned'}${l?' · '+esc(l.name):''} · ${esc(fName(P(x.by))||'Dispatch')}, ${esc(asgT(x.at))}</span></div>${B('offAck','Got it','',w.id)}</div>`}).join('');
  return `<section class="card asg${ws.some(w=>w.urgent)?' urgent':''}" aria-label="Changes to your jobs"><h2>${n>1?'Changes to your jobs · '+n:'Change to your job'}</h2>${goneH}${ws.map(w=>{const a=w._asg,l=w.loc&&L(w.loc);
   return `<div class="asgi"><button type="button" class="asgm" data-a="asgGo" data-v="${w.id}"><span class="stopk">${asgWhat(w)}${w.urgent?' · Urgent':''}</span><span class="wtitle">${esc(w.title)}</span><span class="meta">${asgWhen(w)}${l?' · '+esc(l.name):''} · ${esc(fName(P(a.by))||'Dispatch')}, ${esc(asgT(a.at))}</span></button>${B('asgAck','Got it',w.urgent?'primary':'',w.id)}</div>`}).join('')}</section>`;
 }
@@ -2955,7 +2972,7 @@ function jobStrip(w){
  ${next?B('jobJump','Next unchecked','primary','u-'+next):B('jobJump','Units','','job-units')}${B('jobJump','Summary',next?'':'primary','job-summary')}</div>`;
 }
 function vWork(id){
- const w=WK(id);if(!w)return '<div class="empty">This job was removed.</div>';
+ const w=WK(id);if(!w)return '<div class="empty">This job was removed.</div>';if(goneJob(w))return vGone(w);
  const l=w.loc&&L(w.loc),done=w.status==='done',can=boss()||w.who===S.me,lock=done||!can;
  let h=`<div class="card"><div class="wtop"><h1>${esc(w.title)}</h1><span class="pills">${stPill(w)}</span></div>
  <dl><dt>Where</dt><dd>${l?[l.name,l.site].filter(Boolean).map(esc).join(', ')+(l.addr?`<br><a href="https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(l.addr)}" target="_blank" rel="noopener">${esc(l.addr)} · Directions</a>`:''):'No location'}</dd><dt>Day</dt><dd>${dayLabel(w.date,done)}</dd><dt>Assigned</dt><dd>${w.who?`<button type="button" class="linkish clink" data-a="person" data-v="${w.who}">${esc(P(w.who).name)}</button>`:'Nobody yet'}${boss()&&w.who!==S.me&&!done&&asgSeen(w)?` <span class="meta">· ${esc(asgSeen(w))}</span>`:''}</dd>${w.ot?'<dt>Rate</dt><dd>After hours / emergency</dd>':''}</dl>
@@ -3455,9 +3472,10 @@ const picsOf=o=>o?[...(o.photo?[{src:o.photo}]:[]),...(Array.isArray(o.pics)?o.p
 function picObj(key){const[k,w,x]=String(key).split('|'),j=WK(w);if(!j)return null;if(k==='c')return ck(j,x);if(k==='t')return (j.tasks||[])[+x]||null;return j}
 function picStrip(key,o,opt){opt=opt||{};const ps=picsOf(o),lock=opt.lock,add=!lock&&opt.add!==false&&ps.length<PIC_MAX,lab=opt.label||'this';if(!ps.length&&!add)return '';
  return `<div class="pstrip${opt.sm?' sm':''}">${ps.map((p,i)=>`<div class="pthumb"><img class="ph" src="${th(p.src)}" data-full="${p.src}" alt="Photo ${i+1} of ${esc(lab)}" loading="lazy">${lock?'':`<button type="button" class="prm" data-a="picRm" data-v="${esc(key)}|${i}" aria-label="Remove photo ${i+1} of ${esc(lab)}">×</button>`}</div>`).join('')}${add?`<label class="padd">${I.cam}<span>${ps.length?'Add more':esc(opt.addText||'Add photos')}</span><input type="file" accept="image/*" multiple data-pics="${esc(key)}" aria-label="Add photos of ${esc(lab)}"></label>`:''}</div>`}
-async function addPics(key,files){const o=picObj(key);if(!o)return;const room=PIC_MAX-picsOf(o).length;if(room<=0){toast('Up to '+PIC_MAX+' photos each. Remove one to add another.');return}
+async function addPics(key,files){const o=picObj(key);if(!o)return;{const gj=WK(String(key).split('|')[1]);if(goneJob(gj)){const k_=keptAll()[gj.id];keepEdit(gj.id,'pic:x',((k_&&+k_['pic:x'])||0)+files.length);goneT=0;goneSay(gj);render();return}}const room=PIC_MAX-picsOf(o).length;if(room<=0){toast('Up to '+PIC_MAX+' photos each. Remove one to add another.');return}
  const fs=files.slice(0,room);busy(fs.length>1?'Adding '+fs.length+' photos…':'Adding photo…');let n=0,err=null;
- for(const f of fs){try{const src=await imgSmart(f,1000,130000);(o.pics=o.pics||[]).push({id:uid(),src,by:S.me,at:new Date().toISOString()});n++}catch(e){err=e}}
+ let left=0;for(const f of fs){try{const src=await imgSmart(f,1000,130000);{const gj=WK(String(key).split('|')[1]);if(goneJob(gj)){left=fs.length-n;break}}(o.pics=o.pics||[]).push({id:uid(),src,by:S.me,at:new Date().toISOString()});n++}catch(e){err=e}}
+ if(left){const gj=WK(String(key).split('|')[1]),k_=keptAll()[gj.id];keepEdit(gj.id,'pic:x',((k_&&+k_['pic:x'])||0)+left);if(n)save();goneT=0;goneSay(gj);render();return}
  if(key.startsWith('c|'))o.open=1;if(n){save();render()}
  if(err&&!n){photoErr(err);return}toast((n>1?n+' photos added':'Photo added')+(files.length>room?'. Kept '+room+', up to '+PIC_MAX+' each.':err?'. One could not be added.':''))}
 function picRm(v){const a=String(v).split('|'),i=+a.pop(),o=picObj(a.join('|'));if(!o)return;if(o.photo){if(i===0){delete o.photo;return}o.pics&&o.pics.splice(i-1,1)}else o.pics&&o.pics.splice(i,1);if(o.pics&&!o.pics.length)delete o.pics}
@@ -5111,6 +5129,7 @@ function closeoutHint(w){
 }
 function complete(w,stay){
  if(!w||w.status==='done')return 'This job is already closed or unavailable.';
+ if(goneJob(w)||(role()==='tech'&&w.who&&w.who!==S.me))return goneJob(w)?goneMsg(w):'This job is assigned to '+(fName(P(w.who))||'someone else')+', so only they can finish it.';
  const openT=(w.tasks||[]).filter(x=>!x.done);if(w.tasks&&w.tasks.length&&openT.length===w.tasks.length)return 'Check off the tasks you finished first.';
  const {move,pending}=closeoutScope(w);
  if(pending.length)return 'Check each remaining unit before finishing.';
@@ -5132,6 +5151,7 @@ function complete(w,stay){
 }
 
 const pageEl=document.getElementById('page'),sheetEl=document.getElementById('sheet'),toastEl=document.getElementById('toastbox'),navEl=document.getElementById('nav'),whoEl=document.getElementById('who');
+const GONE_A=/^(res|more|allGood|addPart|rmPart|complete|start|wtAdd|wtNew|wtype|diag|dgSave|dgRes|mkquote|projBuy|asgAck|pqOpen|jobF|catOpen|rjr|fuAdd)$/;
 const UNDO=/^(agBill|picRm|ivPaySave|ivPayRm|projBill|projJob|chgRm|remRm|qst|qdel|qlrm|rmPart|archLoc|qjob|swSave|invRecvSave|invCountSave|stAdj|stQ|uselSet|walkRest|oAllGood|addMany|bulkSave|bulkDel|complete|del|pqSt|pqReadyGo|pqStock|pqDel|stUseGo|stMoveGo|stDel|puDel|qtAdd|setWho|dgSave|puSave|prSave|retire)$/;
 function toast(t){clearTimeout(toastT);const u=!!ui.undoSnap;toastEl.innerHTML=`<div class="toast${u?' hasundo':''}" role="status"><span>${esc(t)}</span>${u?'<button type="button" class="undo" data-a="undo">Undo</button>':''}</div>`;toastT=setTimeout(()=>{toastEl.innerHTML='';ui.undoSnap=null},u?6000:2800)}
 function copy(t,b){const no=()=>{b.textContent='Press and hold the text to copy'};try{if(!navigator.clipboard||!navigator.clipboard.writeText)return no();navigator.clipboard.writeText(t).then(()=>{b.textContent='Copied'}).catch(no)}catch(e){no()}}
@@ -6654,6 +6674,7 @@ if(a==='chatLeave'){if(viewing())return;if(!confirm('Leave this chat? You will s
  if(a==='viewas'){if(v===S.real&&!S.demo){ui.toMe=1;location.reload();return}if(S.demo)try{track()}catch(_){}S.me=v;sheet=null;stack=[{v:home()}];anim=true;msg='';scrollTo(0,0);render();return}
  if(viewing()&&/^(res|more|allGood|addPart|rmPart|complete|start|setWho|del|saveNew|bsplit|addLoc|addUnits|verify|unverify|addLine|rmLine|sendRep|addExtra|qxadd|dueNew|qnew|mkquote|qurm|qauto|qlrm|qadd|qpadd|qst|qjob|clockIn|clockOut|breakStart|breakEnd|bypGive|clockAdd|clkPin|clkPinRm|saveTask|rjr|fuAdd|walkStart|wres|wplan|wfinish|wcancel|bpdrop|design|addArea|rmArea|mapFind|mapToggle|archLoc|retire|addPerson|rmPerson|tSave|move|rall|tpl|pick|pickAll|who|asgAck|bulkSave)$/.test(a)){toast('View only. Tap Back to me to make changes.');return}
  if(viewing()&&PARTS_MUT.test(a)){toast('View only. Tap Back to me to make changes.');return}
+ {const gw=GONE_A.test(a)?[WK(x),cur().v==='work'?WK(cur().a):null].find(goneJob):null;if(gw){goneSay(gw);render();return}}
  if(/^(complete|sendRep|bulkSave|odone|puSave)$/.test(a)){const now=Date.now();if(ui.lastAct===a+v&&now-ui.lastT<400)return;ui.lastAct=a+v;ui.lastT=now}
  if(a==='res'&&/\|Good$/.test(v)&&cur().v==='work')ui.scrollNext=1;
  if(HAPT.test(a)){try{navigator.vibrate&&navigator.vibrate(8)}catch(_){}}
@@ -6709,6 +6730,7 @@ if(a==='chatLeave'){if(viewing())return;if(!confirm('Leave this chat? You will s
   case 'work':sheet=null;go('work',v);break;
   case 'asgGo':{const w=WK(v);if(w&&!w.urgent&&asgAck(w))save();sheet=null;go('work',v);break}
   case 'offAck':{const w=WK(v);if(offAck(w))toast('Got it.');break}
+  case 'keptClr':keptClear(v);toast('Cleared from this phone.');break;
    case 'asgAck':{const w=WK(v);if(asgAck(w)){save();toast(w.urgent?'Got it. Dispatch can see you saw the change.':'Got it.')}break}
   case 'selAll':{const ids=v.split(',');ui.wsel=ids.every(isSel)?ui.wsel.filter(x=>!ids.includes(x)):[...new Set([...ui.wsel,...ids])];break}
   case 'chAll':ui.chAll=ui.chAll===v?null:v;break;
@@ -6882,6 +6904,7 @@ document.addEventListener('input',e=>{
  if(t.dataset.d==='date'){draft.date=t.value;return}
  if(t.dataset.d==='xp'){draft.xp=t.value;return}
  if(t.dataset.arl){if(!ui.design||!fsCan())return;const[l,a]=t.dataset.arl.split('|');if(cur().a!==l||!L(l)||L(l).ghost)return;const ar=((L(l).plan||{})[ui.lv]||[]).find(x=>x.id===a);if(ar){ar.label=t.value;const g=document.querySelector(`[data-area="${a}"] text`);if(g)g.textContent=areaTitle(l,ar).toUpperCase()}save();return}
+ {const jw=t.dataset.lbs||t.dataset.note||t.dataset.w;if(jw){const[wid,k]=jw.split('|'),gj=WK(wid);if(goneJob(gj)){keepEdit(wid,(t.dataset.lbs?'lbs:':t.dataset.note?'note:':'w:')+k,t.value);goneSay(gj);return}}}
  if(t.dataset.lbs){const[w,u]=t.dataset.lbs.split('|'),c=ck(WK(w),u);c.lbs=t.value;if(!c.ref)c.ref=U(u).ref||REFS[0]}
  else if(t.dataset.blf){const[l,k]=t.dataset.blf.split('|');if(['mk','smU','smX'].includes(k)){if(!acctAdmin())return;const b=BL(l);if(t.value.trim()==='')delete b[k];else b[k]=Math.max(0,+t.value||0)}else BL(l)[k]=['flat','fee','vn','xflat'].includes(k)?+t.value||0:t.value}
  else if(t.dataset.crw||t.dataset.bcrw){if(!acctAdmin())return;const p=(t.dataset.crw||t.dataset.bcrw).split('|'),own=t.dataset.bcrw?BL(p.shift()):S.price,[k,i]=p,c=own.crw=own.crw||{},a=c[k]=Array.isArray(c[k])?c[k]:['','',''];a[+i]=t.value.trim()===''?'':Math.max(0,+t.value||0);if(a.every(x=>x===''))delete c[k];if(!Object.keys(c).length)delete own.crw}
@@ -6914,6 +6937,7 @@ document.addEventListener('change',e=>{
  if(t.id==='va'){if(t.value===S.real){location.reload();return}S.me=t.value;sheet=null;stack=[{v:home()}];anim=true;msg='';scrollTo(0,0);render();return}
  if(t.dataset.edwho){ui.edWho=t.value;ui.edN=50;render();return}if(t.dataset.edt){ui.edT=t.value;ui.edN=50;render();return}
  if(viewing()){toast('View only. Tap Back to me to make changes.');render();return}
+ if(t.dataset.wt||t.dataset.wset){const p_=(t.dataset.wt||t.dataset.wset).split('|'),gj=WK(p_[0]);if(goneJob(gj)){keepEdit(p_[0],t.dataset.wt?'wt:'+p_[1]:'wset:'+p_[1]+'|'+p_[2],t.dataset.wt?t.checked:t.value);goneSay(gj);render();return}}
  if(t.dataset.wt){const[w,i]=t.dataset.wt.split('|'),j=WK(w),x=j.tasks[+i];x.done=t.checked;x.by=t.checked?S.me:null;if(t.checked&&j.status==='todo')j.status='doing';save();render();return}
  if(bulkChange(t)||partsChange(t))return;
  if(moneyChange(t))return;
