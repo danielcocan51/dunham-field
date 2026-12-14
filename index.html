@@ -1119,29 +1119,43 @@ const asgT=iso=>{if(!iso)return '';const d=new Date(iso),t=fmtT(iso);return d.to
 const asgSeen=w=>{const a=w&&w._asg;if(!w||!w.who||!a||a.who!==w.who)return '';return a.ack===a.at?'Seen '+asgT(a.ackAt):'Not seen yet'};
 function asgMark(o,baseDoc){
  if(!o||viewing())return 0;let b=null;if(baseDoc){try{b=JSON.parse(baseDoc)}catch(e){return 0}}
- const a=o._asg,was=docOf(a??null);
- if(!o.who){if(a)delete o._asg;return docOf(o._asg??null)!==was}
- if(o.status==='done'||o.who===S.me)return 0;
+ const a=o._asg,was=docOf(a??null)+docOf(o._off??null),chg=()=>docOf(o._asg??null)+docOf(o._off??null)!==was;
+ asgOff(o,b);
+ if(!o.who){if(a)delete o._asg;return chg()}
+ if(o.status==='done'||o.who===S.me)return chg()?1:0;
  const live=!!a&&a.who===o.who&&a.ack!==a.at,urg=!!o.urgent;
- if(live&&a.d===o.date&&!!a.urg===urg)return 0;
+ if(live&&a.d===o.date&&!!a.urg===urg)return chg()?1:0;
  const known=live?(a.k==='new'?null:{d:a.d0,u:!!a.urg0}):b&&(b.who||null)===o.who?{d:b.date,u:!!b.urgent}:a&&a.who===o.who?{d:a.d,u:!!a.urg}:null;
  const at=new Date().toISOString(),by=S.me;
  if(!known)o._asg={who:o.who,k:'new',d:o.date,urg,at,by};
  else if(known.d!==o.date||(!known.u&&urg))o._asg={who:o.who,k:'move',d0:known.d,urg0:known.u,d:o.date,urg,at,by};
  else if(live)delete o._asg;
- return docOf(o._asg??null)!==was;
+ return chg();
 }
+/* When a job is taken off someone's list, they get a note too (o._off). Got it is kept on their own phone, so it needs no change to the job. */
+function asgOff(o,b){
+ const a=o._asg,prev=b?b.who||null:a&&a.who!==o.who?a.who:null,old=Date.now()-14*864e5;
+ let off=(Array.isArray(o._off)?o._off:[]).filter(x=>x&&x.who&&x.who!==o.who&&Date.parse(x.at)>old);
+ if(prev&&prev!==o.who&&prev!==S.me&&o.status!=='done')off=[...off.filter(x=>x.who!==prev),{who:prev,at:new Date().toISOString(),by:S.me,to:o.who||null}].slice(-5);
+ if(off.length)o._off=off;else delete o._off;
+}
+const offKey=()=>'dunham-off|'+(S.demo?'demo|':'')+S.me;
+const offSeen=()=>{try{return JSON.parse(localStorage.getItem(offKey())||'[]')}catch(e){return []}};
+const offMine=w=>{const x=w&&w.status!=='done'&&Array.isArray(w._off)&&w._off.find(x=>x.who===S.me);return x&&w.who!==S.me&&!offSeen().includes(w.id+'|'+x.at)?x:null};
+function offAck(w){const x=offMine(w);if(!x)return 0;const k=offSeen().concat(w.id+'|'+x.at).slice(-200);try{localStorage.setItem(offKey(),JSON.stringify(k))}catch(e){}return 1}
 const asgNow=w=>{if(w&&!viewing()&&asgMark(w,(lsnap.work||{})[w.id]))save()};
 const asgWhat=w=>{const a=w._asg;return a.k==='new'?'New job':a.d0!==w.date?(a.urg&&!a.urg0?'Moved and now urgent':'Moved'):'Now urgent'};
 const asgWhen=w=>{const a=w._asg;return a.k==='move'&&a.d0&&a.d0!==w.date?`${esc(dayLabel(a.d0))} → <b>${esc(dayLabel(w.date))}</b>`:`<b>${esc(dayLabel(w.date))}</b>`};
 function asgAck(w){if(!w||viewing()||w.who!==S.me||!asgOpen(w))return 0;w._asg.ack=w._asg.at;w._asg.ackAt=new Date().toISOString();return 1}
 function asgBox(){
- const ws=S.work.filter(w=>w.who===S.me&&asgOpen(w)).sort((a,b)=>b.urgent-a.urgent||String(b._asg.at).localeCompare(String(a._asg.at)));
- if(!ws.length)return '';
- return `<section class="card asg${ws.some(w=>w.urgent)?' urgent':''}" aria-label="Changes to your jobs"><h2>${ws.length>1?'Changes to your jobs · '+ws.length:'Change to your job'}</h2>${ws.map(w=>{const a=w._asg,l=w.loc&&L(w.loc);
+ const ws=S.work.filter(w=>w.who===S.me&&asgOpen(w)).sort((a,b)=>b.urgent-a.urgent||String(b._asg.at).localeCompare(String(a._asg.at))),gone=S.work.filter(offMine);
+ if(!ws.length&&!gone.length)return '';
+ const n=ws.length+gone.length,goneH=gone.map(w=>{const x=offMine(w),l=w.loc&&L(w.loc);return `<div class="asgi"><div class="asgm"><span class="stopk">Taken off your list</span><span class="wtitle">${esc(w.title)}</span><span class="meta">${x.to?'Now with '+esc(fName(P(x.to))||'someone else'):'Now unassigned'}${l?' · '+esc(l.name):''} · ${esc(fName(P(x.by))||'Dispatch')}, ${esc(asgT(x.at))}</span></div>${B('offAck','Got it','',w.id)}</div>`}).join('');
+ return `<section class="card asg${ws.some(w=>w.urgent)?' urgent':''}" aria-label="Changes to your jobs"><h2>${n>1?'Changes to your jobs · '+n:'Change to your job'}</h2>${goneH}${ws.map(w=>{const a=w._asg,l=w.loc&&L(w.loc);
   return `<div class="asgi"><button type="button" class="asgm" data-a="asgGo" data-v="${w.id}"><span class="stopk">${asgWhat(w)}${w.urgent?' · Urgent':''}</span><span class="wtitle">${esc(w.title)}</span><span class="meta">${asgWhen(w)}${l?' · '+esc(l.name):''} · ${esc(fName(P(a.by))||'Dispatch')}, ${esc(asgT(a.at))}</span></button>${B('asgAck','Got it',w.urgent?'primary':'',w.id)}</div>`}).join('')}</section>`;
 }
 function asgPing(p,w){
+ if(w&&!S.demo&&!viewing()){const x=offMine(w),px=p&&Array.isArray(p._off)&&p._off.find(y=>y.who===S.me);if(x&&(!px||px.at!==x.at)){toast(`${fName(P(x.by))||'Dispatch'}: taken off your list, ${w.title}`);return}}
  if(!w||S.demo||viewing()||w.who!==S.me||!asgOpen(w)||w._asg.by===S.me||(p&&p._asg&&p._asg.at===w._asg.at))return;
  toast(`${fName(P(w._asg.by))||'Dispatch'}: ${asgWhat(w).toLowerCase()}, ${w.title}, ${dayLabel(w.date).toLowerCase()}`);
  try{navigator.vibrate&&navigator.vibrate(w.urgent?[40,60,40]:20)}catch(e){}
@@ -3142,7 +3156,7 @@ async function submitOrders(btn){
 async function queueOrders(btn){
  if(!ui.sel.length){msg='Check at least one job for this order.';render();return}
  btn.disabled=true;btn.textContent='Submitting…';
- {const hrs=+(ui.rh??defHours())||0,js0=ui.sel.map(WK),known=js0.reduce((a,w)=>a+(+w.hours||0),0),open=js0.filter(w=>w.loc&&!(+w.hours>0));if(hrs>known&&open.length){const share=Math.round((hrs-known)/open.length*100)/100;open.forEach(w=>w.hours=String(share))}}
+ {const hrs=+(ui.rh??defHours())||0,js0=ui.sel.map(WK),known=js0.reduce((a,w)=>a+(+w.hours||0),0),open=js0.filter(w=>w.loc&&!(+w.hours>0));if(hrs>known&&open.length){/* split in hundredths so the parts add back up to the total */const c=Math.round((hrs-known)*100),each=Math.floor(c/open.length);open.forEach((w,i)=>w.hours=String((each+(i<c-each*open.length?1:0))/100))}}
  const js=ui.sel.map(WK),groups={};js.forEach(w=>{const k=(w.loc||'_')+(w.loc&&xbOf(w)?'|x':'');(groups[k]=groups[k]||[]).push(w)});
  if(groups._&&Object.keys(groups).length>1){const f=Object.keys(groups).find(k=>k!=='_');groups[f].push(...groups._);delete groups._}
  const keys=Object.keys(groups),made=[],extra=hrsText()+fuText(ui.fuIds)+timeText(S.me,today()),notes=S.dn[S.me]||'';
@@ -3602,8 +3616,11 @@ function perfOf(pid,k){
 const PM_=[['n','Jobs done',x=>x.n,1],['hrs','Hours on jobs',x=>+x.hrs.toFixed(1),1],['ch','Billed',x=>money(x.ch),1,x=>x.ch],['pph','Profit an hour',x=>money(x.pph),1,x=>x.pph],['hpj','Hours a job',x=>+x.hpj.toFixed(1),0],['cb','Came back in 30 days',x=>x.rep?x.cb+' of '+x.rep+' repairs':'No repairs',0,x=>x.cbr],['otr','Done on the planned day',x=>x.n?pct(x.otr):'n/a',1,x=>x.otr],['found','Problems found on PMs',x=>x.found,1]];
 function payRows(k){const dn=w=>w.status==='done'&&inPer(w.doneOn||w.date,k);
  return S.people.filter(p=>p.role==='tech'||p.role==='foreman'||S.work.some(w=>dn(w)&&payWho(w)===p.id&&+w.hours>0)).map(p=>{const js=S.work.filter(w=>dn(w)&&payWho(w)===p.id),hrs=js.reduce((a,w)=>a+(+w.hours||0),0),otH=js.filter(w=>w.ot).reduce((a,w)=>a+(+w.hours||0),0),rate=payOf(p.id),
-  clk=clockOn()?(S.shifts||[]).filter(x=>x.who===p.id&&inPer(x.date,k)).reduce((a,x)=>a+workedMs(x),0)/36e5:null,useClk=clk!=null&&clk>0,pay=rate?(useClk?clk*rate:(hrs-otH)*rate+otH*rate*PR().ot):0;
-  return {p,n:js.length,hrs,otH,rate,clk,useClk,pay}})}
+  shs=clockOn()?(S.shifts||[]).filter(x=>x.who===p.id&&inPer(x.date,k)):[],clk=clockOn()?shs.reduce((a,x)=>a+workedMs(x),0)/36e5:null,useClk=clk!=null&&clk>0,
+   /* On a clocked day the clock is paid. A finished job on a day with no clock-in is paid from its own hours, so a missed clock-in never drops a day. */
+   sd=new Set(shs.flatMap(x=>{const e=new Date(x.end||Date.now());return [x.date,new Date(e-e.getTimezoneOffset()*6e4).toISOString().slice(0,10)]})),xjs=useClk?js.filter(w=>!sd.has(w.doneOn||w.date)):[],xh=xjs.reduce((a,w)=>a+(+w.hours||0),0),xot=xjs.filter(w=>w.ot).reduce((a,w)=>a+(+w.hours||0),0),xset=new Set(xjs.map(w=>w.id)),
+   pay=rate?(useClk?clk*rate+(xh-xot)*rate+xot*rate*PR().ot:(hrs-otH)*rate+otH*rate*PR().ot):0;
+   return {p,n:js.length,hrs,otH,rate,clk,useClk,xh,xot,xset,pay}})}
 function payCard(k){const rs=payRows(k),tot=rs.reduce((a,r)=>a+r.pay,0),miss=rs.filter(r=>!r.rate&&r.hrs>0);
  return `<details class="card lsec"${miss.length||ui.payOpen?' open':''}><summary><h2>Hourly pay for each person</h2></summary><div class="row chipscroll">${Object.entries(PAYN).map(([x,t])=>B('payp',t,'chip'+(k===x?' on':''),x)).join('')}</div>
  <div class="meta">Type each person's hourly pay. It becomes their labor cost on every job, so job profit is real. Only accounting admins see pay.</div>
@@ -3620,7 +3637,7 @@ const PMETH={dd:'Direct deposit',check:'Check',cash:'Cash',app:'Zelle or Venmo'}
 const ADJK={bonus:['Bonus',1],exp:['Pay back an expense',1],adv:['Take out an advance',-1]};
 const jobPay=(w,r)=>r.rate?(+w.hours||0)*r.rate*(w.ot?PR().ot:1):0;
 function payWeek(a){const rg=[a,addD(a,7)],pl=PLW(a),aj=PADJ(a);return payRows(rg).map(r=>{const adj=aj[r.p.id]||[],adjT=adj.reduce((q,x)=>q+(+x.amt||0),0),js=S.work.filter(w=>w.status==='done'&&payWho(w)===r.p.id&&inPer(w.doneOn||w.date,rg)).sort((x,y)=>(x.doneOn||x.date)<(y.doneOn||y.date)?-1:1);return {...r,o:perfOf(r.p.id,rg),paid:pl[r.p.id]||null,adj,adjT,tot:r.pay+adjT,js,noH:js.filter(w=>!(+w.hours>0)).length}})}
-function payBrk(r){if(!r.rate)return '';if(r.useClk)return 'Clocked '+hrW(r.clk)+' × '+money(r.rate);const reg=r.hrs-r.otH,s=[];if(reg>0)s.push(hrW(reg)+' × '+money(r.rate));if(r.otH>0)s.push(hrW(r.otH)+' after hours × '+money(r.rate*PR().ot));return s.join(' + ')}
+function payBrk(r){if(!r.rate)return '';if(r.useClk){const s=['Clocked '+hrW(r.clk)+' × '+money(r.rate)],reg=r.xh-r.xot;if(reg>0)s.push(hrW(reg)+' on days with no clock-in × '+money(r.rate));if(r.xot>0)s.push(hrW(r.xot)+' after hours, no clock-in × '+money(r.rate*PR().ot));return s.join(' + ')}const reg=r.hrs-r.otH,s=[];if(reg>0)s.push(hrW(reg)+' × '+money(r.rate));if(r.otH>0)s.push(hrW(r.otH)+' after hours × '+money(r.rate*PR().ot));return s.join(' + ')}
 function payYear(t0){const y0=today().slice(0,4)+'-01-01';return payRows([y0,addD(t0,7)]).map(r=>{let adjT=0,pd=0;Object.entries(S.price.payadj||{}).forEach(([w,o])=>{if(w>=y0)(o[r.p.id]||[]).forEach(x=>adjT+=+x.amt||0)});Object.entries(S.price.payroll||{}).forEach(([w,o])=>{if(w>=y0&&o[r.p.id])pd+=+o[r.p.id].amt||0});return {...r,tot:r.pay+adjT,adjT,pd}}).filter(r=>r.tot>0||r.pd>0)}
 function vPayroll(){
  if(priceRead())priceBills();
@@ -3630,7 +3647,7 @@ function vPayroll(){
  const how=S.price.paymeth||'dd';
  const owed=rs.reduce((x,r)=>x+r.tot,0),paid=rs.reduce((x,r)=>x+(r.paid?+r.paid.amt:0),0),left=rs.filter(r=>!r.paid).reduce((x,r)=>x+r.tot,0),unp=rs.filter(r=>!r.paid&&r.tot>0),miss=rs.filter(r=>!r.rate&&r.hrs>0),wk=cur?'this':'that';
  const card=r=>{const ch=r.paid&&Math.abs(+r.paid.amt-r.tot)>0.005,o=r.o,open=ui.pjobs===r.p.id,fo=ui.padj===r.p.id,bk=payBrk(r),pv=prev[r.p.id]||0;
-  return `<div class="card"><div class="wtop"><div><h2>${esc(r.p.name)}</h2><div class="meta">${r.n?(r.useClk?'Clocked '+hrW(r.clk):hrW(r.hrs))+' on '+r.n+' job'+(r.n>1?'s':''):'No finished jobs '+wk+' week'}${r.rate?' · '+money(r.rate)+' an hour':''}</div></div>${r.paid&&!ch?pill('p-done','Paid'):r.paid?pill('p-Needs','Pay changed'):r.tot>0?pill('p-Needs','Not paid yet'):pill('p-todo',roleName(r.p.role))}</div>
+  return `<div class="card"><div class="wtop"><div><h2>${esc(r.p.name)}</h2><div class="meta">${r.n?(r.useClk?'Clocked '+hrW(r.clk)+(r.xh?' + '+hrW(r.xh)+' with no clock-in':''):hrW(r.hrs))+' on '+r.n+' job'+(r.n>1?'s':''):'No finished jobs '+wk+' week'}${r.rate?' · '+money(r.rate)+' an hour':''}</div></div>${r.paid&&!ch?pill('p-done','Paid'):r.paid?pill('p-Needs','Pay changed'):r.tot>0?pill('p-Needs','Not paid yet'):pill('p-todo',roleName(r.p.role))}</div>
   <div class="payline"><span>${cur?'Pay for this week':'Pay for that week'}</span><b>${r.rate||r.adjT?money(r.tot):'Set pay'}</b></div>
   ${bk||r.adj.length||pv?`<div class="paybrk">${bk&&(r.adj.length||r.otH>0)?`<div class="kv"><span>Jobs: ${bk}</span><b>${money(r.pay)}</b></div>`:''}${r.adj.map((x,i)=>`<div class="kv"><span>${esc((ADJK[x.kind]||['Change'])[0])}${x.why?': '+esc(x.why):''} ${B('pAdjDel','Remove','ghost xs',a+'|'+r.p.id+'|'+i)}</span><b>${x.amt<0?'-':'+'}${money(Math.abs(x.amt))}</b></div>`).join('')}${pv||r.tot?`<div class="meta">The week before: ${money(pv)}</div>`:''}</div>`:''}
   ${r.paid?`<div class="meta">Paid ${money(r.paid.amt)}${r.paid.how&&PMETH[r.paid.how]?' by '+PMETH[r.paid.how].toLowerCase():''} on ${mdY(r.paid.on)}${r.paid.by&&P(r.paid.by)?'. Marked by '+esc(P(r.paid.by).name):''}.</div>`:''}
@@ -3638,7 +3655,7 @@ function vPayroll(){
   ${r.noH?`<div class="hint warnh">${r.noH===1?'1 finished job has no hours, so it adds':r.noH+' finished jobs have no hours, so they add'} no pay. ${open?'Type the hours next to '+(r.noH===1?'it':'each one')+' below.':B('pjobs','Add the hours','ghost xs',r.p.id)}</div>`:''}
   ${r.rate?'':`<label class="f">Pay an hour<input id="pw-${r.p.id}" type="number" min="0" inputmode="decimal" data-payrate="${r.p.id}" value="" placeholder="Type their hourly pay"></label>`}
   ${o.n?`<details class="pweek"><summary>How their week went</summary><div class="pgrid p6"><div><b>${o.n}</b><span>Jobs done</span></div><div><b>${hrW(o.hpj)}</b><span>Hours a job</span></div><div><b>${money(o.ch)}</b><span>Billed for their jobs</span></div>${o.ag===o.n?'<div><b>Agreement</b><span>Paid by the monthly fee</span></div>':`<div><b>${money(o.pph)}</b><span>${o.ag?'Profit an hour, not counting agreement visits':'Profit an hour'}</span></div>`}<div><b>${pct(o.otr)}</b><span>Done on the planned day</span></div><div><b>${o.rep?o.cb+' of '+o.rep:'None'}</b><span>Repairs that came back</span></div></div></details>`:''}
-  ${open?`<div class="pjobs">${r.js.map(w=>`<div class="kv"><span>${B('open',short(w.doneOn||w.date)+' · '+esc(L(w.loc)?.name||'To-do')+' · '+esc(w.title),'jlink',w.id)}${w.ot?' (after hours)':''}</span><b>${+w.hours>0?hrW(+w.hours)+(r.rate&&!r.useClk?' · '+money(jobPay(w,r)):''):`<span class="pjh"><input id="pjh-${w.id}" type="number" inputmode="decimal" step="0.25" min="0" data-pjh="${w.id}" placeholder="Hours" aria-label="Hours on ${esc(w.title)}"></span>`}</b></div>`).join('')||'<div class="meta">No finished jobs '+wk+' week.</div>'}</div>`:''}
+  ${open?`<div class="pjobs">${r.js.map(w=>`<div class="kv"><span>${B('open',short(w.doneOn||w.date)+' · '+esc(L(w.loc)?.name||'To-do')+' · '+esc(w.title),'jlink',w.id)}${w.ot?' (after hours)':''}</span><b>${+w.hours>0?hrW(+w.hours)+(r.rate&&(!r.useClk||r.xset.has(w.id))?' · '+money(jobPay(w,r)):r.useClk?' · clocked day':''):`<span class="pjh"><input id="pjh-${w.id}" type="number" inputmode="decimal" step="0.25" min="0" data-pjh="${w.id}" placeholder="Hours" aria-label="Hours on ${esc(w.title)}"></span>`}</b></div>`).join('')||'<div class="meta">No finished jobs '+wk+' week.</div>'}</div>`:''}
   ${fo?`<div class="padj"><b>Add to or take out of ${esc(r.p.name.split(' ')[0])}'s pay</b><div class="row">${Object.entries(ADJK).map(([k,[t]])=>B('pAdjK',t,'chip'+((ui.padjk||'bonus')===k?' on':''),k)).join('')}</div>
    <label class="f">Amount<input id="padj-amt" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00" value="${esc(ui.padjA||'')}"></label>
    <label class="f">What it is for<input id="padj-why" placeholder="${(ui.padjk||'bonus')==='exp'?'Like parts bought for a job':(ui.padjk||'bonus')==='adv'?'Like money paid early':'Like a weekend job'}" value="${esc(ui.padjW||'')}"></label>
@@ -3664,7 +3681,7 @@ function vPayroll(){
  <div class="meta">${clockOn()?'Pay uses clocked hours. If someone did not clock in, it uses their hours on jobs.':'Pay uses the hours on each finished job. After-hours jobs are paid at '+PR().ot+' times.'}${role()==='admin'?' Performance for the month or year is on the Team tab.':''}</div>`;
 }
 function payWeekDl(a){const rs=payWeek(a);invDownload('payroll-week-of-'+a+'.csv',[['Week','Name','Jobs','Hours on jobs','After-hours hours','Clocked hours','Pay an hour','Pay for jobs','Bonus or expense','Total pay','Paid','Paid on','Paid by','Hours a job','Billed','Profit an hour','Done on the planned day'],...rs.map(r=>[wkLabel(a),r.p.name,r.n,r.hrs.toFixed(2),r.otH.toFixed(2),r.clk==null?'':r.clk.toFixed(2),r.rate?r.rate.toFixed(2):'',r.pay.toFixed(2),r.adjT.toFixed(2),r.tot.toFixed(2),r.paid?(+r.paid.amt).toFixed(2):'',r.paid?r.paid.on:'',r.paid&&PMETH[r.paid.how]?PMETH[r.paid.how]:'',r.o.n?r.o.hpj.toFixed(2):'',r.o.n?r.o.ch.toFixed(2):'',r.o.n?r.o.pph.toFixed(2):'',r.o.n?Math.round(r.o.otr*100)+'%':''])])}
-function payStubDl(a,pid){const r=payWeek(a).find(x=>x.p.id===pid);if(!r)return;invDownload('pay-stub-'+r.p.name.toLowerCase().replace(/[^a-z0-9]+/g,'-')+'-'+a+'.csv',[['Pay stub','Dunham HVAC'],['Name',r.p.name],['Week',wkLabel(a)+', '+a.slice(0,4)],['Pay an hour',r.rate?r.rate.toFixed(2):''],[],['Date','Customer','Job','Hours','After hours','Pay'],...r.js.map(w=>[w.doneOn||w.date,L(w.loc)?.name||'',w.title,(+w.hours||0).toFixed(2),w.ot?'Yes':'',r.useClk?'':jobPay(w,r).toFixed(2)]),...(r.useClk?[['Clocked hours','','',r.clk.toFixed(2),'',r.pay.toFixed(2)]]:[]),[],...r.adj.map(x=>[(ADJK[x.kind]||['Change'])[0],x.why||'','','','',(+x.amt).toFixed(2)]),['Total pay','','','','',r.tot.toFixed(2)],...(r.paid?[['Paid',mdY(r.paid.on),PMETH[r.paid.how]||'','','',(+r.paid.amt).toFixed(2)]]:[])])}
+function payStubDl(a,pid){const r=payWeek(a).find(x=>x.p.id===pid);if(!r)return;invDownload('pay-stub-'+r.p.name.toLowerCase().replace(/[^a-z0-9]+/g,'-')+'-'+a+'.csv',[['Pay stub','Dunham HVAC'],['Name',r.p.name],['Week',wkLabel(a)+', '+a.slice(0,4)],['Pay an hour',r.rate?r.rate.toFixed(2):''],[],['Date','Customer','Job','Hours','After hours','Pay'],...r.js.map(w=>[w.doneOn||w.date,L(w.loc)?.name||'',w.title,(+w.hours||0).toFixed(2),w.ot?'Yes':'',r.useClk&&!r.xset.has(w.id)?'':jobPay(w,r).toFixed(2)]),...(r.useClk?[['Clocked hours','','',r.clk.toFixed(2),'',(r.clk*(r.rate||0)).toFixed(2)]]:[]),[],...r.adj.map(x=>[(ADJK[x.kind]||['Change'])[0],x.why||'','','','',(+x.amt).toFixed(2)]),['Total pay','','','','',r.tot.toFixed(2)],...(r.paid?[['Paid',mdY(r.paid.on),PMETH[r.paid.how]||'','','',(+r.paid.amt).toFixed(2)]]:[])])}
 function payYearDl(){const t0=wkStart(today());invDownload('payroll-'+today().slice(0,4)+'-so-far.csv',[['Name','Jobs','Hours on jobs','Pay an hour','Pay for jobs','Bonus or expense','Total pay','Marked paid'],...payYear(t0).map(r=>[r.p.name,r.n,r.hrs.toFixed(2),r.rate?r.rate.toFixed(2):'',r.pay.toFixed(2),r.adjT.toFixed(2),r.tot.toFixed(2),r.pd.toFixed(2)])])}
 function vPerf(){
  if(priceRead())priceBills();
@@ -6078,7 +6095,8 @@ if(a==='chatLeave'){if(viewing())return;if(!confirm('Leave this chat? You will s
   case 'unit':ui.utab='over';ui.uopen={};ui.uedit=false;ui.uhf='All';sheet={k:'unit',id:v,fresh:1};break;
   case 'work':sheet=null;go('work',v);break;
   case 'asgGo':{const w=WK(v);if(w&&!w.urgent&&asgAck(w))save();sheet=null;go('work',v);break}
-  case 'asgAck':{const w=WK(v);if(asgAck(w)){save();toast(w.urgent?'Got it. Dispatch can see you saw the change.':'Got it.')}break}
+  case 'offAck':{const w=WK(v);if(offAck(w))toast('Got it.');break}
+   case 'asgAck':{const w=WK(v);if(asgAck(w)){save();toast(w.urgent?'Got it. Dispatch can see you saw the change.':'Got it.')}break}
   case 'selAll':{const ids=v.split(',');ui.wsel=ids.every(isSel)?ui.wsel.filter(x=>!ids.includes(x)):[...new Set([...ui.wsel,...ids])];break}
   case 'chAll':ui.chAll=ui.chAll===v?null:v;break;
   case 'assign':sheet={k:'assign',id:v,fresh:1};break;
