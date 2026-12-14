@@ -140,7 +140,26 @@ svg.bp.designing{touch-action:none;cursor:grab;outline:2px dashed var(--blue);ou
 .designbar{border-color:var(--blue)}
 /* Full-screen blueprint editor */
 .bpfs{position:absolute;top:8px;right:8px;z-index:2;display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:6px 12px;border-radius:12px;background:rgba(6,22,41,.82);border:1px solid rgba(207,232,255,.45);color:#fff;font-size:15px;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}.bpfs svg{width:18px;height:18px}
-body.fsmode{overflow:hidden;overscroll-behavior:none}
+/* Full-screen only. Let the document scroll normally again before Back restores it. */
+html.fslock,html.fslock body.fsmode{overflow:hidden;overscroll-behavior:none;height:100%}
+html.fslock body.fsmode{position:fixed;inset:0;width:100%}
+.fsed{overscroll-behavior:none}
+.fsed.hasdrawer .fsstage{pointer-events:none}
+.fsed .fstop,.fsed .bpstrip{touch-action:none}
+.fsed .fsdrawer,.fsed .fscard,.fsed .fstool{
+ overscroll-behavior:none;overflow-x:hidden;overflow-y:auto;touch-action:pan-y
+}
+.fsed .fsdrawer,.fsed .fscard{
+ max-height:min(460px,calc(100% - 152px - env(safe-area-inset-top) - env(safe-area-inset-bottom)))
+}
+.fsed .fsdrawer{max-height:min(60%,460px,calc(100% - 152px - env(safe-area-inset-top) - env(safe-area-inset-bottom)))}
+.fsed .fsdrawer>*,.fsed .fscard>*,.fsed .fstool>button{flex-shrink:0}
+.fsed .fsdrawer>.row:first-child{position:sticky;top:-10px;background:var(--surface);z-index:1}
+@media (orientation:landscape) and (max-height:540px){
+ .fsed .fsdrawer,.fsed .fscard{bottom:calc(8px + env(safe-area-inset-bottom));max-height:calc(100% - 76px - env(safe-area-inset-top) - env(safe-area-inset-bottom))}
+ .fsed .fstool{max-height:calc(100% - 72px - env(safe-area-inset-top) - env(safe-area-inset-bottom))}
+}
+@media (min-width:1024px){body.fsmode.kb nav.tabs{display:none!important}}
 .fsmode header.top,.fsmode nav.tabs,.fsmode #sync,.fsmode .selbar,.fsmode .ptr{display:none!important}
 .fsmode .toast{top:calc(70px + env(safe-area-inset-top));bottom:auto}
 .fsed{position:fixed;left:0;right:0;top:var(--fs-t,0px);height:var(--fs-h,100%);z-index:9;background:#061629;color:#e8f1fb;overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
@@ -1430,6 +1449,31 @@ function fsAbort(m,quiet){const d=fsGest;fsGest=null;fsPtrs.clear();fsG.busy=0;i
 function fsTimers(){clearTimeout(ui.fsMT);clearTimeout(ui.fsWT);ui.fsMT=ui.fsWT=0}
 const fsCan=()=>boss()&&!viewing();
 const fsOn=()=>cur().v==='plan';
+/* Contain native vertical scroll in the panel that received the touch.
+   Keep map gestures, profile sheets, taps and touch outside the editor independent. */
+(()=>{
+ let finger=null;
+ const reset=()=>{finger=null};
+ document.addEventListener('touchstart',e=>{
+  reset();
+  if(!fsOn()||e.touches.length!==1||!e.target.closest?.('.fsed'))return;
+  if(!ui.fsDraw&&e.target.closest('#fsstage'))return;
+  const t=e.touches[0];
+  finger={id:t.identifier,y:t.clientY,panel:e.target.closest('.fsdrawer,.fscard,.fstool')};
+ },{capture:true,passive:true});
+ document.addEventListener('touchmove',e=>{
+  if(!finger||!fsOn()||e.touches.length!==1)return;
+  const t=e.touches[0],p=finger.panel;if(t.identifier!==finger.id)return;
+  const dy=t.clientY-finger.y;finger.y=t.clientY;
+  if(!dy||!e.cancelable)return;
+  if(p&&p.isConnected){
+   const max=p.scrollHeight-p.clientHeight;
+   if(max>1&&(dy>0?p.scrollTop>0.5:p.scrollTop<max-0.5))return;
+  }
+  e.preventDefault()
+ },{capture:true,passive:false});
+ for(const event of ['touchend','touchcancel','visibilitychange'])document.addEventListener(event,reset,{capture:true,passive:true})
+})();
 const fsUnits=lid=>S.units.filter(u=>!u.retired&&u.loc===lid);
 function fsViews(){if(!ui.fsv){try{ui.fsv=JSON.parse(sessionStorage.getItem(FS_KEY)||'{}')||{}}catch(e){ui.fsv={}}}return ui.fsv}
 function fsView(){const all=fsViews(),k=cur().a+'|'+ui.lv;return all[k]||(all[k]={cx:200,cy:130,s:1,sel:null})}
@@ -1506,7 +1550,7 @@ function fsMount(){
  if(el&&!el._fsMap&&window.L&&window.L.map){if(fsMapObj){try{fsMapObj.remove()}catch(e){}}const l=L(cur().a);
   fsMapProg++;try{const m=window.L.map(el,{zoomControl:false,attributionControl:false,dragging:false,scrollWheelZoom:false,touchZoom:false,doubleClickZoom:false,boxZoom:false,keyboard:false,zoomSnap:0,maxZoom:24,minZoom:3,fadeAnimation:false,zoomAnimation:false,inertia:false}).setView([l.map.lat,l.map.lng],l.map.zoom||19);
   window.L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:24,maxNativeZoom:19}).addTo(m);
-  m.on('moveend zoomend',()=>{if(fsMapProg||!ui.mapMove||!fsOn()||!fsCan()||!ui.design||Date.now()-fsAlignAt>1500||el.dataset.k!==cur().a+'|'+ui.lv||L(cur().a).ghost)return;const G=fsG(),v=fsView();if(!G)return;const k=G.k0*v.s,kin=fsInW()/400,
+  m.on('moveend zoomend',()=>{if(fsMapProg||ui.fsDraw||!ui.mapMove||!fsOn()||!fsCan()||!ui.design||Date.now()-fsAlignAt>1500||el.dataset.k!==cur().a+'|'+ui.lv||L(cur().a).ghost)return;const G=fsG(),v=fsView();if(!G)return;const k=G.k0*v.s,kin=fsInW()/400,
     pt=window.L.point(G.axs+(200-v.cx)*k-(fsMapC?.ox||0),G.ays+(130-v.cy)*k-(fsMapC?.oy||0)),ll=m.containerPointToLatLng(pt),lm=L(cur().a).map;
    lm.lat=ll.lat;lm.lng=ll.lng;lm.zoom=m.getZoom()-Math.log2(k/kin);save();fsMapC={cx:v.cx,cy:v.cy,k,ox:fsMapC?.ox||0,oy:fsMapC?.oy||0}});
   el._fsMap=1;fsMapObj=m}finally{fsMapProg--}}
@@ -1519,7 +1563,7 @@ function fsList(){const lid=cur().a,q=nk(ui.fsQ||''),us=fsUnits(lid).filter(u=>!
 function vPlan(lid){
  const l=L(lid);if(!l||l.ghost){fsAbort('',true);fsTimers();ui.mapMove=false;return `<div class="fsed" id="fsed"><div class="fstop">${B('fsGone','Back to Locations','primary fsdone')}</div><div class="fsgone" role="alert"><b>This location is no longer available.</b><div>It was removed or you no longer have access. Nothing more was changed here.</div></div></div>`}
  if(!LV.includes(ui.lv))ui.lv='Roof';const can=fsCan(),ed=can&&!!ui.design,all=fsUnits(lid),here=all.filter(u=>lvOf(u)===ui.lv),v=fsView(),sel=fsSel();
- if(!ed){ui.selArea=null;ui.mapMove=false}
+ if(!ed){ui.selArea=null;ui.mapMove=false;if(ui.fsDraw==='shapes')ui.fsDraw=null}
  if(!bpValid(ui.bpDraft))ui.bpDraft=null;
  const draft=ui.bpDraft;
  const sm=!!(l.map&&l.map.show&&ui.lv!=='Inside'&&!ui.fsNoImg),plan=((l.plan||{})[ui.lv])||[],area=ed&&plan.find(a=>a.id===ui.selArea);
@@ -1534,23 +1578,23 @@ function vPlan(lid){
   ${ed?'<div class="meta">Drag to move. Use two fingers to zoom.</div>':''}</div>`;
  else if(area)card=`<div class="fscard"><div class="row between" style="flex-wrap:nowrap"><b>Area</b>${'<button type="button" class="ghost fsx" data-a="fsClear" aria-label="Clear selection">×</button>'}</div><div class="row" style="flex-wrap:nowrap"><input id="arl" data-arl="${lid}|${area.id}" data-was="${esc(area.label||'')}" value="${esc(area.label||'')}" placeholder="Name, like Production roof" aria-label="Area name" autocomplete="off">${B('fsAreaDel',ui.fsDel===area.id?'Tap again':'Delete','danger',area.id)}</div><div class="meta">Drag it to move. Drag the white corner to resize.</div></div>`;
  let drawer='';
- if(dr==='units')drawer=`<div class="fsdrawer" role="dialog" aria-label="Find a unit"><div class="row between" style="flex-wrap:nowrap"><h2>Units · ${all.length}</h2>${B('fsDraw','Close','ghost','')}</div><input id="fsq" value="${esc(ui.fsQ||'')}" placeholder="Search, like A/C-8" aria-label="Search units" autocomplete="off" enterkeyhint="search"><div class="fslist" id="fslist">${fsList()}</div></div>`;
- if(dr==='more')drawer=`<div class="fsdrawer" role="dialog" aria-label="More"><div class="row between" style="flex-wrap:nowrap"><h2>${ed?'Layout tools':'View'}</h2>${B('fsDraw','Close','ghost','')}</div>
+ if(dr==='units')drawer=`<div class="fsdrawer" id="fs-panel-units" role="dialog" aria-label="Find a unit"><div class="row between" style="flex-wrap:nowrap"><h2>Units · ${all.length}</h2>${B('fsDraw','Close','ghost','')}</div><input id="fsq" value="${esc(ui.fsQ||'')}" placeholder="Search, like A/C-8" aria-label="Search units" autocomplete="off" enterkeyhint="search"><div class="fslist" id="fslist">${fsList()}</div></div>`;
+ if(dr==='more')drawer=`<div class="fsdrawer" id="fs-panel-more" role="dialog" aria-label="More"><div class="row between" style="flex-wrap:nowrap"><h2>${ed?'Layout tools':'View'}</h2>${B('fsDraw','Close','ghost','')}</div>
   ${l.map&&ui.lv!=='Inside'&&l.map.show?`<label class="check"><input type="checkbox" id="fsimg"${ui.fsNoImg?'':' checked'}>Show the satellite photo on this phone</label>`:''}
   ${bpOptions()}
   ${ed?`<div class="row">${B('fsFit','Fit building')}</div><div class="f">Draw on ${ui.lv}</div>${bpMenu()}
   ${ui.lv!=='Inside'?`<div class="f">Satellite photo, shared with everyone</div><div class="row">${l.map&&l.map.show?B('fsAlign','Align photo','',''):''}${B('mapFind',l.map?'Re-center on address':'Show satellite photo','')}${l.map?B('mapToggle',l.map.show?'Hide for everyone':'Show for everyone','ghost'):''}</div>`:''}`:''}
   <div class="bplegend"><span><i style="background:${ST.Good}"></i>Good</span><span><i style="background:${ST.Needs}"></i>Needs work</span><span><i style="background:${ST.Down}"></i>Down</span></div>
   <div class="meta">Pinch to zoom. Drag to look around. Tap a unit to select it${ed?', then drag it to move it':''}. Your zoom stays on this phone.</div></div>`;
- if(dr==='shapes'&&ed)drawer=`<div class="fsdrawer" role="dialog" aria-label="Draw"><div class="row between"><h2>Draw on ${ui.lv}</h2>${B('fsDraw','Close','ghost','')}</div>${bpMenu()}<div class="meta">Trace each corner for a custom outline. For other shapes, tap two opposite corners. Pinch to zoom.</div></div>`;
+ if(dr==='shapes'&&ed)drawer=`<div class="fsdrawer" id="fs-panel-shapes" role="dialog" aria-label="Draw"><div class="row between"><h2>Draw on ${ui.lv}</h2>${B('fsDraw','Close','ghost','')}</div>${bpMenu()}<div class="meta">Trace each corner for a custom outline. For other shapes, tap two opposite corners. Pinch to zoom.</div></div>`;
  const tools=[tb('fsDraw',I.search,'Units',dr==='units'?'on':'','units','Find a unit'),ed?tb('fsDraw',I.plus,'Draw',dr==='shapes'?'on':'','shapes','Draw on '+ui.lv):tb('fsFit',I.fit,'Fit','','','Fit the building')];
  if(ed){const hh=fsHist();tools.push(tb('fsUndo',I.undo,'Undo',hh.u.length?'':'dis','','Undo'),tb('fsRedo',I.redo,'Redo',hh.r.length?'':'dis','','Redo'))}
  if(can)tools.push(tb('fsEdit',I.pen,ed?'Editing':'Edit',ed?'on':'','',ed?'Stop editing':'Edit the layout'));
  tools.push(tb('fsDraw',I.layers,'More',dr==='more'?'on':'','more','More options'));
- return `<div class="fsed${ed?' editing':''}${ui.mapMove&&ed?' aligning':''}" id="fsed">
- <div class="fsstage" id="fsstage">${sm?`<div id="fsmap" data-k="${esc(lid+'|'+ui.lv)}"></div>`:''}<svg class="bp fsbp${ed?' designing':''}" id="fssvg" viewBox="0 0 400 260" preserveAspectRatio="none" role="img" aria-label="${esc(l.name)} ${ui.lv.toLowerCase()} blueprint">${drawing(ui.lv,'s',lid,sm,k)}${fsMarks(here,ui.lv,k,sel&&sel.id)}${bpPreview(draft,k)}</svg>${sm?'<div class="fsattr">Imagery © Esri, Maxar, Earthstar Geographics</div>':''}</div>
+ return `<div class="fsed${drawer?' hasdrawer':''}${ed?' editing':''}${ui.mapMove&&ed?' aligning':''}" id="fsed">
+ <div class="fsstage" id="fsstage" ${drawer?'inert':''}>${sm?`<div id="fsmap" data-k="${esc(lid+'|'+ui.lv)}"></div>`:''}<svg class="bp fsbp${ed?' designing':''}" id="fssvg" viewBox="0 0 400 260" preserveAspectRatio="none" role="img" aria-label="${esc(l.name)} ${ui.lv.toLowerCase()} blueprint">${drawing(ui.lv,'s',lid,sm,k)}${fsMarks(here,ui.lv,k,sel&&sel.id)}${bpPreview(draft,k)}</svg>${sm?'<div class="fsattr">Imagery © Esri, Maxar, Earthstar Geographics</div>':''}</div>
  <div class="fstop">${draft?B('fsCancel','Cancel','primary fsdone'):B('fsDone','Done','primary fsdone')}<select ${draft?'disabled ':''}id="fslv"  aria-label="Level">${LV.map(x=>`<option value="${x}"${x===ui.lv?' selected':''}>${x} · ${all.filter(u=>lvOf(u)===x).length}</option>`).join('')}</select><span class="fsname">${esc(l.name)}</span><button type="button" id="fssave" class="fssave" data-a="fsRetry" role="status" aria-live="polite"><span class="fsst"></span></button></div>
- ${bpStrip(ed,draft)}${draft?'':card+drawer}<div class="fstool${draft?' bpfinish':''}" role="toolbar" aria-label="Blueprint tools">${draft?B('fsCorner','Undo point')+B('fsFinish','Finish','primary'):tools.join('')}</div></div>`;
+ ${bpStrip(ed,draft)}${draft?'':drawer||card}<div class="fstool${draft?' bpfinish':''}" role="toolbar" aria-label="Blueprint tools">${draft?B('fsCorner','Undo point')+B('fsFinish','Finish','primary'):tools.join('')}</div></div>`;
 }
 /* A drag only moves the picture. The unit or area changes once, on a valid release, after checking the site, level, edit rights and that nobody else changed it meanwhile. */
 const fsUnitAt=u=>({x:u.x??null,y:u.y??null,lv:u.lv??null});
@@ -1589,7 +1633,7 @@ function fsTap(d,x,y){
 (()=>{const P=fsPtrs;
  const inStage=t=>t&&t.closest&&t.closest('#fsstage');
  document.addEventListener('pointerdown',e=>{
-  if(!fsOn()||!inStage(e.target)||ui.mapMove||sheet)return;
+  if(!fsOn()||ui.fsDraw||!inStage(e.target)||ui.mapMove||sheet)return;
   P.set(e.pointerId,{x:e.clientX,y:e.clientY});try{document.getElementById('fsstage').setPointerCapture(e.pointerId)}catch(_){}
   const g=fsGest;
   if(P.size===1){const sel=fsView().sel,hits=fsHits(e.clientX,e.clientY),hd=e.target.closest('[data-handle]'),ar=e.target.closest('[data-area]');
@@ -1621,17 +1665,21 @@ function fsTap(d,x,y){
  document.addEventListener('lostpointercapture',e=>{if(fsPtrs.has(e.pointerId)&&fsGest&&fsGest.k==='obj')fsAbort('Move canceled')},true);
  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&fsGest)fsAbort('',true)});
  /* Alignment saves only follow a real touch, click or wheel on the photo, never a redraw. */
- ['pointerdown','pointermove','wheel','touchstart','touchmove'].forEach(k=>document.addEventListener(k,e=>{if(ui.mapMove&&fsOn()&&e.target&&e.target.closest&&e.target.closest('#fsmap')&&(k!=='pointermove'||e.buttons||e.pointerType==='touch'))fsAlignAt=Date.now()},{capture:true,passive:true}));
+ ['pointerdown','pointermove','wheel','touchstart','touchmove'].forEach(k=>document.addEventListener(k,e=>{if(!ui.fsDraw&&ui.mapMove&&fsOn()&&e.target&&e.target.closest&&e.target.closest('#fsmap')&&(k!=='pointermove'||e.buttons||e.pointerType==='touch'))fsAlignAt=Date.now()},{capture:true,passive:true}));
  document.addEventListener('gesturestart',e=>{if(fsOn())e.preventDefault()},{passive:false});
- document.addEventListener('wheel',e=>{if(!fsOn()||!inStage(e.target)||ui.mapMove)return;e.preventDefault();const G=fsG();if(!G)return;const v=fsView(),v0={...v},s=Math.max(1,Math.min(FS_MAX,v.s*Math.exp(-e.deltaY*(e.ctrlKey?.012:.0025)))),[dx,dy]=fsToD(G,v0,e.clientX,e.clientY),k=G.k0*s;v.s=s;v.cx=dx-(e.clientX-G.ax)/k;v.cy=dy-(e.clientY-G.ay)/k;fsFrame();clearTimeout(ui.fsWT);ui.fsWT=setTimeout(fsSettle,250)},{passive:false});
- document.addEventListener('keydown',e=>{if(!fsOn()||sheet||/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName||''))return;
+ document.addEventListener('wheel',e=>{if(!fsOn()||ui.fsDraw||!inStage(e.target)||ui.mapMove)return;e.preventDefault();const G=fsG();if(!G)return;const v=fsView(),v0={...v},s=Math.max(1,Math.min(FS_MAX,v.s*Math.exp(-e.deltaY*(e.ctrlKey?.012:.0025)))),[dx,dy]=fsToD(G,v0,e.clientX,e.clientY),k=G.k0*s;v.s=s;v.cx=dx-(e.clientX-G.ax)/k;v.cy=dy-(e.clientY-G.ay)/k;fsFrame();clearTimeout(ui.fsWT);ui.fsWT=setTimeout(fsSettle,250)},{passive:false});
+ document.addEventListener('keydown',e=>{if(!fsOn()||sheet)return;
+  if(ui.fsDraw){if(e.key==='Escape'){e.preventDefault();fsClick('fsDraw','');render()}return}
+  if(/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName||''))return;
   if(ui.bpDraft){if(e.key==='Escape'){e.preventDefault();ui.bpDraft=null;render()}else if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();ui.bpDraft.pts.pop();render()}return}
  const dir={ArrowLeft:'l',ArrowRight:'r',ArrowUp:'u',ArrowDown:'d'}[e.key];if(dir&&ui.design&&fsSel()){e.preventDefault();fsNudge(dir);render();return}
   if(e.key==='Escape'){e.preventDefault();document.querySelector('[data-a="fsDone"]')?.click()}
   if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='z'&&ui.design){e.preventDefault();fsStep(!e.shiftKey);render()}});
  /* The editor follows the visible part of the screen: browser bars, the keyboard and rotation. */
  const vv=window.visualViewport;let t=0,lastW=innerWidth;
- const set=()=>{if(!document.body.classList.contains('fsmode'))return;const h=vv?vv.height:innerHeight,top=vv?vv.offsetTop:0,r=document.documentElement.style;r.setProperty('--fs-h',Math.round(h)+'px');r.setProperty('--fs-t',Math.round(top)+'px');
+ const set=()=>{if(!document.body.classList.contains('fsmode'))return;const root=document.documentElement,r=root.style;
+  const layout=Math.max(root.clientHeight||0,innerHeight),h=Math.min(layout,vv?.height||innerHeight);
+  const top=Math.min(Math.max(0,layout-h),Math.max(0,vv?.offsetTop||0));r.setProperty('--fs-h',Math.round(h)+'px');r.setProperty('--fs-t',Math.round(top)+'px');
   if(innerWidth!==lastW){lastW=innerWidth;if(fsGest)fsAbort(fsGest.k==='obj'?'Move canceled':'',true)}
   cancelAnimationFrame(t);const key=cur().a+'|'+ui.lv;t=requestAnimationFrame(()=>{if(!fsOn()||cur().a+'|'+ui.lv!==key)return;fsApply();fsMapSync()})};
  window.fsVV=set;vv&&vv.addEventListener('resize',set);vv&&vv.addEventListener('scroll',set);addEventListener('resize',set);addEventListener('orientationchange',()=>setTimeout(set,300));
@@ -1661,7 +1709,7 @@ function fsClick(a,v){
  if(a==='fsDone'){if(ui.bpDraft){ui.bpDraft=null;return 1}back();return 1}
  if(a==='fsGone'){stack=[{v:tabsFor().some(t=>t[0]==='places')?'places':home()}];anim=true;msg='';scrollTo(0,0);return 1}
  if(a==='fsRetry'){const k=document.getElementById('fssave')?.dataset.st;if(k==='bad'&&!S.demo&&!viewing()){clearTimeout(saveT);sync();toast('Trying again…')}else toast(fsSaveTxt()[2]);return 1}
- if(a==='fsDraw'){ui.fsDraw=ui.fsDraw===v||!v?null:v;ui.fsPick=null;if(ui.fsDraw==='units')setTimeout(()=>{const q=document.getElementById('fsq');if(q&&matchMedia('(pointer:fine)').matches)q.focus()},30);return 1}
+ if(a==='fsDraw'){fsTimers();fsAbort('',true);fsAlignAt=0;ui.fsDraw=ui.fsDraw===v||!v?null:v;ui.fsPick=null;if(ui.fsDraw==='units')setTimeout(()=>{const q=document.getElementById('fsq');if(q&&matchMedia('(pointer:fine)').matches)q.focus()},30);return 1}
  if(a==='fsFit'){ui.fsDraw=null;fsFit();fsKeep();return 1}
  if(a==='fsClear'){fsView().sel=null;ui.selArea=null;ui.fsPick=null;ui.fsDel=null;fsKeep();return 1}
  if(a==='fsPick'){const u=U(v);if(!u||u.ghost||u.retired||u.loc!==cur().a)return 1;const searching=ui.fsDraw==='units';bpSwitch(lvOf(u));const vw=fsView();vw.sel=u.id;ui.selArea=null;ui.fsPick=null;if(searching){const at=spots(fsUnits(cur().a).filter(x=>lvOf(x)===ui.lv),ui.lv)(u);vw.cx=at[0]*4;vw.cy=at[1]*2.6;vw.s=Math.max(vw.s,3);ui.fsDraw=null}fsKeep();return 1}
@@ -3819,6 +3867,7 @@ function teamEdit(p){const foremen=S.people.filter(f=>f.role==='foreman'&&f.id!=
  <div class="row">${B('tSave','Save','primary grow',p.id)}${B('tEdit','Cancel','grow','')}</div></div>`}
 let loginEmail='';
 function showLogin(note){
+ document.documentElement.classList.remove('fslock');document.body.classList.remove('fsmode');
  booting=false;
  whoEl.innerHTML='';navEl.innerHTML='';sheetEl.innerHTML='';
  pageEl.innerHTML=`<div class="card" style="margin-top:24px"><h1>Sign in</h1><div class="meta">Enter your work email and we will send you a sign-in code.</div>
@@ -5603,9 +5652,12 @@ function unitNav(id){const u=U(id);if(!u)return '';const c=cur(),job=c&&c.v==='w
  const i=list.findIndex(x=>x.id===id);if(list.length<2||i<0)return '';const pv=list[i-1],nx=list[i+1];
  return `<div class="unav">${pv?B('unitGo','‹ '+esc(pv.tag),'ghost sm',pv.id):'<span></span>'}${count||'<span></span>'}${nx?B('unitGo',esc(nx.tag)+' ›','ghost sm',nx.id):'<span></span>'}</div>`}
 /* ===== Pull down to refresh ===== */
-(()=>{let y0=null,pulled=0,ind=null;document.addEventListener('touchstart',e=>{if(sheet||scrollY>0||!S.me||S.demo||document.querySelector('.peek')||document.body.classList.contains('fsmode'))return;y0=e.touches[0].clientY;pulled=0},{passive:true});
- document.addEventListener('touchmove',e=>{if(y0==null)return;pulled=e.touches[0].clientY-y0;if(pulled>20){if(!ind){ind=document.createElement('div');ind.className='ptr';document.body.appendChild(ind)}ind.style.opacity=Math.min(1,pulled/90);ind.textContent=pulled>90?'Let go to refresh':'Pull to refresh'}},{passive:true});
- document.addEventListener('touchend',()=>{if(y0==null)return;y0=null;if(ind){ind.remove();ind=null}if(pulled>90){busy('Refreshing…');refreshAll('pull').then(()=>toast('Up to date'))}},{passive:true})})();
+(()=>{let y0=null,pulled=0,ind=null;
+ const clearPull=()=>{y0=null;pulled=0;if(ind){ind.remove();ind=null}};
+ document.addEventListener('touchcancel',clearPull,{passive:true});
+ document.addEventListener('touchstart',e=>{clearPull();if(sheet||scrollY>0||!S.me||S.demo||document.querySelector('.peek')||document.body.classList.contains('fsmode'))return;y0=e.touches[0].clientY;pulled=0},{passive:true});
+ document.addEventListener('touchmove',e=>{if(y0==null)return;if(fsOn())return clearPull();pulled=e.touches[0].clientY-y0;if(pulled>20){if(!ind){ind=document.createElement('div');ind.className='ptr';document.body.appendChild(ind)}ind.style.opacity=Math.min(1,pulled/90);ind.textContent=pulled>90?'Let go to refresh':'Pull to refresh'}},{passive:true});
+ document.addEventListener('touchend',()=>{if(y0==null)return;if(fsOn())return clearPull();y0=null;if(ind){ind.remove();ind=null}if(pulled>90){busy('Refreshing…');refreshAll('pull').then(()=>toast('Up to date'))}},{passive:true})})();
 
 /* ===== Unit peek: hold any unit to see it without leaving what you are doing ===== */
 document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;const pk=document.querySelector('.peek:not(.out)');if(pk){e.stopImmediatePropagation();e.preventDefault();closePeek(pk)}},true);
@@ -5827,7 +5879,7 @@ function screenTransition(c,tabs){
  const next={root:stack[0].v,depth:stack.length,v:c.v,a:c.a,sub:c.v==='reports'?curSeg():c.v==='board'?ui.bmode:''};
  const prev=lastScreen;lastScreen=next;
  const requested=anim;anim=false;
- if(next.v==='plan'||prev?.v==='plan')return;
+ if(next.v==='plan'||prev?.v==='plan'){navMotion?.cancel();return}
  if(!requested||!prev||Object.keys(next).every(k=>prev[k]===next[k]))return;
  navMotion?.cancel();
  if(motionOff()||!pageEl.animate||pageEl.querySelector('.selbar'))return;
@@ -5850,6 +5902,7 @@ function render_(){
  if(sheet&&sheet.k==='unit'&&!S.units.some(o=>o.id===sheet.id))sheet=null;
  /* Full-screen blueprint: hide the app header and tabs. Leaving it puts the inline designer back the way it was. */
  if(c.v!=='plan'&&document.body.classList.contains('fsmode')){fsAbort('',true);fsTimers();ui.fsH={};ui.bpDraft=null;ui.design=!!ui.fsPrevDesign;ui.mapMove=false;ui.fsDraw=null;ui.fsPick=null;ui.fsDel=null;ui.selArea=null}
+ document.documentElement.classList.toggle('fslock',c.v==='plan');
  document.body.classList.toggle('fsmode',c.v==='plan');
  const real=P(S.real);
  whoEl.innerHTML=B('search',(I.search||'')+'<span class="hl">Search</span>','icon ghost hcontacts')+(chatOn()?B('chats',chIcon+'<span class="hl">Chat</span>'+(chUnreadAll()?`<span class="nb">${chUnreadAll()>99?'99+':chUnreadAll()}</span>`:''),'icon ghost hcontacts'):'')+(real&&real.it&&S.me!==S.real?B('viewpick',(S.demo?'As ':'Viewing ')+esc(me().name.split(' ')[0]),'chip on'):'')+B('hmenu','<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span class="hl">Menu</span>','icon ghost hcontacts');
