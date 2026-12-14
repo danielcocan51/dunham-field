@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="20261214153500">
+<meta name="build" content="20261214160500">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <script>try{var t=localStorage.getItem("dunham-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
@@ -3495,9 +3495,10 @@ function mergeBills(b,o){
  const snap=x=>{const c=JSON.parse(JSON.stringify(x));delete c.merged;return c};
  const days=x=>(x.jobs||[]).map(WK).filter(Boolean).map(w=>w.doneOn),sameDay=days(o).some(d=>days(b).includes(d));
  b.merged=[...(b.merged||[snap(b)]),...(o.merged||[snap(o)])];
- const ls=[...b.lines,...JSON.parse(JSON.stringify(o.lines))];b.lines=sameDay?oneTrip(ls):ls;
+ const oc=JSON.parse(JSON.stringify(o.lines)),autos=new Set();if(sameDay){const ab=new Set(guysPlan(b,billGuys(b).n).filter(x=>x.auto).map(x=>x.i)),ao=new Set(guysPlan(o,billGuys(o).n).filter(x=>x.auto).map(x=>x.i));b.lines.forEach((l,i)=>ab.has(i)&&autos.add(l));oc.forEach((l,i)=>ao.has(i)&&autos.add(l))}
+ const ls=[...b.lines,...oc];b.lines=sameDay?oneTrip(ls):ls;
  b.reps=[...new Set([...repsOf(b),...repsOf(o)])];b.jobs=[...new Set([...(b.jobs||[]),...(o.jobs||[])])];
- if(sameDay){delete b.guys;const g=billGuys(b).n;if(g>1){setGuys(b,g);b.flags=[...(b.flags||[]),'Crew of '+g+' on the same day, so labor and the truck charge use the '+CRW_N[crwI(g)]+' rate.']}}
+ if(sameDay){delete b.guys;const g=billGuys(b).n;if(g>1){const kept=setGuys(b,g,{autos});b.flags=[...(b.flags||[]),'Crew of '+g+' on the same day, so labor and the truck charge use the '+CRW_N[crwI(g)]+' rate.'+(kept?' '+kept+(kept===1?' price someone typed was':' prices someone typed were')+' kept as typed. Check them.':'')]}}
  b.title=[b.title,o.title].filter(Boolean).join('; ');b.flags=[...new Set([...(b.flags||[]),...(o.flags||[])])];
  S.bills.splice(S.bills.indexOf(o),1);
  save();render();toast(b.reps.length+' orders are on one invoice now.');
@@ -3649,10 +3650,18 @@ const smallOf=loc=>{const b=loc&&S.billing[loc];return b&&+b.smU>0&&+b.smX>0?{u:
 const custPart=loc=>{const b=loc&&S.billing[loc];return !!(b&&(nOk(b.mk)||smallOf(loc)))};
 const partPrice=(loc,c)=>{c=+c||0;const s=smallOf(loc);return s&&c>0&&c<s.u?+(c*s.x).toFixed(2):+(c*(1+mkOf(loc)/100)).toFixed(2)};
 const partRule=(loc,c)=>{const s=smallOf(loc);return s&&+c>0&&+c<s.u?s.x+'× under '+money(s.u):'+'+mkOf(loc)+'%'};
-function setGuys(b,n){const{m}=billGuys(b);n=Math.max(1,Math.min(9,Math.round(+n)||1));if(n===m)delete b.guys;else b.guys=n;
- const t=tripOf(b.loc,n);b.lines.forEach(l=>{const d=l.desc||'';if(l.proj||l.bulk)return;
-  if(/^Trip charge/.test(d)&&+l.price>0){l.qty=t.qty;l.price=t.price;return}
-  if(/^Labor/.test(d)&&+l.price>0&&l.job){const w=WK(l.job);l.price=+(labHr(b.loc,n,m)*(w&&w.ot?PR().ot:1)).toFixed(2);l.desc=d.replace(/^Labor( \(crew of \d+\))?/,'Labor'+crewTxt(n))}})}
+/* A crew change only reprices lines that still hold the price the app set. A price someone typed stays unless they choose to recalculate. */
+const autoLab=(b,l,n,m)=>{const w=WK(l.job),ot=w&&w.ot?PR().ot:1;return Math.abs(+l.price-+(labHr(b.loc,n,m)*ot).toFixed(2))<0.005};
+const autoTrk=(b,l,n)=>{const t=tripOf(b.loc,n);return Math.abs(+l.price-+t.price)<0.005&&+l.qty===+t.qty};
+function guysPlan(b,n,autos){const{n:n0,m}=billGuys(b);n=Math.max(1,Math.min(9,Math.round(+n)||1));const t=tripOf(b.loc,n),out=[];
+ b.lines.forEach((l,i)=>{const d=l.desc||'';if(l.proj||l.bulk||!(+l.price>0))return;let k,to;
+  if(/^Trip charge/.test(d)){k='trk';to={qty:t.qty,price:+t.price}}
+  else if(/^Labor/.test(d)&&l.job){const w=WK(l.job);k='lab';to={qty:l.qty,price:+(labHr(b.loc,n,m)*(w&&w.ot?PR().ot:1)).toFixed(2)}}else return;
+  const auto=autos?autos.has(l):k==='trk'?autoTrk(b,l,n0):autoLab(b,l,n0,m),same=Math.abs(+to.price-+l.price)<0.005&&+to.qty===+l.qty;
+  out.push({i,l,k,auto,same,to})});return out}
+function setGuys(b,n,how){n=Math.max(1,Math.min(9,Math.round(+n)||1));const plan=guysPlan(b,n,how&&how.autos),{m}=billGuys(b),all=how==='all';if(n===m)delete b.guys;else b.guys=n;let kept=0;
+ plan.forEach(x=>{if(!x.auto&&!all){if(!x.same)kept++;return}x.l.qty=x.to.qty;x.l.price=x.to.price;if(x.k==='lab')x.l.desc=(x.l.desc||'').replace(/^Labor( \(crew of \d+\))?/,'Labor'+crewTxt(n))});
+ return kept}
 function crwGrid(o,fb,attr,pattr,custom){const v=(k,i)=>nOk((o[k]||[])[i])?o[k][i]:'',per=(k,d)=>`<select ${pattr(k)} aria-label="${k==='lab'?'Labor':'Truck charge'} per guy or per crew">${custom?`<option value=""${!o[k+'Per']?' selected':''}>Same as usual (${fb[k+'Per']==='crew'?'per crew':'per guy'})</option>`:''}<option value="guy"${(o[k+'Per']||(!custom&&d))==='guy'?' selected':''}>Per guy</option><option value="crew"${(o[k+'Per']||(!custom&&d))==='crew'?' selected':''}>Per crew</option></select>`;
  return `<div class="crwg"><span></span><b>Labor per hour</b><b>Truck charge</b>${CRW_N.map((t,i)=>`<span>${t}</span><input type="number" inputmode="decimal" min="0" ${attr('lab',i)} value="${esc(String(v('lab',i)))}" placeholder="${fb.lab[i]}" aria-label="Labor per hour, ${t}"><input type="number" inputmode="decimal" min="0" ${attr('trk',i)} value="${esc(String(v('trk',i)))}" placeholder="${fb.trk[i]}" aria-label="Truck charge, ${t}">`).join('')}<span></span>${per('lab','guy')}${per('trk','crew')}</div>`}
 const crwFb=loc=>{const r=[1,2,3].map(n=>rateOf(loc,n));return {lab:r.map(x=>x.lab),trk:r.map(x=>x.trk),labPer:r[0].labPer,trkPer:r[0].trkPer}};
@@ -3716,8 +3725,11 @@ const isPartLine=l=>+l.cost>0&&!l.proj&&(l.part||!/^(Labor|Flat rate|Trip charge
 const mkPrice=(c,loc)=>loc?partPrice(loc,c):+((+c||0)*(1+PR().markup/100)).toFixed(2);
 const mkLabel=l=>{const p=Math.round((l.price-l.cost)/l.cost*100);return Math.abs(l.price-l.cost)<0.005?'at our cost':p>0?p+'% over cost':'below our cost'};
 const lnMk=(b,l,i)=>isPartLine(l)?`<div class="row mkrow"><span class="meta">Charge</span>${B('blPrice','At our cost','chip'+(Math.abs(l.price-l.cost)<0.005?' on':''),b.id+'|'+i+'|cost')}${B('blPrice',(custPart(b.loc)?'Customer ':'Usual ')+partRule(b.loc,l.cost),'chip'+(Math.abs(l.price-mkPrice(l.cost,b.loc))<0.005?' on':''),b.id+'|'+i+'|mk')}</div>`:'';
+const rateSrc=(loc,n,k)=>{const i=crwI(n),o=(loc&&S.billing[loc]&&S.billing[loc].crw)||{},c=PR().crw||{};return nOk((o[k]||[])[i])?'this customer\'s rates':nOk((c[k]||[])[i])?'rates by crew size':'the usual price'};
 const crewRow=(b,can)=>{if(!b.lines.some(l=>+l.price>0&&!l.proj&&(/^Trip charge/.test(l.desc||'')||(/^Labor/.test(l.desc||'')&&l.job))))return '';const g=billGuys(b);
- return can?`<div class="row mkrow"><span class="meta">Guys on this visit</span>${[1,2,3,4].map(n=>B('bGuys',n===4?'4+':String(n),'chip'+(g.n===n||(n===4&&g.n>4)?' on':''),b.id+'|'+n)).join('')}</div>${g.n!==g.m?`<div class="meta">${g.m} logged hours. Priced as a crew of ${g.n}.</div>`:''}`:(g.n>1?`<div class="meta">Crew of ${g.n}</div>`:'')};
+ const rv=can&&ui.guysRev&&ui.guysRev.bid===b.id?ui.guysRev:null,pl=rv?guysPlan(b,rv.n).filter(x=>!x.same):[],man=pl.filter(x=>!x.auto),r=rateOf(b.loc,g.n),src=`<details class="lsec2"><summary class="meta">Where these prices come from</summary><div class="meta">Labor: ${money(r.lab)} an hour ${r.labPer==='crew'?'for the crew':'per guy'}, from ${rateSrc(b.loc,g.n,'lab')}. Truck charge: ${money(r.trk)} ${r.trkPer==='guy'?'per guy':'per crew'}, from ${rateSrc(b.loc,g.n,'trk')}. Prices you type on a line always win.</div></details>`;
+ const review=rv&&man.length?`<div class="hint" role="group" aria-label="Crew change review"><b>Change to ${rv.n>3?'4 or more':rv.n} ${rv.n===1?'guy':'guys'}?</b> ${man.length===1?'This price was':'These prices were'} typed or changed by hand:${pl.map(x=>`<div class="meta">${esc((x.l.desc||'').split(':')[0])}: ${x.k==='trk'&&+x.l.qty!==+x.to.qty?x.l.qty+' × ':''}${money(x.l.price)} → ${x.k==='trk'&&+x.l.qty!==+x.to.qty?x.to.qty+' × ':''}${money(x.to.price)}${x.auto?'':' <b>(typed)</b>'}</div>`).join('')}<div class="row">${B('bGuysKeep','Keep my prices','primary',b.id)}${B('bGuysAll','Use new prices for all','',b.id)}${B('bGuysNo','Cancel','ghost',b.id)}</div></div>`:'';
+ return can?`<div class="row mkrow"><span class="meta">Guys on this visit</span>${[1,2,3,4].map(n=>B('bGuys',n===4?'4+':String(n),'chip'+(g.n===n||(n===4&&g.n>4)?' on':''),b.id+'|'+n)).join('')}</div>${g.n!==g.m?`<div class="meta">${g.m} logged hours. Priced as a crew of ${g.n}.</div>`:''}${review}${src}`:(g.n>1?`<div class="meta">Crew of ${g.n}</div>`:'')};
 const billCard=b=>{const ed=b=>b.status==='draft'&&acctAdmin(),dr=b=>b.status==='draft';return (b=>{const c=calc(b),rp=S.reports.find(r=>r.id===b.rep);return `<div class="card"><div class="wtop"><div><h2>${esc(L(b.loc).name)}</h2><div class="meta">${dayLabel(b.date,true)}${rp?' · '+esc(P(rp.by).name)+' · order '+esc(b.reps?b.reps.map(ordNo).join(', '):rp.no||rp.title):''}</div></div>${dr(b)?pill('p-Needs','To verify'):pill('p-done','Verified')}</div>
   <div class="meta">Billing: ${BILLN[BL(b.loc).bill||'hourly']}</div>${crewRow(b,ed(b))}${xbPick(b)}${ed(b)&&b.lines.some(isPartLine)?'<div class="meta">Each part can be charged at our cost, at the usual markup, or any price you type in We charge. The customer only sees what we charge, never our cost.</div>':''}${(b.flags||[]).map(f=>`<div class="hint" style="background:var(--warn-soft);color:var(--warn)">${esc(f)}</div>`).join('')}
   ${b.lines.map((l,i)=>`<div class="line">${ed(b)?`<input id="bl-${b.id}-${i}-d" data-bl="${b.id}|${i}|desc" value="${esc(l.desc)}" aria-label="Line description">
@@ -6776,7 +6788,12 @@ if(a==='chatLeave'){if(viewing())return;if(!confirm('Leave this chat? You will s
   case 'unverify':{const bl=S.bills.find(q=>q.id===v);if(!bl){toast('That invoice is not here anymore.');return}if(bl.status==='draft'){toast('That invoice is already open.');return}if(!canReopen()){toast('Only accounting can reopen an invoice.');return}bl.status='draft';ui.bf='draft';break}
   case 'addLine':S.bills.find(q=>q.id===v).lines.push({desc:'',qty:1,cost:0,price:0});break;
   case 'rmLine':S.bills.find(q=>q.id===x).lines.splice(+y,1);break;
-  case 'bGuys':{const[bid,n]=v.split('|'),b=S.bills.find(q=>q.id===bid);if(!b||b.status!=='draft'||!acctAdmin())break;setGuys(b,+n);toast('Priced for '+(+n>3?'4 or more':n)+(+n===1?' guy':' guys'));break}
+  case 'bGuys':{const[bid,n]=v.split('|'),b=S.bills.find(q=>q.id===bid);if(!b||b.status!=='draft'||!acctAdmin()||viewing())break;
+   if(guysPlan(b,+n).some(x=>!x.auto&&!x.same)){ui.guysRev={bid,n:Math.max(1,Math.min(9,Math.round(+n)||1))};break}
+   ui.guysRev=null;setGuys(b,+n);toast('Priced for '+(+n>3?'4 or more':n)+(+n===1?' guy':' guys'));break}
+  case 'bGuysKeep':case 'bGuysAll':{const rv=ui.guysRev,b=rv&&rv.bid===v&&S.bills.find(q=>q.id===v);ui.guysRev=null;if(!b||b.status!=='draft'||!acctAdmin()||viewing())break;
+   const kept=setGuys(b,rv.n,a==='bGuysAll'?'all':undefined);toast(a==='bGuysAll'?'All prices updated for '+rv.n+(rv.n===1?' guy':' guys'):'Crew changed. '+kept+(kept===1?' typed price kept':' typed prices kept'));break}
+  case 'bGuysNo':ui.guysRev=null;break;
   case 'blPrice':{const[bid,li,k]=v.split('|'),bl=S.bills.find(q=>q.id===bid),l=bl&&bl.lines[+li];if(!l||bl.status!=='draft'||!acctAdmin())break;l.price=k==='cost'?+l.cost:mkPrice(l.cost,bl.loc);break}
   case 'copyBill':return copy(billText(S.bills.find(q=>q.id===v)),b);
   case 'copyVisit':return copy(visitText(S.bills.find(q=>q.id===v)),b);
