@@ -870,8 +870,8 @@ async function load(){
 const acctAdmin=()=>role()==='admin'||(role()==='office'&&(me().acct_admin||me().it));
 const canPrice=()=>acctAdmin();
 /* Checked again when the tap runs, not only when the button is drawn. */
-const canVerify=()=>sp_()&&!viewing(),canReopen=()=>acctAdmin()&&!viewing(),canPayDl=()=>acctAdmin(),canBulkDel=()=>role()==='admin'&&!viewing();
-const PAY_NO='Only accounting can download pay.';
+const canVerify=()=>sp_()&&!viewing(),canReopen=()=>acctAdmin()&&!viewing(),canPayDl=()=>acctAdmin()&&!viewing(),canBulkDel=()=>role()==='admin'&&!viewing();
+const PAY_NO_='Only accounting can download pay.',payNo=()=>viewing()?'Pay downloads are off while you view as someone else. Tap Back to me first.':PAY_NO_;
 const permOf=(p,k)=>{const v=((p||{}).perms||{})[k];return v===true||v===false?v:null};
 const canLoc=()=>{const r=role();if(r==='admin')return true;const v=permOf(me(),'locs');return v!=null?v:r==='foreman'};
 const priceRead=()=>role()==='admin'||role()==='office'||(role()==='foreman'&&me().can_price);
@@ -3880,13 +3880,13 @@ function moneyClick(a,v,btn){
  case 'projJob':{const q=QQ(v),n=qJobs(q).length+1,w={id:uid(),title:'Install: '+(q.title||'project')+' (part '+n+')',loc:q.loc||null,units:q.units.slice(),date:D(1),who:null,urgent:false,status:'todo',checks:{},hours:'',parts:[],notes:q.scope||'',proj:q.id};S.work.push(w);(q.jobs=q.jobs||[]).push(w.id);toast('Job added for tomorrow, nobody assigned yet.');return 1}
  case 'projBill':projBill(QQ(x),y);return 1;
  case 'agBill':agBill(v);return 1;
- case 'payDl':if(!canPayDl()){toast(PAY_NO);return 1}payDownload(ui.payp||'w');return 0;
+ case 'payDl':if(!canPayDl()){toast(payNo());return 1}payDownload(ui.payp||'w');return 0;
  case 'payp':ui.payp=v;return 1;
  case 'pwk':ui.pwk=v;ui.pjobs=null;if(btn&&btn.classList.contains('linkrow'))setTimeout(()=>scrollTo({top:0,behavior:scrollMode()}),0);return 1;
  case 'pjobs':ui.pjobs=ui.pjobs===v?null:v;return 1;
- case 'pDl':if(!canPayDl()){toast(PAY_NO);return 1}payWeekDl(v);return 0;
- case 'pStub':if(!canPayDl()){toast(PAY_NO);return 1}payStubDl(x,y);return 0;
- case 'pYDl':if(!canPayDl()){toast(PAY_NO);return 1}payYearDl();return 0;
+ case 'pDl':if(!canPayDl()){toast(payNo());return 1}payWeekDl(v);return 0;
+ case 'pStub':if(!canPayDl()){toast(payNo());return 1}payStubDl(x,y);return 0;
+ case 'pYDl':if(!canPayDl()){toast(payNo());return 1}payYearDl();return 0;
  case 'pMeth':if(!acctAdmin())return 1;S.price.paymeth=v;save();return 1;
  case 'pAdj':ui.padj=ui.padj===v?null:v;ui.padjk='bonus';ui.padjA='';ui.padjW='';return 1;
  case 'pAdjK':ui.padjA=document.getElementById('padj-amt')?.value||'';ui.padjW=document.getElementById('padj-why')?.value||'';ui.padjk=v;return 1;
