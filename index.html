@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="20261214170000">
+<meta name="build" content="20261214180000">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <script>try{var t=localStorage.getItem("dunham-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
@@ -619,6 +619,7 @@ button:focus-visible,summary:focus-visible,a:focus-visible{outline:3px solid var
 @media(max-width:380px){.topin:has([data-a=viewpick]) .brand{width:62px}.row.seggrid>.chip{font-size:14px;padding-inline:3px}}
 @media(max-height:500px) and (orientation:landscape){.tabsin .tab{min-height:44px}}
 /* Dispatch keeps every follow-up accessible without pushing crew lanes down. */
+.pendh p{margin:0 0 6px}.pendh p:last-of-type{margin-bottom:0}.pendh button{margin-top:6px}
 .keptl{margin:6px 0 10px;padding-left:20px}.keptl li{margin:3px 0}
 .finsum{display:grid;gap:4px;padding:10px 12px;border-radius:12px;background:var(--soft,rgba(127,127,127,.08))}.finsum b{margin-right:6px}.nextcard .row{gap:14px}
 .pulse{border:1px solid var(--line2);background:var(--surface);border-radius:var(--r);box-shadow:var(--shadow)}
@@ -1001,6 +1002,21 @@ function vEdits(a,inMoney){
 const edUnion=(a,b)=>{const k=e=>e.at+e.by+e.k+e.t+e.id,seen=new Set(a.map(k));return a.concat(b.filter(e=>!seen.has(k(e))))};
 async function insRep(id,data,local){const q=sb.from('reports').insert({id,data});let r;try{r=typeof q.select==='function'?await q.select('data'):await q}catch(e){return {error:e}}if(!r.error&&Array.isArray(r.data)&&r.data[0]&&r.data[0].data&&r.data[0].data.no&&r.data[0].data.no!==local.no){const old=local.no;local.no=r.data[0].data.no;if(local.text)local.text=local.text.replace('Order '+old,'Order '+local.no);later()}return r}
 function pendingRows(){const out={};TABLES.forEach(t=>{const cur={};S[t].forEach(o=>cur[o.id]=o);const ch={};for(const id in cur){const d=docOf(cur[id]);if(snap[t][id]!==d)ch[id]=cur[id]}for(const id in snap[t])if(!(id in cur))ch[id]=null;if(Object.keys(ch).length)out[t]=ch});return out}
+/* What this phone still holds that the server has not taken yet, record by record. Nothing here guesses from the signal bars. */
+function pendNow(){if(S.demo||viewing()||!S.me)return null;try{return pendingRows()}catch(e){return null}}
+const picIds=o=>o?[...(o.pics||[]),...Object.values(o.checks||{}).flatMap(c=>(c&&c.pics)||[]),...(o.tasks||[]).flatMap(t=>(t&&t.pics)||[])].map(q=>q&&q.id).filter(Boolean):[];
+function pendPics(pr){let n=0;const ws=(pr&&pr.work)||{};for(const id in ws){const w=ws[id];if(!w)continue;let old=null;try{old=snap.work[id]?JSON.parse(snap.work[id]):null}catch(e){}const have=new Set(picIds(old));n+=picIds(w).filter(x=>!have.has(x)).length}return n}
+const repPend=(r,pr)=>!!pr&&(!!(pr.reports&&r.id in pr.reports)||Object.values(pr.bills||{}).some(b=>b&&repsOf(b).includes(r.id)));
+function repSt(r,pr){if(S.demo)return ['p-todo','Sample only','Sample order. Nothing is sent.'];if(!pr)return null;
+ if(!repPend(r,pr))return ['p-done','Sent '+(r.time||''),'Sent with no errors. The server does not confirm each order yet.'];
+ if(syncing)return ['p-doing','Sending…','Sending now.'];
+ return ['p-Needs','Not sent yet',(S.offline||!navigator.onLine?'No signal right now. ':'')+'It is still on this phone and sends by itself. Keep the app open.']}
+function pendBox(where){const pr=pendNow();if(!pr)return '';
+ const mine=S.reports.filter(r=>r.by===S.me&&repPend(r,pr)),pics=pendPics(pr),kid=Object.keys(keptAll()).filter(id=>WK(id)&&goneJob(WK(id))&&keptRows(WK(id),keptAll()[id]).length);
+ if(!mine.length&&!pics&&!kid.length)return '';
+ const send=mine.length||pics,bits=[mine.length?(mine.length>1?mine.length+' orders':'Order '+esc(mine[0].no||''))+' not sent yet':'',pics?pics+' photo'+(pics>1?'s':'')+' not sent yet':''].filter(Boolean);
+ const tab=role()==='tech'?'day':'reports';
+ return `<div class="hint pendh" role="status">${send?`<p><b>${bits.join(' · ')}</b>. ${syncing?'Sending now.':'It is still on this phone and sends by itself'+(S.offline||!navigator.onLine?' when you have signal':'')+'. Keep the app open.'}</p>${where==='home'&&mine.length?B('tab','See orders','',tab):''}`:''}${kid.length?`<p>You typed notes on ${kid.length>1?kid.length+' jobs that are':'a job that is'} no longer yours. They were not saved to the job.</p>${B('work','See what you typed','',kid[0])}`:''}</div>`}
 function keepPending(bad){if(!S.uid||S.demo)return Promise.resolve();try{track()}catch(e){console.warn(e)}const k='dunham-pending-'+S.uid;if(!bad){try{localStorage.removeItem(k)}catch(e){}return idb.del(k)}const pr=pendingRows();if(!Object.keys(pr).length){try{localStorage.removeItem(k)}catch(e){}return idb.del(k)}const v={at:Date.now(),rows:pr};try{localStorage.setItem(k,JSON.stringify(v));return idb.del(k)}catch(e){try{localStorage.removeItem(k)}catch(_){}return idb.set(k,v)}}
 async function applyPending(){try{const k='dunham-pending-'+S.uid;let v=null;try{const raw=localStorage.getItem(k);if(raw)v=JSON.parse(raw)}catch(e){}if(!v)v=await idb.get(k);if(!v||!v.rows)return 0;const {at,rows}=v;if(Date.now()-at>14*864e5){localStorage.removeItem(k);return 0}let n=0;
  for(const t in rows){if(!S[t])continue;for(const id in rows[t]){const v=rows[t][id];if((SUPD[t]||{})[id]>at)continue;const i=S[t].findIndex(o=>o.id===id);if(v===null){if(i>=0){S[t].splice(i,1);n++}}else{if(i>=0)S[t][i]=v;else S[t].push(v);n++}}}return n}catch(e){return 0}}
@@ -3276,7 +3292,7 @@ function vMine(){
  // Clock in stays first. Once on the clock, the shift card moves under the stop so the job and any urgent change stay on the first screen.
  const clk=clockCard(),clkTop=!clockShift(S.me),later=next.filter(w=>w!==hero&&!w.urgent),alerts=next.filter(w=>w!==hero&&w.urgent);
  return `${walkBanner()}${clkTop?clk:''}<div class="row between" style="align-items:flex-start"><div><h1>Good ${hr<12?'morning':hr<17?'afternoon':'evening'}, ${esc(me().name.split(' ')[0])}</h1><div class="meta">${new Date().toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'})} · ${now.length} job${now.length===1?'':'s'} to go${done.length?', '+done.length+' done':''}</div>${now.length+done.length?`<div class="prog" aria-label="${done.length} of ${now.length+done.length} done today"><i style="width:${Math.round(done.length/(now.length+done.length)*100)}%"></i></div>`:''}</div><span class="row" style="flex-wrap:nowrap">${B('task',I.plus+'New task','icon')}${B('walk',I.check+'Walk-through','icon')}</span></div>
- ${asgBox()}${hero?stopCard(hero,hero===act):''}${clkTop?'':clk}
+ ${asgBox()}${pendBox('home')}${hero?stopCard(hero,hero===act):''}${clkTop?'':clk}
  ${rest.length||!hero?`<h2>${hero?'Also today':'Today'}</h2>`:''}${rest.map(w=>card(w,false,0,today())).join('')||(hero?'':'<div class="empty">Nothing assigned for today. Check with your foreman.</div>')}
  ${unfinishedOrders(false)}${myPartsCard()}
  ${alerts.length?'<h2>Upcoming urgent jobs</h2>'+alerts.map(w=>card(w,false)).join(''):''}
@@ -3334,7 +3350,7 @@ function vDay(){
  const freeC=free.filter(w=>w.loc===cu||!w.loc),openC=openMine.filter(w=>w.loc===cu);
  ui.unsel=ui.unsel.filter(i=>freeC.some(w=>w.id===i));ui.sel=freeC.filter(w=>!ui.unsel.includes(w.id)).map(w=>w.id);
  if(ui.qx&&!quickHasWork(ui.qx)&&cu)ui.qx.loc=cu;
- const sent=S.reports.filter(r=>r.by===S.me&&r.date===today()),others=custs.filter(c=>c!==cu);
+ const pr_=pendNow(),sent=S.reports.filter(r=>r.by===S.me&&(r.date===today()||repPend(r,pr_))),others=custs.filter(c=>c!==cu);
  const tasksLine=w=>w.tasks&&w.tasks.length?`<div class="meta">${w.tasks.filter(x=>x.done).length} of ${w.tasks.length} tasks done</div>`:'';
  const isAg=cu&&BL(cu).bill==='contract',xbBox=w=>isAg&&w.loc===cu?`<label class="check"><input id="ox-${w.id}" type="checkbox" data-oxb="${w.id}"${w.xb?' checked':''}>Extra work, not covered by the agreement</label>${w.xb&&!perJob()?hrsBox('Hours on this extra work',`<input id="oxh-${w.id}" type="number" inputmode="decimal" step="0.25" min="0" data-oxh="${w.id}" value="${esc(String(w.hours||''))}">`,w.hours,{k:'x|'+w.id}):''}`:'';
  const doneCard=w=>`<div class="ocard${ui.sel.includes(w.id)?' on':''}"><label class="ohead"><input id="rs-${w.id}" type="checkbox" data-rsel="${w.id}"${ui.sel.includes(w.id)?' checked':''}><span><span class="wtitle">${esc(w.title)}</span><span class="meta" style="display:block">${w.loc?'':'To-do · '}Done ${dayLabel(w.doneOn,true).toLowerCase()}${w.hours?' · '+w.hours+' hr':''}${w.parts.length?' · '+w.parts.map(p=>(p.qty>1?p.qty+' × ':'')+esc(p.name)).join(', '):''}</span></span>${pill('p-done','Done')}</label>
@@ -3365,7 +3381,7 @@ function vDay(){
   ${msg?`<div class="err">${msg}</div>`:''}
   ${B('oreview',ui.sel.length?'Review and send · '+ui.sel.length+' job'+(ui.sel.length>1?'s':''):'Check at least one job','primary big'+(ui.sel.length?'':' dis'))}
   ${others.length?`<div class="meta">You also have work at ${others.map(c=>esc(L(c).name)).join(', ')}. Send this one, then pick that customer for its own order.</div>`:''}</div></div>`:''}
- ${sent.length?'<h2>Sent today</h2>'+sent.map(r=>`<div class="card"><div class="wtop"><span class="wtitle">Order ${esc(r.no||'')}</span>${pill('p-done','Sent '+r.time)}</div><div>${esc(r.title)}</div><div class="meta">${r.jobs.length} job${r.jobs.length>1?'s':''}</div>${B('sentOrder','View order','ghost',r.id)}</div>`).join(''):''}`;
+ ${sent.length?'<h2>Submitted</h2>'+sent.map(r=>{const st=repSt(r,pr_)||['p-done','Sent '+r.time,''];return `<div class="card"><div class="wtop"><span class="wtitle">Order ${esc(r.no||'')}</span>${pill(st[0],st[1])}</div><div>${esc(r.title)}</div>${st[2]?`<div class="meta">${esc(st[2])}</div>`:''}<div class="meta">${r.jobs.length} job${r.jobs.length>1?'s':''}</div>${B('sentOrder','View order','ghost',r.id)}</div>`}).join(''):''}`;
 }
 
 function upick(scope,loc,exclude){
@@ -3648,7 +3664,7 @@ function vOrders(){
  const nl=lateInvs().length;
  return `<div class="row between"><h1>Orders</h1>${priceRead()?B('quotes',I.clip+'Quotes','icon'):''}</div>${segRow()}${role()==='office'?clockBar():''}
  ${nl?`<div class="hint warnh">${nl} invoice${nl>1?'s need':' needs'} a follow-up. ${B('ot','See them','primary sm','inv')}</div>`:''}
- ${showPrice?ordNext(rs):''}${showPrice?unfinishedOrders(true):''}${myFree?`<div class="hint">You finished ${myFree} job${myFree>1?'s':''} yourself that ${myFree>1?'are':'is'} not in an order yet. ${B('myrep','Submit my order','primary')}</div>`:boss()?B('myrep',I.plus+'Make an order','icon'):''}
+ ${pendBox('orders')}${showPrice?ordNext(rs):''}${showPrice?unfinishedOrders(true):''}${myFree?`<div class="hint">You finished ${myFree} job${myFree>1?'s':''} yourself that ${myFree>1?'are':'is'} not in an order yet. ${B('myrep','Submit my order','primary')}</div>`:boss()?B('myrep',I.plus+'Make an order','icon'):''}
  ${showPrice?`<div class="stat"><div><b>${moneyK(tot('draft'))}</b>Waiting to verify</div><div><b>${moneyK(tot('ok'))}</b>Verified</div><div><b>${moneyK(S.bills.reduce((a,b)=>a+calc(b).profit,0))}</b>Profit, all orders</div></div>
  <div class="row">${B('of','All','chip'+(f==='all'?' on':''),'all')}${B('of','To verify '+nd,'chip'+(f==='draft'?' on':''),'draft')}${B('of','Verified','chip'+(f==='ok'?' on':''),'ok')}</div>`:''}
  <input id="oq" type="search" placeholder="Order, customer, tech or notes" value="${esc(ui.oq||'')}" aria-label="Search orders">
