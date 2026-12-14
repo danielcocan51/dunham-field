@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="20261214123000">
+<meta name="build" content="20261214124800">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <script>try{var t=localStorage.getItem("dunham-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
@@ -32,6 +32,7 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 .edc .edl{font-size:14px;margin-top:4px;overflow-wrap:anywhere}.edc s{opacity:.6}.edc .wtop{gap:8px}
 .tdbox{display:flex;flex-direction:column;gap:6px}.tdrow{flex-wrap:wrap;gap:6px}.tdrow .chip{flex:0 0 auto;white-space:normal;text-align:left}
+
 </style>
 </head>
 <body>
@@ -625,6 +626,23 @@ button:focus-visible,summary:focus-visible,a:focus-visible{outline:3px solid var
 .pulse .boardtop{padding:0 10px 10px}
 .pulse[open] .boardtop{animation:openPanel .15s ease-out}
 @media(max-width:620px){.pulse>summary{display:grid;grid-template-columns:1fr auto;gap:8px}.pulseInfo{grid-row:2;grid-column:1/-1}.pulse>summary::after{grid-column:2;grid-row:1}.pulseInfo span{font-size:13px}}
+/* Compact secondary actions. Native details keep keyboard support and open state on redraw. */
+details.toolsFold{margin:9px 0;box-shadow:none;border-radius:13px}
+details.toolsFold>summary{display:flex;min-height:48px;padding:8px 12px;gap:8px;font-weight:650;color:var(--blue);font-size:15px}
+.toolsFold>summary .meta{font-weight:500;font-size:13px}
+.toolsFold>.foldBody{padding:0 10px 10px}
+.toolsFold .toolgrid,.toolsFold .mlist{margin:0}
+.toolsFold .toolgrid button:only-child{grid-column:1/-1}
+.moneyNav .row.seggrid>.chip{min-height:48px;white-space:normal;overflow-wrap:anywhere;line-height:1.2}
+.moneyNav .row.seggrid{grid-template-columns:repeat(auto-fit,minmax(min(116px,100%),1fr));margin-bottom:0}
+.moneyNav>.row.seggrid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.moneyNav>.row.seggrid.trio{grid-template-columns:repeat(3,minmax(0,1fr))}
+.moneyNav .toolsFold{margin:5px 0 10px}
+.siteActions{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0}
+.siteActions>button,.siteActions>.toolsFold{flex:1 1 122px;min-width:0;margin:0;min-height:48px}
+.siteActions>.toolsFold>summary{flex-wrap:wrap}.siteActions>.toolsFold[open]{flex-basis:100%}
+@media(max-width:360px){.siteActions>.toolsFold>summary{font-size:14px;padding-inline:8px}.moneyNav>.row.seggrid.trio>.chip:last-child{grid-column:1/-1}.moneyNav>.row.seggrid.trio{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(prefers-reduced-motion:reduce){.pulse>summary::after{transition:none}}
 /* The job strip only navigates. The last step still requires a separate confirmation. */
 .jsplit{display:block;font-size:12px;font-weight:700;color:var(--muted);line-height:1.2}.tile .tbld{display:block;font-size:11px;font-weight:700;color:var(--muted);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .jobstrip{display:flex;align-items:center;gap:7px;position:sticky;top:calc(var(--top-h) + 5px);z-index:3;padding:6px;background:var(--surface);box-shadow:0 3px 14px #12345a18;border:1px solid var(--line2);border-radius:15px}
@@ -1191,6 +1209,9 @@ function dueCard(stats={}){
  return `<div class="card"><div class="wtop"><h2>Coming due · ${items.length}</h2><span class="meta">${late?`<b style="color:var(--red)">${late} overdue</b> · `:''}next 3 weeks</span></div>
  ${items.slice(0,ui.dueAll?items.length:2).map(it=>`<div class="row between" style="flex-wrap:wrap;gap:6px 8px;border-top:1px solid var(--line);padding-top:8px"><span style="flex:1 1 170px;min-width:0"><b><span style="white-space:nowrap">${esc(it.u.tag)}</span> · ${esc(it.kind)}</b><br><span class="meta">${esc(L(it.u.loc).name)} · due ${longDate(it.next)} · ${it.every} · last done ${longDate(it.last)}${it.u.auto?' · goes on the schedule on its own '+longDate(addD(it.next,-7)<today()?today():addD(it.next,-7)):''}</span></span><span class="row" style="flex-wrap:nowrap;margin-left:auto">${it.next<today()?pill('p-Down','Overdue'):''}${B('dueNew','Schedule','sm',it.u.id+'|'+it.kind+'|'+(it.next<today()?today():it.next))}</span></div>`).join('')}
  ${items.length>2?B('dueAll',ui.dueAll?'Show less':'Show all '+items.length,'ghost'):''}${check}</div>`;
+}
+function toolsFold(id,title,body,detail=''){
+ return body?`<details class="pulse toolsFold" id="fold-${esc(id)}"><summary>${esc(title)}${detail?`<span class="meta">${esc(detail)}</span>`:''}</summary><div class="foldBody">${body}</div></details>`:''
 }
 function boardFollowUps(){
  const stats={},checks=chkCard(),due=dueCard(stats),parts=partsCard(),bills=invFuCard();
@@ -1881,12 +1902,13 @@ function vPlace_(id){
  return `<div class="row between"><div><h1>${esc(l.name)}</h1><div class="meta">${[l.site,all.length+' unit'+(all.length===1?'':'s')].filter(Boolean).map(esc).join(' · ')}</div>${leadOf(l)?`<div class="meta">In charge: <b>${esc(leadOf(l).name)}</b></div>`:''}</div>${boss()?B('new',I.plus+'New work here','primary icon','@'+id):''}</div>
  ${l.cphone||l.cemail||l.addr?`<div class="placecontact">${l.contact?`<div class="meta">${esc(l.contact)}</div>`:''}${contactActs(l.cphone,l.cemail,l.addr)}</div>`:''}
  ${(()=>{const t=[],g=ccSite(id),sub=x=>`<span class="tgs">${x}</span>`;
-  if(canSv()&&all.length)t.push(B('svStart','Site survey'+sub('Walk every unit'),'tg',id));
+  const survey=canSv()&&all.length?B('svStart','Site survey','icon',id):'';
   if(canSv()&&all.length)t.push(B('labels','Print labels'+sub(nlab?nlab+(nlab>1?' need one':' needs one'):'For each unit'),'tg',id));
   if(all.length)t.push(B('rep','Unit report'+sub('Status, equipment, filters'),'tg',id));
   if(g.length){const n=g.reduce((x,y)=>x+y.n,0);t.push(B('ccSite','Filter rolls'+sub(n+' piece'+(n>1?'s':'')+' to cut'),'tg',id))}
   if(chatOn()&&!viewing())t.push(B('chatAbout','Talk about it'+sub(chTalkSub('place',id,'Chat about this customer')),'tg','place|'+id));
-  return t.length?`<div class="toolgrid">${t.join('')}</div>`:''})()}
+  const tools=t.length?toolsFold('site-'+id,'Site tools','<div class="toolgrid">'+t.join('')+'</div>',nlab&&canSv()?nlab+' unlabeled':''):'';
+  return survey||tools?`<div class="siteActions">${survey}${tools}</div>`:''})()}
  ${buildingPanel(l,all)}
  <div class="row">${B('pv','Unit list','chip'+(ui.pv==='list'?' on':''),'list')}${B('pv','Blueprint','chip'+(ui.pv==='plan'?' on':''),'plan')}</div>
  ${ui.pv==='plan'?blueprint(id):`${all.some(needChk)?`<div class="hint" style="background:var(--warn-soft);color:var(--warn)"><b>${all.filter(needChk).length} unit${all.filter(needChk).length>1?'s need':' needs'} a check by an admin or foreman:</b> ${esc(all.filter(needChk).map(u=>u.tag).sort((a,b)=>a.localeCompare(b,undefined,{numeric:true})).join(', '))}. A tech added or changed ${all.filter(needChk).length>1?'them':'it'} in a site survey.${boss()?`<div class="row" style="margin-top:6px">${B('typeF','Show them','sm','nochk')}</div>`:''}</div>`:''}${all.some(labOff)?`<div class="hint" style="background:var(--warn-soft);color:var(--warn)"><b>Label does not match the number:</b> ${esc(all.filter(labOff).map(u=>u.tag+' (label says '+u.labTxt+')').join(', '))}. Open each one to check.</div>`:''}${nlab?`<div class="hint" style="background:var(--warn-soft);color:var(--warn)"><b>${nlab} unit${nlab>1?'s still need':' still needs'} a number label:</b> ${esc(all.filter(u=>u.labeled===false).map(u=>u.tag).sort((a,b)=>a.localeCompare(b,undefined,{numeric:true})).join(', '))}. Put the number on each one, then open it and tap Label is on now.<div class="row" style="margin-top:6px">${B('typeF','Show them','sm','nolab')}${canSv()?B('labels','Print labels','sm',id):''}</div></div>`:''}<div class="row chipscroll">${['All',...TN.filter(t=>all.some(u=>hasK(u,t)))].map(t=>B('typeF',t==='All'?'All '+all.length:t+'s '+all.filter(u=>hasK(u,t)).length,'chip'+(ui.typeF===t?' on':''),t)).join('')}${FEATS.filter(f=>!TN.includes(f)&&all.some(u=>hasK(u,f))).map(f=>B('typeF',f+' '+all.filter(u=>hasK(u,f)).length,'chip'+(ui.typeF===f?' on':''),f)).join('')}${nlab?B('typeF','No label '+nlab,'chip'+(ui.typeF==='nolab'?' on':''),'nolab'):''}${all.some(needChk)?B('typeF','Needs a check '+all.filter(needChk).length,'chip'+(ui.typeF==='nochk'?' on':''),'nochk'):''}</div>
@@ -2921,7 +2943,8 @@ function vWork(id){
  ${w.tasks&&w.tasks.length?`<h2>Tasks · ${w.tasks.filter(x=>x.done).length} of ${w.tasks.length} done</h2>${w.tasks.map((x,i)=>`<label class="check task${x.done?' done':''}"><input type="checkbox" id="wt-${i}" data-wt="${id}|${i}"${x.done?' checked':''}${lock?' disabled':''}><span>${esc(x.t)}${x.u&&x.u.length&&w.units.length>1&&!x.u.every(q=>x.t.includes(U(q)?.tag))?` <span class="meta">${x.u.map(q=>esc(U(q)?.tag||'')).join(', ')}</span>`:''}</span></label>${picStrip('t|'+id+'|'+i,x,{lock,label:x.t,addText:'Photos',sm:1})}`).join('')}`:''}
  ${!lock?(w.tasks&&w.tasks.length||ui.wtShow===id?`<div class="wladd" style="padding:0"><input id="wta-${id}" placeholder="Add a task to this job" aria-label="New task">${B('wtAdd','Add','',id)}</div>`:''):''}
  ${!lock||picsOf(w).length?`<div class="f">${w.tasks&&w.tasks.length?'Other photos for this job':'Photos for this job'}</div>${picStrip('j|'+id,w,{lock,label:w.title})}`:''}
- ${!lock&&w.status==='todo'?B('start','Start job','primary',id):''}${(()=>{const g=x=>'<span class="tgs">'+x+'</span>',t=[];if(boss()&&!lock)t.push(B('assign','Assign or move'+g('Change the person or day'),'tg',id));if(!lock&&!(w.tasks&&w.tasks.length)&&ui.wtShow!==id)t.push(B('wtNew','Split into tasks'+g('A short list to check off'),'tg',id));if(priceRead()&&w.loc)t.push(B('mkquote','Make a quote'+g('Price it for the customer'),'tg','w:'+id));if(chatOn()&&!viewing())t.push(B('chatAbout','Talk about it'+g(chTalkSub('work',id,'Chat about this job')),'tg','work|'+id));return t.length?'<div class="toolgrid">'+t.join('')+'</div>':''})()}</div>`;
+ ${!lock&&w.status==='todo'?B('start','Start job','primary',id):''}${(()=>{const g=x=>'<span class="tgs">'+x+'</span>',t=[];if(boss()&&!lock)t.push(B('assign','Assign or move'+g('Change the person or day'),'tg',id));if(!lock&&!(w.tasks&&w.tasks.length)&&ui.wtShow!==id)t.push(B('wtNew','Split into tasks'+g('A short list to check off'),'tg',id));if(priceRead()&&w.loc)t.push(B('mkquote','Make a quote'+g('Price it for the customer'),'tg','w:'+id));if(chatOn()&&!viewing())t.push(B('chatAbout','Talk about it'+g(chTalkSub('work',id,'Chat about this job')),'tg','work|'+id));const assign=boss()&&!lock?t.shift():'';const tools=t.length>1?toolsFold('work-'+id,'Job tools','<div class="toolgrid">'+t.join('')+'</div>'):t.join('');
+ return assign||tools?'<div class="siteActions">'+assign+tools+'</div>':''})()}</div>`;
  if(w.units.length){
   const sc=closeoutScope(w),ret=new Set(sc.move),grp={pend:sc.pending,rev:sc.pending.filter(x=>!sc.bulk.includes(x)),ret:sc.move};
   let jf=!lock&&ui.jf&&ui.jf.id===id?ui.jf.f:'';if(jf&&!(grp[jf]||[]).length)jf='';
@@ -3055,13 +3078,14 @@ function vMine(){
  const act=mine.filter(w=>w.status==='doing'&&!w.walk).sort((a,b)=>b.urgent-a.urgent||a.date.localeCompare(b.date))[0];
  const hero=act||now.find(w=>w.status==='todo'&&w.loc&&!w.walk),rest=now.filter(w=>w!==hero);
  // Clock in stays first. Once on the clock, the shift card moves under the stop so the job and any urgent change stay on the first screen.
- const clk=clockCard(),clkTop=!clockShift(S.me);
+ const clk=clockCard(),clkTop=!clockShift(S.me),later=next.filter(w=>w!==hero&&!w.urgent),alerts=next.filter(w=>w!==hero&&w.urgent);
  return `${walkBanner()}${clkTop?clk:''}<div class="row between" style="align-items:flex-start"><div><h1>Good ${hr<12?'morning':hr<17?'afternoon':'evening'}, ${esc(me().name.split(' ')[0])}</h1><div class="meta">${new Date().toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'})} · ${now.length} job${now.length===1?'':'s'} to go${done.length?', '+done.length+' done':''}</div>${now.length+done.length?`<div class="prog" aria-label="${done.length} of ${now.length+done.length} done today"><i style="width:${Math.round(done.length/(now.length+done.length)*100)}%"></i></div>`:''}</div><span class="row" style="flex-wrap:nowrap">${B('task',I.plus+'New task','icon')}${B('walk',I.check+'Walk-through','icon')}</span></div>
  ${asgBox()}${hero?stopCard(hero,hero===act):''}${clkTop?'':clk}
  ${rest.length||!hero?`<h2>${hero?'Also today':'Today'}</h2>`:''}${rest.map(w=>card(w,false,0,today())).join('')||(hero?'':'<div class="empty">Nothing assigned for today. Check with your foreman.</div>')}
  ${unfinishedOrders(false)}${myPartsCard()}
- ${next.some(w=>w!==hero)?'<h2>Coming up</h2>'+next.filter(w=>w!==hero).map(w=>card(w,false)).join(''):''}
- ${done.length?'<h2>Done today</h2>'+done.map(w=>card(w,false)).join(''):''}`;
+ ${alerts.length?'<h2>Upcoming urgent jobs</h2>'+alerts.map(w=>card(w,false)).join(''):''}
+ ${toolsFold('later-'+S.me,'Coming up',later.map(w=>card(w,false)).join(''),later.length?later.length+' · '+dayLabel(later[0].date):'')}
+ ${toolsFold('done-'+S.me,'Done today',done.map(w=>card(w,false)).join(''),String(done.length))}`;
 }
 
 const jobLine=w=>`${w.loc?L(w.loc).name+': ':''}${w.title}${w.hours?' ('+w.hours+' hr)':''}`+(w.tasks&&w.tasks.length?w.tasks.filter(x=>x.done).map(x=>'\n  Done: '+x.t).join(''):'')+w.units.map(i=>`\n  ${U(i).tag}${w.checks[i].kind?' ('+w.checks[i].kind.toLowerCase()+')':''}: ${SW[w.checks[i].result]}${(w.checks[i].done||[]).length?' · '+w.checks[i].done.join(', '):''}${w.checks[i].note?' - '+w.checks[i].note:''}${dgText(w.checks[i])?'\n    '+dgText(w.checks[i]):''}${w.checks[i].lbs?' · added '+w.checks[i].lbs+' lb '+(w.checks[i].ref||U(i).ref||'refrigerant'):''}`).join('')+(w.parts.length?'\n  Parts: '+w.parts.map(p=>p.name+(p.owner==='cust'?' (customer\'s)':'')).join(', '):'')+(w.notes?'\n  '+w.notes:'');
@@ -3521,7 +3545,14 @@ const pct=n=>Math.round(n*100)+'%';
 
 function moneySegs(){const s=[['orders','Orders'],['units','Unit lists']];if(sp_())s.push(['inv','Invoices'],['books','Books']);if(priceRead())s.push(['inst','Installs']);if(sp_())s.push(['jobs','Job profit']);if(acctAdmin())s.push(['pay','Payroll']);if(role()==='admin')s.push(['team','Team']);if(canAudit())s.push(['edits','Edit history']);return s}
 const curSeg=()=>{const s=moneySegs().map(x=>x[0]);return s.includes(ui.ot)?ui.ot:'orders'};
-function segRow(){const s=moneySegs();if(s.length<2)return '';const k=curSeg(),nl=lateInvs().length;return `<div class="row segrow seggrid" role="group" aria-label="Order tools">${s.map(([x,t])=>B('ot',t+(x==='inv'&&nl?' · '+nl:''),'chip'+(k===x?' on':''),x)).join('')}</div>`}
+function segRow(){
+ const all=moneySegs();if(all.length<2)return '';
+ const k=curSeg(),nl=lateInvs().length;
+ const primary=all.filter(([x])=>all.length<=3||x==='orders'||x==='inv'||x===k);
+ const more=all.filter(x=>!primary.includes(x));
+ const row=items=>`<div class="row segrow seggrid${items.length===3?' trio':''}">${items.map(([x,t])=>B('ot',t+(x==='inv'&&nl?' · '+nl:''),'chip'+(k===x?' on':''),x)).join('')}</div>`;
+ return `<div class="moneyNav" role="group" aria-label="Order tools">${row(primary)}${more.length?toolsFold('orders-'+k,'More tools',row(more),String(more.length)):''}</div>`
+}
 function vReports(){const k=curSeg();if(k==='orders')return vOrders();return {units:()=>vReport(ui.repSc&&(ui.repSc==='all'||!L(ui.repSc).ghost)?ui.repSc:'all',1),inv:vInvoices,books:vBooks,inst:vInst,jobs:vJobProfit,pay:vPayroll,team:vPerf,edits:()=>vEdits(null,1)}[k]()}
 
 /* ----- Invoices ----- */
@@ -5783,7 +5814,7 @@ document.addEventListener('keydown',e=>{if((e.key==='ArrowLeft'||e.key==='ArrowR
 function setupCard(){let hid=false;try{hid=localStorage.getItem('dunham-setup-done')==='1'}catch(e){}if(hid||S.demo)return '';
  const steps=[[S.locs.length>0,'Add your customers','Each building or site you service.','tab','places'],[S.units.length>0,'Add the units at each location','Open a location, add exhaust fans, RTUs, chillers and so on. Numbers are made for you.','tab','places'],[S.work.length>0,'Put the first job on the board','Pick a customer, the units, and who goes.','new',''],[S.work.some(w=>w.status==='done'),'Have a tech finish a job and send an order','It shows up in Orders for accounting to check.','tab','reports']];
  const done=steps.filter(x=>x[0]).length;if(done===steps.length)return '';
- return `<div class="card setup"><div class="wtop"><h2>Getting set up · ${done} of ${steps.length}</h2>${B('setupHide','Hide','ghost sm')}</div>${steps.map(([ok,t,d,a,v],i)=>`<div class="sstep${ok?' ok':''}"><span class="sdot">${ok?'✓':i+1}</span><span><b>${t}</b><span class="meta" style="display:block">${d}</span></span>${ok?'':B(a,'Go','sm',v)}</div>`).join('')}</div>`}
+ return `<details class="pulse toolsFold setup" id="fold-setup"><summary>Getting set up · ${done} of ${steps.length}</summary><div class="foldBody"><div class="wtop">${B('setupHide','Hide','ghost sm')}</div>${steps.map(([ok,t,d,a,v],i)=>`<div class="sstep${ok?' ok':''}"><span class="sdot">${ok?'✓':i+1}</span><span><b>${t}</b><span class="meta" style="display:block">${d}</span></span>${ok?'':B(a,'Go','sm',v)}</div>`).join('')}</div></details>`}
 
 /* ===== Units: tap to pick, hold to open ===== */
 (()=>{let t=null,x0=0,y0=0,el=null;const clear=()=>{clearTimeout(t);t=null;if(el)el.classList.remove('pressing');el=null;document.body.classList.remove('lp-on')};
