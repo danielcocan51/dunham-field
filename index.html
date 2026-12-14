@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="20261214180000">
+<meta name="build" content="20261214190000">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <script>try{var t=localStorage.getItem("dunham-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
@@ -620,6 +620,7 @@ button:focus-visible,summary:focus-visible,a:focus-visible{outline:3px solid var
 @media(max-height:500px) and (orientation:landscape){.tabsin .tab{min-height:44px}}
 /* Dispatch keeps every follow-up accessible without pushing crew lanes down. */
 .pendh p{margin:0 0 6px}.pendh p:last-of-type{margin-bottom:0}.pendh button{margin-top:6px}
+.oq .qwhy{display:block;color:var(--warn)}.wsum .srcl li{margin:4px 0}
 .keptl{margin:6px 0 10px;padding-left:20px}.keptl li{margin:3px 0}
 .finsum{display:grid;gap:4px;padding:10px 12px;border-radius:12px;background:var(--soft,rgba(127,127,127,.08))}.finsum b{margin-right:6px}.nextcard .row{gap:14px}
 .pulse{border:1px solid var(--line2);background:var(--surface);border-radius:var(--r);box-shadow:var(--shadow)}
@@ -3642,11 +3643,19 @@ function vQuote(id){
 const ordTitle=r=>{const t=r.title||'',i=t.indexOf(': ');if(i>0){const pre=t.slice(0,i),core=pre.replace(/\s*\(extra work\)\s*$/i,'').replace(/\s*\(sample\)\s*$/i,'').toLowerCase().slice(0,8);if(core&&(r.locs||'').toLowerCase().includes(core))return {t:t.slice(i+2),x:/\(extra work\)/i.test(pre)}}return {t,x:false}};
 /* Orders open on the next thing to do: the oldest invoice that is stuck, or else the oldest one waiting to verify.
    Opening an order only marks it read. Verifying is still its own button. */
-function ordNext(){const ds=S.bills.filter(b=>b.status==='draft'&&S.reports.some(r=>repsOf(b).includes(r.id))).sort((a,b)=>String(a.date).localeCompare(String(b.date)));
- const why=b=>b.priced===false?'Not priced yet':(b.flags||[])[0]||(billIssues(b)?billIssues(b)+' thing'+(billIssues(b)>1?'s':'')+' to check':''),stuck=ds.find(b=>why(b)),nx=stuck||ds[0],unread=S.reports.filter(r=>!r.read).length,late=lateInvs().length;
- if(!nx&&!unread)return '';const rp=nx&&S.reports.find(r=>repsOf(nx).includes(r.id));
- return `<div class="card nextcard"><h2>Next step</h2>${nx&&rp?`<div>${stuck?'Oldest one stuck':'Oldest one to verify'}: ${esc(L(nx.loc)?.name||'')} · ${dayLabel(nx.date,true)} · order ${esc(rp.no||rp.title||'')}${stuck?`<div class="meta">${esc(why(nx))}</div>`:''}</div><div class="row">${B('oJump','Open it','primary sm',rp.id)}</div>`:'<div>Nothing waiting to verify.</div>'}
- <div class="row"><span class="meta">Not opened yet: <b>${unread}</b></span><span class="meta">Invoices past due: <b>${late}</b></span></div><div class="meta">Opening an order does not verify it.</div></div>`}
+/* The office queue. Each count is the length of the list it opens, each invoice is listed once even when several orders share it, and opening anything changes nothing but who has read it. */
+function ordQ(){const one=a=>{const seen=new Set();return a.filter(b=>!seen.has(b.id)&&seen.add(b.id))},rep1=b=>S.reports.find(r=>repsOf(b).includes(r.id)),byD=(a,b)=>String(a.date).localeCompare(String(b.date));
+ const why=b=>b.priced===false?'Not priced yet':(b.flags||[])[0]||(billIssues(b)?billIssues(b)+' thing'+(billIssues(b)>1?'s':'')+' to check':'');
+ const ds=one(S.bills.filter(b=>b.status==='draft'&&rep1(b))).sort(byD);
+ return {why,rep1,stuck:ds.filter(b=>why(b)),wait:ds.filter(b=>!why(b)),free:S.work.filter(w=>w.loc&&w.status==='done'&&!w.rep).sort((a,b)=>String(a.doneOn).localeCompare(String(b.doneOn))),ready:one(S.bills.filter(b=>b.status!=='draft'&&rep1(b)&&invState(b)==='unsent')).sort(byD),unread:S.reports.filter(r=>!r.read).length,late:lateInvs().length}}
+function ordNext(){const q=ordQ(),bl=b=>{const nos=S.reports.filter(r=>repsOf(b).includes(r.id)).map(r=>r.no||r.title).join(', ');return [short(b.date),L(b.loc)?.name,'order '+nos].filter(Boolean).join(' · ')};
+ const secs=[['Needs a look first',q.stuck,b=>B('oJump',esc(bl(b))+`<span class="meta qwhy">${esc(q.why(b))}</span>`,'ghost',q.rep1(b).id)],
+  ['Finished without an order',q.free,w=>B('work',esc([w.doneOn&&short(w.doneOn),L(w.loc)?.name,w.title,P(w.doneBy)?.name].filter(Boolean).join(' · ')),'ghost',w.id)],
+  ['Waiting to verify',q.wait,b=>B('oJump',esc(bl(b)),'ghost',q.rep1(b).id)],
+  ['Verified, invoice not sent yet',q.ready,b=>B('oJump',esc(bl(b)),'ghost',q.rep1(b).id)]].filter(x=>x[1].length);
+ if(!secs.length&&!q.unread&&!q.late)return '';const lim=ui.qAll?999:6;
+ return `<div class="card nextcard oq"><h2>What needs you</h2>${secs.length?secs.map(([t,a,f],k)=>`<details class="pmlist"${k===0?' open':''}><summary>${t} · ${a.length}</summary>${a.slice(0,lim).map(f).join('')}${a.length>lim?B('qAll','Show all '+a.length,'ghost sm'):''}</details>`).join(''):'<div>Nothing waiting on the office.</div>'}
+ <div class="row"><span class="meta">Orders nobody has opened yet: <b>${q.unread}</b></span><span class="meta">Invoices past due: <b>${q.late}</b></span></div><div class="meta">Opening an order only marks it read for everyone. It does not verify it, send it or mark it paid.</div></div>`}
 function vOrders(){
  const showPrice=role()==='admin'||role()==='office';if(showPrice&&priceRead())priceBills();
  const crew=role()==='admin'||role()==='office'?null:S.people.filter(p=>p.id===S.me||p.crew===S.me).map(p=>p.id);
@@ -3664,7 +3673,7 @@ function vOrders(){
  const nl=lateInvs().length;
  return `<div class="row between"><h1>Orders</h1>${priceRead()?B('quotes',I.clip+'Quotes','icon'):''}</div>${segRow()}${role()==='office'?clockBar():''}
  ${nl?`<div class="hint warnh">${nl} invoice${nl>1?'s need':' needs'} a follow-up. ${B('ot','See them','primary sm','inv')}</div>`:''}
- ${pendBox('orders')}${showPrice?ordNext(rs):''}${showPrice?unfinishedOrders(true):''}${myFree?`<div class="hint">You finished ${myFree} job${myFree>1?'s':''} yourself that ${myFree>1?'are':'is'} not in an order yet. ${B('myrep','Submit my order','primary')}</div>`:boss()?B('myrep',I.plus+'Make an order','icon'):''}
+ ${pendBox('orders')}${showPrice?ordNext(rs):''}${myFree?`<div class="hint">You finished ${myFree} job${myFree>1?'s':''} yourself that ${myFree>1?'are':'is'} not in an order yet. ${B('myrep','Submit my order','primary')}</div>`:boss()?B('myrep',I.plus+'Make an order','icon'):''}
  ${showPrice?`<div class="stat"><div><b>${moneyK(tot('draft'))}</b>Waiting to verify</div><div><b>${moneyK(tot('ok'))}</b>Verified</div><div><b>${moneyK(S.bills.reduce((a,b)=>a+calc(b).profit,0))}</b>Profit, all orders</div></div>
  <div class="row">${B('of','All','chip'+(f==='all'?' on':''),'all')}${B('of','To verify '+nd,'chip'+(f==='draft'?' on':''),'draft')}${B('of','Verified','chip'+(f==='ok'?' on':''),'ok')}</div>`:''}
  <input id="oq" type="search" placeholder="Order, customer, tech or notes" value="${esc(ui.oq||'')}" aria-label="Search orders">
@@ -5561,6 +5570,7 @@ function billSrc(b){
 function billLoose(b){const ws=(b.jobs||[]).map(WK).filter(Boolean),ps=S.purchases.filter(p=>repsOf(b).includes(p.order)||(p.job&&(b.jobs||[]).includes(p.job))),inL=new Set([...b.lines.map(l=>l.purchase),...ws.flatMap(w=>w.parts.map(p=>p.purchase))].filter(Boolean));return {ps,inL,loose:ps.filter(p=>!inL.has(p.id)&&p.for!=='stock')}}
 const billIssues=b=>billSrc(b).reduce((a,r)=>a+r.warn.length,0)+billLoose(b).loose.length;
 const srcLis=r=>`<ul class="srcl">${r.ok.map(t=>`<li class="ok">${esc(t)}</li>`).join('')}${r.note.map(t=>`<li class="nt">${esc(t)}</li>`).join('')}${r.warn.map(t=>`<li class="bad">${esc(t)}</li>`).join('')}</ul>`;
+const srcKind=l=>/^(Labor|Flat rate)/.test(l.desc||'')?'Labor':/^Refrigerant/.test(l.desc||'')?'Refrigerant':l.purchase?'Receipt':(l.part||isPartLine(l))?'Part':'Charge';
 function shBchk(id){
  const b=S.bills.find(x=>x.id===id);if(!b)return `<div class="empty">That invoice was removed.</div>${B('close','Close')}`;
  const c=calc(b),rp=S.reports.find(r=>r.id===b.rep),ws=(b.jobs||[]).map(WK).filter(Boolean),src=billSrc(b);
@@ -5569,7 +5579,8 @@ function shBchk(id){
  const edits=canAudit()?allEdits().filter(e=>(e.t==='bills'&&e.id===b.id)||(e.t==='reports'&&repsOf(b).includes(e.id))||(e.t==='work'&&(b.jobs||[]).includes(e.id))||(e.t==='purchases'&&ps.some(p=>p.id===e.id))):[];
  const ed=b.status==='draft';
  return `<div class="wtop"><div><h1>Review: ${esc(L(b.loc).name)}</h1><div class="meta">${rp?'Order '+esc(rp.no||rp.title)+' · sent by '+esc(pName(rp.by))+' · ':''}${dayLabel(b.date,true)} · ${BILLN[BL(b.loc).bill||'hourly']}</div></div>${B('close','Close','ghost')}</div>
- <div class="hint${nw?' warnh':' okh'}">${nw?`${nw} thing${nw>1?'s':''} to look at. ${nw>1?'They are':'It is'} marked in orange below.`:'Every charge lines up with the jobs, stock and receipts.'+(nf?' Read the '+(nf>1?'notes':'note')+' below too.':'')}</div>
+ ${nw?`<div class="card wsum"><h2>${nw} thing${nw>1?'s':''} to look at</h2><ul class="srcl">${src.flatMap(r=>r.warn.map(t=>`<li class="bad"><b>${esc(srcKind(r.l))}:</b> ${esc(r.l.desc)}. ${esc(t)}</li>`)).join('')}${loose.map(p=>`<li class="bad"><b>Receipt:</b> ${esc(p.vendor||'Store')}, ${money(purCompany(p))} for the company, is not on this invoice.</li>`).join('')}</ul></div>`:''}
+ <div class="hint${nw?' warnh':' okh'}">${nw?`${nw>1?'They are':'It is'} also marked in orange below, next to the charge.`:'Every charge lines up with the jobs, stock and receipts.'+(nf?' Read the '+(nf>1?'notes':'note')+' below too.':'')}</div>
  ${nf?(b.flags||[]).map(f=>`<div class="hint warnh">${esc(f)}</div>`).join(''):''}
  <div class="totals"><div><span>Our cost</span><b>${money(c.cost)}</b></div><div><span>We charge</span><b>${money(c.charge)}</b></div><div><span>Profit</span><b class="${c.margin<20&&BL(b.loc).bill!=='contract'?'lowm':''}">${money(c.profit)} · ${c.margin}%</b></div></div>${agNote(b)}
  <h2>Each charge and where it comes from</h2>
@@ -6872,8 +6883,9 @@ if(a==='chatLeave'){if(viewing())return;if(!confirm('Leave this chat? You will s
   case 'bsplit':{const bl=S.bills.find(x=>x.id===v);if(!bl||bl.status!=='draft')return;splitBill(bl,b);return}
   case 'addExtra':{const l=val('xl'),t=val('xt');if(!l||!t){toast('Pick the customer and say what you did.');return}
    S.work.push({id:uid(),title:t,loc:l,units:[],date:today(),who:S.me,urgent:false,status:'done',doneOn:today(),doneBy:S.me,checks:{},hours:val('xh')||'',parts:[],notes:''});toast('Added and checked');break}
-  case 'oJump':{const r=S.reports.find(q=>q.id===v);if(!r)break;const b=S.bills.find(x=>repsOf(x).includes(r.id));if(ui.of==='ok'&&b&&b.status==='draft')ui.of='draft';if(ui.oq){const q=ui.oq.toLowerCase();if(!qmatch(q,r.no+' '+r.title+' '+r.locs+' '+(P(r.by)?.name||'')+' '+(r.text||'')))ui.oq=''}ui.oAll=true;ui.open=r.id;r.read=true;setTimeout(()=>{const e=document.getElementById('order-'+r.id);if(e)e.scrollIntoView({behavior:scrollMode(),block:'start'})},40);break}
-  case 'rOpen':{ui.open=ui.open===v?null:v;const r=S.reports.find(q=>q.id===v);if(ui.open)r.read=true;break}
+  case 'qAll':ui.qAll=!ui.qAll;break;
+  case 'oJump':{const r=S.reports.find(q=>q.id===v);if(!r)break;const b=S.bills.find(x=>repsOf(x).includes(r.id));if(ui.of==='ok'&&b&&b.status==='draft')ui.of='draft';if(ui.oq){const q=ui.oq.toLowerCase();if(!qmatch(q,r.no+' '+r.title+' '+r.locs+' '+(P(r.by)?.name||'')+' '+(r.text||'')))ui.oq=''}ui.oAll=true;ui.open=r.id;if(!viewing())r.read=true;setTimeout(()=>{const e=document.getElementById('order-'+r.id);if(e)e.scrollIntoView({behavior:scrollMode(),block:'start'})},40);break}
+  case 'rOpen':{ui.open=ui.open===v?null:v;const r=S.reports.find(q=>q.id===v);if(ui.open&&r&&!viewing())r.read=true;break}
   case 'copyRep':return copy(S.reports.find(q=>q.id===v).text,b);
   default:return;
  }
