@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="20261214105200">
+<meta name="build" content="20261214111900">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <script>try{var t=localStorage.getItem("dunham-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
@@ -1238,9 +1238,52 @@ function vSched(){
  ${up.length?'<h2>Coming up after this week</h2>'+up.map(w=>card(w,false)).join(''):''}`;
 }
 
+// One location, optional buildings. Never infer membership from map coordinates.
+const siteRows=l=>Object.entries(l?.siteBuildings||{}).filter(([id,n])=>/^b[a-z0-9_-]+$/i.test(id)&&typeof n==='string'&&n.trim());
+const siteName=(l,id)=>siteRows(l).find(([k])=>k===id)?.[1]||'';
+const unitBuilding=(l,u)=>siteName(l,l?.buildingUnits?.[u.id]);
+const siteCan=l=>l&&!l.archived&&!l.ghost&&canLoc()&&boss()&&!viewing()&&cur().a===l.id;
+function buildingPicker(l,key,old,desc){
+ if(!siteRows(l).length||!siteCan(l))return '';
+ return `<select style="font-size:16px;min-height:48px;min-width:0" aria-label="Building for ${esc(desc)}" data-level="${esc(ui.lv||'')}" data-sitepick="${esc(key)}" data-owner="${esc(l.id)}" data-prior="${esc(old||'')}"><option value="">No building assigned</option>${siteRows(l).map(([id,n])=>`<option value="${esc(id)}"${id===old?' selected':''}>${esc(n)}</option>`).join('')}</select>`
+}
+function buildingPanel(l,us){
+ const rows=siteRows(l),edit=siteCan(l),counts=new Map();
+ if(!rows.length&&!edit)return '';
+ us.forEach(u=>{const n=unitBuilding(l,u);counts.set(n,(counts.get(n)||0)+1)});
+ return `<details class="card lsec"><summary><h2>Buildings${rows.length?' · '+rows.length:''}</h2>${rows.length?`<span class="meta">${rows.map(([,n])=>esc(n)+' ('+(counts.get(n)||0)+')').join(' · ')}${counts.get('')?' · '+counts.get('')+' unassigned':''}</span>`:''}</summary>
+ <div class="meta">One address, one blueprint. Assign units here or select an outline in full-screen Edit to name its building.</div>
+ ${edit?`<div class="row" style="flex-wrap:nowrap"><input id="siteNewName" maxlength="60" placeholder="Building name" aria-label="New building name" style="min-width:0">${B('fsSiteAdd','Add building','primary',l.id)}</div>`:''}
+ ${rows.length?us.slice().sort((a,b)=>String(a.tag).localeCompare(String(b.tag),undefined,{numeric:true})).map(u=>`<div class="row" style="display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);margin-top:8px"><span><b>${esc(u.tag)}</b><br><span class="meta">${esc(lvOf(u))}</span></span>${edit?buildingPicker(l,'unit:'+u.id,l.buildingUnits?.[u.id],u.tag):esc(unitBuilding(l,u)||'Unassigned')}</div>`).join(''):''}</details>`
+}
+function siteAdd(l,name){
+ if(!siteCan(l)||cur().v!=='place')return false;
+ name=name.trim().replace(/\s+/g,' ');
+ const rows=siteRows(l);
+ if(!name||name.length>60||rows.some(([,n])=>n.toLowerCase()===name.toLowerCase())){toast('Enter a new building name.');return false}
+ const id='b'+uid();if(l.siteBuildings?.[id])return false;
+ l.siteBuildings={...l.siteBuildings,[id]:name};
+ if(!l.site||l.site===rows.length+' building'+(rows.length===1?'':'s'))l.site=(rows.length+1)+' building'+(rows.length?'s':'');
+ save();return true
+}
+function sitePick(t){
+ const l=L(t.dataset.owner),key=t.dataset.sitepick,id=key.slice(5),v=t.value;
+ if(!siteCan(l)||(v&&!siteName(l,v)))return false;
+ if(key.startsWith('unit:')&&cur().v==='place'){
+  const u=fsUnits(l.id).find(u=>u.id===id);
+  if(!u||(l.buildingUnits?.[id]||'')!==t.dataset.prior)return false;
+  l.buildingUnits={...l.buildingUnits,[id]:v}
+ }else if(key.startsWith('area:')&&fsOn()&&ui.design&&ui.selArea===id&&t.dataset.level===ui.lv){
+  const a=fsAreaOf(l.id,ui.lv,id);if(!a||(a.buildingId||'')!==t.dataset.prior)return false;
+  const from=fsAreaSnap(a);a.buildingId=v;fsUndoAdd({t:'area',id,from,to:fsAreaSnap(a)})
+ }else return false;
+ save();return true
+}
+document.addEventListener('change',e=>{const t=e.target;if(!t.dataset?.sitepick)return;e.stopPropagation();if(!sitePick(t))toast('Building assignment changed or unavailable. Check again.');render()},true);
+function areaTitle(lid,a){return [a.outsideScope?'Outside scope':'',siteName(L(lid),a.buildingId),a.label].filter(Boolean).join(' · ')}
 function vPlaces(){
  const words=ui.q.toLowerCase().trim().split(/\s+/).filter(Boolean);
- const ls=S.locs.filter(l=>!l.archived&&words.every(word=>[l.name,l.site,l.addr].filter(Boolean).join(' ').toLowerCase().includes(word)));
+ const ls=S.locs.filter(l=>!l.archived&&words.every(word=>[l.name,l.site,l.addr,...siteRows(l).map(([,n])=>n)].filter(Boolean).join(' ').toLowerCase().includes(word)));
  return `<div class="row between"><h1>Locations</h1><span class="row" style="flex-wrap:nowrap">${S.units.some(u=>!u.retired)?B('rep','Report','ghost sm','all'):''}${canLoc()&&!viewing()&&!(ui.addLoc||msg||!S.locs.some(l=>!l.archived))?B('addLocOpen',I.plus+'Add','primary icon'):''}</span></div>${canLoc()&&!viewing()&&(ui.addLoc||msg||!S.locs.some(l=>!l.archived))?`<div class="card"><div class="wtop"><h3>Add a location</h3>${ui.addLoc&&!msg&&S.locs.some(l=>!l.archived)?B('addLocX','Cancel','ghost sm'):''}</div><input id="ln" list="locn" autocomplete="off" placeholder="Customer or building name" aria-label="Location name"><datalist id="locn">${[...new Map(S.locs.map(l=>[nk(l.name),l.name])).values()].map(n=>`<option value="${esc(n)}">`).join('')}</datalist><input id="ls" placeholder="Site, like Main plant" aria-label="Site"><input id="lnad" placeholder="Address (optional)" aria-label="Address" autocomplete="off">${msg?`<div class="err">${msg}</div>`:''}<div class="row">${canSv()?B('addLoc','Add and start site survey','primary grow','sv')+B('addLoc','Just add it','',''):B('addLoc','Add it','primary grow','')}</div>${canSv()?'<div class="meta">The site survey walks you through every unit: its number, where it sits, and photos.</div>':''}</div>`:''}<input id="q" type="search" placeholder="Customer, building or address" value="${esc(ui.q)}" aria-label="Search locations">
  ${ls.map(l=>{const us=S.units.filter(u=>!u.retired&&u.loc===l.id),bad=us.filter(u=>u.status==='Needs'||u.status==='Down').length,unk=us.filter(u=>!isChecked(u)).length,down=us.some(u=>u.status==='Down'),open=S.work.filter(w=>w.loc===l.id&&w.status!=='done').length;
   return `<button type="button" class="card place" data-a="place" data-v="${l.id}"><span class="wtop"><span class="ttl">${esc(l.name)}</span>${bad?pill(down?'p-Down':'p-Needs',bad+(bad>1?' need':' needs')+' attention'):us.length&&!unk?pill('p-Good','All good'):''}</span><span class="meta">${l.site?esc(l.site)+' · ':''}${l.addr?esc(l.addr)+' · ':''}${us.length?us.length+' unit'+(us.length>1?'s':''):'No units yet'}${unk?' · '+unk+' not checked':''}${open?' · '+open+' open job'+(open>1?'s':''):''}</span></button>`}).join('')}
@@ -1297,8 +1340,8 @@ function drawing(lv,k,lid,clear,fz){
  if(lid&&(k==='s'||k==='f'))d+=bpReferences(lid,lv,fz);
  const plan=lid&&L(lid)&&L(lid).plan&&L(lid).plan[lv];
  if(plan&&plan.length){d+=plan.map(a=>{const sel=ui.design&&fsCan()&&ui.selArea===a.id;
-  if(fz){const hs=24/fz,hh=48/fz,cx=(a.x+a.w)*4,cy=(a.y+a.h)*2.6;return `<g class="area" data-area="${a.id}">${bpShape(a,lv,sel,false)}<text class="atx" data-ty="${a.y*2.6}" x="${a.x*4+a.w*2}" y="${a.y*2.6+15/fz}" fill="#9cc9f0" font-size="${11/fz}" font-family="ui-monospace,Menlo,monospace" letter-spacing="${1/fz}" text-anchor="middle">${esc(a.label||'').toUpperCase()}</text>${sel?`<line class="hdtie" x1="${cx}" y1="${cy}" x2="${cx}" y2="${cy}" pointer-events="none" stroke="#fff" stroke-width="1.2" vector-effect="non-scaling-stroke"/><rect data-handle="${a.id}" class="hdhit" x="${cx-hh/2}" y="${cy-hh/2}" width="${hh}" height="${hh}" fill="#fff" fill-opacity="0"/><rect data-handle="${a.id}" class="hd" x="${cx-hs/2}" y="${cy-hs/2}" width="${hs}" height="${hs}" rx="${hs/5}" fill="#ffffff" stroke="#3f70a8" stroke-width="2" vector-effect="non-scaling-stroke"/>`:''}</g>`}
-  return `<g class="area" data-area="${a.id}">${bpShape(a,lv,sel,false)}${T(a.x*4+a.w*2,a.y*2.6+12,esc(a.label||'').toUpperCase(),7)}${sel?`<rect data-handle="${a.id}" x="${(a.x+a.w)*4-9}" y="${(a.y+a.h)*2.6-9}" width="14" height="14" rx="3" fill="#ffffff"/>`:''}</g>`}).join('')}
+  if(fz){const hs=24/fz,hh=48/fz,cx=(a.x+a.w)*4,cy=(a.y+a.h)*2.6;return `<g class="area" data-area="${a.id}">${bpShape(a,lv,sel,false)}<text class="atx" data-ty="${a.y*2.6}" x="${a.x*4+a.w*2}" y="${a.y*2.6+15/fz}" fill="#9cc9f0" font-size="${11/fz}" font-family="ui-monospace,Menlo,monospace" letter-spacing="${1/fz}" text-anchor="middle">${esc(areaTitle(lid,a).toUpperCase())}</text>${sel?`<line class="hdtie" x1="${cx}" y1="${cy}" x2="${cx}" y2="${cy}" pointer-events="none" stroke="#fff" stroke-width="1.2" vector-effect="non-scaling-stroke"/><rect data-handle="${a.id}" class="hdhit" x="${cx-hh/2}" y="${cy-hh/2}" width="${hh}" height="${hh}" fill="#fff" fill-opacity="0"/><rect data-handle="${a.id}" class="hd" x="${cx-hs/2}" y="${cy-hs/2}" width="${hs}" height="${hs}" rx="${hs/5}" fill="#ffffff" stroke="#3f70a8" stroke-width="2" vector-effect="non-scaling-stroke"/>`:''}</g>`}
+  return `<g class="area" data-area="${a.id}">${bpShape(a,lv,sel,false)}${T(a.x*4+a.w*2,a.y*2.6+12,esc(areaTitle(lid,a).toUpperCase()),7)}${sel?`<rect data-handle="${a.id}" x="${(a.x+a.w)*4-9}" y="${(a.y+a.h)*2.6-9}" width="14" height="14" rx="3" fill="#ffffff"/>`:''}</g>`}).join('')}
  d+=`<g transform="translate(378 26)"><circle r="10" ${L1} stroke-opacity=".6"/><path d="M0 -8L4 4L0 1L-4 4Z" fill="#cfe8ff"/>${T(0,-13,'N',6)}</g>`;
  return d;
 }
@@ -1313,9 +1356,9 @@ function bpOutline(a,w=a.w,h=a.h){
 }
 function bpSize(el,a,w,h){const path=bpOutline(a,w,h);el.querySelectorAll('.arect,.bpedge').forEach(p=>p.setAttribute('d',path))}
 function bpShape(a,lv,sel,ref){
- const color=sel?'#fff':bpColors[lv]||'#cfe8ff',path=bpOutline(a);
+ const color=a.outsideScope?'#ff525e':sel?'#fff':bpColors[lv]||'#cfe8ff',path=bpOutline(a);
  return `<path d="${path}" fill="none" stroke="#061628" stroke-width="${ref?2.8:4}" stroke-opacity=".65" vector-effect="non-scaling-stroke" pointer-events="none" class="bpedge"/>
- <path class="arect" d="${path}" fill="${color}" fill-opacity="${ref?0:sel?.15:a.hatch?.25:.045}" stroke="${color}" stroke-width="${ref?1.35:sel?2.6:1.9}" vector-effect="non-scaling-stroke" ${ref?'stroke-dasharray="4 5"':a.dash?'stroke-dasharray="7 5"':''}/>`
+ <path class="arect" d="${path}" fill="${color}" fill-opacity="${ref?0:a.outsideScope?(sel?.37:.23):sel?.15:a.hatch?.25:.045}" stroke="${color}" stroke-width="${ref?1.35:sel?2.6:1.9}" vector-effect="non-scaling-stroke" ${ref?'stroke-dasharray="4 5"':a.dash?'stroke-dasharray="7 5"':''}/>`
 }
 function bpReferences(lid,lv,k){
  const l=L(lid);if(!l||l.ghost)return '';
@@ -1354,7 +1397,7 @@ function fsMarks(us,lv,k,selId){
 function bpOptions(){
  return `<div class="row">${B('fsNames',ui.bpNames?'Hide tags':'Show tags','chip'+(ui.bpNames?' on':''))}${OUTDOOR.includes(ui.lv)?B('fsSolo',ui.bpSolo?'Show all levels':'Isolate '+ui.lv,'chip'+(ui.bpSolo?' on':'')):''}</div>`
 }
-const bpTools={outline:'Trace outline',box:'Rectangle',hatch:'Access hatch',dash:'Dashed zone'};
+const bpTools={outline:'Trace outline',box:'Rectangle',hatch:'Access hatch',dash:'Dashed zone',exclude:'Red zone · outside scope'};
 function bpMenu(){return `<div class="bpchoices">${Object.entries(bpTools).map(([kind,title])=>B('fsTrace',title,kind==='outline'?'primary':'',kind)).join('')}</div>`}
 function bpSwitch(lv){
  if(!LV.includes(lv)||lv===ui.lv)return;
@@ -1374,12 +1417,12 @@ function bpPoint(x,y){
  const d=ui.bpDraft,G=fsG();if(!bpValid(d)||!G)return;
  const [px,py]=fsToD(G,fsView(),x,y),p=d.pts;
  if(px<0||px>400||py<0||py>260){toast('Tap inside the drawing border.');return}
- if(d.kind!=='outline'&&p.length===2)p.pop();
+ if(!['outline','exclude'].includes(d.kind)&&p.length===2)p.pop();
  if(p.length&&Math.hypot(px-p.at(-1)[0],py-p.at(-1)[1])*G.k0*fsView().s<3)return;
  p.push([px,py]);render()
 }
 function bpDraftShape(d){
- const p=d.pts,poly=d.kind==='outline';if(p.length<(poly?3:2))return null;
+ const p=d.pts,poly=['outline','exclude'].includes(d.kind);if(p.length<(poly?3:2))return null;
  const xs=p.map(pt=>pt[0]),ys=p.map(pt=>pt[1]),x=Math.min(...xs),y=Math.min(...ys),w=Math.max(...xs)-x,h=Math.max(...ys)-y;
  if(w<.5||h<.5)return null;
  const a={x:x/4,y:y/2.6,w:w/4,h:h/2.6,label:'',dash:d.kind==='dash'};
@@ -1389,11 +1432,12 @@ function bpDraftShape(d){
   a.vertices=p.map(([px,py])=>[(px-x)/w,(py-y)/h])
  }
  if(d.kind==='hatch')a.hatch=true;
+ if(d.kind==='exclude'){a.outsideScope=true;a.dash=true}
  return a
 }
 function bpFinish(){
  const d=ui.bpDraft;if(!bpValid(d))return;
- const a=bpDraftShape(d);if(!a){toast(d.kind==='outline'?'Tap at least three corners around the outline.':'Tap two opposite corners.');return}
+ const a=bpDraftShape(d);if(!a){toast(['outline','exclude'].includes(d.kind)?'Tap at least three corners around the outline.':'Tap two opposite corners.');return}
  const l=L(d.lid);a.id=uid();l.plan=l.plan||{};(l.plan[d.lv]??=[]).push(a);
  ui.bpDraft=null;ui.selArea=a.id;fsUndoAdd({t:'area',id:a.id,from:null,to:fsAreaSnap(a)});save()
 }
@@ -1407,7 +1451,7 @@ function bpPreview(d,k){
 function bpStrip(ed,d){
  if(!ed||(!d&&ui.lv==='Inside'))return '';
  if(d){const n=d.pts.length;
-  return `<div class="bpstrip bpguide" role="status">${d.lv} · ${d.kind==='outline'?(n?n+' corners · Tap next or finish':'Tap each corner in order'):bpTools[d.kind]+' · '+(n===0?'Tap first corner':n===1?'Tap opposite corner':'Adjust or finish')}</div>`}
+  return `<div class="bpstrip bpguide" role="status">${d.lv} · ${['outline','exclude'].includes(d.kind)?(n?n+' corners · Tap next or finish':'Tap each corner in order'):bpTools[d.kind]+' · '+(n===0?'Tap first corner':n===1?'Tap opposite corner':'Adjust or finish')}</div>`}
 
  if(ui.mapMove)return '<div class="bpstrip bpguide">Align photo · Shared across exterior levels</div>';
  return `<div class="bpstrip" role="group" aria-label="Active editing level">${OUTDOOR.map(l=>`<button type="button" style="--layer:${bpColors[l]}" data-a="fsLayer" data-v="${l}" aria-pressed="${l===ui.lv}">${l===ui.lv?'✓ ':''}${l}</button>`).join('')}</div>`
@@ -1544,7 +1588,7 @@ function fsSaveUpd(){const b=document.getElementById('fssave'),el=b&&b.firstElem
 function fsHist(){const k=[ui.fsSess||0,S.me,role(),cur().a,ui.lv].join('|'),h=ui.fsH||(ui.fsH={});return h[k]||(h[k]={u:[],r:[]})}
 function fsUndoAdd(e){const h=fsHist();Object.assign(e,{sess:ui.fsSess||0,by:S.me,lid:cur().a,lv:ui.lv});h.u.push(e);if(h.u.length>60)h.u.shift();h.r=[]}
 const fsAreaOf=(lid,lv,id)=>(((L(lid).plan||{})[lv])||[]).find(a=>a.id===id);
-const fsAreaSnap=a=>a?{id:a.id,x:a.x,y:a.y,w:a.w,h:a.h,label:a.label||'',dash:!!a.dash,...(a.hatch?{hatch:true}:{}),...(a.vertices?{vertices:a.vertices.map(p=>p.slice())}:{})}:null;
+const fsAreaSnap=a=>a?{id:a.id,x:a.x,y:a.y,w:a.w,h:a.h,label:a.label||'',dash:!!a.dash,buildingId:a.buildingId||'',...(a.outsideScope?{outsideScope:true}:{}),...(a.hatch?{hatch:true}:{}),...(a.vertices?{vertices:a.vertices.map(p=>p.slice())}:{})}:null;
 const fsSame=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 /* Undo only puts back a change when the item still looks the way this phone left it, so someone else's later edit is never undone. */
 function fsStep(back){const h=fsHist(),from=back?h.u:h.r,to=back?h.r:h.u,e=from[from.length-1];if(!e)return;
@@ -1606,18 +1650,20 @@ function fsMount(){
 // Local blueprint filters never modify equipment, the map or shared settings.
 function fsList(){
  const all=fsUnits(cur().a),q=(ui.fsQ||'').trim(),key=x=>String(x||'').toLowerCase().replace(/[^a-z0-9]/g,''),needle=key(q);
- const mode=ui.fsFilter||'all',scope=u=>mode==='all'||(mode==='here'?lvOf(u)===ui.lv:mode==='free'?u.x==null:u.status===mode);
- const us=all.filter(u=>scope(u)&&(!q||[u.tag,u.type,u.where,lvOf(u),u.make,u.model,u.serial,SW[u.status]].some(x=>needle?key(x).includes(needle):String(x||'').includes(q))||nk([u.tag,u.type,u.where].join(' ')).includes(nk(q))&&!!nk(q)))
+ const loc=L(cur().a),mode=ui.fsFilter||'all',scope=u=>mode.startsWith('building:')?(loc.buildingUnits?.[u.id]||'')===mode.slice(9):mode==='all'||(mode==='here'?lvOf(u)===ui.lv:mode==='free'?u.x==null:u.status===mode);
+ const us=all.filter(u=>scope(u)&&(!q||[u.tag,u.type,u.where,lvOf(u),u.make,u.model,u.serial,unitBuilding(loc,u),SW[u.status]].some(x=>needle?key(x).includes(needle):String(x||'').includes(q))||nk([u.tag,u.type,u.where].join(' ')).includes(nk(q))&&!!nk(q)))
  .sort((a,b)=>Number(key(b.tag)===needle)-Number(key(a.tag)===needle)||LV.indexOf(lvOf(a))-LV.indexOf(lvOf(b))||String(a.tag).localeCompare(String(b.tag),undefined,{numeric:true}));
  const count='<div class="meta" role="status">'+us.length+' of '+all.length+' units</div>';
  return count+(us.length?us.map(u=>{
   const detail=q&&needle?[u.make,u.model,u.serial].filter(x=>x&&key(x).includes(needle)).map(x=>esc(x)).join(' · '):'';
-  return `<button type="button" class="fsrow${fsView().sel===u.id&&lvOf(u)===ui.lv?' on':''}" data-a="fsPick" data-v="${esc(u.id)}"><b>${esc(u.tag)}</b><span class="meta">${esc(u.type)} · ${esc(lvOf(u))}${u.x==null?' · Unplaced':''}${detail?'<br>'+detail:''}</span><span class="fscondition"><span class="fsdot" style="background:${ST[u.status]||ST.Unknown}"></span>${SW[u.status]||SW.Unknown}</span></button>`
+  return `<button type="button" class="fsrow${fsView().sel===u.id&&lvOf(u)===ui.lv?' on':''}" data-a="fsPick" data-v="${esc(u.id)}"><b>${esc(u.tag)}</b><span class="meta">${esc(u.type)} · ${esc(lvOf(u))}${unitBuilding(loc,u)?' · '+esc(unitBuilding(loc,u)):''}${u.x==null?' · Unplaced':''}${detail?'<br>'+detail:''}</span><span class="fscondition"><span class="fsdot" style="background:${ST[u.status]||ST.Unknown}"></span>${SW[u.status]||SW.Unknown}</span></button>`
  }).join(''):'<div class="meta">No matching units. Try another filter or clear the search.</div>')
 }
 function fsFilters(all){
  const count=fn=>all.filter(fn).length,opts=[['all','All levels',all.length],['here',ui.lv+' only',count(u=>lvOf(u)===ui.lv)],['free','Unplaced',count(u=>u.x==null)],...['Down','Needs','Unknown','Good'].map(k=>[k,SW[k],count(u=>u.status===k)])];
- return `<div class="fsfilters"><select id="fsfilter" aria-label="Filter units">${opts.map(([k,t,n])=>`<option value="${k}"${(ui.fsFilter||'all')===k?' selected':''}>${esc(t)} · ${n}</option>`).join('')}</select>${B('fsResetList','Clear','ghost')}</div>`
+ const l=L(cur().a),rows=siteRows(l);
+ if(rows.length)opts.push(...rows.map(([id,n])=>['building:'+id,n,count(u=>l.buildingUnits?.[u.id]===id)]),['building:','No building',count(u=>!l.buildingUnits?.[u.id])]);
+ return `<div class="fsfilters"><select id="fsfilter" aria-label="Filter units">${opts.map(([k,t,n])=>`<option value="${esc(k)}"${(ui.fsFilter||'all')===k?' selected':''}>${esc(t)} · ${n}</option>`).join('')}</select>${B('fsResetList','Clear','ghost')}</div>`
 }
 function vPlan(lid){
  const l=L(lid);if(!l||l.ghost){fsAbort('',true);fsTimers();ui.mapMove=false;return `<div class="fsed" id="fsed"><div class="fstop">${B('fsGone','Back to Locations','primary fsdone')}</div><div class="fsgone" role="alert"><b>This location is no longer available.</b><div>It was removed or you no longer have access. Nothing more was changed here.</div></div></div>`}
@@ -1637,7 +1683,7 @@ function vPlan(lid){
   <div class="row">${B('fsOpenU','Open profile','grow',sel.id)}${ed?`<span class="fsnudge" role="group" aria-label="Nudge ${esc(sel.tag)}">${[['l','←','left'],['u','↑','up'],['d','↓','down'],['r','→','right']].map(([d,t,n])=>`<button type="button" data-a="fsNudge" data-v="${d}" aria-label="Nudge ${n}">${t}</button>`).join('')}</span>`:''}</div>
   ${ed&&sel.x!=null?`<div class="row">${B('fsLabel',ui.fsLabel===sel.id?'Stop moving tag':'Move tag','grow'+(ui.fsLabel===sel.id?' on':''),sel.id)}${tagOff(sel)?B('fsLabelReset','Reset tag','ghost grow',sel.id):''}</div>`:''}
   ${ed?`<div class="meta">${ui.fsLabel===sel.id?'Tap where you want the tag. The unit stays where it is.':'Drag to move. Use two fingers to zoom.'}</div>`:''}</div>`;
- else if(area)card=`<div class="fscard"><div class="row between" style="flex-wrap:nowrap"><b>Area</b>${'<button type="button" class="ghost fsx" data-a="fsClear" aria-label="Clear selection">×</button>'}</div><div class="row" style="flex-wrap:nowrap"><input id="arl" data-arl="${lid}|${area.id}" data-was="${esc(area.label||'')}" value="${esc(area.label||'')}" placeholder="Name, like Production roof" aria-label="Area name" autocomplete="off">${B('fsAreaDel',ui.fsDel===area.id?'Tap again':'Delete','danger',area.id)}</div><div class="meta">Drag it to move. Drag the white corner to resize.</div></div>`;
+ else if(area)card=`<div class="fscard"><div class="row between" style="flex-wrap:nowrap"><b>Area</b>${'<button type="button" class="ghost fsx" data-a="fsClear" aria-label="Clear selection">×</button>'}</div><div class="row" style="flex-wrap:nowrap"><input id="arl" data-arl="${lid}|${area.id}" data-was="${esc(area.label||'')}" value="${esc(area.label||'')}" placeholder="Name, like Production roof" aria-label="Area name" autocomplete="off">${B('fsAreaDel',ui.fsDel===area.id?'Tap again':'Delete','danger',area.id)}</div>${buildingPicker(l,'area:'+area.id,area.buildingId,'area')}<div class="meta">Drag it to move. Drag the white corner to resize.</div></div>`;
  let drawer='';
  if(dr==='units')drawer=`<div class="fsdrawer" id="fs-panel-units" role="dialog" aria-label="Find a unit"><div class="row between" style="flex-wrap:nowrap"><h2>Units · ${all.length}</h2>${B('fsDraw','Close','ghost','')}</div><input id="fsq" value="${esc(ui.fsQ||'')}" placeholder="Tag, model, serial or location" aria-label="Search units by tag, model, serial or location" autocorrect="off" spellcheck="false" autocomplete="off" enterkeyhint="search">${fsFilters(all)}<div class="fslist" id="fslist">${fsList()}</div></div>`;
  if(dr==='more')drawer=`<div class="fsdrawer" id="fs-panel-more" role="dialog" aria-label="More"><div class="row between" style="flex-wrap:nowrap"><h2>${ed?'Layout tools':'View'}</h2>${B('fsDraw','Close','ghost','')}</div>
@@ -1647,7 +1693,7 @@ function vPlan(lid){
   ${ui.lv!=='Inside'?`<div class="f">Satellite photo, shared with everyone</div><div class="row">${l.map&&l.map.show?B('fsAlign','Align photo','',''):''}${B('mapFind',l.map?'Re-center on address':'Show satellite photo','')}${l.map?B('mapToggle',l.map.show?'Hide for everyone':'Show for everyone','ghost'):''}</div>`:''}`:''}
   <div class="bplegend"><span><i style="background:${ST.Good}"></i>Good</span><span><i style="background:${ST.Needs}"></i>Needs work</span><span><i style="background:${ST.Down}"></i>Down</span><span><i style="background:${ST.Unknown}"></i>Not checked</span></div>
   <div class="meta">Pinch to zoom. Drag to look around. Tap a unit to select it${ed?', then drag it to move it':''}. Your zoom stays on this phone.</div></div>`;
- if(dr==='shapes'&&ed)drawer=`<div class="fsdrawer" id="fs-panel-shapes" role="dialog" aria-label="Draw"><div class="row between"><h2>Draw on ${ui.lv}</h2>${B('fsDraw','Close','ghost','')}</div>${bpMenu()}<div class="meta">Trace each corner for a custom outline. For other shapes, tap two opposite corners. Pinch to zoom.</div></div>`;
+ if(dr==='shapes'&&ed)drawer=`<div class="fsdrawer" id="fs-panel-shapes" role="dialog" aria-label="Draw"><div class="row between"><h2>Draw on ${ui.lv}</h2>${B('fsDraw','Close','ghost','')}</div>${bpMenu()}<div class="meta">Tap each corner for outlines and red zones. Other shapes take two corners. Red zones are visual only. Jobs and reminders stay active.</div></div>`;
  const tools=[tb('fsDraw',I.search,'Units',dr==='units'?'on':'','units','Find a unit'),ed?tb('fsDraw',I.plus,'Draw',dr==='shapes'?'on':'','shapes','Draw on '+ui.lv):tb('fsFit',I.fit,'Fit','','','Fit the building')];
  if(ed){const hh=fsHist();tools.push(tb('fsUndo',I.undo,'Undo',hh.u.length?'':'dis','','Undo'),tb('fsRedo',I.redo,'Redo',hh.r.length?'':'dis','','Redo'))}
  if(can)tools.push(tb('fsEdit',I.pen,ed?'Editing':'Edit',ed?'on':'','',ed?'Stop editing':'Edit the layout'));
@@ -1778,6 +1824,7 @@ function fsClick(a,v){
  if(a==='fsCancel'){ui.bpDraft=null;return 1}
  if(a==='fsCorner'){if(bpValid(ui.bpDraft))ui.bpDraft.pts.pop();return 1}
  if(a==='fsFinish'){bpFinish();return 1}
+ if(a==='fsSiteAdd'){if(siteAdd(L(v),val('siteNewName')))document.getElementById('siteNewName').value='';return 1}
  if(a==='fsResetList'){ui.fsQ='';ui.fsFilter='all';const q=document.getElementById('fsq');if(q)q.value='';return 1}
  if(a==='fsOpen'){ui.fsFilter='all';ui.fsQ='';ui.bpDraft=null;ui.selArea=null;ui.fsSess=(ui.fsSess||0)+1;ui.fsH={};ui.fsPrevDesign=!!ui.design;ui.d3=false;ui.mapMove=false;ui.fsPick=null;ui.fsDraw=null;ui.fsDel=null;sheet=null;go('plan',v);return 1}
  if(a==='fsDone'){if(ui.bpDraft){ui.bpDraft=null;return 1}back();return 1}
@@ -1824,9 +1871,10 @@ function vPlace_(id){
   if(g.length){const n=g.reduce((x,y)=>x+y.n,0);t.push(B('ccSite','Filter rolls'+sub(n+' piece'+(n>1?'s':'')+' to cut'),'tg',id))}
   if(chatOn()&&!viewing())t.push(B('chatAbout','Talk about it'+sub(chTalkSub('place',id,'Chat about this customer')),'tg','place|'+id));
   return t.length?`<div class="toolgrid">${t.join('')}</div>`:''})()}
+ ${buildingPanel(l,all)}
  <div class="row">${B('pv','Unit list','chip'+(ui.pv==='list'?' on':''),'list')}${B('pv','Blueprint','chip'+(ui.pv==='plan'?' on':''),'plan')}</div>
  ${ui.pv==='plan'?blueprint(id):`${all.some(needChk)?`<div class="hint" style="background:var(--warn-soft);color:var(--warn)"><b>${all.filter(needChk).length} unit${all.filter(needChk).length>1?'s need':' needs'} a check by an admin or foreman:</b> ${esc(all.filter(needChk).map(u=>u.tag).sort((a,b)=>a.localeCompare(b,undefined,{numeric:true})).join(', '))}. A tech added or changed ${all.filter(needChk).length>1?'them':'it'} in a site survey.${boss()?`<div class="row" style="margin-top:6px">${B('typeF','Show them','sm','nochk')}</div>`:''}</div>`:''}${all.some(labOff)?`<div class="hint" style="background:var(--warn-soft);color:var(--warn)"><b>Label does not match the number:</b> ${esc(all.filter(labOff).map(u=>u.tag+' (label says '+u.labTxt+')').join(', '))}. Open each one to check.</div>`:''}${nlab?`<div class="hint" style="background:var(--warn-soft);color:var(--warn)"><b>${nlab} unit${nlab>1?'s still need':' still needs'} a number label:</b> ${esc(all.filter(u=>u.labeled===false).map(u=>u.tag).sort((a,b)=>a.localeCompare(b,undefined,{numeric:true})).join(', '))}. Put the number on each one, then open it and tap Label is on now.<div class="row" style="margin-top:6px">${B('typeF','Show them','sm','nolab')}${canSv()?B('labels','Print labels','sm',id):''}</div></div>`:''}<div class="row chipscroll">${['All',...TN.filter(t=>all.some(u=>hasK(u,t)))].map(t=>B('typeF',t==='All'?'All '+all.length:t+'s '+all.filter(u=>hasK(u,t)).length,'chip'+(ui.typeF===t?' on':''),t)).join('')}${FEATS.filter(f=>!TN.includes(f)&&all.some(u=>hasK(u,f))).map(f=>B('typeF',f+' '+all.filter(u=>hasK(u,f)).length,'chip'+(ui.typeF===f?' on':''),f)).join('')}${nlab?B('typeF','No label '+nlab,'chip'+(ui.typeF==='nolab'?' on':''),'nolab'):''}${all.some(needChk)?B('typeF','Needs a check '+all.filter(needChk).length,'chip'+(ui.typeF==='nochk'?' on':''),'nochk'):''}</div>
- ${us.length?`<div class="meta">Tap units to pick them. Hold one to open it.</div>`:''}${groupT(us).map(([t,g])=>`<div class="row between"><h2>${t}s</h2>${B('uselAll',g.every(u=>(ui.usel||[]).includes(u.id))?'Unpick':'Pick all','ghost sm',g.map(u=>u.id).join(','))}</div><div class="tiles">${g.map(u=>`<button type="button" class="tile ${u.status}${(ui.usel||[]).includes(u.id)?' picked':''}" data-a="usel" data-v="${u.id}" data-lp="unit" aria-pressed="${(ui.usel||[]).includes(u.id)}">${esc(u.tag)}<small>${SW[u.status]}${u.labeled===false?' · no label':labOff(u)?' · label does not match':''}${needChk(u)?' · needs a check':''}${S.partreq.some(r=>r.unit===u.id&&['requested','ordered','ready'].includes(r.status))?'</small><small class="pt">Part '+(S.partreq.some(r=>r.unit===u.id&&r.status==='ready')?'here':'waiting'):''}</small>${tileMore(u)}</button>`).join('')}</div>`).join('')||('<div class="empty">No units here yet.</div>'+(canSv()&&!all.length?svCard(id)+addUnitsCard(id):''))}`}
+ ${us.length?`<div class="meta">Tap units to pick them. Hold one to open it.</div>`:''}${groupT(us).map(([t,g])=>`<div class="row between"><h2>${t}s</h2>${B('uselAll',g.every(u=>(ui.usel||[]).includes(u.id))?'Unpick':'Pick all','ghost sm',g.map(u=>u.id).join(','))}</div><div class="tiles">${g.map(u=>`<button type="button" class="tile ${u.status}${(ui.usel||[]).includes(u.id)?' picked':''}" data-a="usel" data-v="${u.id}" data-lp="unit" aria-pressed="${(ui.usel||[]).includes(u.id)}">${esc(u.tag)}${unitBuilding(l,u)?'<small>'+esc(unitBuilding(l,u))+'</small>':''}<small>${SW[u.status]}${u.labeled===false?' · no label':labOff(u)?' · label does not match':''}${needChk(u)?' · needs a check':''}${S.partreq.some(r=>r.unit===u.id&&['requested','ordered','ready'].includes(r.status))?'</small><small class="pt">Part '+(S.partreq.some(r=>r.unit===u.id&&r.status==='ready')?'here':'waiting'):''}</small>${tileMore(u)}</button>`).join('')}</div>`).join('')||('<div class="empty">No units here yet.</div>'+(canSv()&&!all.length?svCard(id)+addUnitsCard(id):''))}`}
  ${open.length?'<h2>Open work here</h2>'+open.map(w=>card(w,false,1)).join(''):''}
  ${custHist(id)}
  ${canLoc()&&!viewing()?`<details class="card lsec"><summary><h2>Customer details</h2></summary><div class="grid2"><label class="f">Name<input id="lnm" data-lf="${id}|name" value="${esc(l.name)}"></label><label class="f">Site<input id="lst" data-lf="${id}|site" value="${esc(l.site||'')}"></label></div><label class="f">Who is in charge of this customer<select id="llead" data-lf="${id}|lead"><option value="">Nobody picked</option>${S.people.filter(p=>['super','admin','foreman'].includes(p.role)).map(p=>`<option value="${p.id}"${l.lead===p.id?' selected':''}>${esc(p.name)} · ${esc(pTitle(p))}</option>`).join('')}</select></label><div class="meta">They make sure the work here gets done. They show first when a tech asks the team for help.</div>${role()==='admin'?`<div class="row between" style="align-items:center"><span class="meta">Removing hides the customer and their units. Past orders stay.</span>${B('archLoc',ui.arch===id?'Tap again to remove':'Remove customer','danger sm',id)}</div>`:''}</details>`:''}
@@ -4499,7 +4547,7 @@ function specFiltersEd(u,id){const at=k=>TOPK.includes(k)?`data-uf="${id}|${k}"`
 function shUnit(id){
  const u=U(id),l=L(u.loc),t=ui.utab||'over',canEd=role()!=='office',st=unitStats(u),open=S.work.filter(w=>w.status!=='done'&&w.units.includes(id));
  const filled=SPEC_ALL(u).length;
- let h=`${unitNav(id)}<div class="wtop"><div><h1>${esc(u.tag)}</h1><div class="meta">${esc(kindTxt(u))} · ${esc(l.name)}${u.where?' · '+esc(u.where):''}</div></div><span class="pills">${warr(u)?pill('p-todo','Under warranty'):''}${pill('p-'+(SW[u.status]?u.status:'Unknown'),SW[u.status]||SW.Unknown)}</span></div>${lastChk(u)&&lastChk(u).date?`<div class="meta">Last check: ${esc(lastTxt(u))}</div>`:''}
+ let h=`${unitNav(id)}<div class="wtop"><div><h1>${esc(u.tag)}</h1><div class="meta">${esc(kindTxt(u))} · ${esc(l.name)}${unitBuilding(l,u)?' · '+esc(unitBuilding(l,u)):''}${u.where?' · '+esc(u.where):''}</div></div><span class="pills">${warr(u)?pill('p-todo','Under warranty'):''}${pill('p-'+(SW[u.status]?u.status:'Unknown'),SW[u.status]||SW.Unknown)}</span></div>${lastChk(u)&&lastChk(u).date?`<div class="meta">Last check: ${esc(lastTxt(u))}</div>`:''}
  <div class="row utabs">${[['over','Overview'],['specs','Specs'+(filled?' '+filled:'')],['hist','History '+u.history.length],['parts','Parts']].map(([k,x])=>B('utab',x,'chip'+(t===k?' on':''),k)).join('')}</div>`;
  if(t==='over'){
   const q=[['Make',u.make],['Model',u.model],['Serial',u.serial],['Size',u.size],['Filters',fdesc(u)],['Installed',u.installed?longDate(u.installed)+(ageOf(u)?' · '+ageOf(u)+' old':''):''],['Warranty',u.warranty?(warr(u)?'Until ':'Ended ')+longDate(u.warranty):''],['Replaced',st.rp?longDate(st.rp.date)+' · counts below are the new unit. The old unit\'s visits stay in History.':'']].filter(x=>x[1]);
@@ -5768,7 +5816,7 @@ function shSearch(){const q=(ui.gq||'').trim().toLowerCase(),qw=q.split(/\s+/).m
  if(!q){const rec=(ui.recent||[]).slice(0,6);return h+(rec.length?`<h2>Recent</h2>${rec.map(r=>`<button type="button" class="pqrow" data-a="${r.a}" data-v="${esc(r.v)}"><span><b>${esc(r.t)}</b><span class="meta" style="display:block">${esc(r.s)}</span></span></button>`).join('')}`:'<div class="meta">Type at least two letters.</div>')}
  if(q.length<2)return h+'<div class="meta">Keep typing…</div>';
  const R=(a,v,t,s_)=>`<button type="button" class="pqrow" data-a="${tg?'chTagAdd':'gopen'}" data-v="${a}|${esc(v)}${tg?'':`|${esc(t)}|${esc(s_)}`}"><span><b>${esc(t)}</b><span class="meta" style="display:block">${esc(s_)}</span></span></button>`;
- const locs=S.locs.filter(l=>!l.archived&&has(l.name,l.site,l.addr,l.contact)).slice(0,6);
+ const locs=S.locs.filter(l=>!l.archived&&has(l.name,l.site,l.addr,l.contact,...siteRows(l).map(([,n])=>n))).slice(0,6);
  const units=S.units.filter(u=>!u.retired&&has(L(u.loc)?.name,u.tag,u.type,u.where,u.model,u.serial,(u.feats||[]).join(' '))).slice(0,10);
  const jobs=S.work.filter(w=>has(w.title,w.notes,w.loc?L(w.loc)?.name:'')).sort((a,b)=>(a.status==='done')-(b.status==='done')||b.date.localeCompare(a.date)).slice(0,8);
  const exact=orderNumberKey(q),found=exact?S.reports.filter(r=>canOpenOrder(r)&&orderNumberKey(r.no)===exact):[];
@@ -6321,7 +6369,7 @@ document.addEventListener('input',e=>{
  if(t.dataset.d==='title'){draft.title=t.value;return}
  if(t.dataset.d==='date'){draft.date=t.value;return}
  if(t.dataset.d==='xp'){draft.xp=t.value;return}
- if(t.dataset.arl){if(!ui.design||!fsCan())return;const[l,a]=t.dataset.arl.split('|');if(cur().a!==l||!L(l)||L(l).ghost)return;const ar=((L(l).plan||{})[ui.lv]||[]).find(x=>x.id===a);if(ar){ar.label=t.value;const g=document.querySelector(`[data-area="${a}"] text`);if(g)g.textContent=t.value.toUpperCase()}save();return}
+ if(t.dataset.arl){if(!ui.design||!fsCan())return;const[l,a]=t.dataset.arl.split('|');if(cur().a!==l||!L(l)||L(l).ghost)return;const ar=((L(l).plan||{})[ui.lv]||[]).find(x=>x.id===a);if(ar){ar.label=t.value;const g=document.querySelector(`[data-area="${a}"] text`);if(g)g.textContent=areaTitle(l,ar).toUpperCase()}save();return}
  if(t.dataset.lbs){const[w,u]=t.dataset.lbs.split('|'),c=ck(WK(w),u);c.lbs=t.value;if(!c.ref)c.ref=U(u).ref||REFS[0]}
  else if(t.dataset.blf){const[l,k]=t.dataset.blf.split('|');BL(l)[k]=['flat','fee','vn','xflat'].includes(k)?+t.value||0:t.value}
  else if(t.dataset.bxp){const[,w]=t.dataset.bxp.split('|');const j=WK(w);if(j)j.xp=t.value===''?undefined:+t.value||0}
