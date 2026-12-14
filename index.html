@@ -1298,10 +1298,16 @@ function bpReferences(lid,lv,k){
   return `<g aria-hidden="true" class="bpref" pointer-events="none" opacity=".68">${shapes}${dots}</g>`
  }).join('')
 }
-function bpMarker(u,x,y,sel,full){
- const picked=(ui.usel||[]).includes(u.id),c=ST[u.status]||'#becbd8',unplaced=u.x==null;
+/* A moved tag keeps its offset from the unit in drawing units, so it stays put at any zoom. The unit's spot, level and QR code never change. */
+const tagOff=u=>{const o=u&&u.labelOffset;return Array.isArray(o)&&o.length===2&&o.every(n=>typeof n==='number'&&Number.isFinite(n)&&Math.abs(n)<=400)?o:null};
+const tagLead=(lx,ly)=>{const d=Math.hypot(lx,ly)||1,r=Math.min(7,d);return [lx*r/d,ly*r/d]};
+function bpMarker(u,x,y,sel,full,sc){
+ sc=sc||1;const picked=(ui.usel||[]).includes(u.id),c=ST[u.status]||'#becbd8',unplaced=u.x==null,off=!unplaced&&tagOff(u);
  const w=Math.max(32,Math.min(136,String(u.tag).length*6.8+12)),dx=x>50?-1:1,dy=y>53?-22:22,tx=dx*(w/2+12);
- const label=(sel||picked||ui.bpNames)?`<g pointer-events="none"><path d="M${dx*5} ${Math.sign(dy)*5}L${dx*15} ${dy}" stroke="#fff" stroke-width="1.3"/><rect x="${tx-w/2}" y="${dy-9}" width="${w}" height="18" rx="5" fill="#0a2541" stroke="${c}" stroke-width="1"/><text x="${tx}" y="${dy+3.5}" fill="#fff" font-size="10" font-weight="700" text-anchor="middle" ${String(u.tag).length>18?'textLength="123" lengthAdjust="spacingAndGlyphs"':''}>${esc(u.tag)}</text></g>`:'';
+ const box=(cx,cy)=>`<rect x="${cx-w/2}" y="${cy-9}" width="${w}" height="18" rx="5" fill="#0a2541" stroke="${c}" stroke-width="1"/><text x="${cx}" y="${cy+3.5}" fill="#fff" font-size="10" font-weight="700" text-anchor="middle" ${String(u.tag).length>18?'textLength="123" lengthAdjust="spacingAndGlyphs"':''}>${esc(u.tag)}</text>`;
+ let label='';
+ if(sel||picked||ui.bpNames){if(off){const lx=off[0]/sc,ly=off[1]/sc,[a,b]=tagLead(lx,ly);label=`<g pointer-events="none" class="mlab" data-ox="${off[0]}" data-oy="${off[1]}"><line class="mlead" x1="${a}" y1="${b}" x2="${lx}" y2="${ly}" stroke="#fff" stroke-width="1.3"/><g class="mlbox" transform="translate(${lx} ${ly})">${box(0,0)}</g></g>`}
+  else label=`<g pointer-events="none"><path d="M${dx*5} ${Math.sign(dy)*5}L${dx*15} ${dy}" stroke="#fff" stroke-width="1.3"/>${box(tx,dy)}</g>`}
  return `<title>${esc(u.tag)} · ${unplaced?'Unplaced':SW[u.status]||'Unknown'}</title><circle class="mkr" r="${full?13.5:18}" fill="transparent" stroke="none"/>
   ${sel||picked?'<circle r="8" fill="none" stroke="white" stroke-width="1.8"/>':''}
   <circle r="4.5" fill="none" stroke="#071b2e" stroke-width="4"/><circle r="4.5" fill="none" stroke="${c}" stroke-width="2.25" ${unplaced?'stroke-dasharray="3 4"':''}/>
@@ -1316,7 +1322,7 @@ function marks(us,lv){
 function fsMarks(us,lv,k,selId){
  const at=spots(us,lv),ms=1.2/k;
  return us.slice().sort((a,b)=>(a.id===selId)-(b.id===selId)).map(u=>{const[x,y]=at(u),sel=u.id===selId;
-  return `<g class="mk fsmk${sel?' sel':''}" data-fsu="${u.id}" data-x="${x*4}" data-y="${y*2.6}" transform="translate(${x*4} ${y*2.6}) scale(${ms})" aria-label="${esc(u.tag)}, ${SW[u.status]||'Unknown'}">${bpMarker(u,x,y,sel,true)}</g>`}).join('')
+  return `<g class="mk fsmk${sel?' sel':''}" data-fsu="${u.id}" data-x="${x*4}" data-y="${y*2.6}" transform="translate(${x*4} ${y*2.6}) scale(${ms})" aria-label="${esc(u.tag)}, ${SW[u.status]||'Unknown'}">${bpMarker(u,x,y,sel,true,ms)}</g>`}).join('')
 }
 function bpOptions(){
  return `<div class="row">${B('fsNames',ui.bpNames?'Hide tags':'Show tags','chip'+(ui.bpNames?' on':''))}${OUTDOOR.includes(ui.lv)?B('fsSolo',ui.bpSolo?'Show all levels':'Isolate '+ui.lv,'chip'+(ui.bpSolo?' on':'')):''}</div>`
@@ -1522,6 +1528,9 @@ function fsStep(back){const h=fsHist(),from=back?h.u:h.r,to=back?h.r:h.u,e=from[
  if(e.t==='unit'){const u=ix('u',S.units,e.id),now=u&&{x:u.x??null,y:u.y??null,lv:u.lv??null};
   if(!u||u.ghost||u.retired||u.loc!==e.lid||lvOf(u)!==e.lv||!fsSame(now,want))return drop((u&&!u.ghost?u.tag:'That unit')+' changed since. Nothing undone.');
   if(put.x==null){delete u.x;delete u.y}else{u.x=put.x;u.y=put.y}if(put.lv==null)delete u.lv;else u.lv=put.lv;fsView().sel=u.id}
+ if(e.t==='label'){const u=ix('u',S.units,e.id);
+  if(!u||u.ghost||u.retired||u.loc!==e.lid||lvOf(u)!==e.lv||!fsSame(tagOff(u),want))return drop((u&&!u.ghost?u.tag:'That unit')+' changed since. Nothing undone.');
+  if(put)u.labelOffset=put.slice();else delete u.labelOffset;fsView().sel=u.id}
  if(e.t==='area'){const l=L(e.lid);if(!l||l.ghost)return drop('That location is gone. Nothing undone.');l.plan=l.plan||{};const pl=l.plan[e.lv]=l.plan[e.lv]||[];const i=pl.findIndex(a=>a.id===e.id);
   if(!fsSame(fsAreaSnap(pl[i]),want))return drop('That area changed since. Nothing undone.');
   if(!put){pl.splice(i,1);if(ui.selArea===e.id)ui.selArea=null}else if(i<0)pl.push({...put});else Object.assign(pl[i],put)}
@@ -1532,12 +1541,14 @@ function fsApply(){const G=fsG(),svg=document.getElementById('fssvg');if(!G||!sv
  svg.setAttribute('viewBox',`${v.cx-G.axs/k} ${v.cy-G.ays/k} ${G.W/k} ${G.H/k}`);
  svg.querySelectorAll('.bpcorner').forEach(p=>p.setAttribute('r',4/k));
  svg.querySelectorAll('[data-fsu],.bprefdot').forEach(g=>{if(g.dataset.drag)return;g.setAttribute('transform',`translate(${g.dataset.x} ${g.dataset.y}) scale(${ms})`)});
+ svg.querySelectorAll('.mlab').forEach(g=>fsLabAt(g,ms));
  svg.querySelectorAll('.atx').forEach(t=>{t.setAttribute('font-size',11/k);t.setAttribute('letter-spacing',1/k);t.setAttribute('y',+t.dataset.ty+15/k)});
  svg.querySelectorAll('[data-handle]').forEach(h=>{const a=fsAreaOf(cur().a,ui.lv,h.dataset.handle);if(!a)return;const sz=(h.classList.contains('hdhit')?48:18)/k,cx=(a.x+a.w)*4,cy=(a.y+a.h)*2.6;
  const small=a.h*1.3*k<26&&a.w*2*k<26,dy=small?Math.max(0,28/k-a.h*1.3):0,dx=small?Math.max(0,28/k-a.w*2):0;
  h.setAttribute('transform',`translate(${dx} ${dy})`);
  const tie=h.parentNode.querySelector('.hdtie');if(tie){tie.setAttribute('x2',cx+dx);tie.setAttribute('y2',cy+dy)}h.setAttribute('x',cx-sz/2);h.setAttribute('y',cy-sz/2);h.setAttribute('width',sz);h.setAttribute('height',sz);if(!h.classList.contains('hdhit'))h.setAttribute('rx',sz/5)});
  fsMapFollow(G,v)}
+function fsLabAt(g,ms){const lx=+g.dataset.ox/ms,ly=+g.dataset.oy/ms,[a,b]=tagLead(lx,ly),ln=g.querySelector('.mlead'),bx=g.querySelector('.mlbox');if(ln){ln.setAttribute('x1',a);ln.setAttribute('y1',b);ln.setAttribute('x2',lx);ln.setAttribute('y2',ly)}if(bx)bx.setAttribute('transform',`translate(${lx} ${ly})`)}
 function fsFrame(){if(fsRaf)return;fsRaf=requestAnimationFrame(()=>{fsRaf=0;fsApply()})}
 function fsSettle(){fsMapSync();fsKeep()}
 /* Satellite photo. While a finger moves, the photo is shifted and scaled to follow; when it stops, the map redraws at the new zoom. */
@@ -1571,6 +1582,7 @@ function vPlan(lid){
  const l=L(lid);if(!l||l.ghost){fsAbort('',true);fsTimers();ui.mapMove=false;return `<div class="fsed" id="fsed"><div class="fstop">${B('fsGone','Back to Locations','primary fsdone')}</div><div class="fsgone" role="alert"><b>This location is no longer available.</b><div>It was removed or you no longer have access. Nothing more was changed here.</div></div></div>`}
  if(!LV.includes(ui.lv))ui.lv='Roof';const can=fsCan(),ed=can&&!!ui.design,all=fsUnits(lid),here=all.filter(u=>lvOf(u)===ui.lv),v=fsView(),sel=fsSel();
  if(!ed){ui.selArea=null;ui.mapMove=false;if(ui.fsDraw==='shapes')ui.fsDraw=null}
+ if(ui.fsLabel&&(!ed||ui.fsDraw||ui.bpDraft||fsView().sel!==ui.fsLabel))ui.fsLabel=null;
  if(!bpValid(ui.bpDraft))ui.bpDraft=null;
  const draft=ui.bpDraft;
  const sm=!!(l.map&&l.map.show&&ui.lv!=='Inside'&&!ui.fsNoImg),plan=((l.plan||{})[ui.lv])||[],area=ed&&plan.find(a=>a.id===ui.selArea);
@@ -1582,7 +1594,8 @@ function vPlan(lid){
  else if(pick&&pick.length>1)card=`<div class="fscard"><b>${pick.length} units here. Which one?</b><div class="fspick">${pick.map(u=>B('fsPick',`<span class="fsdot" style="background:${ST[u.status]||ST.Good}"></span>${esc(u.tag)}`,'chip',u.id)).join('')}</div>${B('fsClear','Cancel','ghost')}</div>`;
  else if(sel)card=`<div class="fscard"><div class="row between" style="flex-wrap:nowrap"><span><b>${esc(sel.tag)}</b> <span class="meta">${esc(sel.type)} · ${SW[sel.status]||''}${sel.x==null?' · not placed yet':''}</span></span>${'<button type="button" class="ghost fsx" data-a="fsClear" aria-label="Clear selection">×</button>'}</div>
   <div class="row">${B('fsOpenU','Open profile','grow',sel.id)}${ed?`<span class="fsnudge" role="group" aria-label="Nudge ${esc(sel.tag)}">${[['l','←','left'],['u','↑','up'],['d','↓','down'],['r','→','right']].map(([d,t,n])=>`<button type="button" data-a="fsNudge" data-v="${d}" aria-label="Nudge ${n}">${t}</button>`).join('')}</span>`:''}</div>
-  ${ed?'<div class="meta">Drag to move. Use two fingers to zoom.</div>':''}</div>`;
+  ${ed&&sel.x!=null?`<div class="row">${B('fsLabel',ui.fsLabel===sel.id?'Stop moving tag':'Move tag','grow'+(ui.fsLabel===sel.id?' on':''),sel.id)}${tagOff(sel)?B('fsLabelReset','Reset tag','ghost grow',sel.id):''}</div>`:''}
+  ${ed?`<div class="meta">${ui.fsLabel===sel.id?'Tap where you want the tag. The unit stays where it is.':'Drag to move. Use two fingers to zoom.'}</div>`:''}</div>`;
  else if(area)card=`<div class="fscard"><div class="row between" style="flex-wrap:nowrap"><b>Area</b>${'<button type="button" class="ghost fsx" data-a="fsClear" aria-label="Clear selection">×</button>'}</div><div class="row" style="flex-wrap:nowrap"><input id="arl" data-arl="${lid}|${area.id}" data-was="${esc(area.label||'')}" value="${esc(area.label||'')}" placeholder="Name, like Production roof" aria-label="Area name" autocomplete="off">${B('fsAreaDel',ui.fsDel===area.id?'Tap again':'Delete','danger',area.id)}</div><div class="meta">Drag it to move. Drag the white corner to resize.</div></div>`;
  let drawer='';
  if(dr==='units')drawer=`<div class="fsdrawer" id="fs-panel-units" role="dialog" aria-label="Find a unit"><div class="row between" style="flex-wrap:nowrap"><h2>Units · ${all.length}</h2>${B('fsDraw','Close','ghost','')}</div><input id="fsq" value="${esc(ui.fsQ||'')}" placeholder="Search, like A/C-8" aria-label="Search units" autocomplete="off" enterkeyhint="search"><div class="fslist" id="fslist">${fsList()}</div></div>`;
@@ -1629,8 +1642,15 @@ function fsDragEnd(d){
   if(['x','y','w','h'].every(k=>Math.abs(d.p[k]-d.from[k])<1e-9)){fsDragUndo(d);return}
   Object.assign(a,{x:d.p.x,y:d.p.y,w:d.p.w,h:d.p.h});fsUndoAdd({t:'area',id:a.id,from:d.from,to:fsAreaSnap(a)})}
  save();render()}
+function fsLabelPut(x,y){const id=ui.fsLabel,u=ix('u',S.units,id),G=fsG();ui.fsLabel=null;
+ if(!G||!fsCan()||!ui.design||!u||u.ghost||u.retired||u.loc!==cur().a||lvOf(u)!==ui.lv||u.x==null){toast('Tag not moved.');render();return}
+ const [px,py]=fsToD(G,fsView(),x,y),cl=(v,a,b)=>Math.max(a,Math.min(b,v)),r=v=>Math.round(v*10)/10;
+ const to=[r(cl(px,0,400)-u.x*4),r(cl(py,0,260)-u.y*2.6)],from=tagOff(u);
+ if(Math.hypot(to[0],to[1])<4){toast('Tap a little farther from the unit.');ui.fsLabel=id;render();return}
+ u.labelOffset=to;fsUndoAdd({t:'label',id:u.id,from:from&&from.slice(),to:to.slice()});save();toast('Tag moved. Tap Undo to put it back.');render()}
 function fsTap(d,x,y){
  if(ui.bpDraft){bpPoint(x,y);return}
+ if(ui.fsLabel){fsLabelPut(x,y);return}
  const hits=fsHits(x,y);
  if(hits.length>1){ui.fsPick={ids:hits};ui.fsDraw=null;render();return}
  if(hits.length===1){fsView().sel=hits[0];ui.selArea=null;ui.fsPick=null;ui.fsDel=null;fsKeep();render();return}
@@ -1725,6 +1745,8 @@ function fsClick(a,v){
  if(a==='fsUndo'){if(ui.design)fsStep(true);return 1}
  if(a==='fsRedo'){if(ui.design)fsStep(false);return 1}
  if(a==='fsNudge'){if(ui.design&&fsCan())fsNudge(v);return 1}
+ if(a==='fsLabel'){const u=U(v);if(!ui.design||!fsCan()||!u||u.ghost||u.x==null||fsView().sel!==v){ui.fsLabel=null;return 1}fsTimers();fsAbort('',true);ui.fsLabel=ui.fsLabel===v?null:v;if(ui.fsLabel){toast('Tap where you want the '+u.tag+' tag.')}return 1}
+ if(a==='fsLabelReset'){const u=ix('u',S.units,v);if(!ui.design||!fsCan()||!u||u.ghost||u.loc!==cur().a||lvOf(u)!==ui.lv)return 1;const from=tagOff(u);ui.fsLabel=null;if(!from)return 1;delete u.labelOffset;fsUndoAdd({t:'label',id:u.id,from:from.slice(),to:null});save();toast('Tag back to its usual spot.');return 1}
  if(a==='fsAlign'){if(!fsCan()||!ui.design)return 1;
   if(!ui.mapMove){const m=L(cur().a)?.map;if(!m?.show||ui.lv==='Inside')return 1;ui.fsNoImg=false}
   mapRequest++;fsTimers();fsAbort('',true);fsAlignAt=0;ui.mapMove=!ui.mapMove;ui.fsDraw=null;fsView().sel=null;ui.selArea=null;if(!ui.mapMove)toast('Alignment mode closed.');return 1}
