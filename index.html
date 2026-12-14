@@ -821,10 +821,15 @@ function svRsSync(d){const t=String(d.rs||'').trim();if(t&&!d.rsStart)d.rsStart=
 const repTxt=r=>(RS_SRC[r.src]||'Someone')+' said'+(r.on?' on '+longDate(r.on):'')+': '+r.txt+(r.of?' (another version of the same note, check which is right)':'');
 /* Versions of one report: entries that share the first id (of||id). Showing them side by side never deletes one or changes the unit. */
 const repGroups=u=>{const g=new Map();for(const r of (u.reported||[]).filter(r=>r&&r.txt)){const k=r.of||r.id;if(!k)continue;if(!g.has(k))g.set(k,[]);g.get(k).push(r)}return [...g].filter(([,v])=>v.length>1)};
+function repLocalStamp(iso){
+ const date=new Date(iso);
+ if(!Number.isFinite(date.getTime()))return 'Not given';
+ return date.toLocaleDateString('en-US',{month:'short',day:'numeric',year:date.getFullYear()===new Date().getFullYear()?undefined:'numeric'})+' at '+fmtT(iso)
+}
 function repCmpH(u){const gs=repGroups(u);if(!gs.length)return '';return gs.map(([k,v])=>{const open=ui.repCmp===u.id+'|'+k,pick=ui.repPick&&ui.repPick.g===u.id+'|'+k?ui.repPick.id:'';
  if(!open)return `<div class="hint warn">${v.length} versions of one problem note. ${B('repCmp','Compare them','chip',u.id+'|'+k)}</div>`;
- return `<div class="card"><h2>${v.length} versions of one problem note</h2><div class="meta">Neither version is checked. Both are what someone said. Picking one here is only a preview: nothing is saved, the other version stays, and how the unit looks does not change.</div>
- <div class="repcmp">${v.slice().sort((a,b)=>String(a.at||'').localeCompare(String(b.at||''))).map((r,i)=>`<div class="repv${pick===r.id?' on':''}${pick&&pick!==r.id?' dim':''}"><div class="meta">Version ${i+1}${r.of?'':' (first saved)'}</div><p>${esc(r.txt)}</p>${kv('Who said it',esc(RS_SRC[r.src]||'Someone'))}${kv('Day reported',r.on?esc(longDate(r.on)):'Not given')}${kv('Saved',r.at?esc(longDate(r.at.slice(0,10))+' at '+fmtT(r.at)):'Not given')}${kv('Saved by',esc(r.by?pName(r.by):'Not given'))}${pick===r.id?'<div class="meta"><b>Preview: you picked this one.</b> Not saved.</div>':B('repPick','This one looks right','ghost',u.id+'|'+k+'|'+r.id)}</div>`).join('')}</div>
+ return `<div class="card"><h2>${v.length} versions of one problem note</h2><div class="meta">${v.length===2?'Neither version is checked. Both are what someone said.':'None of these versions is checked. All are what someone said.'} Picking one here is only a preview: nothing is saved, every version stays, and how the unit looks does not change.</div>
+ <div class="repcmp">${v.slice().sort((a,b)=>String(a.at||'').localeCompare(String(b.at||''))).map((r,i)=>`<div class="repv${pick===r.id?' on':''}${pick&&pick!==r.id?' dim':''}"><div class="meta">Version ${i+1}${r.of?'':' (original note)'}</div><p>${esc(r.txt)}</p>${kv('Who said it',esc(RS_SRC[r.src]||'Someone'))}${kv('Day reported',r.on?esc(longDate(r.on)):'Not given')}${kv('Saved',r.at?esc(repLocalStamp(r.at)):'Not given')}${kv('Saved by',esc(r.by?pName(r.by):'Not given'))}${pick===r.id?'<div class="meta"><b>Preview: you picked this one.</b> Not saved.</div>':B('repPick','This one looks right','ghost',u.id+'|'+k+'|'+r.id)}</div>`).join('')}</div>
  <div class="row">${pick?B('repPick','Clear the preview','ghost',u.id+'|'+k+'|'):''}${B('repCmp','Close','ghost','')}</div></div>`}).join('')}
 
 function seed(){
