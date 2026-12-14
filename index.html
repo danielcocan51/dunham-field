@@ -4542,7 +4542,7 @@ function patch(el,html){TPL.innerHTML=html;morphKids(el,TPL.content);TPL.innerHT
 /* Refresh keeps your place. Each browser tab remembers its own screen; a new tab starts on the home screen. */
 const PLACE_KEY='dunham-place-v1',PLACE_SHEETS=['unit','person','assign','pqd','bchk','std','contacts','search'];
 function savePlace(){if(!S.me)return;try{const sh=sheet&&PLACE_SHEETS.includes(sheet.k)?{k:sheet.k,id:sheet.id||null}:null;const se=sh&&document.querySelector('#sheet .sheet');
- sessionStorage.setItem(PLACE_KEY,JSON.stringify({demo:!!S.demo,real:S.real,me:S.me,mode:S.mode||null,stack:stack.map(x=>({v:x.v,a:typeof x.a==='string'?x.a:undefined,y:x.y||0})),y:scrollY,sheet:sh,sy:se?se.scrollTop:0,
+ sessionStorage.setItem(PLACE_KEY,JSON.stringify({demo:!!S.demo,real:S.real,me:ui.toMe?S.real:S.me,mode:S.mode||null,stack:stack.map(x=>({v:x.v,a:typeof x.a==='string'?x.a:undefined,y:x.y||0})),y:scrollY,sheet:sh,sy:se?se.scrollTop:0,
   ui:{utab:ui.utab,ps:ui.ps,typeF:ui.typeF,pv:ui.pv,lv:ui.lv,range:ui.range,ot:ui.ot}}))}catch(e){}}
 function restorePlace(){let p;try{p=JSON.parse(sessionStorage.getItem(PLACE_KEY)||'null')}catch(e){}
  if(!p||p.demo!==!!S.demo||p.real!==S.real||!Array.isArray(p.stack))return false;
@@ -4580,6 +4580,7 @@ function shViewAs(){
  return `<h1>My mode</h1><div class="meta">Work as any role. ${S.demo?'This is the demo, so nothing is saved.':'Everything you do here is real and saved as you.'}</div>
  <div class="people">${modes.map(([m,t,d])=>`<button type="button" class="person${curMode===m?' on':''}" data-a="mymode" data-v="${m}"><b>${t}</b><span class="meta">${d}</span></button>`).join('')}</div>
  <h1 style="margin-top:8px">${S.demo?'Act as someone':'View as someone'}</h1><div class="meta">${S.demo?'In the demo you can act as anyone, tech up to owner.':'See exactly what another person sees. View only, nothing changes for them.'}</div>
+ ${S.me!==S.real&&P(S.real)?`<div class="people"><button type="button" class="person" data-a="viewas" data-v="${S.real}"><b>${esc(P(S.real).name)}</b><span class="meta">Back to me</span></button></div>`:''}
  ${groups.map(([r,t])=>{const ps=S.people.filter(p=>p.role===r&&p.id!==S.real);return ps.length?`<h3>${t}</h3><div class="people">${ps.map(p=>`<button type="button" class="person${p.id===S.me?' on':''}" data-a="viewas" data-v="${p.id}"><b>${esc(p.name)}</b><span class="meta">${p.role==='office'&&p.acct_admin?'Accounting admin':t} view</span></button>`).join('')}</div>`:''}).join('')}
  ${S.demo?'':`<h1 style="margin-top:8px">Demo</h1><div class="meta">A busy sample company for testing and showing people. Nothing touches real data.</div>${B('demo','Open demo mode','')}`}
  ${B('close','Close','')}`;
@@ -6280,7 +6281,7 @@ if(a==='chatLeave'){if(viewing())return;if(!confirm('Leave this chat? You will s
  if(a==='edmore'){ui.edN=(ui.edN||50)+50;render();return}
  if(a==='edopen'){if(x==='work')go('work',y);else if(x==='locs')go('place',y);else if(x==='quotes')go('quote',y);else if(x==='units')sheet={k:'unit',id:y,fresh:1};render();return}
  if(a==='myrep'){go('day');render();return}
- if(a==='backme'){location.reload();return}
+ if(a==='backme'){ui.toMe=1;location.reload();return}
  if(a==='qxClose'&&quickHasWork(ui.qx)&&!confirm('Discard this unfinished quick order?'))return;
  if(a==='demo'){startDemo();return}
  if(a==='goDemo'){try{sessionStorage.setItem('dh_demorole',S.demo?'':role())}catch(e){}if(S.demo){toast('You are in the demo now');return}try{history.replaceState(null,'',location.pathname+'#demo')}catch(e){}location.reload();return}
@@ -6288,7 +6289,7 @@ if(a==='chatLeave'){if(viewing())return;if(!confirm('Leave this chat? You will s
  if(a==='mymode'){if(S.demo){try{track()}catch(_){}S.me=S.real;S.mode=v==='admin'?null:v;sheet=null;stack=[{v:home()}];anim=true;scrollTo(0,0);toast('Mode: '+roleLabel());render();return}const was=viewing();S.mode=v==='admin'?null:v;try{v==='admin'?localStorage.removeItem('dunham-mode'):localStorage.setItem('dunham-mode',v)}catch(e){}if(was){location.reload();return}S.me=S.real;sheet=null;stack=[{v:home()}];anim=true;msg='';scrollTo(0,0);toast('Mode: '+roleLabel());render();return}
  if(a==='home'){stack=[{v:home()}];sheet=null;render();return}
  if(a==='viewpick'){sheet={k:'viewas',fresh:1};render();return}
- if(a==='viewas'){if(v===S.real&&!S.demo){location.reload();return}if(S.demo)try{track()}catch(_){}S.me=v;sheet=null;stack=[{v:home()}];anim=true;msg='';scrollTo(0,0);render();return}
+ if(a==='viewas'){if(v===S.real&&!S.demo){ui.toMe=1;location.reload();return}if(S.demo)try{track()}catch(_){}S.me=v;sheet=null;stack=[{v:home()}];anim=true;msg='';scrollTo(0,0);render();return}
  if(viewing()&&/^(res|more|allGood|addPart|rmPart|complete|start|setWho|del|saveNew|bsplit|addLoc|addUnits|verify|unverify|addLine|rmLine|sendRep|addExtra|qxadd|dueNew|qnew|mkquote|qurm|qauto|qlrm|qadd|qpadd|qst|qjob|clockIn|clockOut|breakStart|breakEnd|saveTask|rjr|fuAdd|walkStart|wres|wplan|wfinish|wcancel|bpdrop|design|addArea|rmArea|mapFind|mapToggle|archLoc|retire|addPerson|rmPerson|tSave|move|rall|tpl|pick|pickAll|who|asgAck|bulkSave)$/.test(a)){toast('View only. Tap Back to me to make changes.');return}
  if(viewing()&&PARTS_MUT.test(a)){toast('View only. Tap Back to me to make changes.');return}
  if(/^(complete|sendRep|bulkSave|odone|puSave)$/.test(a)){const now=Date.now();if(ui.lastAct===a+v&&now-ui.lastT<400)return;ui.lastAct=a+v;ui.lastT=now}
