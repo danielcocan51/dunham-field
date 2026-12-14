@@ -32,6 +32,7 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 .edc .edl{font-size:14px;margin-top:4px;overflow-wrap:anywhere}.edc s{opacity:.6}.edc .wtop{gap:8px}
 .tdbox{display:flex;flex-direction:column;gap:6px}.tdrow{flex-wrap:wrap;gap:6px}.tdrow .chip{flex:0 0 auto;white-space:normal;text-align:left}
+.repcmp{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}.repv{border:1px solid var(--line2);border-radius:12px;background:var(--surface);padding:8px;min-width:0;overflow-wrap:anywhere}.repv.on{border-color:var(--blue);box-shadow:0 0 0 1px var(--blue)}.repv.dim{opacity:.7}.repv p{margin:4px 0 8px}@media(max-width:360px){.repcmp{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -818,6 +819,13 @@ const repAdd=(u,r)=>{if(!r)return -1;const old=u.reported||[],hit=old.find(x=>x&
 /* Updates the report part of the form while typing, without redrawing, so the keyboard, cursor and focus stay put. */
 function svRsSync(d){const t=String(d.rs||'').trim();if(t&&!d.rsStart)d.rsStart=today();if(!t)delete d.rsStart;const m=document.getElementById('sv-rsmore');if(m)m.hidden=!t;const c=document.getElementById('sv-rscount');if(c){c.textContent=t.length>RS_MAX?'Too long: '+t.length+' of '+RS_MAX+' letters. Shorten it to save.':t.length?t.length+' of '+RS_MAX+' letters':'';c.className=t.length>RS_MAX?'err':'meta'}const w=document.getElementById('sv-rsonwarn');if(w){const i=t?rsDayIssue(d):'';w.textContent=i;w.hidden=!i}}
 const repTxt=r=>(RS_SRC[r.src]||'Someone')+' said'+(r.on?' on '+longDate(r.on):'')+': '+r.txt+(r.of?' (another version of the same note, check which is right)':'');
+/* Versions of one report: entries that share the first id (of||id). Showing them side by side never deletes one or changes the unit. */
+const repGroups=u=>{const g=new Map();for(const r of (u.reported||[]).filter(r=>r&&r.txt)){const k=r.of||r.id;if(!k)continue;if(!g.has(k))g.set(k,[]);g.get(k).push(r)}return [...g].filter(([,v])=>v.length>1)};
+function repCmpH(u){const gs=repGroups(u);if(!gs.length)return '';return gs.map(([k,v])=>{const open=ui.repCmp===u.id+'|'+k,pick=ui.repPick&&ui.repPick.g===u.id+'|'+k?ui.repPick.id:'';
+ if(!open)return `<div class="hint warn">${v.length} versions of one problem note. ${B('repCmp','Compare them','chip',u.id+'|'+k)}</div>`;
+ return `<div class="card"><h2>${v.length} versions of one problem note</h2><div class="meta">Neither version is checked. Both are what someone said. Picking one here is only a preview: nothing is saved, the other version stays, and how the unit looks does not change.</div>
+ <div class="repcmp">${v.slice().sort((a,b)=>String(a.at||'').localeCompare(String(b.at||''))).map((r,i)=>`<div class="repv${pick===r.id?' on':''}${pick&&pick!==r.id?' dim':''}"><div class="meta">Version ${i+1}${r.of?'':' (first saved)'}</div><p>${esc(r.txt)}</p>${kv('Who said it',esc(RS_SRC[r.src]||'Someone'))}${kv('Day reported',r.on?esc(longDate(r.on)):'Not given')}${kv('Saved',r.at?esc(longDate(r.at.slice(0,10))+' at '+fmtT(r.at)):'Not given')}${kv('Saved by',esc(r.by?pName(r.by):'Not given'))}${pick===r.id?'<div class="meta"><b>Preview: you picked this one.</b> Not saved.</div>':B('repPick','This one looks right','ghost',u.id+'|'+k+'|'+r.id)}</div>`).join('')}</div>
+ <div class="row">${pick?B('repPick','Clear the preview','ghost',u.id+'|'+k+'|'):''}${B('repCmp','Close','ghost','')}</div></div>`}).join('')}
 
 function seed(){
  const units=[];
@@ -4494,7 +4502,7 @@ function specFiltersEd(u,id){const at=k=>TOPK.includes(k)?`data-uf="${id}|${k}"`
 function shUnit(id){
  const u=U(id),l=L(u.loc),t=ui.utab||'over',canEd=role()!=='office',st=unitStats(u),open=S.work.filter(w=>w.status!=='done'&&w.units.includes(id));
  const filled=SPEC_ALL(u).length;
- let h=`${unitNav(id)}<div class="wtop"><div><h1>${esc(u.tag)}</h1><div class="meta">${esc(kindTxt(u))} · ${esc(l.name)}${u.where?' · '+esc(u.where):''}</div></div><span class="pills">${warr(u)?pill('p-todo','Under warranty'):''}${pill('p-'+(SW[u.status]?u.status:'Unknown'),SW[u.status]||SW.Unknown)}</span></div>${lastChk(u)&&lastChk(u).date?`<div class="meta">Last check: ${esc(lastTxt(u))}</div>`:''}${(()=>{const rs=(u.reported||[]).filter(r=>r&&r.txt);if(!rs.length)return '';return `<div class="meta">Reported: ${esc(repTxt(rs[0]))}</div>${rs.length>1?`<details class="meta"><summary>Earlier reports (${rs.length-1})</summary>${rs.slice(1).map(r=>`<div>${esc(repTxt(r))}</div>`).join('')}</details>`:''}`})()}
+ let h=`${unitNav(id)}<div class="wtop"><div><h1>${esc(u.tag)}</h1><div class="meta">${esc(kindTxt(u))} · ${esc(l.name)}${u.where?' · '+esc(u.where):''}</div></div><span class="pills">${warr(u)?pill('p-todo','Under warranty'):''}${pill('p-'+(SW[u.status]?u.status:'Unknown'),SW[u.status]||SW.Unknown)}</span></div>${lastChk(u)&&lastChk(u).date?`<div class="meta">Last check: ${esc(lastTxt(u))}</div>`:''}${(()=>{const rs=(u.reported||[]).filter(r=>r&&r.txt);if(!rs.length)return '';return `<div class="meta">Reported: ${esc(repTxt(rs[0]))}</div>${rs.length>1?`<details class="meta"><summary>Earlier reports (${rs.length-1})</summary>${rs.slice(1).map(r=>`<div>${esc(repTxt(r))}</div>`).join('')}</details>`:''}${repCmpH(u)}`})()}
  <div class="row utabs">${[['over','Overview'],['specs','Specs'+(filled?' '+filled:'')],['hist','History '+u.history.length],['parts','Parts']].map(([k,x])=>B('utab',x,'chip'+(t===k?' on':''),k)).join('')}</div>`;
  if(t==='over'){
   const q=[['Make',u.make],['Model',u.model],['Serial',u.serial],['Size',u.size],['Filters',fdesc(u)],['Installed',u.installed?longDate(u.installed)+(ageOf(u)?' · '+ageOf(u)+' old':''):''],['Warranty',u.warranty?(warr(u)?'Until ':'Ended ')+longDate(u.warranty):''],['Replaced',st.rp?longDate(st.rp.date)+' · counts below are the new unit. The old unit\'s visits stay in History.':'']].filter(x=>x[1]);
@@ -5097,6 +5105,8 @@ function shStd(id){
 }
 function parts2Click(a,v){
  switch(a){
+ case 'repCmp':ui.repCmp=ui.repCmp===v?'':v;ui.repPick=null;return 1;
+ case 'repPick':{const i=v.lastIndexOf('|'),g=v.slice(0,i),id=v.slice(i+1);ui.repPick=id?{g,id}:null;return 1}
  case 'utab':ui.utab=v;if(v==='specs'&&!SPEC_ALL(U(sheet.id)).length&&role()!=='office')ui.uedit=true;return 1;
  case 'uedit':ui.uedit=!ui.uedit;if(!ui.uedit)save();return 1;
  case 'uChk':{if(viewing()){toast('View only. Tap Back to me to make changes.');return 1}const u=U(v);if(!u.ghost&&boss()){u.chk={ok:1,by:S.me,at:new Date().toISOString()};save();toast(u.tag+' details checked')}return 1}
