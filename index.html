@@ -3805,7 +3805,8 @@ function qbCard(){
  else if(q.err)body=`<div class="err">${esc(q.err)}</div>${B('qbo','Try again','','status')}`;
  else if(!q.configured)body=`<div class="meta">Almost ready. The QuickBooks keys still need to be added on the server.</div>${B('qbo','Check again','','status')}`;
  else if(!q.connected)body=`<div class="meta">Link QuickBooks so the app can read customers, invoices and payments. It only reads. Nothing in QuickBooks changes.</div>${prac}${B('qbo','Connect QuickBooks','primary','start')}`;
- else body=`<div class="kv"><span>Linked${q.co?' to <b>'+esc(q.co)+'</b>':''}</span><b>${pill('p-done','Connected')}</b></div><div class="meta">Since ${esc(dayLabel((q.connected.at||'').slice(0,10)))}. It only reads. Nothing in QuickBooks changes.</div>${prac}
+ else body=`<div class="kv"><span>Linked${q.co?' to <b>'+esc(q.co)+'</b>':''}</span><b>${pill('p-done','Connected')}</b></div><div class="meta">Since ${esc(short((q.connected.at||'').slice(0,10)))}. It only reads. Nothing in QuickBooks changes.</div>${prac}
+  <div class="row">${B('qbr','See QuickBooks records','primary grow')}</div>
   <div class="row">${B('qbo','Check the link','grow','company')}${B('qbo',q.sure?'Tap again to unlink':'Unlink',(q.sure?'danger ':'')+'grow','disconnect')}</div>`;
  return `<div class="card"><h2>QuickBooks</h2>${body}</div>`;
 }
@@ -3827,6 +3828,63 @@ async function qbo(act){
   if(q.connected&&!q.co)return qbo('company');
  }catch(e){q.busy='';q.err=e.message==='signin'?'Sign in again to manage QuickBooks.':(e.message||'Could not reach the QuickBooks link.')}
  render();
+}
+/* QuickBooks records: fetched live to view, never saved on this device. */
+const QBR=[['Invoice','Invoices'],['Customer','Customers'],['Payment','Payments'],['Estimate','Estimates'],['Bill','Bills'],['Vendor','Vendors'],['Item','Items'],['Account','Accounts']];
+let qbr=null;
+function qbrRow(e,x){
+ const who=x.CustomerRef?.name||x.VendorRef?.name||'',day=x.TxnDate?short(x.TxnDate):'',owes=+x.Balance>0.004;
+ const join=(...a)=>a.filter(Boolean).join(' · ');
+ if(e==='Invoice')return [join(x.DocNumber&&'#'+x.DocNumber,who),join(day,owes?'owes '+money(x.Balance)+(x.DueDate?', due '+short(x.DueDate):''):'paid'),x.TotalAmt];
+ if(e==='Payment')return [who||'Payment',join(day,x.PaymentRefNum&&'ref '+x.PaymentRefNum),x.TotalAmt];
+ if(e==='Estimate')return [join(x.DocNumber&&'#'+x.DocNumber,who),join(day,x.TxnStatus),x.TotalAmt];
+ if(e==='Bill')return [who||'Bill',join(day,x.DocNumber&&'#'+x.DocNumber,owes?'unpaid '+money(x.Balance):'paid'),x.TotalAmt];
+ if(e==='Item')return [x.FullyQualifiedName||x.Name,join(x.Type,x.Sku,x.Description),x.UnitPrice];
+ if(e==='Account')return [x.FullyQualifiedName||x.Name,join(x.AccountType,x.AccountSubType),x.CurrentBalance];
+ return [x.DisplayName||x.CompanyName||'',join(x.PrimaryPhone?.FreeFormNumber,x.PrimaryEmailAddr?.Address),x.Balance];
+}
+function qbrSort(e,a){return ['Invoice','Payment','Estimate','Bill'].includes(e)?a.sort((x,y)=>String(y.TxnDate).localeCompare(String(x.TxnDate))):a.sort((x,y)=>String(x.DisplayName||x.FullyQualifiedName||x.Name).localeCompare(String(y.DisplayName||y.FullyQualifiedName||y.Name)))}
+function qbrOpen(){
+ if(!sb||S.demo||viewing()||!acctAdmin()||qbr)return;
+ const el=document.createElement('div');el.className='plc';el.setAttribute('role','dialog');el.setAttribute('aria-label','QuickBooks records');
+ el.innerHTML=`<div class="plchead"><b>QuickBooks${ui.qb?.co?' · '+esc(ui.qb.co):''}</b><button type="button" class="primary sm" data-qr="close">Done</button></div>
+ <div style="padding:8px 16px 0;display:flex;flex-direction:column;gap:8px"><div class="row chipscroll" data-qr-tabs></div><input type="search" data-qr-q placeholder="Search" aria-label="Search records"></div>
+ <div data-qr-list style="flex:1;overflow:auto;padding:4px 16px calc(24px + env(safe-area-inset-bottom))"></div>`;
+ qbr={el,e:'Invoice',q:'',n:200,data:{}};document.body.appendChild(el);document.body.style.overflow='hidden';
+ el.addEventListener('click',ev=>{const b=ev.target.closest('[data-qr]');if(!b)return;const k=b.dataset.qr;
+  if(k==='close'){qbr.el.remove();qbr=null;document.body.style.overflow=sheet?'hidden':'';return}
+  if(k==='more'){qbr.n+=200;qbrDraw();return}
+  if(k==='retry')delete qbr.data[qbr.e];else{qbr.e=k;qbr.n=200}
+  qbrLoad();});
+ el.querySelector('[data-qr-q]').addEventListener('input',ev=>{qbr.q=ev.target.value.trim().toLowerCase();qbr.n=200;qbrDraw()});
+ qbrLoad();
+}
+async function qbrLoad(){
+ const me_=qbr,e=me_.e;if(me_.data[e]){qbrDraw();return}
+ const d=me_.data[e]={rows:[],busy:1,err:''};qbrDraw();
+ try{
+  for(let page=0;page<50;page++){
+   const tok=(await sb.auth.getSession()).data.session?.access_token;if(!tok)throw new Error('Sign in again to see QuickBooks.');
+   const r=await fetch(SB_URL+'/functions/v1/qbo',{method:'POST',headers:{'Content-Type':'application/json',apikey:SB_KEY,Authorization:'Bearer '+tok},body:JSON.stringify({action:'list',entity:e,start:page*100+1})});
+   const j=await r.json().catch(()=>({}));
+   if(!r.ok)throw new Error(r.status===403?'Only the owner or accounting admin can see QuickBooks.':r.status===409?'QuickBooks is not linked.':'QuickBooks did not answer. Try again.');
+   const rows=j.rows||[];d.rows=qbrSort(e,d.rows.concat(rows));
+   if(qbr!==me_)return;
+   if(rows.length<100)break;
+   if(page===49)d.capped=1;
+   if(me_.e===e)qbrDraw();
+  }
+ }catch(x){d.err=x.message||'Could not reach QuickBooks.'}
+ d.busy=0;if(qbr===me_&&me_.e===e)qbrDraw();
+}
+function qbrDraw(){
+ if(!qbr)return;const {el,e,q,n}=qbr,d=qbr.data[e]||{rows:[]};
+ el.querySelector('[data-qr-tabs]').innerHTML=QBR.map(([k,t])=>`<button type="button" class="chip${k===e?' on':''}" data-qr="${k}">${t}</button>`).join('');
+ let rows=d.rows.map(x=>qbrRow(e,x));if(q)rows=rows.filter(r=>(r[0]+' '+r[1]+' '+(r[2]??'')).toLowerCase().includes(q));
+ el.querySelector('[data-qr-list]').innerHTML=(d.err?`<div class="err">${esc(d.err)}</div><button type="button" data-qr="retry">Try again</button>`:'')+
+  `<div class="meta">${d.busy?'Loading… '+d.rows.length+' so far':rows.length+(q?' found':' total')+(d.capped?' (first 5,000 only)':'')}</div>`+
+  rows.slice(0,n).map(([t,sub,amt])=>`<div class="kv"><span style="min-width:0;overflow-wrap:anywhere">${esc(t)}${sub?'<br><span class="meta">'+esc(sub)+'</span>':''}</span><b style="white-space:nowrap">${amt==null?'':money(amt)}</b></div>`).join('')+
+  (rows.length>n?'<button type="button" data-qr="more">Show more</button>':'');
 }
 function qbReturn(){
  let r='';try{r=new URLSearchParams(location.search).get('qbo')||''}catch(e){}
@@ -4179,7 +4237,7 @@ function moneyClick(a,v,btn){
  case 'bp':ui.bp=v;return 1;
  case 'bcAll':ui.bcAll=!ui.bcAll;return 1;
  case 'bkDl':booksDownload(v);return 0;
- case 'qbo':qbo(v);return 0;
+ case 'qbo':qbo(v);return 0;case 'qbr':qbrOpen();return 0;
  case 'bizNew':ui.pu=puBlank({for:'biz',cat:'Fuel'});ui.ocr='';msg='';sheet={k:'buy',fresh:1};return 1;
  case 'inf':ui.inf=v;return 1;
  case 'instNew':newQuote({install:true});return 1;
