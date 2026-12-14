@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="20261214124800">
+<meta name="build" content="20261214130500">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <script>try{var t=localStorage.getItem("dunham-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
@@ -3635,7 +3635,46 @@ function vBooks(){
   <div class="row">${B('bizNew',I.plus+'Add a business expense','icon grow')}</div></div>
  ${custs.length?`<div class="card"><h2>By customer · ${PERN[k].toLowerCase()}</h2>${custs.slice(0,ui.bcAll?99:8).map(([l,x])=>`<div class="kv"><span>${esc(L(l)?.name||'Customer')}<br><span class="meta">profit ${money(x.p)}${x.o>0.005?' · owes '+money(x.o):''}</span></span><b>${money(x.s)}</b></div>`).join('')}${custs.length>8?B('bcAll',ui.bcAll?'Show less':'Show all '+custs.length,'ghost'):''}</div>`:''}
  <div class="card"><h2>For your accountant</h2><div class="meta">Spreadsheet files for ${PERN[k].toLowerCase()}. They open in Excel, Google Sheets or QuickBooks.</div>
-  <div class="row">${B('bkDl','Invoices','grow','inv')}${B('bkDl','Payments','grow','pay')}${B('bkDl','Spending','grow','pur')}</div></div>`;
+  <div class="row">${B('bkDl','Invoices','grow','inv')}${B('bkDl','Payments','grow','pay')}${B('bkDl','Spending','grow','pur')}</div></div>${qbCard()}`;
+}
+/* QuickBooks Online link: read only. Keys and tokens stay on the server (edge function qbo). */
+function qbCard(){
+ if(S.demo||viewing()||!acctAdmin()||!sb)return '';
+ const q=ui.qb;if(!q){setTimeout(()=>qbo('status'),0);return `<div class="card"><h2>QuickBooks</h2><div class="meta">Checking the QuickBooks link…</div></div>`}
+ const prac=q.env!=='production'?`<div class="meta">Practice mode. This links Intuit's practice company, not your real books.</div>`:'';
+ let body;
+ if(q.busy)body=`<div class="meta">${esc(q.busy)}</div>`;
+ else if(q.err)body=`<div class="err">${esc(q.err)}</div>${B('qbo','Try again','','status')}`;
+ else if(!q.configured)body=`<div class="meta">Almost ready. The QuickBooks keys still need to be added on the server.</div>${B('qbo','Check again','','status')}`;
+ else if(!q.connected)body=`<div class="meta">Link QuickBooks so the app can read customers, invoices and payments. It only reads. Nothing in QuickBooks changes.</div>${prac}${B('qbo','Connect QuickBooks','primary','start')}`;
+ else body=`<div class="kv"><span>Linked${q.co?' to <b>'+esc(q.co)+'</b>':''}</span><b>${pill('p-done','Connected')}</b></div><div class="meta">Since ${esc(dayLabel((q.connected.at||'').slice(0,10)))}. It only reads. Nothing in QuickBooks changes.</div>${prac}
+  <div class="row">${B('qbo','Check the link','grow','company')}${B('qbo',q.sure?'Tap again to unlink':'Unlink',(q.sure?'danger ':'')+'grow','disconnect')}</div>`;
+ return `<div class="card"><h2>QuickBooks</h2>${body}</div>`;
+}
+async function qbo(act){
+ if(!sb||S.demo||viewing()||!acctAdmin())return;
+ const q=ui.qb=ui.qb||{};
+ if(act==='disconnect'&&!q.sure){q.sure=1;render();return}
+ q.sure=0;q.err='';q.busy=act==='start'?'Opening QuickBooks…':act==='disconnect'?'Unlinking…':'Checking the QuickBooks link…';render();
+ try{
+  const tok=(await sb.auth.getSession()).data.session?.access_token;if(!tok)throw new Error('signin');
+  const r=await fetch(SB_URL+'/functions/v1/qbo',{method:'POST',headers:{'Content-Type':'application/json',apikey:SB_KEY,Authorization:'Bearer '+tok},body:JSON.stringify({action:act})});
+  const d=await r.json().catch(()=>({}));
+  if(r.status===403)throw new Error('Only the owner or accounting admin can manage QuickBooks.');
+  if(act==='start'){if(!d.url)throw new Error(d.error==='not_configured'?'The QuickBooks keys are not on the server yet.':'Could not open QuickBooks. Try again.');location.href=d.url;return}
+  if(act==='company'){if(!r.ok)throw new Error(r.status===409?'QuickBooks is not linked.':'QuickBooks did not answer. Try again, or unlink and connect again.');q.co=d.name||'';q.busy='';toast('QuickBooks link works');return render()}
+  if(act==='disconnect'){if(!r.ok)throw new Error('Could not unlink. Try again.');ui.qb={busy:''};toast('QuickBooks unlinked');return qbo('status')}
+  if(!r.ok)throw new Error('Could not reach the QuickBooks link. Try again.');
+  Object.assign(q,{configured:!!d.configured,env:d.env,connected:d.connected||null,busy:''});
+  if(q.connected&&!q.co)return qbo('company');
+ }catch(e){q.busy='';q.err=e.message==='signin'?'Sign in again to manage QuickBooks.':(e.message||'Could not reach the QuickBooks link.')}
+ render();
+}
+function qbReturn(){
+ let r='';try{r=new URLSearchParams(location.search).get('qbo')||''}catch(e){}
+ if(!r)return;try{history.replaceState(null,'',location.pathname+location.hash)}catch(e){}
+ const t={connected:'QuickBooks is linked.',cancelled:'QuickBooks was not linked.',expired:'That link took too long. Tap Connect QuickBooks again.',failed:'QuickBooks did not finish linking. Try again.'}[r];
+ ui.qb=null;if(t)setTimeout(()=>toast(t),400);
 }
 function booksDownload(kind){
  const k=ui.bp||'m',d=bookData(k),tag=PERN[k].toLowerCase().replace(/\s+/g,'-');
@@ -3981,6 +4020,7 @@ function moneyClick(a,v,btn){
  case 'bp':ui.bp=v;return 1;
  case 'bcAll':ui.bcAll=!ui.bcAll;return 1;
  case 'bkDl':booksDownload(v);return 0;
+ case 'qbo':qbo(v);return 0;
  case 'bizNew':ui.pu=puBlank({for:'biz',cat:'Fuel'});ui.ocr='';msg='';sheet={k:'buy',fresh:1};return 1;
  case 'inf':ui.inf=v;return 1;
  case 'instNew':newQuote({install:true});return 1;
@@ -4514,7 +4554,7 @@ async function boot(){
   const ok=await bootCached(session.user.id);booting=false;if(ok)return;return showDown()}
  if(st==='notlisted'){await sb.auth.signOut();return showLogin('That email is not on the Dunham team list. Ask Mark or Daniel to add you.')}
  if(st!=='ok')return showLogin();
- stack=[{v:home()}];anim=true;restorePlace();render();live();cacheSoon();booting=false;hashUnit();hashRq();chatLoad();setTimeout(photoMove,8000);
+ qbReturn();stack=[{v:home()}];anim=true;restorePlace();render();live();cacheSoon();booting=false;hashUnit();hashRq();chatLoad();setTimeout(photoMove,8000);
 }
 function shViewAs(){
  const modes=[['admin','Admin','Board, schedule, invoices, team. Everything.'],['foreman','Foreman','Assign work, run the schedule, make reports.'],['tech','Tech','Your jobs, check units, send reports.'],['office','Accounting','Verify invoices and change prices.']];
