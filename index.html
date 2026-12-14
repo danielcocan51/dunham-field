@@ -1658,8 +1658,12 @@ function fsDragEnd(d){
   if(['x','y','w','h'].every(k=>Math.abs(d.p[k]-d.from[k])<1e-9)){fsDragUndo(d);return}
   Object.assign(a,{x:d.p.x,y:d.p.y,w:d.p.w,h:d.p.h});fsUndoAdd({t:'area',id:a.id,from:d.from,to:fsAreaSnap(a)})}
  save();render()}
+function fsTagReady(u){
+ return fsOn()&&ui.design&&fsCan()&&u&&!u.ghost&&!u.retired&&u.loc===cur().a&&lvOf(u)===ui.lv&&fsView().sel===u.id&&u.x!=null&&u.y!=null
+}
+function fsTagState(u){return JSON.stringify([ui.fsSess,S.me,role(),cur().a,ui.lv,u.id,fsUnitAt(u),u.labelOffset])}
 function fsLabelPut(x,y){const id=ui.fsLabel,u=ix('u',S.units,id),G=fsG();ui.fsLabel=null;
- if(!G||!fsCan()||!ui.design||!u||u.ghost||u.retired||u.loc!==cur().a||lvOf(u)!==ui.lv||u.x==null){toast('Tag not moved.');render();return}
+ if(!G||!fsTagReady(u)||ui.fsTagStart!==fsTagState(u)){toast('The unit or tag changed. Select it again.');render();return}
  const [px,py]=fsToD(G,fsView(),x,y),cl=(v,a,b)=>Math.max(a,Math.min(b,v)),r=v=>Math.round(v*10)/10;
  const to=[r(cl(px,0,400)-u.x*4),r(cl(py,0,260)-u.y*2.6)],from=tagOff(u);
  if(Math.hypot(to[0],to[1])<4){toast('Tap a little farther from the unit.');ui.fsLabel=id;render();return}
@@ -1761,8 +1765,8 @@ function fsClick(a,v){
  if(a==='fsUndo'){if(ui.design)fsStep(true);return 1}
  if(a==='fsRedo'){if(ui.design)fsStep(false);return 1}
  if(a==='fsNudge'){if(ui.design&&fsCan())fsNudge(v);return 1}
- if(a==='fsLabel'){const u=U(v);if(!ui.design||!fsCan()||!u||u.ghost||u.x==null||fsView().sel!==v){ui.fsLabel=null;return 1}fsTimers();fsAbort('',true);ui.fsLabel=ui.fsLabel===v?null:v;if(ui.fsLabel){toast('Tap where you want the '+u.tag+' tag.')}return 1}
- if(a==='fsLabelReset'){const u=ix('u',S.units,v);if(!ui.design||!fsCan()||!u||u.ghost||u.loc!==cur().a||lvOf(u)!==ui.lv)return 1;const from=tagOff(u);ui.fsLabel=null;if(!from)return 1;delete u.labelOffset;fsUndoAdd({t:'label',id:u.id,from:from.slice(),to:null});save();toast('Tag back to its usual spot.');return 1}
+ if(a==='fsLabel'){const u=U(v);if(!fsTagReady(u)){ui.fsLabel=null;return 1}fsTimers();fsAbort('',true);ui.fsLabel=ui.fsLabel===v?null:v;if(ui.fsLabel){ui.fsTagStart=fsTagState(u);toast('Tap where you want the '+u.tag+' tag.')}return 1}
+ if(a==='fsLabelReset'){const u=ix('u',S.units,v);if(!fsTagReady(u))return 1;const from=tagOff(u);ui.fsLabel=null;if(!from)return 1;delete u.labelOffset;fsUndoAdd({t:'label',id:u.id,from:from.slice(),to:null});save();toast('Tag back to its usual spot.');return 1}
  if(a==='fsAlign'){if(!fsCan()||!ui.design)return 1;
   if(!ui.mapMove){const m=L(cur().a)?.map;if(!m?.show||ui.lv==='Inside')return 1;ui.fsNoImg=false}
   mapRequest++;fsTimers();fsAbort('',true);fsAlignAt=0;ui.mapMove=!ui.mapMove;ui.fsDraw=null;fsView().sel=null;ui.selArea=null;if(!ui.mapMove)toast('Alignment mode closed.');return 1}
