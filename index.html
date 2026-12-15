@@ -283,7 +283,7 @@ nav.tabs{position:fixed;bottom:0;left:0;right:0;z-index:6;background:color-mix(i
 .steps{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}.step{font-size:15px;font-weight:600;text-align:center;padding:8px 2px;border-radius:8px;background:var(--bg);color:var(--muted)}.step small{display:block;font-weight:400;font-size:13px;min-height:14px}.step.on{background:var(--blue-soft);color:var(--blue)}.step.cur{background:var(--blue);color:var(--surface)}
 .ucard{flex:none;border:1px solid var(--line);border-left:5px solid var(--line2);border-radius:12px;padding:10px 12px;display:grid;gap:6px}.ucard.Down{border-left-color:var(--red)}.ucard.Needs{border-left-color:var(--warn)}.ucard.Good{border-left-color:var(--good)}.ucard.Unknown{border-left-color:#9fb0c2}.svcount{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 2px}.svcount span{background:var(--card,#fff);border:1px solid var(--line);border-radius:10px;padding:6px 9px;font-size:13px}.svhere{outline:3px solid var(--warn);outline-offset:3px;border-radius:8px;transition:outline-color .6s}.p-Unknown{background:var(--line);color:var(--muted)}.tile.Unknown{border-style:dashed}.tile.Unknown small{color:var(--muted)}
 .tl{display:grid;gap:8px}.tli{border-left:2px solid var(--line2);padding-left:10px;font-size:16px}.tli small{display:block;color:var(--muted)}
-.utabs{position:sticky;top:-6px;z-index:2;background:var(--bg);padding:8px 0 6px;margin:0 -4px;padding-left:4px;padding-right:4px}.dlwrap{overflow:auto;margin:6px 0 10px;border:1px solid var(--line);border-radius:10px;background:var(--surface);padding:6px}.dlwrap svg{display:block;max-width:none;transition:transform .3s}.dlwrap.tilt{perspective:900px}.dlwrap.tilt svg{transform:rotateX(50deg) rotateZ(-20deg) scale(.9);transform-origin:50% 50%}.dlrun{fill:none;stroke:var(--blue);stroke-linecap:round;stroke-linejoin:round;opacity:.8}.dlrun.far{stroke:var(--warn);opacity:1}.dlunit{fill:var(--navy)}.dlunit+.dltx{fill:#fff}.dltx{font-size:12px;fill:var(--ink)}.dlsz{font-size:11px;fill:var(--muted)}.dlgr{fill:var(--good)}.dlfits{display:flex;flex-wrap:wrap;gap:6px 12px;margin:6px 0}.dlfit{display:inline-flex;align-items:center;gap:4px}.dlfit .meta{min-width:0}.specdl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:0}.specdl dt{color:var(--muted)}.specdl dd{margin:0;font-weight:600;overflow-wrap:anywhere}
+.utabs{position:sticky;top:-6px;z-index:2;background:var(--bg);padding:8px 0 6px;margin:0 -4px;padding-left:4px;padding-right:4px}.dlwrap{overflow:auto;margin:6px 0 10px;border:1px solid var(--line);border-radius:10px;background:var(--surface);padding:6px}.dlwrap svg{display:block;max-width:none;transition:transform .3s}.dl3run{fill:var(--blue);stroke:rgba(0,0,0,.25);stroke-width:.5}.dl3run.far{fill:var(--warn)}.dl3sh1{fill:#000;opacity:.18;pointer-events:none}.dl3sh2{fill:#000;opacity:.36;pointer-events:none}.dl3unit{fill:var(--navy);stroke:rgba(0,0,0,.3);stroke-width:.5}.dl3gr{fill:var(--good)}.dltx.dl3lb,.dlsz.dl3lb{fill:var(--surface);stroke:var(--surface);stroke-width:4px;stroke-linejoin:round}.dlrun{fill:none;stroke:var(--blue);stroke-linecap:round;stroke-linejoin:round;opacity:.8}.dlrun.far{stroke:var(--warn);opacity:1}.dlunit{fill:var(--navy)}.dlunit+.dltx{fill:#fff}.dltx{font-size:12px;fill:var(--ink)}.dlsz{font-size:11px;fill:var(--muted)}.dlgr{fill:var(--good)}.dlfits{display:flex;flex-wrap:wrap;gap:6px 12px;margin:6px 0}.dlfit{display:inline-flex;align-items:center;gap:4px}.dlfit .meta{min-width:0}.specdl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:0}.specdl dt{color:var(--muted)}.specdl dd{margin:0;font-weight:600;overflow-wrap:anywhere}
 .specg{flex:none;border:1px solid var(--line);border-radius:12px;padding:0 12px}.specg .dgh{padding:0;background:none}.specg.open{padding-bottom:12px}.ustat{grid-template-columns:repeat(4,1fr)}
 .wlfilters{display:grid;grid-template-columns:1fr 1fr;gap:8px}.wlfilters input{grid-column:1/-1}@media(min-width:900px){.wlfilters{grid-template-columns:2fr 1fr 1fr 1fr}.wlfilters input{grid-column:auto}}
 .wlgroup{flex:none;border:1px solid var(--line);border-radius:14px;background:var(--surface);overflow:hidden}.wlhead{display:flex;justify-content:space-between;align-items:center;padding:6px 12px;background:var(--bg);border-bottom:1px solid var(--line)}
@@ -2951,9 +2951,40 @@ function dlCalc(lay,mat){const eps=(DMAT[mat]||DMAT.metal)[1],fr=fnum(lay.fr)||0
  const worst=ends.reduce((a,e)=>!a||e.dp>a.dp?e:a,null);
  const pipe={},fits={};lay.secs.forEach(s=>{const r=res[s.id];if(!r.D)return;pipe[r.D]=(pipe[r.D]||0)+r.L;DFIT.forEach(([k,t])=>{const n=+(s.fit||{})[k]||0;if(n){const key=t+'|'+r.D;fits[key]=(fits[key]||0)+n}})});
  return {res,ends,worst,pipe,fits,total:q(lay.secs.find(s=>!s.par)?.id||'')}}
+/* 3D duct drawing: the same tree as the flat drawing, built as boxes and shown from above at an angle.
+   Turn spins it a quarter at a time so the far side can be seen. Duct size sets the box size. */
+function dl3d(lay,c,r,pos,root){const turn=((+c.turn||0)%4+4)%4,sc=0.55,segs=[];
+ const X=x=>x*150,Z=y=>y*100;
+ lay.secs.forEach(s=>{const p=pos[s.id],pp=s.par?pos[s.par]:null,rr=r.res[s.id]||{},d=rr.D?Math.max(6,Math.min(26,rr.D*1.5)):6;
+  const pts=pp?[[X(pp.x)+110,Z(pp.y)],[X(p.x),Z(pp.y)],[X(p.x),Z(p.y)],[X(p.x)+110,Z(p.y)]]:[[-10,Z(p.y)],[X(p.x)+110,Z(p.y)]];
+  for(let i=0;i<pts.length-1;i++){const [a,b]=[pts[i],pts[i+1]];if(a[0]===b[0]&&a[1]===b[1])continue;segs.push({s,a,b,d,last:i===pts.length-2})}});
+ const rot=([x,z])=>turn===1?[z,-x]:turn===2?[-x,-z]:turn===3?[-z,x]:[x,z];
+ const pr=(x,y,z)=>[(x-z)*0.866*sc,((x+z)*0.5-y)*sc];
+ const boxes=[];
+ const addBox=(a,b,hw,h,cls,s)=>{const [ax,az]=rot(a),[bx,bz]=rot(b);
+  boxes.push({x0:Math.min(ax,bx)-hw,x1:Math.max(ax,bx)+hw,z0:Math.min(az,bz)-hw,z1:Math.max(az,bz)+hw,y0:0,y1:h,cls,s})};
+ segs.forEach(g=>addBox(g.a,g.b,g.d/2,g.d,'dl3run'+(r.worst&&r.worst.path.includes(g.s.id)?' far':''),g.s));
+ const rp=pos[root.id];addBox([-40,Z(rp.y)],[-20,Z(rp.y)],20,44,'dl3unit');
+ lay.secs.forEach(s=>{if(dlKids(lay,s.id).length)return;const p=pos[s.id];addBox([X(p.x)+116,Z(p.y)],[X(p.x)+122,Z(p.y)],8,3,'dl3gr')});
+ boxes.sort((a,b)=>(a.x0+a.x1+a.z0+a.z1)-(b.x0+b.x1+b.z0+b.z1)||a.y1-b.y1);
+ let mnx=1e9,mny=1e9,mxx=-1e9,mxy=-1e9;const seen=(q)=>{mnx=Math.min(mnx,q[0]);mxx=Math.max(mxx,q[0]);mny=Math.min(mny,q[1]);mxy=Math.max(mxy,q[1])};
+ const polys=[];
+ boxes.forEach(B=>{const P=(x,y,z)=>{const q=pr(x,y,z);seen(q);return q};
+  const top=[P(B.x0,B.y1,B.z0),P(B.x1,B.y1,B.z0),P(B.x1,B.y1,B.z1),P(B.x0,B.y1,B.z1)],
+   fx=[P(B.x1,B.y0,B.z0),P(B.x1,B.y1,B.z0),P(B.x1,B.y1,B.z1),P(B.x1,B.y0,B.z1)],
+   fz=[P(B.x0,B.y0,B.z1),P(B.x1,B.y0,B.z1),P(B.x1,B.y1,B.z1),P(B.x0,B.y1,B.z1)];
+  polys.push([fz,B.cls+' s2'],[fx,B.cls+' s1'],[top,B.cls+' s0'])});
+ const labels=[];
+ segs.filter(g=>g.last).forEach(g=>{const [ax,az]=rot(g.a),[bx,bz]=rot(g.b),q=pr((ax+bx)/2,g.d+6,(az+bz)/2),rr=r.res[g.s.id]||{};seen([q[0],q[1]-26]);
+  const t=(y,cl,v)=>`<text x="${q[0].toFixed(1)}" y="${y.toFixed(1)}" text-anchor="middle" class="${cl} dl3lb">${v}</text><text x="${q[0].toFixed(1)}" y="${y.toFixed(1)}" text-anchor="middle" class="${cl}">${v}</text>`;
+  labels.push(t(q[1]-14,'dltx',esc(g.s.name||'Run'))+t(q[1],'dlsz',rr.D?rr.D+' in · '+dFpm(rr.Q)+' CFM':'Type the air'))});
+ const ox=-mnx+40,oy=-mny+10,w=Math.ceil(mxx-mnx+80),h=Math.ceil(mxy-mny+30);
+ const f=q=>(q[0]+ox).toFixed(1)+','+(q[1]+oy).toFixed(1);
+ const g=polys.map(([pt,cl])=>{const pts=pt.map(f).join(' '),sh=/ s([12])$/.exec(cl);return `<polygon points="${pts}" class="${cl}"/>`+(sh?`<polygon points="${pts}" class="dl3sh${sh[1]}"/>`:'')}).join('')+`<g transform="translate(${ox.toFixed(1)} ${oy.toFixed(1)})">${labels.join('')}</g>`;
+ return `<div class="dlwrap dl3"><svg viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" role="img" aria-label="3D duct layout drawing">${g}</svg></div>`}
 function dlSvg(lay,c){const r=dlCalc(lay,c.mat),root=lay.secs.find(s=>!s.par);if(!root)return '';
  let leaf=0;const pos={},place=(id,dep)=>{const k=dlKids(lay,id);if(!k.length){pos[id]={x:dep,y:leaf++};return}k.forEach(s=>place(s.id,dep+1));const ys=k.map(s=>pos[s.id].y);pos[id]={x:dep,y:(Math.min(...ys)+Math.max(...ys))/2}};
- place(root.id,0);const W=Math.max(1,...Object.values(pos).map(p=>p.x))+1,H=Math.max(1,leaf),X=x=>40+x*150,Y=y=>30+y*56,w=X(W)+20,h=Y(H-1)+50;
+ place(root.id,0);if(c.tilt)return dl3d(lay,c,r,pos,root);const W=Math.max(1,...Object.values(pos).map(p=>p.x))+1,H=Math.max(1,leaf),X=x=>40+x*150,Y=y=>30+y*56,w=X(W)+20,h=Y(H-1)+50;
  const worst=new Set(r.worst?r.worst.path:[]);
  let g=`<rect x="2" y="${Y(pos[root.id].y)-16}" width="34" height="32" rx="4" class="dlunit"/><text x="19" y="${Y(pos[root.id].y)+4}" text-anchor="middle" class="dltx">Unit</text>`;
  lay.secs.forEach(s=>{const p=pos[s.id],pp=s.par?pos[s.par]:null,x0=pp?X(pp.x)+0:36,y0=pp?Y(pp.y):Y(p.y),x1=X(p.x)+110,y1=Y(p.y),rr=r.res[s.id];
@@ -2971,7 +3002,7 @@ function dlEdit(c){const lay=c.lay||(c.lay=dlNew()),u=c.unit?U(c.unit):null,can=
   <div class="row">${B('dlAdd','Add a run off this','',s.id)}${s.par?B('dlRm',kids.length?'Remove this and what is past it':'Remove','danger',s.id):''}</div></div>`};
  return `<div class="hint">Draw the supply ducts as runs off the unit. Type the air at each grille. The app adds up the trunks, sizes every run and finds the run that needs the most pressure.</div>
  <div class="card"><div class="grid2"><label class="f">Friction (in. per 100 ft)<input data-dl="|fr" inputmode="decimal" value="${esc(String(lay.fr||''))}" placeholder="0.08"></label><label class="f">Duct type<select id="dc-mat" data-dc="mat">${Object.entries(DMAT).map(([k,[t]])=>`<option value="${k}"${c.mat===k?' selected':''}>${t}</option>`).join('')}</select></label></div>
- <div class="row">${B('dlTilt',c.tilt?'Flat drawing':'Tilted view','chip'+(c.tilt?' on':''))}${u&&can?B('dlSave','Save to '+esc(u.tag),'primary'):''}${B('dlClear','Start over','')}</div>${u?'':'<div class="meta">Open this from a unit to keep the layout with that unit.</div>'}</div>
+ <div class="row">${B('dlTilt',c.tilt?'Flat drawing':'3D view','chip'+(c.tilt?' on':''))}${c.tilt?B('dlTurn','Turn it','chip'):''}${u&&can?B('dlSave','Save to '+esc(u.tag),'primary'):''}${B('dlClear','Start over','')}</div>${u?'':'<div class="meta">Open this from a unit to keep the layout with that unit.</div>'}</div>
  <div id="dldraw">${dlSvg(lay,c)}</div>${lay.secs.map(card).join('')}`}
 function dlOut(c){const lay=c.lay||dlNew(),r=dlCalc(lay,c.mat),row=(a,b)=>`<dt>${a}</dt><dd>${b}</dd>`,nm=id=>esc((lay.secs.find(s=>s.id===id)||{}).name||'Run');
  const miss=lay.secs.filter(s=>!r.res[s.id].Q);
@@ -3354,6 +3385,7 @@ function svClick(a,v){switch(a){
  case 'dlRm':{const c=ui.dc;if(!c||!c.lay)return 1;const s=c.lay.secs.find(x=>x.id===v);if(!s||!s.par)return 1;const gone=dlUnder(c.lay,v);c.lay.secs=c.lay.secs.filter(x=>!gone.has(x.id));toast(gone.size>1?gone.size+' runs removed':'Run removed');return 1}
  case 'dlFit':{const c=ui.dc;if(!c||!c.lay)return 1;const [id,k,dd]=v.split('|'),s=c.lay.secs.find(x=>x.id===id);if(!s||!DL_FIT.includes(k))return 1;s.fit=s.fit||{};s.fit[k]=Math.max(0,Math.min(20,(+s.fit[k]||0)+(+dd)));return 1}
  case 'dlTilt':ui.dc=Object.assign(ui.dc||{},{tilt:!(ui.dc&&ui.dc.tilt)});return 1;
+ case 'dlTurn':ui.dc=Object.assign(ui.dc||{},{turn:((ui.dc&&+ui.dc.turn)||0)+1});return 1;
  case 'dlClear':{const c=ui.dc;if(!c)return 1;if(!c.dlSure){c.dlSure=1;toast('Tap Start over again to clear this layout. A layout saved on a unit stays until you save again.');return 1}c.dlSure=0;c.lay=dlNew();return 1}
  case 'dlSave':{if(viewing()){toast('View only. Tap Back to me to make changes.');return 1}const c=ui.dc,u=c&&c.unit?U(c.unit):null;if(!u||u.ghost||u.retired||!c.lay)return 1;u.dlay={fr:String(c.lay.fr||''),mat:c.mat||'metal',secs:c.lay.secs.map(s=>({id:s.id,name:String(s.name||'').slice(0,60),par:s.par||'',len:String(s.len||''),cfm:String(s.cfm||''),fit:{...(s.fit||{})}})),by:S.me,at:new Date().toISOString()};save();toast('Layout saved to '+u.tag);return 1}
  case 'dcFit':{const [k,dd]=v.split('|'),c=ui.dc=ui.dc||{};c.fit=c.fit||{};c.fit[k]=Math.max(0,Math.min(20,(+c.fit[k]||0)+(+dd)));return 1}
