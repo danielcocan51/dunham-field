@@ -1269,6 +1269,18 @@ function merge3(base,loc,rem,cf,path){const isO=x=>x&&typeof x==='object'&&!Arra
    else cf.push({path:path+'spot',mine:gl,theirs:gr})}
   MG_SPOT.forEach(k=>keys.delete(k))}
  keys.forEach(k=>{const b=base[k],l=loc[k],r=rem[k];if(J(l)===J(b))return;if(J(r)===J(b)||J(r)===J(l)){if(l===undefined)delete out[k];else out[k]=l;return}
+  // Old tasks have no shared identity. Preserve concurrent revisions for office review.
+  if(k==='tasks' && [b,l,r].every(Array.isArray)){
+   const identified=[b,l,r].every(tasks=>tasks.every(task=>task && task.id) && new Set(tasks.map(task=>task.id)).size===tasks.length);
+   const changedDuringRemoval=identified && b.some(original=>{
+    const mine=l.find(task=>task.id===original.id), theirs=r.find(task=>task.id===original.id);
+    return (!mine && theirs && J(theirs)!==J(original)) || (!theirs && mine && J(mine)!==J(original));
+   });
+   if(!identified || changedDuringRemoval){
+    cf.push({path:path+k,mine:l,theirs:r});
+    return;
+   }
+  }
   const atom=a=>Array.isArray(a)&&(k==='labelOffset'||a.length&&a.every(x=>typeof x==='number'));
   if(Array.isArray(l)&&Array.isArray(r)&&!atom(l)&&!atom(r)){const key=x=>x&&typeof x==='object'?(x.id!=null?'i'+x.id:x.src?'s'+x.src:x.at?'a'+x.at+(x.by||''):J(x)):J(x),bm=new Map((Array.isArray(b)?b:[]).map(x=>[key(x),x])),lm=new Map(l.map(x=>[key(x),x])),rk=new Set(r.map(key));
    const gone=new Set([...bm.keys()].filter(x=>!lm.has(x))),keep=r.filter(x=>!gone.has(key(x))).map(x=>{const kx=key(x);if(!lm.has(kx)||!bm.has(kx))return x;const li=lm.get(kx),bi=bm.get(kx);if(J(li)===J(bi)||J(li)===J(x))return x;if(J(x)===J(bi))return li;if(isO(li)&&isO(x))return merge3(isO(bi)?bi:{},li,x,cf,path+k+'.'+kx.slice(1)+'.');cf.push({path:path+k+'.'+kx.slice(1),mine:li,theirs:x});return x}),add=l.filter(x=>!bm.has(key(x))&&!rk.has(key(x)));out[k]=l.length&&add.includes(l[0])?[...add,...keep]:[...keep,...add];return}
@@ -4354,8 +4366,9 @@ const calc=b=>{const cost=b.lines.reduce((a,l)=>a+l.qty*l.cost,0),sub=b.lines.re
 const billText=b=>{const c=calc(b);return `Dunham Mechanical Services (Dunham HVAC) · (951) 312-5767 · Lic. #993612\nInvoice for ${L(b.loc).name}, ${mdY(b.date)}\nDue ${mdY(addD(b.date,30))} (net 30)\n${b.title}\n\n`+b.lines.map(l=>`${l.desc}  ${l.qty} x ${money(l.price)} = ${money(l.qty*l.price)}`).join('\n')+(c.tax?`\n\nSubtotal ${money(c.sub)}\nSales tax on parts (${b.tax}%) ${money(c.tax)}`:'')+`\n\nTotal ${money(c.charge)}\n\nPlease make your check payable to:\nDUNHAM MECHANICAL SERVICES\nOverdue accounts are subject to a service charge of 5% per month.`};
 /* A crew job is one order, so its people's invoices join into one by themselves. Not after someone splits or moves them. */
 function crewJoin(){if(!acctAdmin()||viewing())return 0;let n=0;
- for(const b of S.bills.slice().reverse()){if(!S.bills.includes(b)||!canCmb(b)||b.noCrewJoin||(b.merged&&!b.crewJoined))continue;
-  const os=crewBills(b).filter(o=>!o.noCrewJoin&&!o.merged);if(!os.length)continue;os.forEach(o=>{mergeBills(b,o,1);n++});b.crewJoined=1}
+ const byInvoiceId=(left,right)=>left.id===right.id?0:left.id<right.id?-1:1;
+ for(const b of S.bills.slice().sort(byInvoiceId)){if(!S.bills.includes(b)||!canCmb(b)||b.noCrewJoin||(b.merged&&!b.crewJoined))continue;
+  const os=crewBills(b).filter(o=>!o.noCrewJoin&&!o.merged).sort(byInvoiceId);if(!os.length)continue;os.forEach(o=>{mergeBills(b,o,1);n++});b.crewJoined=1}
  return n}
 function priceBills(){let n=0;S.bills.forEach(b=>{if(b.priced===false&&b.jobs&&b.jobs.every(WK)){const nb=makeBill(b.loc,b.jobs.map(WK),{id:b.rep,by:b.by,guys:b.guys});b.lines=nb.lines;b.flags=nb.flags;b.tax=nb.tax;b.priced=true;n++}});n+=taxBills();n+=crewJoin();if(n)save()}
 const isPartLine=l=>+l.cost>0&&!l.proj&&(l.part||!/^(Labor|Flat rate|Trip charge)/.test(l.desc||''));
