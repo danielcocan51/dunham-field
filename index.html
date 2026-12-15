@@ -3939,7 +3939,7 @@ async function splitBill(b,btn){
 const repsOf=b=>b.reps||(b.rep?[b.rep]:[]);
 const canCmb=b=>b.status==='draft'&&acctAdmin()&&!viewing()&&b.priced!==false&&b.rep&&!b.proj&&!b.kind;
 const ordNo=id=>{const r=S.reports.find(x=>x.id===id);return r?r.no||r.title:''};
-const oneTrip=ls=>{let seen=0;return ls.filter(l=>l.desc!=='Trip charge'||l.xb||!seen++)};
+const oneTrip=ls=>{let seen=0;return ls.filter(l=>!isTrip(l)||l.xb||!seen++)};
 function mergeBills(b,o,q){
  if(!b||!o||b===o||b.loc!==o.loc||!canCmb(b)||!canCmb(o))return;
  const snap=x=>{const c=JSON.parse(JSON.stringify(x));delete c.merged;return c};
@@ -4089,7 +4089,7 @@ async function queueOrders(btn){
   const r={id:oid,no,svc,by:S.me,date:today(),time:new Date().toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}),title,jobs:ws.map(w=>w.id),locs:locName,read:false,by_user:S.uid,followups:first?(ui.fuIds||[]).slice():[]};if(nn.tmp)r.noTmp=1;
   r.at=new Date().toISOString();r.text='Order '+no+'\n'+repText(title,r.jobs,first?notes:'',S.me,today())+(first?extra:'')+timeText(S.me,today(),k!=='_'?k:null);
   ws.forEach(w=>w.rep=r.id);S.reports.unshift(r);made.push(r);
-  if(k!=='_'&&!S.bills.some(b=>b.id===bid||!b.kind&&(b.jobs||[]).some(j=>ws.some(w=>w.id===j)))){const b=priceRead()?makeBill(k,ws,r):{id:bid,loc:k,rep:r.id,by:r.by,date:today(),title:ws.map(w=>w.title).join('; '),jobs:ws.map(w=>w.id),lines:[],flags:[],status:'draft',priced:false};b.id=bid;S.bills.unshift(b)}
+  if(k!=='_'&&!S.bills.some(b=>b.id===bid||!b.kind&&(b.jobs||[]).some(j=>ws.some(w=>w.id===j)))){const b=priceRead()?makeBill(k,ws,r):{id:bid,loc:k,rep:r.id,by:r.by,date:today(),title:ws.map(billTitle).join('; '),jobs:ws.map(w=>w.id),lines:[],flags:[],status:'draft',priced:false};b.id=bid;S.bills.unshift(b)}
  }
  ui.fuIds=[];S.dn[S.me]='';ui.sel=[];ui.unsel=[];ui.rh=undefined;ui.ht={};ui.rt='';msg='';sheet=null;ui.ocust=undefined;ui.ocOther=false;ui.qxOpen=false;
  toast((made.length>1?'Orders ':'Order ')+made.map(r=>r.no).join(' and ')+(S.demo?' submitted in demo.':' queued for sync.'));save();render();
@@ -4343,14 +4343,14 @@ function makeBill(loc,ws,r){
   if(xb==='flat'&&!(+(w.xp??bl.xflat)>0))flags.push('Type the set price for the extra work: '+w.title+'.')});
  const xj=new Set(ws.filter(xbOf).map(w=>w.id));
  if(mode==='contract'&&bl.partsIn&&!allProj)lines.forEach(l=>{if(!l.proj&&!l.cust&&l.price>0&&!xj.has(l.job)&&!l.xb){l.price=0;l.incl=1}});
- return {id:uid(),loc,rep:r.id,by:r.by,date:today(),title:ws.map(w=>w.title).join('; '),jobs:ws.map(w=>w.id),lines,flags,status:'draft',priced:true,...taxNew(loc),...(gn!==gm?{guys:gn}:{})};
+ return {id:uid(),loc,rep:r.id,by:r.by,date:today(),title:ws.map(billTitle).join('; '),jobs:ws.map(w=>w.id),lines,flags,status:'draft',priced:true,...taxNew(loc),...(gn!==gm?{guys:gn}:{})};
 }
 /* A note typed in a quick order's "Notes for the office" box, or passed on from one, is for the team only.
    It stays in the job, the order, unit history and the invoice review, but never in what the customer gets. */
 const offNote=w=>w?String(w.quick?(w.onote??w.notes??''):(w.onote||'')):'';
 const custNote=w=>w&&!w.quick?String(w.notes||''):'';
 const offUnit=(w,c)=>!!(w&&w.quick&&c&&c.note&&c.note===offNote(w));
-function visitJob(w,out,pv){out.push(w.title+(xbOf(w)?' (extra work, outside your service agreement)':''));(w.tasks||[]).filter(x=>x.done).forEach(x=>out.push('  Done: '+x.t));(w.units||[]).forEach(i=>{const u=U(i),c=(w.checks||{})[i]||{};if(!u)return;out.push('  '+u.tag+' ('+String(u.type||'').toLowerCase()+'): '+(Object.prototype.hasOwnProperty.call(SW,c.result)?SW[c.result]:'No result recorded')+((c.done||[]).length?'. '+c.done.join(', '):'')+(c.note&&!offUnit(w,c)?'. '+c.note:'')+(+c.lbs>0?'. Added '+c.lbs+' lb '+(c.ref||u.ref||'refrigerant'):''))});
+function visitJob(w,out,pv){out.push(billTitle(w)+(xbOf(w)?' (extra work, outside your service agreement)':''));(w.tasks||[]).filter(x=>x.done).forEach(x=>out.push('  Done: '+x.t));(w.units||[]).forEach(i=>{const u=U(i),c=(w.checks||{})[i]||{};if(!u)return;out.push('  '+u.tag+' ('+String(u.type||'').toLowerCase()+'): '+(Object.prototype.hasOwnProperty.call(SW,c.result)?SW[c.result]:'No result recorded')+((c.done||[]).length?'. '+c.done.join(', '):'')+(c.note&&!offUnit(w,c)?'. '+c.note:'')+(+c.lbs>0?'. Added '+c.lbs+' lb '+(c.ref||u.ref||'refrigerant'):''))});
   if((w.parts||[]).length)out.push('  Parts used: '+w.parts.map(p=>(p.qty>1?p.qty+' × ':'')+p.name).join(', '));if(custNote(w))out.push('  Notes: '+custNote(w));out.push('');return out}
 function visitText(b){const ws=(b.jobs||[]).map(WK).filter(Boolean),l=L(b.loc),bl=BL(b.loc),who=[...new Set(ws.map(payWho).filter(Boolean))].map(pName).join(' and ');
  const out=['Dunham HVAC · (951) 312-5767','Visit report for '+(l?.name||'')+(l?.site?', '+l.site:''),longDate(ws[0]?.doneOn||b.date)+(who?' · '+who:''),''];
@@ -4368,7 +4368,7 @@ const billText=b=>{const c=calc(b);return `Dunham Mechanical Services (Dunham HV
 function crewJoin(){if(!acctAdmin()||viewing())return 0;let n=0;
  const byInvoiceId=(left,right)=>left.id===right.id?0:left.id<right.id?-1:1;
  for(const b of S.bills.slice().sort(byInvoiceId)){if(!S.bills.includes(b)||!canCmb(b)||b.noCrewJoin||(b.merged&&!b.crewJoined))continue;
-  const os=crewBills(b).filter(o=>!o.noCrewJoin&&!o.merged).sort(byInvoiceId);if(!os.length)continue;os.forEach(o=>{mergeBills(b,o,1);n++});b.crewJoined=1}
+  const os=crewBills(b).filter(o=>!o.noCrewJoin&&(!o.merged||o.crewJoined)).sort(byInvoiceId);if(!os.length)continue;os.forEach(o=>{mergeBills(b,o,1);n++});b.crewJoined=1}
  return n}
 function priceBills(){let n=0;S.bills.forEach(b=>{if(b.priced===false&&b.jobs&&b.jobs.every(WK)){const nb=makeBill(b.loc,b.jobs.map(WK),{id:b.rep,by:b.by,guys:b.guys});b.lines=nb.lines;b.flags=nb.flags;b.tax=nb.tax;b.priced=true;n++}});n+=taxBills();n+=crewJoin();if(n)save()}
 const isPartLine=l=>+l.cost>0&&!l.proj&&(l.part||!/^(Labor|Flat rate|Trip charge)/.test(l.desc||''));
