@@ -3181,9 +3181,9 @@ function repData(sc,k){const all=sc==='all',l=all?null:L(sc),us=repUnits(sc),sit
  else if(k==='attn'){cols=[...pc,'Unit','What needs attention'];
   us.forEach(u=>{const it=[];if(u.status==='Down')it.push('Down');else if(u.status==='Needs')it.push('Needs work');else if(!isChecked(u))it.push('Not checked yet');if(u.reach==='no')it.push("Couldn't reach it on the survey");const o=repOpen(u);if(o)it.push('Open work: '+o);dueList(u).filter(d=>d.next<today()).forEach(d=>it.push(d.kind+' was due '+longDate(d.next)));if(u.labeled===false)it.push('Needs a number label');if(labOff(u))it.push('Label says '+u.labTxt);if(needChk(u))it.push('Details need a check by an admin or foreman');if(!phAll(u).length)it.push('No photos yet');if(!repFil(u).length&&repHasF(u))it.push('No filter sizes yet');if(!u.model||!u.serial)it.push('Model or serial missing');if(it.length)rows.push([...pre(u),u.tag,it.join('; ')])});
   sum=rows.length+' of '+us.length+' unit'+(us.length===1?'':'s')+' need something';}
- else{cols=[...pc,'Unit','Kind','Where','Condition','Last service','Next due','Open work'];
-  rows=us.map(u=>[...pre(u),u.tag,kindTxt(u),whereOf(u),SW[u.status]||u.status||'',repLast(u),repNext(u),repOpen(u)]);
-  const g=us.filter(u=>u.status==='Good').length,n=us.filter(u=>u.status==='Needs').length,d=us.filter(u=>u.status==='Down').length;const nc=us.length-g-n-d;sum=us.length+' unit'+(us.length===1?'':'s')+': '+g+' good, '+n+' need work, '+d+' down'+(nc?', '+nc+' not checked':'');}
+ else{cols=[...pc,'Unit','Kind','Where','Condition','Access','Last service','Next due','Open work'];
+  rows=us.map(u=>[...pre(u),u.tag,kindTxt(u),whereOf(u),SW[u.status]||u.status||'',u.reach==='no'?"Couldn't reach":'',repLast(u),repNext(u),repOpen(u)]);
+  const g=us.filter(u=>u.status==='Good').length,n=us.filter(u=>u.status==='Needs').length,d=us.filter(u=>u.status==='Down').length;const nc=us.length-g-n-d,nr=us.filter(u=>u.reach==='no').length;sum=us.length+' unit'+(us.length===1?'':'s')+': '+g+' good, '+n+' need work, '+d+' down'+(nc?', '+nc+' not checked':'')+(nr?'. '+nr+" couldn't be reached on the survey":'');}
  const sub=(all?'All sites':l.name+(l.site?' · '+l.site:'')+(l.addr?' · '+l.addr:''))+' · '+new Date().toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric'});
  return {title:kn,sub,sum,foot,cols,rows,extra,file:('Dunham HVAC '+kn+' '+(all?'all sites':l.name)+' '+today()).replace(/[\\/:*?"<>|]+/g,'-')}}
 function vReport(sc,tab){const all=sc==='all';if(!all){const l=L(sc);if(l.ghost||l.archived)return '<div class="empty">That location is gone.</div>'}
@@ -3742,7 +3742,7 @@ function addVisitUnit(job){
  u.history.splice(at<0?u.history.length:at,0,{job:w.id,date,by:me().name,kind:d.kind,result:d.result,note:'',done:[]});
  rjSet(w,u.id,'result',d.result);toast('Unit added to the visit.');
 }
-function rjSet(w,id,k,v){const c=w.checks[id],u=U(id);c[k]=v;const h=u.history.find(x=>x.job===w.id);if(h){if(k==='result'){h.result=v;if(u.history[0]===h)u.status=v}if(k==='kind')h.kind=v}
+function rjSet(w,id,k,v){const c=w.checks[id],u=U(id);c[k]=v;const h=u.history.find(x=>x.job===w.id);if(h){if(k==='result'){h.result=v;if(u.history[0]===h){u.status=v;if(VERIFIED.includes(v)&&u.reach==='no')delete u.reach}}if(k==='kind')h.kind=v}
  if(k==='result'&&u.history[0]===h&&v!=='Good'&&!S.work.some(x=>x.status!=='done'&&x.units.includes(id)))S.work.push({id:uid(),title:'Repair '+u.tag,loc:w.loc,units:[id],date:today(),who:null,urgent:v==='Down',status:'todo',checks:{},hours:'',parts:[],notes:''});save()}
 function dayChips(cur){const out=[];for(let i=0;out.length<5&&i<9;i++){const x=addD(today(),i),wd=dObj(x).getDay();if(i>1&&(wd===0||wd===6))continue;out.push([x,i===0?'Today':i===1?'Tomorrow':WD[wd]+' '+dObj(x).getDate()])}return `<div class="row dchips">${out.map(([x,t])=>B('dday',t,'chip'+(cur===x?' on':''),x)).join('')}</div>`}
 function shTask(){
@@ -5857,7 +5857,7 @@ function specFiltersEd(u,id){const at=k=>TOPK.includes(k)?`data-uf="${id}|${k}"`
 function shUnit(id){
  const u=U(id),l=L(u.loc),t=ui.utab||'over',canEd=role()!=='office',st=unitStats(u),open=S.work.filter(w=>w.status!=='done'&&w.units.includes(id));
  const filled=SPEC_ALL(u).length;
- let h=`${unitNav(id)}<div class="wtop"><div><h1>${esc(u.tag)}</h1><div class="meta">${esc(kindTxt(u))} · ${esc(l.name)}${unitBuilding(l,u)?' · '+esc(unitBuilding(l,u)):''}${u.where?' · '+esc(u.where):''}</div></div><span class="pills">${warr(u)?pill('p-todo','Under warranty'):''}${pill('p-'+(SW[u.status]?u.status:'Unknown'),SW[u.status]||SW.Unknown)}</span></div>${lastChk(u)&&lastChk(u).date?`<div class="meta">Last check: ${esc(lastTxt(u))}</div>`:''}${(()=>{const rs=(u.reported||[]).filter(r=>r&&r.txt);if(!rs.length)return '';return `<div class="meta">Reported: ${esc(repTxt(rs[0]))}</div>${rs.length>1?`<details class="meta"><summary>Earlier reports (${rs.length-1})</summary>${rs.slice(1).map(r=>`<div>${esc(repTxt(r))}</div>`).join('')}</details>`:''}${repCmpH(u)}`})()}
+ let h=`${unitNav(id)}<div class="wtop"><div><h1>${esc(u.tag)}</h1><div class="meta">${esc(kindTxt(u))} · ${esc(l.name)}${unitBuilding(l,u)?' · '+esc(unitBuilding(l,u)):''}${u.where?' · '+esc(u.where):''}</div></div><span class="pills">${warr(u)?pill('p-todo','Under warranty'):''}${pill('p-'+(SW[u.status]?u.status:'Unknown'),SW[u.status]||SW.Unknown)}</span></div>${lastChk(u)&&lastChk(u).date?`<div class="meta">Last check: ${esc(lastTxt(u))}</div>`:''}${u.reach==='no'?`<div class="meta">Couldn't reach it on the survey. Check it on the next visit.</div>`:''}${(()=>{const rs=(u.reported||[]).filter(r=>r&&r.txt);if(!rs.length)return '';return `<div class="meta">Reported: ${esc(repTxt(rs[0]))}</div>${rs.length>1?`<details class="meta"><summary>Earlier reports (${rs.length-1})</summary>${rs.slice(1).map(r=>`<div>${esc(repTxt(r))}</div>`).join('')}</details>`:''}${repCmpH(u)}`})()}
  <div class="row utabs">${[['over','Overview'],['specs','Specs'+(filled?' '+filled:'')],['hist','History '+u.history.length],['parts','Parts']].map(([k,x])=>B('utab',x,'chip'+(t===k?' on':''),k)).join('')}</div>`;
  if(t==='over'){
   const q=[['Make',u.make],['Model',u.model],['Serial',u.serial],['Size',u.size],['Filters',fdesc(u)],['Installed',u.installed?longDate(u.installed)+(ageOf(u)?' · '+ageOf(u)+' old':''):''],['Warranty',u.warranty?(warr(u)?'Until ':'Ended ')+longDate(u.warranty):''],['Replaced',st.rp?longDate(st.rp.date)+' · counts below are the new unit. The old unit\'s visits stay in History.':'']].filter(x=>x[1]);
@@ -5971,7 +5971,7 @@ function complete(w,stay){
   S.work.push({id:uid(),title:w.title,loc:w.loc,units:w.units.slice(),date:nd,who:w.who,urgent:false,ot:false,...(w.repeatWk?{}:{repeatDay:anchor}),repeat:w.repeat||0,repeatWk:w.repeatWk||0,status:'todo',checks:{},hours:'',parts:[],notes:''})}
  // Titles suggest work. Only recorded service items reset upkeep dates.
  w.units.forEach(id=>upFinish(w,id));
- w.units.forEach(id=>{const u=U(id),c=w.checks[id];u.status=c.result;u.history.unshift({job:w.id,date:today(),by:me().name,kind:c.kind||defKind(w),result:c.result,done:(c.done||[]).slice(),note:[(c.done||[]).join(', '),c.note,dgText(c)].filter(Boolean).join(' · '),lbs:+c.lbs||0,ref:c.lbs?(c.ref||u.ref):''});
+ w.units.forEach(id=>{const u=U(id),c=w.checks[id];u.status=c.result;if(VERIFIED.includes(c.result)&&u.reach==='no')delete u.reach;u.history.unshift({job:w.id,date:today(),by:me().name,kind:c.kind||defKind(w),result:c.result,done:(c.done||[]).slice(),note:[(c.done||[]).join(', '),c.note,dgText(c)].filter(Boolean).join(' · '),lbs:+c.lbs||0,ref:c.lbs?(c.ref||u.ref):''});
   if(c.result!=='Good'&&!w.walk){const r_=followUp(w,id,c);if(r_.j)fu++;nxSum.push(u.tag+': '+r_text(r_,c,w,id))}});
  if(stay)return '';back();toast(w.loc?'Job done'+(nxSum.length?'. '+nxSum.join('. '):'')+(carry?'. '+openT.length+' unfinished task'+(openT.length>1?'s stay':' stays')+' open and will not be billed':'')+'.':'Marked done.');
  return '';
