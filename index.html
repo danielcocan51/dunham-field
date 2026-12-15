@@ -902,7 +902,7 @@ const isR2=x=>typeof x==='string'&&x.startsWith(R2+'/p/');
 const isPic=x=>typeof x==='string'&&(x.startsWith('data:image')||isR2(x));
 const th=x=>isR2(x)&&/\.jpg$/.test(x)&&!/_t\.jpg$/.test(x)?x.replace(/\.jpg$/,'_t.jpg'):x;
 const TABLES=['locs','units','work','reports','bills','shifts','quotes','purchases','partreq','stock'];
-let S={custs:[],feed:[],acct:{},qblists:{},purchases:[],partreq:[],stock:[],quotes:[],prefs:{perJobHours:false},shifts:[],billing:{},clock:{sites:{}},partnames:[],v:2,me:null,uid:null,dn:{},people:[],locs:[],units:[],work:[],reports:[],bills:[],price:{bill:150,cost:45,markup:35,trip:95,ot:1.5,refCost:30,refPrice:85},book:[]};
+let S={custs:[],feed:[],acct:{},qblists:{},emails:{},purchases:[],partreq:[],stock:[],quotes:[],prefs:{perJobHours:false},shifts:[],billing:{},clock:{sites:{}},partnames:[],v:2,me:null,uid:null,dn:{},people:[],locs:[],units:[],work:[],reports:[],bills:[],price:{bill:150,cost:45,markup:35,trip:95,ot:1.5,refCost:30,refPrice:85},book:[]};
 try{S.dn=JSON.parse(localStorage.getItem('dunham-field-notes'))||{}}catch(e){}
 const snap={settings:{}};TABLES.forEach(t=>snap[t]={});
 const docOf=o=>JSON.stringify(o);
@@ -917,10 +917,10 @@ async function load(){
  const mine=(ppl||[]).find(p=>p.user_id===user.id);if(!mine)return 'notlisted';
  splitPpl(ppl);if(mine.role==='customer'){try{const {data:cn}=await sb.rpc('chat_names');(cn||[]).forEach(r=>{if(!r||r.id===mine.id)return;if(r.cust){if(!S.custs.some(c=>c.id===r.id))S.custs.push({id:r.id,name:r.name||'Customer',role:'customer',perms:{}})}else if(!S.people.some(p=>p.id===r.id))S.people.push({id:r.id,name:r.name||'Dunham team',role:'team',perms:{}})})}catch(e){}}S.me=mine.id;S.real=mine.id;try{S.mode=mine.it?(['tech','foreman','office'].includes(localStorage.getItem('dunham-mode'))?localStorage.getItem('dunham-mode'):null):null}catch(e){}S.uid=user.id;
  await Promise.all(TABLES.map(async t=>{const {data,error}=await sb.from(t).select('id,data,updated_at');if(error)throw error;S[t]=(data||[]).map(r=>({...r.data,id:r.id}));SUPD[t]={};if(t==='reports'){reportTimes.clear();(data||[]).forEach(r=>reportTimes.set(r.id,r.updated_at))}if(t==='work'){workVersion.clear();(data||[]).forEach(rememberWork)}(data||[]).forEach(r=>SUPD[t][r.id]=r.updated_at?Date.parse(r.updated_at):0);snap[t]={};S[t].forEach(o=>snap[t][o.id]=docOf(o))}));
- const {data:st}=await sb.from('settings').select('id,data').in('id',['price','book','billing','partnames','prefs','clock','audit','acct','qblists','feed']);
+ const {data:st}=await sb.from('settings').select('id,data').in('id',['price','book','billing','partnames','prefs','clock','audit','acct','qblists','feed','emails']);
  feedLoadQ();S.feed=feedPrune(feedMine);
- (st||[]).forEach(r=>{if(r.id==='feed')S.feed=feedPrune([...(Array.isArray(r.data)?r.data:[]),...feedMine]);if(r.id==='price')S.price=Object.assign(S.price,r.data);if(r.id==='book')S.book=Array.isArray(r.data)?r.data:[];if(r.id==='billing')S.billing=r.data||{};if(r.id==='clock')S.clock=r.data||{sites:{}};if(r.id==='partnames')S.partnames=Array.isArray(r.data)?r.data:[];if(r.id==='prefs')S.prefs=Object.assign({perJobHours:false},r.data);if(r.id==='acct')S.acct=r.data||{};if(r.id==='qblists')S.qblists=r.data||{};if(r.id==='audit')S.audit=edUnion(Array.isArray(r.data)?r.data:[],audMine)});
- snap.settings={prefs:docOf(S.prefs),price:docOf(S.price),book:docOf(S.book),billing:docOf(S.billing),partnames:docOf(S.partnames),clock:docOf(S.clock),acct:docOf(S.acct),qblists:docOf(S.qblists)};
+ (st||[]).forEach(r=>{if(r.id==='feed')S.feed=feedPrune([...(Array.isArray(r.data)?r.data:[]),...feedMine]);if(r.id==='price')S.price=Object.assign(S.price,r.data);if(r.id==='book')S.book=Array.isArray(r.data)?r.data:[];if(r.id==='billing')S.billing=r.data||{};if(r.id==='clock')S.clock=r.data||{sites:{}};if(r.id==='partnames')S.partnames=Array.isArray(r.data)?r.data:[];if(r.id==='prefs')S.prefs=Object.assign({perJobHours:false},r.data);if(r.id==='acct')S.acct=r.data||{};if(r.id==='qblists')S.qblists=r.data||{};if(r.id==='emails')S.emails=r.data&&typeof r.data==='object'?r.data:{};if(r.id==='audit')S.audit=edUnion(Array.isArray(r.data)?r.data:[],audMine)});
+ snap.settings={prefs:docOf(S.prefs),price:docOf(S.price),book:docOf(S.book),billing:docOf(S.billing),partnames:docOf(S.partnames),clock:docOf(S.clock),acct:docOf(S.acct),qblists:docOf(S.qblists),emails:docOf(S.emails)};
  S.locs.forEach(l=>{l.access=l.access||'';l.contact=l.contact||'';l.site=l.site||''});
  const np=await applyPending();if(np)setTimeout(()=>{toast(np>1?np+' changes from when you were offline are being saved':'1 change from when you were offline is being saved');save()},800);
  lsInit();
@@ -951,7 +951,7 @@ function setSync(t){const el=document.getElementById('sync');if(el)el.textConten
 const SUPD={},workVersion=new Map(),reportTimes=new Map(),inflight=new Map();
 function rememberWork(r){if(r.updated_at)workVersion.set(r.id,r.updated_at);else workVersion.delete(r.id)}
 /* ===== Edit history: who changed what, when, from what to what ===== */
-const ED_MAX=200,AUD_MAX=3000,ED_SETK=['price','book','billing','prefs','clock','acct'],ED_SETN={acct:'Accounting setup',price:'Prices and rates',book:'Parts price list',billing:'Customer billing',prefs:'Company settings',clock:'Clock rules'};
+const ED_MAX=200,AUD_MAX=3000,ED_SETK=['price','book','billing','prefs','clock','acct','emails'],ED_SETN={emails:'Customer emails',acct:'Accounting setup',price:'Prices and rates',book:'Parts price list',billing:'Customer billing',prefs:'Company settings',clock:'Clock rules'};
 const ED_T={locs:'Location',units:'Unit',work:'Job',reports:'Order',bills:'Invoice',shifts:'Hours',quotes:'Quote',purchases:'Receipt',partreq:'Part request',stock:'Stock',settings:'Settings',team:'Team'};
 const ED_L={ret:'Sent back for a fix',retLog:'Sent back history',free:'Clock from anywhere',pin:'Site pin',inAt:'Clock in spot',outAt:'Clock out spot',inByp:'Bypass code used to clock in',outByp:'Bypass code used to clock out',noPin:'No site pin',noArrive:'Drive ended early',editBy:'Time fixed by',sites:'Job sites',locs:'Can add locations',partsBy:'Orders parts',priceBy:'Prices and finds parts',fpart:'Filter part',filterLast:'Filters last done',fk:'Upkeep item',took:'Taken from stock',pq:'How many',feats:'Also is or has',can_survey:'Can map sites',pics:'Photos',fuDays:'Follow up every (days)',fu:'Follow up every (days)',pays:'Payments',paidOn:'Paid on',doneBy:'Done by',lastDiag:'Last diagnosis',linesAuto:'Lines made from work picked',autoSkip:'Skipped visits',applied:'Logged',req:'Part request',cust:'Customer',plate:'Nameplate photo',priced:'Priced',proj:'Install project',rep:'Order',sell:'Sell price',shared:'Parts swap',specs:'Specs',stock:'Stock part',install:'Install project',gen:'Work picked',part:'Part',how:'How it was paid',act:'Action',owner:'Whose part',purchase:'Bought for this job',addr:'Address',loc:'Location',who:'Assigned to',by:'By',doneOn:'Done on',qty:'Qty',pn:'Part number',cat:'Category',desc:'Description',amt:'Amount',lbs:'Refrigerant lbs',ref:'Refrigerant',lv:'Level',rems:'Reminders',svc:'Work picked',qd:'Quote date',reimb:'Pay back',pay:'Paid with',checks:'Units',diag:'Diagnosis',comp:'Parts checked',sym:'Symptoms',read:'Readings',st:'Status',ot:'Overtime',min:'Low stock alert at',place:'Kept at',item:'Part',hours:'Hours',notes:'Notes',note:'Note',status:'Status',result:'Result',kind:'Work type',title:'Title',scope:'Scope',lines:'Lines',valid:'Good until',date:'Date',due:'Due',warranty:'Warranty ends',installed:'Installed',serial:'Serial',model:'Model',make:'Make',size:'Size',belt:'Belt',filters:'Filters',where:'Where',tag:'Tag',type:'Type',name:'Name',site:'Site',contact:'Contact',access:'Access',plan:'Plan',history:'History',photo:'Photo',start:'Clocked in',end:'Clocked out',breaks:'Breaks',vendor:'Store',receipt:'Receipt',parts:'Parts',units:'Units',jobs:'Jobs',total:'Total',tax:'Tax',cost:'Cost',price:'Price',urgent:'Urgent',tasks:'Checklist',done:'Done',archived:'Archived',retired:'Retired',auto:'Schedule by itself',phone:'Phone',email:'Email',role:'Role',crew:'Crew',bill:'Billing',flat:'Flat rate',billto:'Bill to',trip:'Trip charge',markup:'Markup %',refCost:'Refrigerant cost',refPrice:'Refrigerant price',sent:'Sent',paid:'Paid',text:'Order text',company:'Company',mine:'Personal',for:'For',job:'Job',unit:'Unit',every:'Every',per:'Weeks or months',what:'Reminder',n:'How often',filterEvery:'Filter every',filterPer:'Filter weeks or months',pmEvery:'Maintenance every',pmPer:'Maintenance weeks or months',since:'Customer since',x:'Map spot',y:'Map spot',acct_admin:'Accounting admin',crw:'Rates by crew size',trk:'Truck charge',labPer:'Labor per guy or crew',trkPer:'Truck charge per guy or crew',mk:'Parts markup % for this customer',smU:'Small parts under',smX:'Small parts times cost',guys:'Guys on this visit',can_price:'Can see prices',active:'Can sign in'};
 const lsnap={settings:{}};let audMine=[];S.audit=[];
@@ -1139,7 +1139,7 @@ let cacheT;function cacheSoon(){if(S.demo||!S.uid||S.offline)return;clearTimeout
 async function bootCached(uid){const c=await idb.get('cache-'+uid);if(!c||!c.people)return false;
  reportTimes.clear();workVersion.clear();S.people=c.people;S.custs=c.custs||[];S.me=c.me;S.real=c.me;S.uid=uid;try{const m=localStorage.getItem('dunham-mode');S.mode=P(c.me)?.it&&['tech','foreman','office'].includes(m)?m:null}catch(e){}
  TABLES.forEach(t=>{S[t]=c[t]||[];snap[t]=(c.snap||{})[t]||{}});Object.assign(S,{price:Object.assign(S.price,c.settings.price||{}),book:c.settings.book||[],billing:c.settings.billing||{},partnames:c.settings.partnames||[],clock:c.settings.clock||{sites:{}},acct:c.settings.acct||{},qblists:c.settings.qblists||{},prefs:Object.assign({perJobHours:false},c.settings.prefs||{})});feedLoadQ();S.feed=feedPrune([...(c.settings.feed||[]),...feedMine]);
- snap.settings={prefs:docOf(S.prefs),price:docOf(S.price),book:docOf(S.book),billing:docOf(S.billing),partnames:docOf(S.partnames),clock:docOf(S.clock),acct:docOf(S.acct),qblists:docOf(S.qblists)};
+ snap.settings={prefs:docOf(S.prefs),price:docOf(S.price),book:docOf(S.book),billing:docOf(S.billing),partnames:docOf(S.partnames),clock:docOf(S.clock),acct:docOf(S.acct),qblists:docOf(S.qblists),emails:docOf(S.emails)};
  await applyPending();lsInit();S.offline=c.at;stack=[{v:home()}];anim=true;restorePlace();render();setTimeout(hashUnit,0);setSync('No signal. Showing your saved copy from '+new Date(c.at).toLocaleString('en-US',{weekday:'short',hour:'numeric',minute:'2-digit'})+'. Changes are kept on this phone and save when you reconnect.');return true}
 let refreshing=false;
 async function refreshAll(why){if(refreshing||syncing||!S.me||S.demo||viewing())return;refreshing=true;
@@ -1249,7 +1249,7 @@ async function sync(){
     })}
    for(let k=0;k<ops.length;k+=6)await Promise.all(ops.slice(k,k+6).map(f=>f().catch(()=>{bad=true})));
   }
-  for(const k of ['price','book','billing','partnames','prefs','clock','acct','qblists']){if(!canWriteSet(k))continue;const d=docOf(S[k]);if(snap.settings[k]!==d){const r=await sb.from('settings').upsert({id:k,data:S[k]});if(r.error)bad=true;else snap.settings[k]=d}}
+  for(const k of ['price','book','billing','partnames','prefs','clock','acct','qblists','emails']){if(!canWriteSet(k))continue;const d=docOf(S[k]);if(snap.settings[k]!==d){const r=await sb.from('settings').upsert({id:k,data:S[k]});if(r.error)bad=true;else snap.settings[k]=d}}
   if(feedMine.length&&!await feedPush())bad=true;
   if(audMine.length&&canAudit()){const sent=audMine.slice();const r=await sb.from('settings').upsert({id:'audit',data:S.audit.slice(-AUD_MAX)});if(r.error)bad=true;else audMine=audMine.filter(e=>!sent.includes(e))}
   for(const [t,id] of zeroRows)await zeroRow(t,id);
@@ -1304,7 +1304,7 @@ function holdRow(t,o,fields,why){
 const holdCf=(t,o,cf,why)=>{if(cf&&cf.length)holdRow(t,o,Object.fromEntries(cf.map(c=>[c.path,c.mine===undefined?'(cleared)':c.mine])),why)};
 function onChange(t,p){
  if(t==='people'){reloadPeople();return}
- if(t==='settings'){const r=p.new;if(r&&['price','book','billing','partnames','prefs','clock','acct','qblists'].includes(r.id)){S[r.id]=r.id==='price'?Object.assign(S.price,r.data):r.data;snap.settings[r.id]=docOf(S[r.id]);lsnap.settings[r.id]=docOf(S[r.id])}if(r&&r.id==='audit'&&Array.isArray(r.data))S.audit=edUnion(r.data,audMine);if(r&&r.id==='feed'&&Array.isArray(r.data)){const was=feedGone();S.feed=feedPrune([...r.data,...feedMine]);feedPing(was)}later();return}
+ if(t==='settings'){const r=p.new;if(r&&['price','book','billing','partnames','prefs','clock','acct','qblists','emails'].includes(r.id)){S[r.id]=r.id==='price'?Object.assign(S.price,r.data):r.data;snap.settings[r.id]=docOf(S[r.id]);lsnap.settings[r.id]=docOf(S[r.id])}if(r&&r.id==='audit'&&Array.isArray(r.data))S.audit=edUnion(r.data,audMine);if(r&&r.id==='feed'&&Array.isArray(r.data)){const was=feedGone();S.feed=feedPrune([...r.data,...feedMine]);feedPing(was)}later();return}
  if(p.eventType==='DELETE'){const id=p.old&&p.old.id;if(!id)return;
  if(t==='work'){IXV++;workVersion.delete(id);const local=S.work.find(x=>x.id===id);
  if(local&&docOf(local)!==snap.work[id])holdWork(local,JSON.parse(snap.work[id]||'null'),'Job removed');
@@ -4451,7 +4451,7 @@ function vQuote(id){
  <div class="card"><div class="grid2"><label class="f">Good until<input id="qvalid" type="date" data-qf="${id}|valid" value="${q.valid}"${ro?' disabled':''}></label></div>
  <label class="f">Note to customer (optional)<textarea id="qnotes" data-qf="${id}|notes" rows="2" placeholder="Like: Price includes disposal of the old motor."${ro?' disabled':''}>${esc(q.notes)}</textarea></label>
  <pre>${esc(quoteText(q))}</pre>
- <div class="row">${(()=>{const em=qEmail(q);return em?`<a class="btnlink grow" href="mailto:${esc(em)}?subject=${encodeURIComponent('Quote '+qNum(q)+' from Dunham HVAC')}&body=${encodeURIComponent(quoteText(q))}">Email to customer</a>`:''})()}${B('qcopy','Copy for customer','grow',id)}${B('qprint','Print or save PDF','grow',id)}</div>
+ <div class="row">${(()=>{const em=qEmail(q);return em?(emOn('quote',q.loc)?B('emQuote','Email to customer','grow',id):`<a class="btnlink grow" href="mailto:${esc(em)}?subject=${encodeURIComponent('Quote '+qNum(q)+' from Dunham HVAC')}&body=${encodeURIComponent(quoteText(q))}">Email to customer</a>`):''})()}${B('qcopy','Copy for customer','grow',id)}${B('qprint','Print or save PDF','grow',id)}</div>
  <div class="row">${q.status==='draft'?B('qst','Mark as sent','grow',id+'|sent'):''}${!ro?B('qst','Customer said yes','primary grow',id+'|accepted')+B('qst','Declined','grow danger',id+'|declined'):''}${ro?B('qst','Reopen','grow',id+'|draft'):''}</div>
  ${q.status==='accepted'?(q.job?`<div class="hint">Job created from this quote. ${B('work','Open the job','ghost',q.job)}</div>`:B('qjob','Create the job from this quote','primary',id)):''}</div>
  ${q.install&&q.status==='accepted'?projCard(q):q.install?'<div class="hint">Install project. Once the customer says yes, this page tracks the budget: hours and receipts against the quote, changes, and deposits.</div>':''}
@@ -4931,6 +4931,78 @@ function vBooks(){
 /* QuickBooks Online link: read only. Keys and tokens stay on the server (edge function qbo). */
 /* Only Daniel can unlink QuickBooks. The server enforces it too. */
 const qbOwner=()=>S.real==='daniel'&&!viewing()&&!S.demo;
+/* ===== Customer emails (built switched off) =====
+   Settings row "emails": {on, k:{done,visit,invoice,reminder,quote}, locs:{siteId:true}, replyTo, copy}.
+   Everything starts off: the company switch, each kind and each customer. The server function customer-email
+   does the sending and checks the same switches again, so a phone can never turn emails on by itself.
+   Until that function and its email service are set up, nothing sends even when switched on here. */
+const EMX=()=>window.DunhamEmails||null;
+const emCfg=()=>{const e=S.emails||{};return {on:e.on===true,k:e.k||{},locs:e.locs||{},replyTo:e.replyTo||'mark@dunhamhvac.com',copy:e.copy||''}};
+const emOn=(kind,lid)=>{const c=emCfg();if(c.on&&ui.emReady===undefined&&!S.demo&&S.me)setTimeout(()=>emCheck(),0);return !S.demo&&c.on&&c.k[kind]===true&&!!lid&&c.locs[lid]===true&&ui.emReady===true};
+const emTo=(kind,lid)=>{const X=EMX();return X&&lid?X.recipient(kind,L(lid),BL(lid)):''};
+function emEdit(f){if(!acctAdmin()||viewing())return toast('Only the owner or accounting admins can change customer emails.');const e=S.emails=Object.assign({},S.emails||{});f(e);save()}
+async function emCall(body){if(!sb)throw new Error('offline');const tok=(await sb.auth.getSession()).data.session?.access_token;if(!tok)throw new Error('Sign in again first.');
+ const r=await fetch(SB_URL+'/functions/v1/customer-email',{method:'POST',headers:{'Content-Type':'application/json',apikey:SB_KEY,Authorization:'Bearer '+tok},body:JSON.stringify(body)});
+ const d=await r.json().catch(()=>({}));return {status:r.status,d}}
+/* Is the email service set up? Asked once when the page opens. A missing function counts as not set up. */
+async function emCheck(force){if(S.demo||!sb||!S.me||(ui.emReady!==undefined&&!force))return;ui.emReady=false;
+ try{const {status,d}=await emCall({action:'status'});ui.emReady=status===200&&d.ready===true;ui.emFrom=d.from||''}catch(e){ui.emReady=false}
+ try{const {data,error}=await sb.from('email_log').select('id,kind,ref,loc,to_addr,subject,status,why,created_at,sent_at').order('id',{ascending:false}).limit(25);ui.emLog=error?null:(data||[])}catch(e){ui.emLog=null}
+ later()}
+/* Email invoice, Remind and Email quote go through Field when that email is switched on, otherwise the email app opens like before. */
+async function emSend(kind,id,facts,fallback){if(!navigator.onLine){fallback();return}
+ toast('Sending…');try{const {status,d}=await emCall({action:'send',kind,id,facts});
+  if(status===200&&d.ok){toast('Emailed to '+d.to);return true}
+  const why={no_email:'No email on file for this customer.',off:d.why||'This email is switched off.',too_many:'Already emailed 3 times today.',limit:'Daily email limit reached. Try tomorrow.',not_ready:'The email service is not set up yet.'}[d.error]||'Field could not send it.';
+  toast(why+' Opening your email app instead.');fallback()}catch(e){toast('Field could not send it. Opening your email app instead.');fallback()}
+ return false}
+function emPreview(kind){const X=EMX();if(!X)return null;
+ if(kind==='done'){const w=S.work.filter(x=>x.status==='done'&&x.loc&&!x.walk&&L(x.loc)).sort((a,b)=>String(b.doneOn||'').localeCompare(String(a.doneOn||'')))[0];
+  if(w){const ws=w.crew?S.work.filter(x=>x.crew===w.crew):[w];return {from:'Last finished job: '+w.title,m:X.render('done',X.doneFacts(ws,L(w.loc),S.units,S.people))}}}
+ if(kind==='visit'){const w=S.work.filter(x=>x.status!=='done'&&x.loc&&!x.walk&&x.date>=today()&&L(x.loc)).sort((a,b)=>a.date.localeCompare(b.date))[0];
+  if(w)return {from:'Next scheduled visit: '+w.title,m:X.render('visit',X.visitFacts(w,L(w.loc),S.people))}}
+ if((kind==='invoice'||kind==='reminder')&&sp_()){const b=invs().filter(x=>x.loc&&L(x.loc)&&OWING.includes(invState(x)))[0];
+  if(b)return {from:'Invoice '+invNo(b),m:X.render(kind,{name:L(b.loc).contact||'',site:L(b.loc).name,...emInvFacts(b,kind)})}}
+ if(kind==='quote'){const q=S.quotes.filter(x=>x.loc&&L(x.loc))[0];if(q)return {from:'Quote '+qNum(q),m:X.render('quote',{name:L(q.loc).contact||'',site:L(q.loc).name,...emQFacts(q)})}}
+ return {from:'Sample (no matching record yet)',m:X.render(kind,X.sample[kind])}}
+const emInvFacts=(b,kind)=>({no:invNo(b),total:money(calc(b).charge),balance:money(balOf(b)),due:mdY(addD(b.date,30)),body:kind==='reminder'?remText(b):invText(b)});
+const emQFacts=q=>({no:qNum(q),total:money(qTotal(q).charge),body:quoteText(q)});
+function shMails(){
+ if(!acctAdmin())return '';if(ui.emReady===undefined)setTimeout(()=>emCheck(),0);
+ const X=EMX(),c=emCfg(),ro=viewing()||S.demo,tog=(a,on,v='')=>B(a,on?'On':'Off','chip'+(on?' on':''),v);
+ if(!X)return `<div class="wtop"><h1>Customer emails</h1>${B('close','Close','ghost')}</div><div class="meta">Loading…</div>`;
+ const locs=S.locs.filter(l=>!l.archived).sort((a,b)=>a.name.localeCompare(b.name)),withMail=locs.filter(l=>emTo('done',l.id)||emTo('invoice',l.id)),nOn=locs.filter(l=>c.locs[l.id]).length;
+ const svc=S.demo?'This is the practice copy. Nothing here can send email.':ui.emReady===true?'The email service is set up'+(ui.emFrom?' and sends from '+esc(ui.emFrom):'')+'.':ui.emReady===false?'The email service is not set up yet, so nothing will send even if you switch emails on here.':'Checking the email service…';
+ const pv=ui.emPv&&emPreview(ui.emPv);
+ return `<div class="wtop"><h1>Customer emails</h1>${B('close','Close','ghost')}</div>
+ <div class="card"><div class="row between"><div><b>${c.on?'Customer emails are on':'Customer emails are off'}</b><div class="meta">${c.on?'Emails go only for the kinds and customers switched on below.':'No email goes to any customer.'}</div></div>${ro?'':tog('emOn',c.on)}</div><div class="hint">${svc}</div></div>
+ <div class="card"><h2>What gets sent</h2>${X.KINDS.map(k=>`<div class="line"><div class="row between"><div><b>${esc(k.t)}</b><div class="meta">${esc(k.d)}</div></div>${ro?pill(c.k[k.k]?'p-done':'p-todo',c.k[k.k]?'On':'Off'):tog('emK',c.k[k.k]===true,k.k)}</div>${B('emPv',ui.emPv===k.k?'Hide the email':'See the email','ghost sm',k.k)}${ui.emPv===k.k&&pv?`<div class="meta">${esc(pv.from)}</div><div class="kv"><span>Subject</span><b>${esc(pv.m.subject)}</b></div><pre>${esc(pv.m.text)}</pre>`:''}</div>`).join('')}</div>
+ <div class="card"><h2>Customers</h2><div class="meta">${nOn} of ${locs.length} switched on. A customer gets emails only when switched on here and an email is on file: the site contact email for visits and finished work, the billing email for invoices and quotes.</div>
+ ${ro?'':`<div class="row">${B('emAll','Switch on all with an email','grow')}${B('emNone','Switch all off','grow')}</div>`}
+ ${locs.map(l=>{const to=emTo('done',l.id),bt=emTo('invoice',l.id);return `<div class="row between line"><div><b>${esc(l.name)}</b><div class="meta">${to||bt?esc([...new Set([to,bt].filter(Boolean))].join(', ')):'No email on file. Add one on the customer page.'}</div></div>${ro?pill(c.locs[l.id]?'p-done':'p-todo',c.locs[l.id]?'On':'Off'):tog('emLoc',c.locs[l.id]===true,l.id)}</div>`}).join('')||'<div class="meta">No customers yet.</div>'}
+ ${withMail.length<locs.length?`<div class="meta">${locs.length-withMail.length} customer${locs.length-withMail.length===1?' has':'s have'} no email on file.</div>`:''}</div>
+ <div class="card"><h2>Replies and copies</h2>
+ <label class="f">Replies go to<input id="emrt" type="email" inputmode="email" value="${esc(c.replyTo)}"${ro?' disabled':''}></label>
+ <label class="f">Send a copy of every email to (optional)<input id="emcp" type="email" inputmode="email" value="${esc(c.copy)}" placeholder="office@dunhamhvac.com"${ro?' disabled':''}></label>
+ ${ro?'':B('emSave','Save addresses','grow')}
+ ${ro||ui.emReady!==true?'':`<div class="row">${B('emTest','Send me a test','grow',ui.emPv||'done')}</div><div class="meta">The test goes only to your own email.</div>`}</div>
+ <div class="card"><h2>Recent emails</h2>${ui.emLog===null?'<div class="meta">The email log is not set up yet.</div>':!ui.emLog||!ui.emLog.length?'<div class="meta">No emails yet.</div>':ui.emLog.map(r=>`<div class="line"><div class="row between"><b>${esc(r.subject||((X.KINDS.find(k=>k.k===r.kind)||{}).t||r.kind))}</b>${pill(r.status==='sent'?'p-done':r.status==='queued'?'p-doing':'p-todo',{sent:'Sent',queued:'Waiting',skipped:'Not sent',failed:'Failed'}[r.status]||r.status)}</div><div class="meta">${esc([r.loc&&L(r.loc)?L(r.loc).name:'',r.to_addr||'',longDate(String(r.sent_at||r.created_at).slice(0,10)),r.status!=='sent'?r.why||'':''].filter(Boolean).join(' · '))}</div></div>`).join('')}</div>`;
+}
+function emClick(a,v){
+ if(!/^em[A-Z]/.test(a))return 0;
+ switch(a){
+ case 'emGo':ui.emPv=null;sheet={k:'mails',fresh:1};emCheck(true);return 1;
+ case 'emPv':ui.emPv=ui.emPv===v?null:v;return 1;
+ case 'emOn':emEdit(e=>{e.on=!(e.on===true)});toast(emCfg().on?(ui.emReady===true?'Customer emails are on.':'Switched on. Nothing sends until the email service is set up.'):'Customer emails are off.');return 1;
+ case 'emK':emEdit(e=>{e.k=Object.assign({},e.k||{});e.k[v]=!(e.k[v]===true)});return 1;
+ case 'emLoc':emEdit(e=>{e.locs=Object.assign({},e.locs||{});if(e.locs[v]===true)delete e.locs[v];else e.locs[v]=true});return 1;
+ case 'emAll':emEdit(e=>{e.locs=Object.assign({},e.locs||{});S.locs.filter(l=>!l.archived&&(emTo('done',l.id)||emTo('invoice',l.id))).forEach(l=>e.locs[l.id]=true)});return 1;
+ case 'emNone':emEdit(e=>{e.locs={}});return 1;
+ case 'emSave':{const X=EMX(),rt=X?X.pick(val('emrt')):'',cp=val('emcp').trim()?(X?X.pick(val('emcp')):''):'';if(!rt){toast('Type a valid email for replies.');return 0}if(val('emcp').trim()&&!cp){toast('Type a valid email for copies, or leave it empty.');return 0}emEdit(e=>{e.replyTo=rt;if(cp)e.copy=cp;else delete e.copy});toast('Saved');return 1}
+ case 'emQuote':{const q=QQ(v);if(!q)return 0;const em=qEmail(q),open=()=>{location.href='mailto:'+em+'?subject='+encodeURIComponent('Quote '+qNum(q)+' from Dunham HVAC')+'&body='+encodeURIComponent(quoteText(q))};if(!emOn('quote',q.loc)){open();return 0}emSend('quote',q.id,emQFacts(q),open);return 0}
+ case 'emTest':(async()=>{toast('Sending a test…');try{const {status,d}=await emCall({action:'test',kind:v});toast(status===200&&d.ok?'Test sent to '+d.to:'Test did not send.');emCheck(true)}catch(e){toast('Test did not send.')}})();return 0;
+ }
+ return 0}
 function shQbLink(){
  if(!qbOwner())return '';
  const q=ui.qb;if(!q)setTimeout(()=>qbo('status'),0);
@@ -5645,8 +5717,8 @@ function moneyClick(a,v,btn){
  case 'oAll':ui.oAll=1;return 1;
  case 'ivopen':ui.ivopen=ui.ivopen===v?null:v;ui.ivpay=null;msg='';return 1;
  case 'ivSent':{const b=bl();b.sent=today();toast('Marked sent. Follow up on '+longDate(fuOn(b))+' if it is not paid.');return 1}
- case 'ivMail':{const b=bl(),em=invEmail(b);if(!b.sent)b.sent=today();const href='mailto:'+em+'?subject='+encodeURIComponent('Invoice '+invNo(b)+' from Dunham HVAC')+'&body='+encodeURIComponent(invText(b));setTimeout(()=>{location.href=href},50);toast('Opening your email. Marked sent.');return 1}
- case 'ivRem':{const b=bl(),em=invEmail(b);(b.fus=b.fus||[]).push({date:today(),by:S.me,how:'email'});const href='mailto:'+em+'?subject='+encodeURIComponent('Reminder: invoice '+invNo(b)+' from Dunham HVAC')+'&body='+encodeURIComponent(remText(b));setTimeout(()=>{location.href=href},50);toast('Opening your email. Next reminder '+longDate(fuOn(b))+'.');return 1}
+ case 'ivMail':{const b=bl(),em=invEmail(b),open=()=>{const href='mailto:'+em+'?subject='+encodeURIComponent('Invoice '+invNo(b)+' from Dunham HVAC')+'&body='+encodeURIComponent(invText(b));setTimeout(()=>{location.href=href},50)};if(!b.sent)b.sent=today();if(emOn('invoice',b.loc)){emSend('invoice',b.id,emInvFacts(b,'invoice'),open);return 1}open();toast('Opening your email. Marked sent.');return 1}
+ case 'ivRem':{const b=bl(),em=invEmail(b),open=()=>{const href='mailto:'+em+'?subject='+encodeURIComponent('Reminder: invoice '+invNo(b)+' from Dunham HVAC')+'&body='+encodeURIComponent(remText(b));setTimeout(()=>{location.href=href},50)};const facts=emInvFacts(b,'reminder');(b.fus=b.fus||[]).push({date:today(),by:S.me,how:'email'});if(emOn('reminder',b.loc)){emSend('reminder',b.id,facts,open);return 1}open();toast('Opening your email. Next reminder '+longDate(fuOn(b))+'.');return 1}
  case 'ivFu':{const b=bl();(b.fus=b.fus||[]).push({date:today(),by:S.me,how:'call'});toast('Noted. Next reminder '+longDate(fuOn(b))+' if it is still not paid.');return 1}
  case 'ivCopy':copy(invText(bl()),btn);return 0;
  case 'ivPay':{const b=bl();ui.ivpay={b:b.id,amt:Math.max(0,balOf(b)),date:today(),how:'Check',ref:''};msg='';return 1}
@@ -5815,7 +5887,7 @@ function shMenu(){const real=P(S.real),it=real&&real.it;let th='auto';try{const 
  <div class="f" style="margin-top:12px">Screen</div><div class="segsm" role="tablist">${[['auto','Auto'],['light','Light'],['dark','Dark']].map(([k,t])=>B('theme',t,th===k?'on':'',k)).join('')}</div>
  <div class="row" style="margin-top:16px">${S.demo?B('viewas','Back to me','grow',S.real):viewing()?B('backme','Back to me','grow'):B('pwChange','Change password','grow')+B('signout','Sign out','grow')}</div>`;
  return `<div class="wtop"><div><h1>Menu</h1><div class="meta">${esc(me().name)} · ${esc(pTitle(me()))}</div></div>${B('close','Close','ghost')}</div>
- ${reviewBox()}<div class="mlist">${row('train','<b>?</b>','Training','How to use the app')}${row('tcHub','<b>±</b>','Calculators','Charge, belts, wire, gas and more')}${row('contacts',I.phone,'Phone list','Call or text the team')}${acctAdmin()&&clockOn()?row('clockPage','<b>⏱</b>','Time clock','Who is on, bypass codes, fix times'):''}${it?row('viewpick',I.board,S.me!==S.real?(S.demo?'Acting as ':'Viewing as ')+esc(me().name.split(' ')[0]):'Mode: '+esc(roleLabel()),'See the app the way each person does'):''}${qbOwner()?row('qblink',I.clip,'QuickBooks link','Only you can see this'):''}${role()==='admin'&&!viewing()?row('team',I.clip,'Team','People and sign-ins')+row('permsGo',I.check,'Who can do what','Pick what each person is allowed to do'):''}</div>
+ ${reviewBox()}<div class="mlist">${row('train','<b>?</b>','Training','How to use the app')}${row('tcHub','<b>±</b>','Calculators','Charge, belts, wire, gas and more')}${row('contacts',I.phone,'Phone list','Call or text the team')}${acctAdmin()&&clockOn()?row('clockPage','<b>⏱</b>','Time clock','Who is on, bypass codes, fix times'):''}${it?row('viewpick',I.board,S.me!==S.real?(S.demo?'Acting as ':'Viewing as ')+esc(me().name.split(' ')[0]):'Mode: '+esc(roleLabel()),'See the app the way each person does'):''}${qbOwner()?row('qblink',I.clip,'QuickBooks link','Only you can see this'):''}${acctAdmin()&&!S.demo?row('emGo',I.clip,'Customer emails',emCfg().on?'On for '+Object.keys(emCfg().locs).length+' customers':'Off. Nothing is sent'):''}${role()==='admin'&&!viewing()?row('team',I.clip,'Team','People and sign-ins')+row('permsGo',I.check,'Who can do what','Pick what each person is allowed to do'):''}</div>
  <div class="f" style="margin-top:12px">Screen</div><div class="segsm" role="tablist">${[['auto','Auto'],['light','Light'],['dark','Dark']].map(([k,t])=>B('theme',t,th===k?'on':'',k)).join('')}</div>
  <div class="row" style="margin-top:16px">${S.demo?B('exitdemo','Exit demo','grow'):viewing()?B('backme','Back to me','grow'):B('pwChange','Change password','grow')+B('signout','Sign out','grow')}</div>`}
 function teamEdit(p){const foremen=S.people.filter(f=>f.role==='foreman'&&f.id!==p.id),self=p.id===S.me,rv=p.role==='office'&&p.acct_admin?'office-admin':p.role;
@@ -8305,7 +8377,7 @@ function render_(){
  mountMap();fsMount();
  screenTransition(c,tabs);
  const st=sheetEl.querySelector('.sheet')?.scrollTop||0;
- patch(sheetEl,sheet?`<div class="sheetwrap${sheet.fresh?' anim':''} sk-${sheet.k}" data-a="close"><div class="sheet" role="dialog" aria-modal="true"><div class="grab"></div>${sheet.k==='sentOrder'?sentOrder(sheet.id):sheet.k==='recv'?shRecv():sheet.k==='search'?shSearch():sheet.k==='person'?shPerson(sheet.id):sheet.k==='contacts'?shContacts():sheet.k==='cat'?shCat():sheet.k==='rev'?shRev():sheet.k==='bulk'?shBulk():sheet.k==='blist'?shBList(sheet.id):sheet.k==='pqd'?shPq(sheet.id):sheet.k==='bchk'?shBchk(sheet.id):sheet.k==='std'?shStd(sheet.id):sheet.k==='stmatch'?shStMatch():sheet.k==='diag'?shDiag():sheet.k==='buy'?shBuy():sheet.k==='preq'?shReq():sheet.k==='stock'?shStock():sheet.k==='task'?shTask():sheet.k==='walk'?shWalk():sheet.k==='viewas'?shViewAs():sheet.k==='menu'?shMenu():sheet.k==='qblink'?shQbLink():sheet.k==='new'?shNew():sheet.k==='assign'?shAssign(sheet.id):shUnit(sheet.id)+edLink('units',sheet.id)}</div></div>`:'');
+ patch(sheetEl,sheet?`<div class="sheetwrap${sheet.fresh?' anim':''} sk-${sheet.k}" data-a="close"><div class="sheet" role="dialog" aria-modal="true"><div class="grab"></div>${sheet.k==='sentOrder'?sentOrder(sheet.id):sheet.k==='recv'?shRecv():sheet.k==='search'?shSearch():sheet.k==='person'?shPerson(sheet.id):sheet.k==='contacts'?shContacts():sheet.k==='cat'?shCat():sheet.k==='rev'?shRev():sheet.k==='bulk'?shBulk():sheet.k==='blist'?shBList(sheet.id):sheet.k==='pqd'?shPq(sheet.id):sheet.k==='bchk'?shBchk(sheet.id):sheet.k==='std'?shStd(sheet.id):sheet.k==='stmatch'?shStMatch():sheet.k==='diag'?shDiag():sheet.k==='buy'?shBuy():sheet.k==='preq'?shReq():sheet.k==='stock'?shStock():sheet.k==='task'?shTask():sheet.k==='walk'?shWalk():sheet.k==='viewas'?shViewAs():sheet.k==='menu'?shMenu():sheet.k==='qblink'?shQbLink():sheet.k==='mails'?shMails():sheet.k==='new'?shNew():sheet.k==='assign'?shAssign(sheet.id):shUnit(sheet.id)+edLink('units',sheet.id)}</div></div>`:'');
  if(sheet){const se=sheetEl.querySelector('.sheet');if(!sheet.fresh)se.scrollTop=st;else se.scrollTop=0;sheet.fresh=0}
  if(ui.restoreY!=null){const y=ui.restoreY;ui.restoreY=null;restoreBoard();void document.documentElement.scrollHeight;scrollTo(0,y);
   const tok=ui.scrollTok={c:cur(),n:stack.length,sh:!!sheet};requestAnimationFrame(()=>{if(ui.scrollTok!==tok)return;ui.scrollTok=null;if(cur()!==tok.c||stack.length!==tok.n||!!sheet!==tok.sh)return;if(Math.abs(scrollY-y)>2)scrollTo(0,y)})}
@@ -8378,7 +8450,7 @@ if(a==='chatLeave'){if(viewing())return;if(!confirm('Leave this chat? You will s
  if(a==='undo'){if(ui.undoSnap){Object.assign(S,JSON.parse(ui.undoSnap));ui.undoSnap=null;sheet=null;if(cur().v==='work'&&!WK(cur().a))back();if(cur().v==='place'&&L(cur().a)&&L(cur().a).archived)back();toast('Undone');render()}return}
  if(a==='close'&&ui.sheetBack&&sheet&&sheet.k==='unit'){sheet=ui.sheetBack;sheet.fresh=0;ui.sheetBack=null;render();return}
  {const qr=a!=='close'?qbbClick(a,v,b):0;if(qr===2)return;if(qr){render();return}}
- if(a!=='close'&&(kmClick(a,v)||fsClick(a,v)||tcClick(a,v)||bkClick(a,v)||svClick(a,v)||tdClick(a,v)||moneyClick(a,v,b)||invClick(a,v)||catClick(a,v)||dayClick(a,v)||bulkClick(a,v)||parts2Click(a,v)||partsClick(a,v,b,e))){render();return}
+ if(a!=='close'&&(emClick(a,v)||kmClick(a,v)||fsClick(a,v)||tcClick(a,v)||bkClick(a,v)||svClick(a,v)||tdClick(a,v)||moneyClick(a,v,b)||invClick(a,v)||catClick(a,v)||dayClick(a,v)||bulkClick(a,v)||parts2Click(a,v)||partsClick(a,v,b,e))){render();return}
  if(a==='addPerson'){const n=val('tn'),em=val('te').toLowerCase();if(!n||!/^\S+@\S+\.\S+$/.test(em)){msg='Add a name and a full email.';render();return}
   if(val('tr')==='customer'){const site=val('tsite');if(!site){msg='Pick the customer site.';render();return}if(S.people.concat(S.custs||[]).some(p=>(p.email||'').toLowerCase()===em)){msg='That email is already in the app.';render();return}
    const row={id:'c-'+n.toLowerCase().replace(/[^a-z]+/g,'-').replace(/^-|-$/g,'')+'-'+uid().slice(0,3),name:n,email:em,phone:val('tp'),role:'customer',crew:null,acct_admin:false,perms:{site}};
@@ -8809,5 +8881,6 @@ if(window.visualViewport)visualViewport.addEventListener('resize',()=>{const t=s
 </script>
 <script src="equip-review.js" defer></script>
 <script src="survey-location.js" defer></script>
+<script src="email-templates.js" defer></script>
 </body>
 </html>

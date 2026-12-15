@@ -1,0 +1,147 @@
+// Dunham Field customer emails: the rules, kept apart from Supabase and the email service so they can be tested.
+// Every email passes all of these before it goes:
+//   1. The company switch is on (settings row "emails", on: true).
+//   2. That kind of email is on (k.done, k.visit, k.invoice, k.reminder, k.quote).
+//   3. That customer is switched on (locs[siteId] === true). Customers start off.
+//   4. The address comes from the customer's own record on the server, never from the phone.
+//   5. Under the daily limit, and never twice for the same job or visit.
+const DAY_MS = 864e5;
+export const KINDS = ["done", "visit", "invoice", "reminder", "quote"];
+export const MANUAL = ["invoice", "reminder", "quote"];
+
+export function cfgOf(data) {
+  const d = data && typeof data === "object" ? data : {};
+  const k = {};
+  KINDS.forEach((x) => (k[x] = !!(d.k && d.k[x] === true)));
+  const locs = {};
+  if (d.locs && typeof d.locs === "object") for (const id in d.locs) if (d.locs[id] === true) locs[id] = true;
+  const okMail = (s) => (typeof s === "string" && /^[^\s@<>,;]+@[^\s@<>,;]+\.[a-z]{2,}$/i.test(s.trim()) ? s.trim().toLowerCase() : "");
+  return {
+    on: d.on === true,
+    k,
+    locs,
+    replyTo: okMail(d.replyTo) || "mark@dunhamhvac.com",
+    copy: okMail(d.copy),
+    max: Math.max(1, Math.min(500, Math.round(+d.max || 100))),
+  };
+}
+export function allowed(cfg, kind, locId) {
+  if (!cfg.on) return "Customer emails are switched off";
+  if (!cfg.k[kind]) return "This kind of email is switched off";
+  if (!locId || !cfg.locs[locId]) return "Emails are off for this customer";
+  return "";
+}
+// Calendar day in Los Angeles, as YYYY-MM-DD, and the hour there.
+export function laDay(now, plusDays = 0) {
+  const d = new Date(now.getTime() + plusDays * DAY_MS);
+  const p = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: "America/Los_Angeles", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(d).map((x) => [x.type, x.value]));
+  return `${p.year}-${p.month}-${p.day}`;
+}
+export function laHour(now) {
+  return +new Intl.DateTimeFormat("en-US", { timeZone: "America/Los_Angeles", hour: "numeric", hourCycle: "h23" }).format(now);
+}
+
+// One email: check the cap, send, and write what happened on the log row.
+async function deliver({ db, send, cfg, row, to, mail, now }) {
+  const sentToday = await db.sentSince(new Date(now.getTime() - DAY_MS).toISOString());
+  if (sentToday >= cfg.max) {
+    await db.update(row.id, { status: "queued", why: "Daily limit reached, will try later", tries: (row.tries || 0) + 1 });
+    return "held";
+  }
+  await db.update(row.id, { to_addr: to, subject: mail.subject, body: mail.text });
+  try {
+    const id = await send({ to, replyTo: cfg.replyTo, bcc: cfg.copy, subject: mail.subject, text: mail.text, html: mail.html });
+    await db.update(row.id, { status: "sent", sent_at: now.toISOString(), why: id ? "Email service id " + id : null, tries: (row.tries || 0) + 1 });
+    return "sent";
+  } catch (e) {
+    const tries = (row.tries || 0) + 1;
+    await db.update(row.id, { status: tries >= 5 ? "failed" : "queued", why: String((e && e.message) || e).slice(0, 300), tries });
+    return "error";
+  }
+}
+
+// Work finished and visit reminders sit on the log as "queued" until this runs (every few minutes on the server).
+export async function runQueue({ db, send, T, cfg, now = new Date() }) {
+  const out = { sent: 0, skipped: 0, waiting: 0, errors: 0 };
+  const rows = await db.queued();
+  for (const row of rows) {
+    const old = now.getTime() - Date.parse(row.created_at) > 3 * DAY_MS;
+    const skip = async (why) => { await db.update(row.id, { status: "skipped", why }); out.skipped++; };
+    try {
+      if (row.kind === "done") {
+        const works = await db.worksForRef(row.ref);
+        if (!works.length) { await skip("Job was removed"); continue; }
+        const locId = works[0].loc, loc = await db.loc(locId);
+        const no = allowed(cfg, "done", locId);
+        if (no) { await skip(no); continue; }
+        if (works.some((w) => w.status !== "done")) {
+          if (old) await skip("Crew never finished every part of the job");
+          else { await db.update(row.id, { why: "Waiting for the whole crew to finish", tries: (row.tries || 0) + 1 }); out.waiting++; }
+          continue;
+        }
+        const why = T.doneSkip(works, loc);
+        if (why) { await skip(why); continue; }
+        const to = T.recipient("done", loc, await db.billing(locId));
+        if (!to) { await skip("No email on file for this customer"); continue; }
+        const ids = [...new Set(works.flatMap((w) => w.units || []))];
+        const f = T.doneFacts(works, loc, await db.units(ids), await db.people());
+        const r = await deliver({ db, send, cfg, row, to, mail: T.render("done", f), now });
+        r === "sent" ? out.sent++ : r === "error" ? out.errors++ : out.waiting++;
+      } else if (row.kind === "visit") {
+        const [id, date] = String(row.ref).split(":");
+        const w = (await db.worksForRef(id))[0];
+        if (!w || w.status === "done" || w.date !== date) { await skip("Visit was moved, finished or removed"); continue; }
+        if (date !== laDay(now, 1)) { await skip("Too late for a reminder"); continue; }
+        const no = allowed(cfg, "visit", w.loc);
+        if (no) { await skip(no); continue; }
+        const loc = await db.loc(w.loc);
+        if (!loc || loc.archived) { await skip("Customer is archived"); continue; }
+        const to = T.recipient("visit", loc, await db.billing(w.loc));
+        if (!to) { await skip("No email on file for this customer"); continue; }
+        const r = await deliver({ db, send, cfg, row, to, mail: T.render("visit", T.visitFacts(w, loc, await db.people())), now });
+        r === "sent" ? out.sent++ : r === "error" ? out.errors++ : out.waiting++;
+      } else await skip("Not an automatic email");
+    } catch (e) {
+      out.errors++;
+      await db.update(row.id, { why: String((e && e.message) || e).slice(0, 300), tries: (row.tries || 0) + 1 });
+    }
+  }
+  return out;
+}
+
+// From 3 PM in Los Angeles, line up reminders for tomorrow's visits (once each).
+export async function queueVisits({ db, cfg, now = new Date() }) {
+  if (!cfg.on || !cfg.k.visit || laHour(now) < 15) return 0;
+  const date = laDay(now, 1);
+  const ws = (await db.worksOn(date)).filter((w) => w.status !== "done" && w.loc && !w.walk && cfg.locs[w.loc]);
+  let n = 0;
+  for (const w of ws) if (await db.enqueue({ kind: "visit", ref: w.id + ":" + date, loc: w.loc })) n++;
+  return n;
+}
+
+// Office taps Email invoice, Remind or Email quote. The phone sends the invoice or quote words (the same words
+// the old Email button put in the email app). The server adds the greeting and picks the address itself.
+export async function sendManual({ db, send, T, cfg, kind, id, facts, by, now = new Date() }) {
+  if (!MANUAL.includes(kind)) return { error: "kind" };
+  const rec = kind === "quote" ? await db.quote(id) : await db.bill(id);
+  if (!rec || !rec.loc) return { error: "not_found" };
+  const no = allowed(cfg, kind, rec.loc);
+  if (no) return { error: "off", why: no };
+  const loc = await db.loc(rec.loc);
+  if (!loc) return { error: "not_found" };
+  const to = T.recipient(kind, loc, await db.billing(rec.loc));
+  if (!to) return { error: "no_email" };
+  const day = laDay(now);
+  const n = await db.countRef(kind, id + ":" + day + ":");
+  if (n >= 3) return { error: "too_many", why: "Already emailed 3 times today" };
+  const f = facts && typeof facts === "object" ? facts : {};
+  const mail = T.render(kind, {
+    name: loc.contact || "", site: loc.name || "",
+    no: String(f.no || "").slice(0, 30), total: String(f.total || "").slice(0, 20), balance: String(f.balance || "").slice(0, 20),
+    due: String(f.due || "").slice(0, 20), body: String(f.body || "").slice(0, 12000),
+  });
+  const row = await db.enqueue({ kind, ref: id + ":" + day + ":" + (n + 1), loc: rec.loc, by_pid: by || null });
+  if (!row) return { error: "busy" };
+  const r = await deliver({ db, send, cfg, row, to, mail, now });
+  return r === "sent" ? { ok: true, to } : r === "held" ? { error: "limit" } : { error: "send_failed" };
+}
