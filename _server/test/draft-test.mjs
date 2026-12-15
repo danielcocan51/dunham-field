@@ -1,6 +1,6 @@
 // Tests for _server/qbo/draft.ts with a fake QuickBooks and a fake qbo_push table. Made-up data only.
 // Run: node --experimental-strip-types _server/test/draft-test.mjs
-import { check, build, draft, forget, draftsOn } from "../qbo/draft.ts";
+import { check, build, draft, forget, draftsOn, dryRun, plainFault, plainThrow } from "../qbo/draft.ts";
 
 let pass = 0, fail = 0;
 const ok = (c, name) => { if (c) pass++; else { fail++; console.log("FAIL", name); } };
@@ -193,7 +193,7 @@ eq(check(agreement()), [], "agreement with $0 and credit lines passes");
   const qb = fakeQbo(); const { io, rows } = fakeIo(qb);
   qb.set({ failNext: "fault" });
   const r = await draft(hourly(), io);
-  ok(r.status === 502 && /QuickBooks said no/.test(r.body.why[0]), "fault shown");
+  ok(r.status === 502 && r.body.why[0] === "QuickBooks would not take it: A business validation error has occurred", "fault shown");
   eq(rows["b-1001"].state, "failed", "row failed");
   const r2 = await draft(hourly(), io);
   eq([r2.status, r2.body.no], [200, "1040"], "retry after a no works");
@@ -264,6 +264,40 @@ eq(check(agreement()), [], "agreement with $0 and credit lines passes");
   const f3 = await forget("b-1001", io); ok(f3.status === 409, "pending can't be forgotten");
   tick(3 * 60000); const f4 = await forget("b-1001", io); ok(f4.status === 409, "stale pending still can't be forgotten");
   ok((await forget("../x", io)).status === 400, "bad id");
+}
+
+// ---- plain words for QuickBooks errors ----
+{
+  ok(/connected again/.test(plainFault(401, null)), "401 asks to reconnect");
+  ok(/busy/.test(plainFault(429, null)), "429 says busy");
+  ok(/trouble/.test(plainFault(503, null)), "503 says trouble");
+  ok(/not in QuickBooks anymore/.test(plainFault(400, { code: "2500", Detail: "Invalid Reference Id" })), "bad reference");
+  ok(/closed/.test(plainFault(400, { code: "6210", Detail: "The account period has closed." })), "closed period");
+  ok(/already has an invoice/.test(plainFault(400, { code: "6140", Detail: "Duplicate Document Number Error" })), "duplicate number");
+  ok(/would not take it: Amount is required/.test(plainFault(400, { code: "6000", Detail: "Amount is required" })), "other fault keeps detail");
+  ok(/different company/.test(plainThrow(new Error("realm_changed"))), "realm changed");
+  ok(/connected again/.test(plainThrow(new Error("refresh_failed_400"))), "refresh failed");
+  ok(/did not answer/.test(plainThrow(new Error("socket hang up"))), "unknown error");
+  const qb = fakeQbo(); const { io } = fakeIo(qb); qb.set({ failNext: "fault" });
+  const r = await draft(hourly(), io); ok(r.status === 502 && /^QuickBooks would not take it: /.test(r.body.why[0]), "fault reaches the office in words");
+  const bad = { ...io, read: async () => { throw new Error("refresh_failed_400"); } };
+  const r2 = await draft({ ...hourly(), bill: "b-2002" }, bad); ok(r2.status === 502 && /connected again/.test(r2.body.why[0]), "link problem in words");
+}
+
+// ---- practice run reads only ----
+{
+  const qb = fakeQbo(); const { io, rows } = fakeIo(qb);
+  const inactive = hourly(); inactive.bill = "b-3"; inactive.lines = inactive.lines.map((l) => ({ ...l })); inactive.lines[0].itemId = "16"; inactive.lines[0].item = "Freon";
+  const broken = { ...hourly(), bill: "b-4", total: 1 };
+  const out = await dryRun([hourly(), inactive, broken], io);
+  eq(out.map((x) => [x.bill, x.ok]), [["b-1001", true], ["b-3", false], ["b-4", false]], "practice run results");
+  ok(/inactive/.test(out[1].why.join(" ")), "practice run names the inactive item");
+  ok(qb.posts.length === 0 && Object.keys(rows).length === 0, "practice run made nothing and saved nothing");
+  const many = Array.from({ length: 30 }, (_, i) => ({ ...hourly(), bill: "b-m" + i }));
+  ok((await dryRun(many, io)).length === 20, "practice run caps at 20");
+  ok((await dryRun(null, io)).length === 0, "practice run with nothing");
+  const down = await dryRun([hourly()], { read: async () => { throw new Error("socket"); } });
+  ok(!down[0].ok && /did not answer/.test(down[0].why[0]), "practice run when QuickBooks is down");
 }
 
 console.log(`draft-test: ${pass} pass, ${fail} fail`);

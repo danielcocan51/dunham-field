@@ -179,6 +179,45 @@ export async function confirm(d: DraftIn, io: Io): Promise<string[]> {
   return why;
 }
 
+/** QuickBooks' error, in words the office can act on. f is Fault.Error[0]; status is the HTTP status. */
+export function plainFault(status: number, f?: { code?: unknown; Message?: unknown; Detail?: unknown } | null): string {
+  const code = String(f?.code ?? "");
+  const detail = String(f?.Detail || f?.Message || "").slice(0, 200);
+  if (status === 401 || status === 403 || code === "100" || code === "3200" || code === "3100") return "The QuickBooks link needs to be connected again. Ask Daniel to connect it from the Books tab.";
+  if (status === 429 || code === "3001" || code === "003001") return "QuickBooks is busy. Wait a minute, then try again. It will not make a second copy.";
+  if (status >= 500) return "QuickBooks is having trouble right now. Try again later. It will not make a second copy.";
+  if (code === "610" || code === "2500" || code === "2020" || /invalid reference|object not found/i.test(detail)) return "Something on it is not in QuickBooks anymore: the customer, an item or the tax code. Bring in QuickBooks lists again, then check the invoice.";
+  if (code === "6210" || /closed period|closing date/i.test(detail)) return "The invoice date is in a period that is closed in QuickBooks. Ask the office to check the closing date in QuickBooks.";
+  if (code === "6140" || /duplicate document number/i.test(detail)) return "QuickBooks already has an invoice with that number. Check QuickBooks for it before trying again.";
+  if (code === "6190" || /subscription/i.test(detail)) return "The QuickBooks subscription is not active, so QuickBooks will not take new invoices.";
+  if (code === "5010" || /stale object/i.test(detail)) return "QuickBooks changed while this was being made. Try again.";
+  return "QuickBooks would not take it" + (detail ? ": " + detail : ".");
+}
+
+/** A server or link problem, in plain words. */
+export function plainThrow(e: unknown): string {
+  const m = String((e as Error)?.message || e || "");
+  if (m === "realm_changed") return "QuickBooks is now linked to a different company than when this started. Nothing was made. Ask Daniel.";
+  if (m === "not_connected") return "QuickBooks is not linked. Ask Daniel to connect it from the Books tab.";
+  if (/^refresh_failed|^qbo_401|^qbo_403/.test(m)) return "The QuickBooks link needs to be connected again. Ask Daniel to connect it from the Books tab.";
+  if (/^push_/.test(m)) return "The app could not save its note of what went to QuickBooks. Nothing was made. Try again, or ask Daniel.";
+  return "QuickBooks did not answer. Try again in a minute. It will not make a second copy.";
+}
+
+/** Practice run: checks invoices the way draft() would, reading QuickBooks only. Never writes anything. */
+export async function dryRun(ds: DraftIn[], io: Pick<Io, "read">): Promise<{ bill: string; ok: boolean; why: string[] }[]> {
+  const out: { bill: string; ok: boolean; why: string[] }[] = [];
+  for (const d of (Array.isArray(ds) ? ds : []).slice(0, 20)) {
+    const bill = d && typeof d.bill === "string" ? d.bill.slice(0, 64) : "";
+    let why = check(d);
+    if (!why.length) {
+      try { why = await confirm(d, io as Io); } catch (e) { why = [plainThrow(e)]; }
+    }
+    out.push({ bill, ok: !why.length, why });
+  }
+  return out;
+}
+
 const done = (row: PushRow, already: boolean): Out => ({
   status: 200,
   body: { ok: true, already, as: row.qbo_type, id: row.qbo_id, no: row.doc_no, total: row.total, env: row.env, at: row.at },
@@ -219,7 +258,7 @@ export async function draft(d: DraftIn, io: Io): Promise<Out> {
   };
 
   let bad: string[];
-  try { bad = await confirm(d, io); } catch (e) { return await fail(502, { error: "qbo" }, "confirm " + String((e as Error).message || e)); }
+  try { bad = await confirm(d, io); } catch (e) { return await fail(502, { error: "qbo", why: [plainThrow(e)] }, "confirm " + String((e as Error).message || e)); }
   if (bad.length) return await fail(400, { error: "check", why: bad }, bad.join(" | "));
 
   let r: { status: number; body: any };
@@ -230,8 +269,8 @@ export async function draft(d: DraftIn, io: Io): Promise<Out> {
   const rec = r.body && (as === "invoice" ? r.body.Invoice : r.body.Estimate);
   if (r.status !== 200 || !rec || !rec.Id) {
     const f = r.body && r.body.Fault && r.body.Fault.Error && r.body.Fault.Error[0];
-    const msg = f ? String(f.Detail || f.Message || "") : "status " + r.status;
-    return await fail(502, { error: "qbo", why: ["QuickBooks said no: " + msg.slice(0, 200)] }, msg);
+    const msg = f ? String(f.code || "") + " " + String(f.Detail || f.Message || "") : "status " + r.status;
+    return await fail(502, { error: "qbo", why: [plainFault(r.status, f)] }, msg);
   }
   const total = +rec.TotalAmt;
   await io.updatePush(d.bill, attempt, { state: "done", qbo_id: String(rec.Id), doc_no: rec.DocNumber ? String(rec.DocNumber) : null, total, note: null });
@@ -263,7 +302,7 @@ export async function forget(bill: string, io: Io): Promise<Out> {
     }
     const code = String(r.body?.Fault?.Error?.[0]?.code ?? "");
     const gone = r.status === 404 || (r.status === 400 && code === "610");
-    if (r.status !== 200 && !gone) return { status: 502, body: { error: "qbo" } };
+    if (r.status !== 200 && !gone) return { status: 502, body: { error: "qbo", why: [plainFault(r.status, r.body?.Fault?.Error?.[0])] } };
   }
   await io.deletePush(bill);
   return { status: 200, body: { ok: true, gone: true } };
