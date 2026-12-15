@@ -908,7 +908,7 @@ const roleLabel=()=>role()==='office'&&(me().acct_admin||me().it)?'Accounting ad
 const viewing=()=>!S.demo&&S.real&&S.me!==S.real;
 const save=()=>{if(S.demo&&!viewing()){clearTimeout(saveT);saveT=setTimeout(()=>{const n=edN;track();if(edN!==n&&(cur().v==='edits'||document.querySelector('[data-a="edits"]')))later()},400);return}if(S.demo||viewing())return;try{localStorage.setItem('dunham-field-notes',JSON.stringify(S.dn))}catch(e){}clearTimeout(saveT);saveT=setTimeout(sync,500)};
 function setSync(t){const el=document.getElementById('sync');if(el)el.textContent=t}
-const SUPD={},workVersion=new Map(),reportTimes=new Map();
+const SUPD={},workVersion=new Map(),reportTimes=new Map(),inflight=new Map();
 function rememberWork(r){if(r.updated_at)workVersion.set(r.id,r.updated_at);else workVersion.delete(r.id)}
 /* ===== Edit history: who changed what, when, from what to what ===== */
 const ED_MAX=200,AUD_MAX=3000,ED_SETK=['price','book','billing','prefs','clock','acct'],ED_SETN={acct:'Accounting setup',price:'Prices and rates',book:'Parts price list',billing:'Customer billing',prefs:'Company settings',clock:'Clock rules'};
@@ -1038,7 +1038,8 @@ function holdWork(w,base,why){
  a.unshift({key:uid(),job:w.id,title:w.title||'Job',at:Date.now(),why,fields});reviewWrite(a);later()}
 function reviewBox(){
  const a=reviewRows();if(!a.length)return '';
- return `<details class="card"><summary><b>Job edits to review (${a.length})</b></summary><p>${reviewMemory.has(reviewKey())?'Storage full. Copy these edits before closing.':'These copies stay on this device.'} Compare with the latest job before using them. Nothing here is automatically submitted.</p>${a.map(x=>{
+ const allJobs=a.every(x=>!x.t||x.t==='work');
+ return `<details class="card"><summary><b>${allJobs?'Job edits':'Edits'} to review (${a.length})</b></summary><p>${reviewMemory.has(reviewKey())?'Storage full. Copy these edits before closing.':'These copies stay on this device.'} Compare with the latest ${allJobs?'job':'copy'} before using them. Nothing here is automatically submitted.</p>${a.map(x=>{
  const w=S.work.find(z=>z.id===x.job),f=x.fields,details=Object.entries(f).filter(([k])=>!['notes','onote','hours','title'].includes(k));
  return `<details><summary>${esc(x.title)} · ${esc(x.why)}</summary><p class="meta">${esc(new Date(x.at).toLocaleString())}</p>${['notes','onote','hours'].map((k,i)=>k in f?`<p><b>${['Your notes','Your office note','Your hours'][i]}</b></p><p style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(String(f[k]??'')||'(cleared)')}</p>`:'').join('')}${w&&'onote' in f&&(w.who===S.me||boss()||role()==='office')?`<p><b>Current office note</b></p><p>${esc(w.onote||'(empty)')}</p>`:''}${details.length?`<details><summary>Other changes</summary><pre style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(JSON.stringify(Object.fromEntries(details),null,2))}</pre></details>`:''}${B('reviewDismiss','Mark reviewed','ghost',x.key)}</details>`}).join('')}</details>`}
 function workConflict(base,mine,remote){
@@ -1048,8 +1049,22 @@ function workConflict(base,mine,remote){
  const mineNote=mine.onote??'',other=remote.onote??'',before=base?.onote??'';
  if(mineNote!==other&&(!base||mineNote!==before&&other!==before))return 'Office note changed';
  return ''}
-function keepPending(bad){if(!S.uid||S.demo||viewing())return Promise.resolve();try{track()}catch(e){console.warn(e)}const k='dunham-pending-'+S.uid;if(!bad){try{localStorage.removeItem(k)}catch(e){}return idb.del(k)}const pr=pendingRows();if(!Object.keys(pr).length){try{localStorage.removeItem(k)}catch(e){}return idb.del(k)}const workBase={};for(const id in pr.work||{})workBase[id]=snap.work[id]?JSON.parse(snap.work[id]):null;const v={at:Date.now(),rows:pr,workBase};try{localStorage.setItem(k,JSON.stringify(v));return idb.del(k)}catch(e){try{localStorage.removeItem(k)}catch(_){}return idb.set(k,v)}}
-async function applyPending(){try{const k='dunham-pending-'+S.uid;let v=null;try{const raw=localStorage.getItem(k);if(raw)v=JSON.parse(raw)}catch(e){}if(!v)v=await idb.get(k);if(!v||!v.rows||k!=='dunham-pending-'+S.uid||viewing())return 0;const {at,rows,workBase}=v,expired=Date.now()-at>14*864e5;let n=0;
+/* Unsent changes are written to this phone in two places: localStorage first, IndexedDB if that fails (full or blocked). If neither takes them, they stay in memory and the person is told to keep the app open. */
+let pendMem=null,storeWarn='';
+function storeSay(kind){storeWarn=kind;const el=document.getElementById('sync');if(!el)return;
+ const t=(kind==='full'?'This phone is full, so it ':'This phone ')+"can't save your changes right now. Keep the app open until it says Sent.";
+ try{el.innerHTML=esc(t)+' <button type="button" class="ghost sm" data-a="storeRetry">Try again</button>'}catch(e){el.textContent=t}
+ if(el.textContent==null||!el.textContent.includes('Keep the app open'))el.textContent=t+' Try again'}
+function storeOk(){if(!storeWarn)return;storeWarn='';const el=document.getElementById('sync');if(el&&/can't save your changes/.test(el.textContent||''))setSync('')}
+function keepPending(bad){if(!S.uid||S.demo||viewing())return Promise.resolve();try{track()}catch(e){console.warn(e)}const k='dunham-pending-'+S.uid;
+ const clear=()=>{pendMem=null;storeOk();try{localStorage.removeItem(k)}catch(e){}return idb.del(k)};
+ if(!bad)return clear();const pr=pendingRows();if(!Object.keys(pr).length)return clear();
+ const workBase={},base={};for(const t in pr){base[t]={};for(const id in pr[t]){const b=snap[t][id]?JSON.parse(snap[t][id]):null;base[t][id]=b;if(t==='work')workBase[id]=b}}
+ const json=JSON.stringify({at:Date.now(),uid:S.uid,rows:pr,workBase,base}),v=JSON.parse(json);pendMem=v;let why='blocked';
+ try{localStorage.setItem(k,json);storeOk();return idb.del(k)}
+ catch(e){if(/quota|full|space/i.test((e&&(e.name+' '+e.message))||''))why='full';try{localStorage.removeItem(k)}catch(_){}}
+ return idb.set(k,v).then(ok=>{if(ok)storeOk();else storeSay(why);return ok})}
+async function applyPending(){try{const k='dunham-pending-'+S.uid;let v=null;try{const raw=localStorage.getItem(k);if(raw)v=JSON.parse(raw)}catch(e){}if(!v)v=await idb.get(k);if(!v&&pendMem&&pendMem.uid===S.uid)v=pendMem;if(!v||!v.rows||k!=='dunham-pending-'+S.uid||viewing())return 0;const {at,rows,workBase}=v,bases=v.base||{},expired=Date.now()-at>14*864e5;let n=0;
  for(const t in rows){if(!S[t])continue;for(const id in rows[t]){let v=rows[t][id];const i=S[t].findIndex(o=>o.id===id),newer=(SUPD[t]||{})[id]>at;
  if(t==='work'){
   const live=S[t][i],base=workBase?.[id],known=workBase&&Object.hasOwn(workBase,id);
@@ -1058,17 +1073,28 @@ async function applyPending(){try{const k='dunham-pending-'+S.uid;let v=null;try
   if(v){
    const why=expired?'Older draft':!live&&base?'Job no longer available':live&&known&&!base?'Job ID already used':workConflict(base,v,live)||(newer?'Newer job on server':'');
    if(why){holdWork(v,base,why);continue}
-   if(base&&live&&docOf(base)!==docOf(live))v=merge3(base,v,live)
+   if(base&&live&&docOf(base)!==docOf(live)){const cf=[],v0=v;v=merge3(base,v,live,cf);holdCf(t,v0,cf,'Changed on two phones')}
   }
+ }else if(v&&S[t][i]){
+  /* Another phone saved this record after this change was made: merge field by field from the copy this phone started with. */
+  const live=S[t][i],known=Object.hasOwn(bases[t]||{},id),base=known?bases[t][id]:undefined;
+  if(docOf(v)===docOf(live))continue;
+  if(expired){holdRow(t,v,Object.fromEntries(Object.keys(v).filter(f=>f!=='id'&&docOf(v[f])!==docOf((base||live)[f])).map(f=>[f,v[f]])),'Change from more than 14 days ago');continue}
+  if(known&&base&&docOf(base)!==docOf(live)){
+   /* Server saved after this change: the server copy wins a clash and this phone's value is kept for review. Server copy from before this change: this phone's value wins, the rest of the server copy stays. */
+   if(newer){const cf=[],v0=v;v=merge3(base,v,live,cf);holdCf(t,v0,cf,'Changed on two phones')}else v=merge3(base,live,v)}
+  else if(!known&&newer){holdRow(t,v,Object.fromEntries(Object.keys(v).filter(f=>f!=='id'&&docOf(v[f])!==docOf(live[f])).map(f=>[f,v[f]])),'Newer copy on server');continue}
+  S[t][i]=v;n++;continue
  }
- if(newer||expired)continue;if(v===null){if(i>=0){S[t].splice(i,1);n++}}else{if(i>=0)S[t][i]=v;else S[t].push(v);n++}}}return n}catch(e){return 0}}
+ if(expired&&v&&t!=='work'&&i<0){const {id:_i,...f}=v;holdRow(t,v,f,'Change from more than 14 days ago');continue}
+ if((newer&&t!=='work')||expired)continue;if(v===null){if(i>=0){S[t].splice(i,1);n++}}else{if(i>=0)S[t][i]=v;else S[t].push(v);n++}}}return n}catch(e){return 0}}
 addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&S.me&&!S.demo&&!viewing()){keepPending(true);clearTimeout(saveT);sync()}});
 addEventListener('online',()=>{if(S.me&&!S.demo){clearTimeout(saveT);sync()}});
 /* ===== Staying alive: offline copy, safe saving, recovery ===== */
 const withTimeout=(pr,ms)=>Promise.race([pr,new Promise((_,no)=>setTimeout(()=>no(new Error('timeout')),ms))]);
 const idb=(()=>{let dbp=null;const open=()=>dbp||(dbp=new Promise((ok,no)=>{try{const r=indexedDB.open('dunham-field',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)}catch(e){no(e)}}));
  const tx=(mode,fn)=>open().then(db=>new Promise((ok,no)=>{const t=db.transaction('kv',mode),st=t.objectStore('kv'),r=fn(st);t.oncomplete=()=>ok(r&&r.result);t.onerror=()=>no(t.error)}));
- return {get:k=>tx('readonly',st=>st.get(k)).catch(()=>undefined),set:(k,v)=>tx('readwrite',st=>st.put(v,k)).catch(()=>{}),del:k=>tx('readwrite',st=>st.delete(k)).catch(()=>{})}})();
+ return {get:k=>tx('readonly',st=>st.get(k)).catch(()=>undefined),set:(k,v)=>tx('readwrite',st=>st.put(v,k)).then(()=>true,()=>false),del:k=>tx('readwrite',st=>st.delete(k)).catch(()=>{})}})();
 let cacheT;function cacheSoon(){if(S.demo||!S.uid||S.offline)return;clearTimeout(cacheT);cacheT=setTimeout(()=>{const o={at:Date.now(),me:S.me,people:S.people,settings:{price:S.price,book:S.book,billing:S.billing,partnames:S.partnames,prefs:S.prefs,clock:S.clock,acct:S.acct,qblists:S.qblists},snap:{}};TABLES.forEach(t=>{o[t]=S[t];o.snap[t]=snap[t]});idb.set('cache-'+S.uid,o)},2500)}
 async function bootCached(uid){const c=await idb.get('cache-'+uid);if(!c||!c.people)return false;
  reportTimes.clear();workVersion.clear();S.people=c.people;S.me=c.me;S.real=c.me;S.uid=uid;try{const m=localStorage.getItem('dunham-mode');S.mode=P(c.me)?.it&&['tech','foreman','office'].includes(m)?m:null}catch(e){}
@@ -1115,7 +1141,7 @@ async function writeChecked(t,id,d,base,ver,person){
    const {data:found,error}=await sb.from(t).select('id,data,updated_at').eq('id',id).maybeSingle();
    if(!same()||error||!found||found.id!==id||!found.updated_at)return false;
    const canon=x=>JSON.stringify(x,(_,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.fromEntries(Object.keys(v).sort().map(k=>[k,v[k]])):v);
-   if(canon(found.data)!==canon(data))return false;
+   if(canon(found.data)!==canon(data))return stableRow(t,id)&&snap[t][id]===base?await adoptRow(t,id,d,found):false;
    r={data:[found]}
   }else return false
  }
@@ -1127,10 +1153,33 @@ async function writeChecked(t,id,d,base,ver,person){
  if(t==='reports')later();
  return true
 }
+/* Orders and bills made from a set of jobs get an id from those jobs (see ordKey), so the same order sent from two phones lands on one row. */
+const stableRow=(t,id)=>t==='reports'&&String(id).startsWith('ord-')||t==='bills'&&String(id).startsWith('bil-');
+const noRows=r=>Array.isArray(r?.data)&&r.data.length===0;
+async function fetchRow(t,id){try{const q=sb.from(t).select('id,data,updated_at').eq('id',id);if(typeof q.maybeSingle!=='function')return undefined;const {data,error}=await q.maybeSingle();if(error)return undefined;return data&&data.id===id?data:null}catch(e){return undefined}}
+const canonDoc=x=>JSON.stringify(x,(_,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.fromEntries(Object.keys(v).sort().map(k=>[k,v[k]])):v);
+/* The other phone already sent this order or bill: take the server copy and keep anything different from this phone for review. */
+async function adoptRow(t,id,d,found){const owner=S.uid;if(found===undefined)found=await fetchRow(t,id);if(owner!==S.uid||!found||!found.data)return false;
+ const {id:_i,...mine}=JSON.parse(d);if(canonDoc(found.data)===canonDoc(mine)){snap[t][id]=d;if(t==='reports'&&found.updated_at)reportTimes.set(id,found.updated_at);return true}
+ const i=S[t].findIndex(x=>x.id===id),loc=i>=0?S[t][i]:null,o={...found.data,id};
+ if(loc&&docOf(loc)!==d)return false;
+ const skip=new Set(['no','text','time','at','date','noTmp']);
+ if(loc)holdRow(t,loc,Object.fromEntries(Object.keys(loc).filter(k=>k!=='id'&&!skip.has(k)&&docOf(loc[k])!==docOf(o[k])).map(k=>[k,loc[k]])),'Already sent from another phone');
+ if(i>=0)S[t][i]=o;else S[t].push(o);snap[t][id]=docOf(o);lsSet(t,o);if(t==='reports'&&found.updated_at)reportTimes.set(id,found.updated_at);later();return true}
+/* An update matched no row. Look at the server copy: if it is there, merge and try again; if it keeps refusing or the row is gone, keep this phone's change for review and say so. */
+const zeroN=new Map();
+async function zeroRow(t,id){const owner=S.uid,fk=t+'|'+id,n=(zeroN.get(fk)||0)+1;zeroN.set(fk,n);const row=await fetchRow(t,id);if(owner!==S.uid)return;
+ const i=S[t].findIndex(x=>x.id===id),loc=i>=0?S[t][i]:null;if(!loc)return;
+ const diff=o=>Object.fromEntries(Object.keys(loc).filter(k=>k!=='id'&&docOf(loc[k])!==docOf(o?.[k])).map(k=>[k,loc[k]]));
+ if(row===null){holdRow(t,loc,diff(snap[t][id]?JSON.parse(snap[t][id]):{}),'Removed on the server');S[t].splice(i,1);delete snap[t][id];lsDel(t,id);zeroN.delete(fk);toast(rowTitle(t,loc)+' was removed on the server, so your change was not saved. It is kept on this phone under Edits to review.');later();return}
+ if(!row)return;
+ if(n>=3){holdRow(t,loc,diff(row.data),'Not saved on the server');const o={...row.data,id};S[t][i]=o;snap[t][id]=docOf(o);lsSet(t,o);zeroN.delete(fk);toast('A change to '+rowTitle(t,loc)+' was not saved on the server. It is kept on this phone under Edits to review.');later();return}
+ onChange(t,{eventType:'UPDATE',new:row})}
 async function sync(){
  const denied=[];
- if(!S.me||S.demo||viewing())return;if(refreshing){clearTimeout(saveT);saveT=setTimeout(sync,2000);return}try{track()}catch(e){console.warn(e)}if(S.offline){keepPending(true);if(navigator.onLine)refreshAll('sync');return}if(syncing){again=true;return}syncing=true;let bad=false;
+ if(!S.me||S.demo||viewing())return;if(refreshing){clearTimeout(saveT);saveT=setTimeout(sync,2000);return}try{track()}catch(e){console.warn(e)}if(S.offline){keepPending(true);if(navigator.onLine)refreshAll('sync');return}if(syncing){again=true;return}syncing=true;let bad=false;const zeroRows=[];
  try{
+  await confirmTmpNos();
   for(const t of TABLES){
    const cur={};S[t].forEach(o=>cur[o.id]=o);
    const ops=[];
@@ -1138,9 +1187,14 @@ async function sync(){
     const {id:_x,...data}=cur[id],isNew=!(id in snap[t]);
     if(ackTable(t)){
      const base=snap[t][id],ver=t==='work'?workVersion.get(id):null,person=S.uid;
-     ops.push(async()=>{if(!await writeChecked(t,id,d,base,ver,person))bad=true});continue}
-    ops.push(async()=>{const r=isNew?await sb.from(t).insert({id,data}):await sb.from(t).update({data,updated_at:new Date().toISOString()}).eq('id',id);
-     if(r.error){if(/row-level security|permission denied|42501/i.test((r.error.message||'')+(r.error.code||''))){denied.push([t,id,isNew]);return}if(isNew&&/duplicate|23505/.test(r.error.message+r.error.code)){const r2=await sb.from(t).update({data,updated_at:new Date().toISOString()}).eq('id',id);if(!r2.error){snap[t][id]=d;return}}bad=true;console.warn(t,r.error.message)}else snap[t][id]=d})}
+     ops.push(async()=>{const fk=t+'|'+id,cd=canonDoc(data);inflight.set(fk,cd);try{if(!await writeChecked(t,id,d,base,ver,person))bad=true}finally{if(inflight.get(fk)===cd)inflight.delete(fk)}});continue}
+    ops.push(async()=>{const fk=t+'|'+id,cd=canonDoc(data);inflight.set(fk,cd);try{
+     /* Ask for the id back on an update: an update that matched no row on the server is not a save. */
+     const upd=async()=>{const q=sb.from(t).update({data,updated_at:new Date().toISOString()}).eq('id',id);return typeof q.select==='function'?await q.select('id'):await q};
+     const r=isNew?await sb.from(t).insert({id,data}):await upd();
+     if(r.error){if(/row-level security|permission denied|42501/i.test((r.error.message||'')+(r.error.code||''))){denied.push([t,id,isNew]);return}if(isNew&&/duplicate|23505/.test(r.error.message+r.error.code)){if(stableRow(t,id)){if(await adoptRow(t,id,d))return;bad=true;return}const r2=await upd();if(!r2.error&&!noRows(r2)){snap[t][id]=d;return}if(!r2.error){bad=true;zeroRows.push([t,id]);return}}bad=true;console.warn(t,r.error.message)}
+     else if(!isNew&&noRows(r)){bad=true;zeroRows.push([t,id])}
+     else snap[t][id]=d}finally{if(inflight.get(fk)===cd)inflight.delete(fk)}})}
    for(const id of Object.keys(snap[t]))if(!(id in cur)){
     const base=snap[t][id],ver=workVersion.get(id),owner=S.uid;
     ops.push(async()=>{
@@ -1157,22 +1211,44 @@ async function sync(){
   }
   for(const k of ['price','book','billing','partnames','prefs','clock','acct','qblists']){if(!canWriteSet(k))continue;const d=docOf(S[k]);if(snap.settings[k]!==d){const r=await sb.from('settings').upsert({id:k,data:S[k]});if(r.error)bad=true;else snap.settings[k]=d}}
   if(audMine.length&&canAudit()){const sent=audMine.slice();const r=await sb.from('settings').upsert({id:'audit',data:S.audit.slice(-AUD_MAX)});if(r.error)bad=true;else audMine=audMine.filter(e=>!sent.includes(e))}
+  for(const [t,id] of zeroRows)await zeroRow(t,id);
  }catch(e){bad=true}
  if(denied.length){denied.forEach(([t,id,isNew])=>{const i=S[t].findIndex(o=>o.id===id);if(isNew){if(i>=0)S[t].splice(i,1);lsDel(t,id)}else if(snap[t][id]){const o={...JSON.parse(snap[t][id]),id};if(i>=0)S[t][i]=o;lsSet(t,o)}});toast('Some changes were not allowed for your role and were undone.');later()}
  syncing=false;const outstanding=Object.keys(pendingRows()).length>0;
- setSync(bad&&outstanding?'Some changes are unconfirmed. Keep Field open while it retries.':'');keepPending(bad||outstanding);if(!bad)cacheSoon();
+ setSync(bad&&outstanding?(zeroRows.length?'Some changes were not saved on the server yet. Keep Field open while it retries.':'Some changes are unconfirmed. Keep Field open while it retries.'):'');keepPending(bad||outstanding);if(!bad)cacheSoon();
  if(bad||outstanding){clearTimeout(saveT);saveT=setTimeout(sync,15000)}
  if(again){again=false;sync()}
 }
 addEventListener('online',()=>sync());
 let laterT;function later(){clearTimeout(laterT);laterT=setTimeout(()=>{if(fsGest&&fsGest.k==='obj'){later();return}const a=document.activeElement;if(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)&&a.id!=='q'){a.addEventListener('blur',later,{once:true});return}render()},250)}
-/* Two phones changed the same record at once: keep both sets of changes. Lists like photos keep what each side added and drop what each side removed. */
-function merge3(base,loc,rem){const isO=x=>x&&typeof x==='object'&&!Array.isArray(x),J=x=>JSON.stringify(x),out={...rem};
- new Set([...Object.keys(loc),...Object.keys(rem)]).forEach(k=>{const b=base?base[k]:undefined,l=loc[k],r=rem[k];if(J(l)===J(b))return;if(J(r)===J(b)||J(r)===J(l)){if(l===undefined)delete out[k];else out[k]=l;return}
-  if(Array.isArray(l)&&Array.isArray(r)){const key=x=>x&&typeof x==='object'?(x.id!=null?'i'+x.id:x.src?'s'+x.src:x.at?'a'+x.at+(x.by||''):J(x)):J(x),bk=new Set((Array.isArray(b)?b:[]).map(key)),lk=new Set(l.map(key)),rk=new Set(r.map(key));
-   const gone=new Set([...bk].filter(x=>!lk.has(x))),keep=r.filter(x=>!gone.has(key(x))),add=l.filter(x=>!bk.has(key(x))&&!rk.has(key(x)));out[k]=l.length&&add.includes(l[0])?[...add,...keep]:[...keep,...add];return}
-  if(isO(l)&&isO(r)){out[k]=merge3(isO(b)?b:{},l,r);return}
-  if(l===undefined)delete out[k];else out[k]=l});return out}
+/* Two phones changed the same record at once: keep both sets of changes. Lists like photos keep what each side added and drop what each side removed.
+   Items with an id (building areas, photos) merge item by item. A spot (x, y, level, size, shape) moves as one group and a number pair like a moved tag is one value, so a spot is never half from each phone.
+   When both phones changed the same field to different values, the server copy stays and this phone's value goes into cf (path, mine, theirs) so the caller can keep it for review. A field one side cleared keeps the other side's text. */
+const MG_SPOT=['x','y','lv','w','h','vertices'];
+function merge3(base,loc,rem,cf,path){const isO=x=>x&&typeof x==='object'&&!Array.isArray(x),J=x=>JSON.stringify(x),out={...rem},blank=x=>x===undefined||x===null||x==='';
+ cf=cf||[];path=path||'';base=base||{};
+ const keys=new Set([...Object.keys(loc),...Object.keys(rem)]);
+ if(['x','y','vertices'].some(k=>keys.has(k)||k in base)){
+  const pick=o=>Object.fromEntries(MG_SPOT.filter(k=>o&&o[k]!==undefined).map(k=>[k,o[k]])),gb=pick(base),gl=pick(loc),gr=pick(rem);
+  if(J(gl)!==J(gb)&&J(gr)!==J(gl)){
+   if(J(gr)===J(gb)){MG_SPOT.forEach(k=>{if(loc[k]===undefined)delete out[k];else out[k]=loc[k]})}
+   else cf.push({path:path+'spot',mine:gl,theirs:gr})}
+  MG_SPOT.forEach(k=>keys.delete(k))}
+ keys.forEach(k=>{const b=base[k],l=loc[k],r=rem[k];if(J(l)===J(b))return;if(J(r)===J(b)||J(r)===J(l)){if(l===undefined)delete out[k];else out[k]=l;return}
+  const atom=a=>Array.isArray(a)&&(k==='labelOffset'||a.length&&a.every(x=>typeof x==='number'));
+  if(Array.isArray(l)&&Array.isArray(r)&&!atom(l)&&!atom(r)){const key=x=>x&&typeof x==='object'?(x.id!=null?'i'+x.id:x.src?'s'+x.src:x.at?'a'+x.at+(x.by||''):J(x)):J(x),bm=new Map((Array.isArray(b)?b:[]).map(x=>[key(x),x])),lm=new Map(l.map(x=>[key(x),x])),rk=new Set(r.map(key));
+   const gone=new Set([...bm.keys()].filter(x=>!lm.has(x))),keep=r.filter(x=>!gone.has(key(x))).map(x=>{const kx=key(x);if(!lm.has(kx)||!bm.has(kx))return x;const li=lm.get(kx),bi=bm.get(kx);if(J(li)===J(bi)||J(li)===J(x))return x;if(J(x)===J(bi))return li;if(isO(li)&&isO(x))return merge3(isO(bi)?bi:{},li,x,cf,path+k+'.'+kx.slice(1)+'.');cf.push({path:path+k+'.'+kx.slice(1),mine:li,theirs:x});return x}),add=l.filter(x=>!bm.has(key(x))&&!rk.has(key(x)));out[k]=l.length&&add.includes(l[0])?[...add,...keep]:[...keep,...add];return}
+  if(isO(l)&&isO(r)){out[k]=merge3(isO(b)?b:{},l,r,cf,path+k+'.');return}
+  if(blank(r)&&!blank(l)&&!isO(l)){out[k]=l;return}
+  if(blank(l)&&!blank(r))return;
+  cf.push({path:path+k,mine:l,theirs:r})});return out}
+/* Keep this phone's side of a clash for review, the same way holdWork keeps a job edit. Nothing is sent from here. */
+const rowTitle=(t,o)=>!o?'Record':t==='work'?o.title||'Job':t==='units'?'Unit '+(o.tag||''):t==='locs'?o.name||'Customer':t==='reports'?'Order '+(o.no||''):t==='bills'?o.title||'Invoice':o.title||o.name||o.item||'Record';
+function holdRow(t,o,fields,why){
+ if(!o||!reviewKey()||!fields||!Object.keys(fields).length)return;
+ const a=reviewRows();if(a.some(x=>x.job===o.id&&x.why===why&&docOf(x.fields)===docOf(fields)))return;
+ a.unshift({key:uid(),job:o.id,t,title:rowTitle(t,o),at:Date.now(),why,fields});reviewWrite(a);later()}
+const holdCf=(t,o,cf,why)=>{if(cf&&cf.length)holdRow(t,o,Object.fromEntries(cf.map(c=>[c.path,c.mine===undefined?'(cleared)':c.mine])),why)};
 function onChange(t,p){
  if(t==='people'){reloadPeople();return}
  if(t==='settings'){const r=p.new;if(r&&['price','book','billing','partnames','prefs','clock','acct','qblists'].includes(r.id)){S[r.id]=r.id==='price'?Object.assign(S.price,r.data):r.data;snap.settings[r.id]=docOf(S[r.id]);lsnap.settings[r.id]=docOf(S[r.id])}if(r&&r.id==='audit'&&Array.isArray(r.data))S.audit=edUnion(r.data,audMine);later();return}
@@ -1180,8 +1256,8 @@ function onChange(t,p){
  if(t==='work'){IXV++;workVersion.delete(id);const local=S.work.find(x=>x.id===id);
  if(local&&docOf(local)!==snap.work[id])holdWork(local,JSON.parse(snap.work[id]||'null'),'Job removed');
  if(local?.who===S.me&&!viewing())toast('Removed from your schedule: '+local.title)}S[t]=S[t].filter(o=>o.id!==id);delete snap[t][id];lsDel(t,id)}
- else{if(!p.new||!p.new.id)return;if(!p.new.data||typeof p.new.data!=='object'||!Object.keys(p.new.data).length){refetchRow(t,p.new.id);return}const o={...p.new.data,id:p.new.id},d=docOf(o);if(t==='work'){IXV++;rememberWork(p.new)}if(t==='reports'&&p.new.updated_at)reportTimes.set(o.id,p.new.updated_at);if(snap[t][o.id]===d)return;const i=S[t].findIndex(x=>x.id===o.id);if(i>=0&&o.id in snap[t]&&docOf(S[t][i])!==snap[t][o.id]){let m=S[t][i];try{track()}catch(e){}const base=JSON.parse(snap[t][o.id]),why=t==='work'&&workConflict(base,m,o);
- if(why){holdWork(m,base,why);m=o}else m=merge3(base,m,o);if(t==='work')asgPing(S[t][i],m);S[t][i]=m;snap[t][o.id]=d;lsSet(t,m);save();later();return}if(t==='work')asgPing(i>=0?S[t][i]:null,o);if(i>=0)S[t][i]=o;else S[t].push(o);snap[t][o.id]=d;lsSet(t,o)}
+ else{if(!p.new||!p.new.id)return;if(!p.new.data||typeof p.new.data!=='object'||!Object.keys(p.new.data).length){refetchRow(t,p.new.id);return}const o={...p.new.data,id:p.new.id},d=docOf(o);if(t==='work'){IXV++;rememberWork(p.new)}if(t==='reports'&&p.new.updated_at)reportTimes.set(o.id,p.new.updated_at);if(snap[t][o.id]===d)return;if(inflight.has(t+'|'+o.id)&&inflight.get(t+'|'+o.id)===canonDoc(p.new.data))return;const i=S[t].findIndex(x=>x.id===o.id);if(i>=0&&o.id in snap[t]&&docOf(S[t][i])!==snap[t][o.id]){let m=S[t][i];try{track()}catch(e){}const base=JSON.parse(snap[t][o.id]),why=t==='work'&&workConflict(base,m,o);
+ if(why){holdWork(m,base,why);m=o}else{const cf=[];const m0=m;m=merge3(base,m,o,cf);holdCf(t,m0,cf,'Changed on two phones')}if(t==='work')asgPing(S[t][i],m);S[t][i]=m;snap[t][o.id]=d;lsSet(t,m);save();later();return}if(t==='work')asgPing(i>=0?S[t][i]:null,o);if(i>=0)S[t][i]=o;else S[t].push(o);snap[t][o.id]=d;lsSet(t,o)}
  later();
 }
 async function refetchRow(t,id){const owner=S.uid;try{const{data,error}=await sb.from(t).select('id,data,updated_at').eq('id',id).maybeSingle();if(owner!==S.uid||error||!data||!data.data)return;onChange(t,{eventType:'UPDATE',new:data})}catch(e){}}
@@ -3622,10 +3698,9 @@ async function splitBill(b,btn){
  if(btn){btn.disabled=true;btn.textContent='Moving…'}
  const r=S.reports.find(x=>x.id===b.rep),ln=L(b.loc).name;let rid=b.rep,no=null;
  if(r){const svc=r.svc||mdY(r.date);
-  if(!S.demo){try{const {data}=await sb.rpc('next_order_no',{d:svc});if(data)no=data}catch(e){}}
-  if(!no)no=svc+' '+orderLetter(S.reports.filter(x=>x.svc===svc).length);
+  const nn=await ordNum(svc);no=nn.no;
   const title=(ln+' (extra work): '+xs.map(w=>w.title).join(', ')).slice(0,90);
-  const r2={id:uid(),no,svc,by:r.by,date:r.date,time:r.time,title,jobs:xs.map(w=>w.id),locs:r.locs,read:r.read,by_user:r.by_user,followups:[]};
+  const r2={id:uid(),no,svc,by:r.by,date:r.date,time:r.time,title,jobs:xs.map(w=>w.id),locs:r.locs,read:r.read,by_user:r.by_user,followups:[]};if(nn.tmp)r2.noTmp=1;
   r2.text='Order '+no+'\n'+repText(title,r2.jobs,'',r.by,r.date);
   r.jobs=(r.jobs||[]).filter(i=>!xs.some(w=>w.id===i));if((r.title||'').startsWith(ln+': '))r.title=(ln+': '+keep.map(WK).filter(Boolean).map(w=>w.title).join(', ')).slice(0,90);
   xs.forEach(w=>w.rep=r2.id);S.reports.splice(S.reports.indexOf(r)+1,0,r2);rid=r2.id}
@@ -3663,9 +3738,24 @@ function cmbRow(b){
   ${os.length?`<div class="row">${os.map(o=>B('bmerge','+ '+esc(ordNo(o.rep))+' · '+esc(P(o.by)?.name||'')+' · '+money(calc(o).charge),'chip',b.id+'|'+o.id)).join('')}</div>`:''}
   ${b.merged?B('bunmerge','Separate into one invoice per order','ghost',b.id):''}`;
 }
+/* Order numbers. The next letter is the highest one this phone knows for that day plus one, or the server's next number if that is higher.
+   A number made without the server (no signal) ends in "?" until sync gets a real one. Demo numbers are final. */
+const letterOf=no=>{const l=String(no||'').split(' ').pop().replace(/[^A-Z]/g,'');return l?letterNum(l):-1};
+const ordLocalNext=(svc,skip)=>{const u=S.reports.filter(r=>r.svc===svc&&r.id!==skip&&!(skip&&r.noTmp)).map(r=>letterOf(r.no)).filter(n=>n>=0);return u.length?Math.max(...u)+1:0};
+async function ordNum(svc,skip){const nx=ordLocalNext(svc,skip);
+ if(S.demo)return {no:svc+' '+orderLetter(nx),tmp:false};
+ try{const {data,error}=await sb.rpc('next_order_no',{d:svc});const sl=typeof data==='string'?letterOf(data):-1;
+  if(sl>=0)return {no:svc+' '+orderLetter(Math.max(sl,nx)),tmp:false};
+  if(error&&(error.code==='PGRST202'||error.code==='42883'))return {no:svc+' '+orderLetter(nx),tmp:false}}catch(e){}
+ return {no:svc+' '+orderLetter(nx)+'?',tmp:true}}
+async function confirmTmpNos(){if(S.demo||S.offline||viewing())return;
+ for(const r of S.reports.filter(r=>r.noTmp&&r.by_user===S.uid)){if(!/\?$/.test(r.no||'')){delete r.noTmp;continue}const n=await ordNum(r.svc,r.id);if(n.tmp)return;const old=r.no;r.no=n.no;delete r.noTmp;if(r.text)r.text=r.text.replace('Order '+old,'Order '+r.no);if(r.title&&r.title.includes(old))r.title=r.title.replace(old,r.no)}}
+const hid=x=>{let h=2166136261;for(const c of x){h^=c.charCodeAt(0);h=Math.imul(h,16777619)>>>0}return h.toString(36)};
+const ordKey=(ws,svc,isX)=>svc.replace(/\D/g,'')+'-'+hid(ws.map(w=>w.id).sort().join(',')+(isX?'|x':''));
+const onOrder=id=>S.reports.some(r=>(r.jobs||[]).includes(id));
 async function submitOrders(btn){
  if(ui.sendingOrders||viewing())return;
- if(ui.sel.some(id=>{const w=WK(id);return !w||w.rep||w.status!=='done'||w.doneBy!==S.me})){
+ if(ui.sel.some(id=>{const w=WK(id);return !w||w.rep||onOrder(id)||w.status!=='done'||w.doneBy!==S.me})){
   sheet=null;msg='A job changed or is already on an order. Review your selections.';render();return;
  }
  ui.sendingOrders=true;
@@ -3679,15 +3769,16 @@ async function queueOrders(btn){
  if(groups._&&Object.keys(groups).length>1){const f=Object.keys(groups).find(k=>k!=='_');groups[f].push(...groups._);delete groups._}
  const keys=Object.keys(groups),made=[],extra=hrsText()+fuText(ui.fuIds),notes=S.dn[S.me]||'';
  for(let k of keys){
-  const ws=groups[k],isX=k.endsWith('|x'),gk=k;k=k.split('|')[0];const svc=mdY(ws.map(w=>w.doneOn||today()).sort().pop());let no=null;
-  if(!S.demo){try{const {data}=await sb.rpc('next_order_no',{d:svc});if(data){no=data;const same=made.filter(r=>r.svc===svc).length;if(same)no=svc+' '+orderLetter(letterNum(no.split(' ').pop())+same)}}catch(e){}}
-  if(!no)no=svc+' '+orderLetter(S.reports.filter(r=>r.svc===svc).length);
+  const ws=groups[k],isX=k.endsWith('|x'),gk=k;k=k.split('|')[0];const svc=mdY(ws.map(w=>w.doneOn||today()).sort().pop());
+  const key=ordKey(ws,svc,isX),oid='ord-'+key,bid='bil-'+key;
+  if(S.reports.some(r=>r.id===oid)){ws.forEach(w=>w.rep=oid);continue}
+  const nn=await ordNum(svc),no=nn.no;
   const locName=k!=='_'?L(k).name:'',first=!made.length;
   const title=(keys.length===1&&ui.rt.trim())||((locName?locName+(isX?' (extra work)':'')+': ':'')+ws.map(w=>w.title).join(', ')).slice(0,90);
-  const r={id:uid(),no,svc,by:S.me,date:today(),time:new Date().toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}),title,jobs:ws.map(w=>w.id),locs:locName,read:false,by_user:S.uid,followups:first?(ui.fuIds||[]).slice():[]};
+  const r={id:oid,no,svc,by:S.me,date:today(),time:new Date().toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}),title,jobs:ws.map(w=>w.id),locs:locName,read:false,by_user:S.uid,followups:first?(ui.fuIds||[]).slice():[]};if(nn.tmp)r.noTmp=1;
   r.at=new Date().toISOString();r.text='Order '+no+'\n'+repText(title,r.jobs,first?notes:'',S.me,today())+(first?extra:'')+timeText(S.me,today(),k!=='_'?k:null);
   ws.forEach(w=>w.rep=r.id);S.reports.unshift(r);made.push(r);
-  if(k!=='_')S.bills.unshift(priceRead()?makeBill(k,ws,r):{id:uid(),loc:k,rep:r.id,by:r.by,date:today(),title:ws.map(w=>w.title).join('; '),jobs:ws.map(w=>w.id),lines:[],flags:[],status:'draft',priced:false});
+  if(k!=='_'&&!S.bills.some(b=>b.id===bid||!b.kind&&(b.jobs||[]).some(j=>ws.some(w=>w.id===j)))){const b=priceRead()?makeBill(k,ws,r):{id:bid,loc:k,rep:r.id,by:r.by,date:today(),title:ws.map(w=>w.title).join('; '),jobs:ws.map(w=>w.id),lines:[],flags:[],status:'draft',priced:false};b.id=bid;S.bills.unshift(b)}
  }
  ui.fuIds=[];S.dn[S.me]='';ui.sel=[];ui.unsel=[];ui.rh=undefined;ui.ht={};ui.rt='';msg='';sheet=null;ui.ocust=undefined;ui.ocOther=false;ui.qxOpen=false;
  toast((made.length>1?'Orders ':'Order ')+made.map(r=>r.no).join(' and ')+(S.demo?' submitted in demo.':' queued for sync.'));save();render();
@@ -6199,11 +6290,11 @@ function laborReview(js,hrs){
  if(!missing.length&&available>.005)messages.push(hrW(+available.toFixed(2))+' above recorded job time. Check the total and note any travel or other time.');
  return messages.length?`<div class="hint" role="status">${esc(messages.join(' '))}</div>`:'';
 }
-function shRev(){const l=L(ui.ocust),js=ui.sel.map(WK).filter(Boolean),svc=mdY(js.map(w=>w.doneOn||today()).sort().pop()),no=svc+' '+orderLetter(S.reports.filter(r=>r.svc===svc).length),hrs=ui.rh??defHours(),parts=js.flatMap(w=>w.parts),fu=(ui.fuIds||[]).map(WK).filter(Boolean),ph=picCount(js.map(w=>w.id)),notes=S.dn[S.me]||'';
+function shRev(){const l=L(ui.ocust),js=ui.sel.map(WK).filter(Boolean),svc=mdY(js.map(w=>w.doneOn||today()).sort().pop()),no=svc+' '+orderLetter(ordLocalNext(svc)),hrs=ui.rh??defHours(),parts=js.flatMap(w=>w.parts),fu=(ui.fuIds||[]).map(WK).filter(Boolean),ph=picCount(js.map(w=>w.id)),notes=S.dn[S.me]||'';
  const wrongDay=js.some(w=>w.doneOn!==today());
  return `<h1>Is this right?</h1><div class="meta">Read it over before it goes to the office.</div>
  <div class="revcust"><span class="meta">Customer</span><b>${esc(l?.name||'No customer')}</b><span class="meta">${[l?.site,l?.addr].filter(Boolean).map(esc).join(' · ')}</span>${B('revCust','Wrong customer?','ghost')}</div>
- <dl class="specdl"><dt>Order number${l&&BL(l.id).bill==='contract'&&js.some(w=>xbOf(w))&&js.some(w=>!xbOf(w))?'s':''}</dt><dd>${esc(no)}${l&&BL(l.id).bill==='contract'&&js.some(w=>xbOf(w))&&js.some(w=>!xbOf(w))?' and '+orderLetter(S.reports.filter(r=>r.svc===svc).length+1):''} <span class="meta">(about)</span></dd><dt>Service date</dt><dd>${longDate(js.map(w=>w.doneOn||today()).sort().pop())}${wrongDay?' <span class="meta">(some work is from an earlier day)</span>':''}</dd><dt>Hours</dt><dd>${hrs?esc(hrs)+' hr':'<span style="color:var(--warn)">Not entered</span>'}</dd></dl>
+ <dl class="specdl"><dt>Order number${l&&BL(l.id).bill==='contract'&&js.some(w=>xbOf(w))&&js.some(w=>!xbOf(w))?'s':''}</dt><dd>${esc(no)}${l&&BL(l.id).bill==='contract'&&js.some(w=>xbOf(w))&&js.some(w=>!xbOf(w))?' and '+orderLetter(ordLocalNext(svc)+1):''} <span class="meta">(about)</span></dd><dt>Service date</dt><dd>${longDate(js.map(w=>w.doneOn||today()).sort().pop())}${wrongDay?' <span class="meta">(some work is from an earlier day)</span>':''}</dd><dt>Hours</dt><dd>${hrs?esc(hrs)+' hr':'<span style="color:var(--warn)">Not entered</span>'}</dd></dl>
  ${l&&BL(l.id).bill==='contract'&&js.some(w=>xbOf(w))&&js.some(w=>!xbOf(w))?`<div class="meta"><b>This sends 2 orders.</b> One for the work the agreement covers, one for the extra work billed on top.</div>`:''}
  ${laborReview(js,hrs)}<h2>Work · ${js.length}</h2>${js.map(w=>`<div class="revjob"><b>${esc(w.title)}</b>${xbOf(w)?' '+pill('p-Needs','Extra work'):''}${w.loc&&w.loc!==ui.ocust?' <span class="pill p-Down">Different customer</span>':''}
   ${w.tasks&&w.tasks.length?`<div class="meta">${w.tasks.map(x=>'✓ '+esc(x.t)).join('<br>')}</div>`:''}
@@ -6877,6 +6968,7 @@ document.addEventListener('click',e=>{
  if(a==='pwChange'){sheet=null;render();pwChange();return}
  if(a==='pwNew'){pwNew(v);return}
  if(a==='relogin'){showLogin();return}
+ if(a==='storeRetry'){if(!S.demo&&!viewing()){keepPending(true);clearTimeout(saveT);sync()}return}
  if(a==='verify6'){const code=val('lc6').replace(/\D/g,'');if(code.length<6){showCode('Type the code from the email.');return}b.disabled=true;b.textContent='Checking…';
   sb.auth.verifyOtp({email:loginEmail,token:code,type:'email'}).then(({error})=>{if(error)showCode('That code did not work or has expired. Check it or send a new one.');else boot()});return}
  if(a==='signout'){sb.auth.signOut().then(()=>location.reload());return}
@@ -6970,7 +7062,7 @@ if(a==='chatLeave'){if(viewing())return;if(!confirm('Leave this chat? You will s
   case 'archLoc':if(role()!=='admin')break;if(ui.arch!==v){ui.arch=v;break}L(v).archived=true;ui.arch=null;back();toast('Customer removed');break;
   case 'retire':if(ui.ret!==v){ui.ret=v;break}U(v).retired=true;ui.ret=null;sheet=null;toast('Unit retired');break;
   case 'mapToggle':{mapRequest++;const l=L(cur().a);l.map.show=!l.map.show;ui.mapMove=false;break}
-  case 'reviewDismiss':if(reviewKey()&&confirm('Remove this review copy from this device? The job will stay unchanged.'))reviewWrite(reviewRows().filter(x=>x.key!==v));break;
+  case 'reviewDismiss':if(reviewKey()&&confirm('Remove this review copy from this device? '+((reviewRows().find(x=>x.key===v)||{}).t&&(reviewRows().find(x=>x.key===v)||{}).t!=='work'?'Nothing else changes.':'The job will stay unchanged.')))reviewWrite(reviewRows().filter(x=>x.key!==v));break;
   case 'mapMove':mapRequest++;ui.mapMove=!ui.mapMove;break;
 
   case 'rmArea':{const l=L(cur().a);l.plan[ui.lv]=l.plan[ui.lv].filter(a=>a.id!==v);ui.selArea=null;break}
