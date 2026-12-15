@@ -3997,6 +3997,79 @@ function editableDraft(b){
  return !!b && b.status==='draft' && !b.sent && !b.qbInv && !(b.pays||[]).length &&
   b.priced!==false && acctAdmin() && !viewing() && !billRet(b).length && !billReq(b).length;
 }
+// Read-only what-if tool. No order, report, job, payroll or invoice writes.
+function taskSplitGroups(b){
+ if(!movable(b)||!S.bills.includes(b)||!L(b.loc))return [];
+ const groups=[];
+ for(const id of new Set(b.jobs||[])){
+  const w=WK(id);
+  if(!w||w.loc!==b.loc||w.status!=='done'||S.bills.some(o=>o!==b&&(o.jobs||[]).includes(id)))continue;
+  const done=(w.tasks||[]).filter(t=>t.done);
+  const lines=b.lines.filter(l=>l.job===id&&!l.part&&!l.bulk&&!l.proj&&/^Labor\b/.test(l.desc||''));
+  if(!done.length||done.some(t=>!t.id)||new Set(done.map(t=>t.id)).size!==done.length||lines.length!==1)continue;
+  const line=lines[0];
+  if(!Number.isFinite(+line.qty)||!(+line.qty>0)||!Number.isFinite(+line.price)||line.price==null||line.price===''||+line.price<0)continue;
+  groups.push({w,line,done});
+ }
+ return groups
+}
+function previewTaskSplit(b,to,requests){
+ const changed={error:'The draft or tasks changed. Reopen the invoice and select again.'};
+ if(!movable(b)||!S.bills.includes(b)||(to!==null&&!mvTargets(b).includes(to)))return changed;
+ if(!requests.length)return {error:'Select at least one completed task.'};
+ const groups=taskSplitGroups(b),seen=new Set(),keep=b.lines.slice(),send=[],rows=[];
+ for(const {job,ids,hours} of requests){
+  const group=groups.find(g=>g.w.id===job);
+  if(!group||seen.has(job)||!ids.length)return changed;
+  seen.add(job);
+  const {w,line,done}=group,selected=done.filter(t=>ids.includes(t.id)),rest=done.filter(t=>!ids.includes(t.id));
+  if(selected.length!==ids.length)return changed;
+  const qty=rest.length?Number(String(hours??'').trim()):+line.qty;
+  if(rest.length&&(!/^(?:\d+\.?\d{0,2}|\.\d{1,2})$/.test(String(hours??'').trim())||!(qty>0&&qty<+line.qty)))
+   return {error:'Enter billed hours above 0 and below '+(+line.qty)+' for '+pName(payWho(w))+'. Use up to two decimals.'};
+  const make=(ts,h)=>({...line,qty:h,desc:'Labor'+(w.ot?' (after hours)':'')+(line.xb?' (extra work)':'')+': '+taskSum(ts,w)});
+  const i=keep.indexOf(line),move=make(selected,qty),stay=rest.length?make(rest,+(line.qty-qty).toFixed(8)):null;
+  if(stay)keep[i]=stay;else keep.splice(i,1);
+  send.push(move);
+  rows.push({job,by:payWho(w),ids:[...ids],move,stay});
+ }
+ const amt=(bill,lines)=>Math.round(calc({...bill,lines}).charge*100);
+ const src=amt(b,b.lines),dst=to?amt(to,to.lines):0,a=amt(b,keep),d=amt(to||b,[...(to?to.lines:[]),...send]);
+ if(![src,dst,a,d].every(Number.isSafeInteger)||src+dst!==a+d)return {error:'Totals do not reconcile to the cent. Review the billed quantities and rates.'};
+ return {src,dst,a,d,rows,empty:keep.length===0}
+}
+function taskSplitTool(b){
+ const groups=taskSplitGroups(b);
+ if(!groups.length)return '';
+ const options=mvTargets(b).map(o=>'<option value="'+esc(o.id)+'">'+esc(ordNo(o.rep)||o.title||o.id)+' · '+money(calc(o).charge)+'</option>').join('');
+ return '<details class="card" data-split-preview="'+esc(b.id)+'"><summary style="padding:14px 0">Preview moving tasks</summary>'+
+  '<div class="hint">Preview only. Rates stay as entered. Trips and materials stay on their current invoices. Payroll stays unchanged.</div>'+
+  groups.map(({w,line,done})=>'<div data-split-job="'+esc(w.id)+'"><div class="f">'+esc(pName(payWho(w)))+' · '+esc(billTitle(w))+' · '+(+line.qty)+' h at '+money(line.price)+'</div>'+
+   done.map(t=>'<label style="display:flex;align-items:center;gap:12px;min-height:48px"><input type="checkbox" style="width:24px;flex:none" value="'+esc(t.id)+'">'+esc(taskSum([t],w))+'</label>').join('')+
+   (done.length>1?'<label class="f" data-split-qty style="display:none">Billed hours to move<input type="text" inputmode="decimal" autocomplete="off" placeholder="Enter hours"></label>':'')+'</div>').join('')+
+  '<label class="f">Destination<select><option value="">New invoice at this site</option>'+options+'</select></label>'+
+  '<div role="status" aria-live="polite">Select completed tasks to compare totals.</div></details>'
+}
+function showTaskSplit(e){
+ const root=e.target.closest?.('[data-split-preview]');
+ if(!root)return;
+ const b=S.bills.find(o=>o.id===root.dataset.splitPreview),id=root.querySelector('select').value;
+ const requests=[];
+ root.querySelectorAll('[data-split-job]').forEach(g=>{
+  const boxes=[...g.querySelectorAll('input[type=checkbox]')],ids=boxes.filter(x=>x.checked).map(x=>x.value),label=g.querySelector('[data-split-qty]');
+  if(label)label.style.display=ids.length&&ids.length<boxes.length?'block':'none';
+  if(ids.length)requests.push({job:g.dataset.splitJob,ids,hours:label?.querySelector('input').value});
+ });
+ const res=previewTaskSplit(b,id?S.bills.find(o=>o.id===id):null,requests),out=root.querySelector('[role=status]');
+ if(res.error){out.textContent=res.error;return}
+ const delta=(name,a,d)=>'<div class="row between"><b>'+name+'</b><span>'+money(a/100)+' → '+money(d/100)+'</span></div>';
+ const detail=(title,l)=>'<div class="meta">'+title+' · '+esc(l.desc)+' · '+(+l.qty)+' h × '+money(l.price)+'</div>';
+ out.innerHTML='<div class="totals">'+delta('This invoice',res.src,res.a)+delta(id?'Other invoice':'New invoice',res.dst,res.d)+'</div>'+
+  (res.empty?'<div>Original invoice would be empty.</div>':'')+
+  res.rows.map(r=>'<b>'+esc(pName(r.by))+'</b>'+detail('Moves',r.move)+(r.stay?detail('Stays',r.stay):'')).join('')+'<div class="meta">Preview only. Nothing has moved.</div>';
+}
+document.addEventListener('input',showTaskSplit);
+document.addEventListener('change',showTaskSplit);
 function tripChoices(b){
  if(!editableDraft(b))return '';
  const trips=b.lines.filter(isTrip);
@@ -4496,7 +4569,7 @@ const billCard=b=>{const ed=b=>b.status==='draft'&&acctAdmin(),dr=b=>b.status===
    <div class="lgrid"><label class="f">Qty<input id="bl-${b.id}-${i}-q" type="number" inputmode="decimal" step="0.25" data-bl="${b.id}|${i}|qty" value="${l.qty}"></label><label class="f">Our cost<input id="bl-${b.id}-${i}-c" type="number" inputmode="decimal" data-bl="${b.id}|${i}|cost" value="${l.cost}"></label><label class="f">We charge<input id="bl-${b.id}-${i}-p" type="number" inputmode="decimal" data-bl="${b.id}|${i}|price" value="${l.price}"></label></div>
    ${lnMk(b,l,i)}<div class="row between"><span class="meta">Line total ${money(l.qty*l.price)} · cost ${money(l.qty*l.cost)}${+l.cost>0?' · '+(BL(b.loc).bill==='contract'&&!(+l.price>0)&&!l.xb?'paid by the monthly price':mkLabel(l)):''}</span>${B('rmLine','Remove','ghost',b.id+'|'+i)}</div>`
    :`<div class="row between"><span>${esc(l.desc)}</span><span>${money(l.qty*l.price)}</span></div><div class="meta">${l.qty} × ${money(l.price)} · our cost ${money(l.qty*l.cost)}</div>`}${bkNote(l,'b',b.id,i,ed(b))}${qbLineRow(b,l,i)}</div>`).join('')}
-  ${relatedSites(b)}${tripChoices(b)}${ed(b)?`<div class="row">${B('addLine',I.plus+'Add line','ghost icon',b.id)}${b.lines.some(isTrip)?'':B('addTrip',I.plus+'Trip charge','ghost icon',b.id)}${B('bkStart',I.plus+'Bulk material','ghost icon','b|'+b.id)}</div>`+bkForm('b',b.id):''}
+  ${relatedSites(b)}${tripChoices(b)}${taskSplitTool(b)}${ed(b)?`<div class="row">${B('addLine',I.plus+'Add line','ghost icon',b.id)}${b.lines.some(isTrip)?'':B('addTrip',I.plus+'Trip charge','ghost icon',b.id)}${B('bkStart',I.plus+'Bulk material','ghost icon','b|'+b.id)}</div>`+bkForm('b',b.id):''}
   ${billPurch(b)}
   ${ed(b)?`<label class="f">Sales tax on parts %<input id="bt-${b.id}" type="number" inputmode="decimal" step="0.25" min="0" data-btax="${b.id}" value="${b.tax??''}" placeholder="0"></label>`:''}
   ${taxLine(b)}<div class="totals">${c.tax?`<div><span>Parts tax ${b.tax}%</span><b>${money(c.tax)}</b></div>`:''}<div><span>Our cost</span><b>${money(c.cost)}</b></div><div><span>We charge</span><b>${money(c.charge)}</b></div><div><span>Profit</span><b class="${c.margin<20&&BL(b.loc).bill!=='contract'?'lowm':''}">${money(c.profit)} · ${c.margin}%</b></div></div>${agNote(b)}
@@ -4523,7 +4596,7 @@ function vBills(){
    <div class="lgrid"><label class="f">Qty<input id="bl-${b.id}-${i}-q" type="number" inputmode="decimal" step="0.25" data-bl="${b.id}|${i}|qty" value="${l.qty}"></label><label class="f">Our cost<input id="bl-${b.id}-${i}-c" type="number" inputmode="decimal" data-bl="${b.id}|${i}|cost" value="${l.cost}"></label><label class="f">We charge<input id="bl-${b.id}-${i}-p" type="number" inputmode="decimal" data-bl="${b.id}|${i}|price" value="${l.price}"></label></div>
    ${lnMk(b,l,i)}<div class="row between"><span class="meta">Line total ${money(l.qty*l.price)} · cost ${money(l.qty*l.cost)}${+l.cost>0?' · '+(BL(b.loc).bill==='contract'&&!(+l.price>0)&&!l.xb?'paid by the monthly price':mkLabel(l)):''}</span>${B('rmLine','Remove','ghost',b.id+'|'+i)}</div>`
    :`<div class="row between"><span>${esc(l.desc)}</span><span>${money(l.qty*l.price)}</span></div><div class="meta">${l.qty} × ${money(l.price)} · our cost ${money(l.qty*l.cost)}</div>`}${bkNote(l,'b',b.id,i,ed(b))}${qbLineRow(b,l,i)}</div>`).join('')}
-  ${relatedSites(b)}${tripChoices(b)}${ed(b)?`<div class="row">${B('addLine',I.plus+'Add line','ghost icon',b.id)}${b.lines.some(isTrip)?'':B('addTrip',I.plus+'Trip charge','ghost icon',b.id)}${B('bkStart',I.plus+'Bulk material','ghost icon','b|'+b.id)}</div>`+bkForm('b',b.id):''}
+  ${relatedSites(b)}${tripChoices(b)}${taskSplitTool(b)}${ed(b)?`<div class="row">${B('addLine',I.plus+'Add line','ghost icon',b.id)}${b.lines.some(isTrip)?'':B('addTrip',I.plus+'Trip charge','ghost icon',b.id)}${B('bkStart',I.plus+'Bulk material','ghost icon','b|'+b.id)}</div>`+bkForm('b',b.id):''}
   ${billPurch(b)}
   ${ed(b)?`<label class="f">Sales tax on parts %<input id="bt-${b.id}" type="number" inputmode="decimal" step="0.25" min="0" data-btax="${b.id}" value="${b.tax??''}" placeholder="0"></label>`:''}
   ${taxLine(b)}<div class="totals">${c.tax?`<div><span>Parts tax ${b.tax}%</span><b>${money(c.tax)}</b></div>`:''}<div><span>Our cost</span><b>${money(c.cost)}</b></div><div><span>We charge</span><b>${money(c.charge)}</b></div><div><span>Profit</span><b class="${c.margin<20&&BL(b.loc).bill!=='contract'?'lowm':''}">${money(c.profit)} · ${c.margin}%</b></div></div>${agNote(b)}
