@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="20261215213000">
+<meta name="build" content="20261215220000">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <script>try{var t=localStorage.getItem("dunham-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
@@ -15,6 +15,7 @@
 <link rel="icon" type="image/png" sizes="96x96" href="favicon-96.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="equip-review.css">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <meta name="robots" content="noindex, nofollow">
 <title>Dunham HVAC Field</title>
@@ -1269,6 +1270,18 @@ function merge3(base,loc,rem,cf,path){const isO=x=>x&&typeof x==='object'&&!Arra
    else cf.push({path:path+'spot',mine:gl,theirs:gr})}
   MG_SPOT.forEach(k=>keys.delete(k))}
  keys.forEach(k=>{const b=base[k],l=loc[k],r=rem[k];if(J(l)===J(b))return;if(J(r)===J(b)||J(r)===J(l)){if(l===undefined)delete out[k];else out[k]=l;return}
+  // Old tasks have no shared identity. Preserve concurrent revisions for office review.
+  if(k==='tasks' && [b,l,r].every(Array.isArray)){
+   const identified=[b,l,r].every(tasks=>tasks.every(task=>task && task.id) && new Set(tasks.map(task=>task.id)).size===tasks.length);
+   const changedDuringRemoval=identified && b.some(original=>{
+    const mine=l.find(task=>task.id===original.id), theirs=r.find(task=>task.id===original.id);
+    return (!mine && theirs && J(theirs)!==J(original)) || (!theirs && mine && J(mine)!==J(original));
+   });
+   if(!identified || changedDuringRemoval){
+    cf.push({path:path+k,mine:l,theirs:r});
+    return;
+   }
+  }
   const atom=a=>Array.isArray(a)&&(k==='labelOffset'||a.length&&a.every(x=>typeof x==='number'));
   if(Array.isArray(l)&&Array.isArray(r)&&!atom(l)&&!atom(r)){const key=x=>x&&typeof x==='object'?(x.id!=null?'i'+x.id:x.src?'s'+x.src:x.at?'a'+x.at+(x.by||''):J(x)):J(x),bm=new Map((Array.isArray(b)?b:[]).map(x=>[key(x),x])),lm=new Map(l.map(x=>[key(x),x])),rk=new Set(r.map(key));
    const gone=new Set([...bm.keys()].filter(x=>!lm.has(x))),keep=r.filter(x=>!gone.has(key(x))).map(x=>{const kx=key(x);if(!lm.has(kx)||!bm.has(kx))return x;const li=lm.get(kx),bi=bm.get(kx);if(J(li)===J(bi)||J(li)===J(x))return x;if(J(x)===J(bi))return li;if(isO(li)&&isO(x))return merge3(isO(bi)?bi:{},li,x,cf,path+k+'.'+kx.slice(1)+'.');cf.push({path:path+k+'.'+kx.slice(1),mine:li,theirs:x});return x}),add=l.filter(x=>!bm.has(key(x))&&!rk.has(key(x)));out[k]=l.length&&add.includes(l[0])?[...add,...keep]:[...keep,...add];return}
@@ -1310,7 +1323,7 @@ const fName=p=>p?String(p.name||'').split(' ')[0]:'';
 /* Who is on which page. Two people never change the same job, quote, site, unit or order at once: the first person on it can change it, and anyone who opens it after them can look until that person leaves.
    The site survey merges each person's changes as they save, so it is never locked. A phone left idle or put away lets go of the page. */
 const LK_VIEW={work:'work',quote:'quotes',place:'locs'},LK_NOUN={work:'job',quotes:'quote',locs:'customer page',units:'unit',reports:'order'};
-const LK_OK=new Set(['close','back','home','tab','work','person','unitGo','utab','uexp','uhf','uPhotos','jobJump','jump','jobF','typeF','pv','qmore','tdmore','qaMore','chAll','qprint','qcopy','copyRep','pqOpen','stOpenD','labels','rep','chatAbout','ccSite','ccUnit','dcUnit','tcUnit','dgUnit','usel','uselAll','rOpen','oJump','lkWhy']);
+const LK_OK=new Set(['close','back','home','tab','work','person','unitGo','utab','uexp','uhf','uPhotos','jobJump','jump','jobF','typeF','pv','qmore','tdmore','qaMore','chAll','qprint','qcopy','copyRep','pqOpen','stOpenD','labels','lbOne','rep','chatAbout','ccSite','ccUnit','dcUnit','tcUnit','dgUnit','usel','uselAll','rOpen','oJump','lkWhy']);
 const LK_IDLE=10*60*1000;
 const hereDev='d'+uid();let hereCh=null,hereOthers=[],hereMine={k:'',at:0},hereAct=Date.now(),hereSaid=0;
 function lockKey(){if(!S.me||viewing()||document.visibilityState==='hidden'||Date.now()-hereAct>LK_IDLE)return '';
@@ -2357,13 +2370,13 @@ const svUnsaved=d=>!!d&&(!!String(d.rs||'').trim()||(d.edit?(!d.base||svMine(d).
 const SV_LBL={tag:'Unit number',type:'Kind',lab:'Label',lt:'Label text',lv:'Where it sits',where:'Exact spot',make:'Make',model:'Model',serial:'Serial',size:'Size',ref:'Refrigerant',filters:'Filters',fm:'Filter kind',fe:'Filter reminder',fx:'Filter sizes',feats:'Features',status:'How it looks',reach:'Could you get to it',photo:'Unit photo',plate:'Nameplate photo',photoCap:'Photo note',plateCap:'Nameplate note',more:'More photos'};
 function svShow(k,v){if(k==='photo'||k==='plate')return v?'a photo':'no photo';if(k==='more')return (v||[]).length+' photo'+((v||[]).length===1?'':'s');if(k==='fx')return (v||[]).map(fxSz).filter(Boolean).join(', ')||'none';if(k==='feats')return (v||[]).join(', ')||'none';if(k==='status')return SW[v]||v;if(k==='reach')return v==='no'?"couldn't reach it":'yes';if(k==='lab')return v==='has'?'has a label':'no label';const t=String(v??'').trim();return t||'blank'}
 function svStore(n){const was=ui.svStorageError||0;ui.svStorageError=n;if(n&&n!==was)toast(n===1?"This phone is out of space, so this unit is not kept if the app closes. Tap Save now.":'This phone is low on space, so the new photos on this unit are kept only until you tap Save.')}
-function svDone(v,keep){const n=(ui.svIds||[]).filter(i=>!U(i).ghost).length,nl=svUnlab(v).length;if(keep)svKeep(1);else svDrop(v);ui.sv=null;ui.svBack=null;ui.svWarn=0;ui.svIds=[];if(stack.length>1&&stack[stack.length-2].v==='place'&&stack[stack.length-2].a===v)back();else{stack.pop();go('place',v)}toast((keep?'The unfinished unit is kept on this phone. Open the survey again to finish it. ':'')+(n?n+' unit'+(n>1?'s':'')+' added. ':'')+(nl?nl+(nl>1?' still need':' still needs')+' a label. Tap Print labels.':'Survey done.')+(n&&!boss()?' An admin or foreman will check the details.':''));}
+function svDone(v,keep){const n=(ui.svIds||[]).filter(i=>!U(i).ghost).length,nl=svUnlab(v).length;if(keep)svKeep(1);else svDrop(v);ui.sv=null;ui.svBack=null;ui.svWarn=0;ui.svIds=[];if(stack.length>1&&stack[stack.length-2].v==='place'&&stack[stack.length-2].a===v)back();else{stack.pop();go('place',v)}toast((keep?'The unfinished unit is kept on this phone. Open the survey again to finish it. ':'')+(n?n+' unit'+(n>1?'s':'')+' added. ':'')+(nl?nl+(nl>1?' still need':' still needs')+' a label. Tap Print labels. ':'')+(()=>{const k=S.units.filter(u=>!u.retired&&u.loc===v&&!svDoc(u)).length;return k?k+(k>1?' units are':' unit is')+' left to finish. They are listed in Site survey.':nl?'':'Survey done.'})()+(n&&!boss()?' An admin or foreman will check the details.':''));}
 function svFollow(loc,prev){const m=String(prev||'').match(/^(.*?)(\d+)$/);if(!m)return '';let k=+m[2];const w=m[2].length;for(let i=0;i<500;i++){k++;const t=m[1]+String(k).padStart(w,'0');if(!S.units.some(u=>!u.retired&&u.loc===loc&&nk(u.tag)===nk(t)))return t}return ''}
 function svNew(loc,prev){const type=prev?prev.type:'Rooftop unit',d={loc,type,tag:'',auto:true,lab:prev?prev.lab:'none',lv:prev?prev.lv:'Roof',where:'',make:prev?prev.make:'',model:'',serial:'',size:'',ref:prev?prev.ref:'',filters:'',fm:prev?prev.fm:'ready',fe:'',fx:[],feats:[],status:'Unknown',reach:'yes',note:'',rs:'',rsSrc:'',rsOn:'',rsId:'rp'+uid(),photo:'',plate:'',more:[],edit:null};d.tag=svNum(loc,type);if(prev&&prev.lab==='has'&&!prev.edit){const f=svFollow(loc,prev.tag);d.tag=f;d.auto=false;d.guess=!!f}d.start=svStartFp(d);return d}
 /* A survey draft is kept on this phone, per person and site, so a survey can stop at any point and pick up at the same unit and field. */
 const svKey=loc=>'dunham-sv|'+(S.demo?'demo|':'')+(S.me||'')+'|'+loc;let svKT=0;
 const svData=x=>typeof x==='string'&&x.startsWith('data:');
-function svKeep(now){clearTimeout(svKT);const run=()=>{const d=ui.sv;if(!d||viewing())return;const key=svKey(d.loc),o={v:1,at:Date.now(),d:{...d,_ph:undefined,_saveNext:undefined,labOk:undefined,_new:undefined},ids:ui.svIds||[],fld:ui.svFld||'',lost:d.lostPh||0};try{localStorage.setItem(key,JSON.stringify(o));svStore(0);return}catch(e){}
+function svKeep(now){clearTimeout(svKT);const run=()=>{const d=ui.sv;if(!d||viewing())return;const key=svKey(d.loc),o={v:1,at:Date.now(),d:{...d,_ph:undefined,_saveNext:undefined,labOk:undefined,_new:undefined,phWait:d._ph?(d._ph.pic||0)+(d._ph.plate||0):0},ids:ui.svIds||[],fld:ui.svFld||'',lost:d.lostPh||0};try{localStorage.setItem(key,JSON.stringify(o));svStore(0);return}catch(e){}
  const b=d.base||{},u=d.edit?U(d.edit):null,dd={...o.d},keep=[];let lost=d.lostPh||0;
  for(const k of ['photo','plate']){if(!svData(dd[k]))continue;if(d.edit&&svFp(dd[k])===b[k])keep.push(k);else lost++;dd[k]=''}
  if((dd.more||[]).some(m=>svData(m.src))){if(d.edit&&svFp(dd.more)===b.more){keep.push('more');dd.more=[]}else{const um=new Set(((u&&u.more)||[]).map(m=>svFp(m.src)));dd.more=dd.more.filter(m=>{if(!svData(m.src))return true;if(um.has(svFp(m.src)))return true;lost++;return false}).map(m=>svData(m.src)?{...m,src:'@u'+svFp(m.src)}:m)}}
@@ -2371,7 +2384,7 @@ function svKeep(now){clearTimeout(svKT);const run=()=>{const d=ui.sv;if(!d||view
 function svDrop(loc){clearTimeout(svKT);try{localStorage.removeItem(svKey(loc))}catch(e){}}
 function svLoad(loc){try{const o=JSON.parse(localStorage.getItem(svKey(loc))||'null');if(!o||o.v!==1||!o.d||o.d.loc!==loc)return null;o.old=Date.now()-o.at>30*864e5;return o}catch(e){return null}}
 const svHasWork=d=>!!d&&(!!String(d.rs||'').trim()||svDirty(d)||svMoved(d)||!!d.edit||!!String(d.where||'').trim()||!d.auto||d.reach==='no'||d.status!=='Unknown');
-function svStart(loc){const keep=ui.svLoc===loc?(ui.svIds||[]):[];ui.svLoc=loc;ui.svWarn=0;ui.svBack=null;const o=svLoad(loc);if(o){let d=o.d,gone='';if(d.edit){const u=U(d.edit);if(u.ghost||u.retired||u.loc!==loc){gone=u.tag||'That unit';d=svNew(loc,null)}else{const c=svFromUnit(u),byFp=new Map((u.more||[]).map(m=>[svFp(m.src),m.src]));for(const k of d.keep||[])d[k]=svCopy(c[k]);if(d.more)d.more=d.more.filter(m=>!String(m.src||'').startsWith('@u')||byFp.has(m.src.slice(2))).map(m=>String(m.src||'').startsWith('@u')?{...m,src:byFp.get(m.src.slice(2))}:m)}}delete d.keep;d.lostPh=d.lostPh||o.lost||0;if(!d.fx)d.fx=[];if(!d.more)d.more=[];if(!d.feats)d.feats=[];ui.sv=d;ui.svIds=[...new Set([...keep,...(o.ids||[])])].filter(i=>!U(i).ghost);ui.svFld=o.fld||'';if(svHasWork(d)||d.lostPh||gone){ui.svBack={at:o.at,lost:d.lostPh||0,fld:o.fld||'',old:!!o.old,gone};ui.svJump=gone?0:1}return}ui.sv=svNew(loc);ui.svIds=keep;ui.svFld=''}
+function svStart(loc){const keep=ui.svLoc===loc?(ui.svIds||[]):[];ui.svLoc=loc;ui.svWarn=0;ui.svBack=null;const o=svLoad(loc);if(o){let d=o.d,gone='';if(d.edit){const u=U(d.edit);if(u.ghost||u.retired||u.loc!==loc){gone=u.tag||'That unit';d=svNew(loc,null)}else{const c=svFromUnit(u),byFp=new Map((u.more||[]).map(m=>[svFp(m.src),m.src]));for(const k of d.keep||[])d[k]=svCopy(c[k]);if(d.more)d.more=d.more.filter(m=>!String(m.src||'').startsWith('@u')||byFp.has(m.src.slice(2))).map(m=>String(m.src||'').startsWith('@u')?{...m,src:byFp.get(m.src.slice(2))}:m)}}delete d.keep;const phWait=+d.phWait||0;delete d.phWait;d.lostPh=d.lostPh||o.lost||0;if(!d.fx)d.fx=[];if(!d.more)d.more=[];if(!d.feats)d.feats=[];ui.sv=d;ui.svIds=[...new Set([...keep,...(o.ids||[])])].filter(i=>!U(i).ghost);ui.svFld=o.fld||'';if(svHasWork(d)||d.lostPh||phWait||gone){ui.svBack={at:o.at,lost:d.lostPh||0,wait:phWait,fld:o.fld||'',old:!!o.old,gone};ui.svJump=gone?0:1}return}ui.sv=svNew(loc);ui.svIds=keep;ui.svFld=''}
 function svJumpNow(){if(!ui.svJump)return;ui.svJump=0;const f=ui.svFld||'';let e=null;if(f.startsWith('svk-'))e=document.querySelector('#svform [data-a="svSet"][data-v^="'+f.slice(4).replace(/[^a-z]/gi,'')+'|"]');else if(f)e=document.getElementById(f);if(!e)e=document.getElementById('svform');if(!e)return;e.scrollIntoView({behavior:scrollMode(),block:'center'});const box=e.closest('label')||e.closest('.row')||e;box.classList.add('svhere');setTimeout(()=>box.classList.remove('svhere'),2400)}
 document.addEventListener('input',e=>{if(ui.sv&&e.target&&e.target.closest&&e.target.closest('#svform'))svKeep()});
 document.addEventListener('focusin',e=>{const t=e.target;if(!ui.sv||!t||!t.closest||!t.closest('#svform'))return;if(t.id){ui.svFld=t.id;svKeep()}else if(t.dataset&&t.dataset.a==='svSet'){ui.svFld='svk-'+String(t.dataset.v||'').split('|')[0];svKeep()}});
@@ -2382,6 +2395,9 @@ const needChk=u=>!!(u&&!u.retired&&u.chk&&u.chk.need);
 const pFirst=id=>{const p=ix('p',S.people,id);return p?p.name.split(' ')[0]:(id?String(id).charAt(0).toUpperCase()+String(id).slice(1):'Someone')};
 function chkCard(){if(!boss())return '';const us=S.units.filter(needChk).sort((a,b)=>a.tag.localeCompare(b.tag,undefined,{numeric:true}));if(!us.length)return '';const by={};us.forEach(u=>{(by[u.loc]=by[u.loc]||[]).push(u)});
  return `<div class="card" style="border-color:var(--warn)"><h2>${us.length} unit${us.length>1?'s need':' needs'} a check</h2><div class="meta">A tech added or changed ${us.length>1?'these':'this'} in a site survey. Look over each one, then tap Details are right.</div>${Object.entries(by).map(([l,g])=>`<div class="row between" style="flex-wrap:nowrap;margin-top:6px"><span><b>${esc(L(l).name)}</b> <span class="meta">${esc(g.map(u=>u.tag).join(', '))}</span></span>${B('chkGo','Check them','sm',l)}</div>`).join('')}</div>`}
+const svDoc=u=>u.reach!=='no'&&!!u.photo&&!!(u.plate||u.serial);
+const svLeft=u=>{if(u.reach==='no')return "couldn't reach it";const r=[];if(!u.photo)r.push('no unit photo');if(!(u.plate||u.serial))r.push(u.model?'no serial or nameplate photo':'no nameplate photo, model or serial');return r.join(', ')};
+function svLeftList(all){const left=all.filter(u=>!svDoc(u)).sort((a,b)=>(a.reach==='no')-(b.reach==='no')||a.tag.localeCompare(b.tag,undefined,{numeric:true}));if(!left.length)return '';const shown=left.slice(0,30);return `<details class="pmlist" id="svleft"><summary>Left to finish · ${left.length}</summary><div class="meta">Everyone who opens this survey sees this list. Tap a unit to add what is missing.</div><div class="svlist">${shown.map(u=>`<button type="button" class="card svrow" data-a="svEdit" data-v="${u.id}"><span><b>${esc(u.tag)}</b><span class="meta">${esc(kindTxt(u))} · ${esc(whereOf(u))}</span><span class="meta">${esc(svLeft(u))}</span></span></button>`).join('')}</div>${left.length>shown.length?`<div class="meta">And ${left.length-shown.length} more.</div>`:''}</details>`}
 const svUnlab=loc=>S.units.filter(u=>!u.retired&&u.loc===loc&&u.labeled===false);
 const svSaveNow=()=>{const b=document.querySelector('[data-a="svSave"]');if(b)b.click()};
 function svDirty(d){return d&&!d.edit&&!!((d.more||[]).length||d.photo||d.plate||d.model||d.serial||d.size||d.filters||(d.fx||[]).some(s=>s.size||s.name)||d.note)}
@@ -2394,10 +2410,11 @@ function vSurvey(loc){
  const pn=id=>{const p=ix('p',S.people,id);return p?p.name.split(' ')[0]:'Someone'},grp={};all.forEach(u=>{const k=nk(u.tag);if(k)(grp[k]=grp[k]||[]).push(u)});const dups=Object.values(grp).filter(g=>g.length>1);
  const spots=[...new Set(all.map(u=>u.where).filter(Boolean))],makes=[...new Set([...SV_MAKES,...S.units.map(u=>u.make).filter(Boolean)])].sort((a,b)=>a.localeCompare(b));
  const other=!SV_KINDS.includes(d.type),ch=(k,x,lab)=>B('svSet',lab||x,'chip'+(d[k]===x?' on':''),k+'|'+x);
- return `<h1>Site survey</h1><div class="meta">${esc(l.name)}${l.site?' · '+esc(l.site):''} · ${all.length} unit${all.length===1?'':'s'} found so far</div>
+ const ak=x=>String(x||'').toLowerCase().replace(/[^a-z0-9]/g,''),twin=ak(l.addr)?S.locs.filter(o=>o.id!==loc&&!o.ghost&&!o.archived&&ak(o.addr)===ak(l.addr)):[];
+ return `<h1>Site survey</h1><div class="meta">${esc(l.name)}${l.site?' · '+esc(l.site):''} · ${all.length} unit${all.length===1?'':'s'} found so far</div>${twin.length?`<div class="hint warnh">${twin.length>1?twin.length+' other sites have':'Another site has'} this address: ${esc(twin.map(o=>o.name+(o.site?' ('+o.site+')':'')).join(', '))}. Check you are mapping the right building. Unit numbers start over at each site.</div>`:''}
  <div class="meta">Add each unit as you walk the site: its number, where it sits, and photos.</div>
- ${ui.svBack?`<div class="hint svback"><b>Picked up where you left off</b> ${d.edit?'on '+esc(U(d.edit).tag||'')+'.':d.tag?'on '+esc(d.tag)+'.':''}${ui.svBack.gone?' '+esc(ui.svBack.gone)+' was taken off this site by someone else, so the changes you started on it were not kept.':ui.svBack.lost?'':' Nothing was lost.'}${ui.svBack.old?' You stopped this survey over a month ago, so check the details before you save.':''}${ui.svBack.lost?` ${ui.svBack.lost} photo${ui.svBack.lost>1?'s were':' was'} too big to keep on this phone, so take ${ui.svBack.lost>1?'them':'it'} again.`:''}<div class="row" style="margin-top:6px">${B('svBackOk','Keep going','sm primary')}${svHasWork(d)?B('svFresh','Start this unit over','sm ghost'):''}</div></div>`:''}
- ${all.length?(()=>{const doc=all.filter(u=>u.reach!=='no'&&u.photo&&(u.plate||u.model||u.serial)).length,away=all.filter(u=>u.reach==='no').length,part=all.length-doc-away,nc=all.filter(u=>!isChecked(u)).length;return `<div class="svcount" aria-label="Survey so far"><span><b>${all.length}</b> found</span><span><b>${doc}</b> with photos and nameplate</span><span><b>${part}</b> missing photos or details</span><span><b>${away}</b> couldn't reach</span>${nc?`<span><b>${nc}</b> not checked yet</span>`:''}</div><div class="meta">These count only the units found so far, not the whole site.</div>`})():''}
+ ${ui.svBack?`<div class="hint svback"><b>Picked up where you left off</b> ${d.edit?'on '+esc(U(d.edit).tag||'')+'.':d.tag?'on '+esc(d.tag)+'.':''}${ui.svBack.gone?' '+esc(ui.svBack.gone)+' was taken off this site by someone else, so the changes you started on it were not kept.':ui.svBack.lost||ui.svBack.wait?'':' Nothing was lost.'}${ui.svBack.wait?` ${ui.svBack.wait} photo${ui.svBack.wait>1?'s were':' was'} still being added when the app closed, so take ${ui.svBack.wait>1?'them':'it'} again.`:''}${ui.svBack.old?' You stopped this survey over a month ago, so check the details before you save.':''}${ui.svBack.lost?` ${ui.svBack.lost} photo${ui.svBack.lost>1?'s were':' was'} too big to keep on this phone, so take ${ui.svBack.lost>1?'them':'it'} again.`:''}<div class="row" style="margin-top:6px">${B('svBackOk','Keep going','sm primary')}${svHasWork(d)?B('svFresh','Start this unit over','sm ghost'):''}</div></div>`:''}
+ ${all.length?(()=>{const doc=all.filter(svDoc).length,away=all.filter(u=>u.reach==='no').length,part=all.length-doc-away,nc=all.filter(u=>!isChecked(u)).length;return `<div class="svcount" aria-label="Survey so far"><span><b>${all.length}</b> found</span><span><b>${doc}</b> with photos and nameplate</span><span><b>${part}</b> missing photos or details</span><span><b>${away}</b> couldn't reach</span>${nc?`<span><b>${nc}</b> not checked yet</span>`:''}</div><div class="meta">These count only the units found so far, not the whole site.</div>${svLeftList(all)}`})():''}
  <details class="pmlist"><summary>Mapping with more than one person</summary><div class="meta">Each person opens this location and taps Site survey on their own phone. Every unit shows up on everyone's phone as soon as it is saved, and the next number skips the ones already used. Splitting the site helps, like one person on the roof and one inside.</div></details>
  ${Object.keys(byP).length?`<div class="card"><b>Also mapping this site now:</b> ${Object.entries(byP).map(([p,g])=>esc(pn(p))+' ('+g.length+' unit'+(g.length>1?'s':'')+')').join(', ')}</div>`:''}
  ${dups.length?`<div class="card svdup"><h2>Same number on ${dups.length>1?dups.length+' sets of units':'two units'}</h2><div class="meta">This happens when two people save a unit at the same moment. Give one of them the next free number.</div>${dups.map(g=>`<div class="svdupg"><b>${esc(g[0].tag)}</b>${g.map(u=>`<div class="row between"><span class="meta">${esc(u.type)}${u.where?', '+esc(u.where):''} · ${u.sv?(u.sv.by===S.me?'added by you':'added by '+esc(pn(u.sv.by))):'added earlier'}${u.labeled===false?'':' · has a label'}</span>${u.labeled===false?B('svRenum','Renumber','sm',u.id):''}</div>`).join('')}</div>`).join('')}</div>`:''}
@@ -3275,11 +3292,11 @@ function vReport(sc,tab){const all=sc==='all';if(!all){const l=L(sc);if(l.ghost|
 function vLabels(loc){
  const l=L(loc);if(l.ghost||l.archived)return '<div class="empty">That location is gone.</div>';
  const all=S.units.filter(u=>!u.retired&&u.loc===loc).sort((a,b)=>a.type.localeCompare(b.type)||a.tag.localeCompare(b.tag,undefined,{numeric:true})),need=all.filter(u=>u.labeled===false);
- const showAll=ui.lbAll||!need.length,list=showAll?all:need;
+ const one=ui.lbOne&&all.find(u=>u.id===ui.lbOne),showAll=!one&&(ui.lbAll||!need.length),list=one?[one]:showAll?all:need;
  if(!window.qrcode&&!ui.qrFail)qrLib().then(()=>{if(cur().v==='labels')render()}).catch(()=>{ui.qrFail=1;if(cur().v==='labels')render()});
  return `<div class="row between"><h1>Labels</h1>${list.length>3?B('lbPrint','Print','primary sm'):''}</div><div class="meta">${esc(l.name)}${l.site?' · '+esc(l.site):''}</div>
  <div class="hint">Print these, cut them out, and tape one on each unit. Scan the square code with a phone camera to open that unit in the app.${ui.qrFail?' The square codes did not load, so the labels show the number only.':''}</div>
- ${need.length?`<div class="row">${B('lbAll','Need a label · '+need.length,'chip'+(showAll?'':' on'),'0')}${B('lbAll','All units · '+all.length,'chip'+(showAll?' on':''),'1')}</div>`:''}
+ ${need.length||one?`<div class="row">${one?'<span class="chip on">Just '+esc(one.tag)+'</span>':''}${need.length?B('lbAll','Need a label · '+need.length,'chip'+(showAll||one?'':' on'),'0'):''}${B('lbAll','All units · '+all.length,'chip'+(showAll?' on':''),'1')}</div>`:''}
  ${list.length?`<div class="lbls" id="lbls">${list.map(u=>`<div class="lbl">${qrSvg(unitLink(u.id))}<div><b>${esc(u.tag)}</b><span>${esc(u.type)}</span><span>${esc(l.name)}</span>${u.where?`<span>${esc(u.where)}</span>`:''}<small>Dunham HVAC</small></div></div>`).join('')}</div>
  <div class="row">${B('lbPrint','Print '+list.length+' label'+(list.length>1?'s':''),'primary grow')}${list.some(u=>u.labeled===false)&&boss()?B('lbMark','Labels are on','',list.filter(u=>u.labeled===false).map(u=>u.id).join(',')):''}</div>
  ${list.some(u=>u.labeled===false)?'<div class="meta">After you tape them on, tap Labels are on so the app stops asking.</div>':''}`:'<div class="empty">No units here yet.</div>'}`;
@@ -3324,7 +3341,8 @@ function svClick(a,v){switch(a){
  case 'svFinish':if(svUnsaved(ui.sv)){ui.svWarn=1;return 1}svDone(v,0);return 1;
  case 'svPause':svDone(v,1);return 1;
  case 'svToss':if(ui.sv)ui.sv=svNew(v,null);svDone(v,0);return 1;
- case 'labels':ui.lbAll=0;go('labels',v);return 1;
+ case 'labels':ui.lbAll=0;ui.lbOne=0;go('labels',v);return 1;
+ case 'lbOne':{const u=U(v);if(!u||u.ghost||u.retired)return 1;ui.lbAll=0;ui.lbOne=u.id;sheet=null;go('labels',u.loc);return 1}
  case 'dcOpen':ui.dc=Object.assign(ui.dc||{},{unit:null});go('duct','');return 1;
  case 'dcUnit':{const u=U(v),t=+((u.specs&&u.specs.tons)||(String(u.size||'').match(/([\d.]+)\s*ton/i)||[])[1]||0);ui.dc=Object.assign(ui.dc||{},{unit:v,mode:'size',q:'',tons:t?String(t):''});sheet=null;go('duct','');return 1}
  case 'dcMode':{ui.dc=Object.assign(ui.dc||{},{mode:v});const c=ui.dc;if(v==='lay'&&!c.lay){const u=c.unit?U(c.unit):null;if(u&&!u.ghost&&u.dlay&&Array.isArray(u.dlay.secs)&&u.dlay.secs.length){c.lay={fr:u.dlay.fr||'0.08',secs:JSON.parse(JSON.stringify(u.dlay.secs))};if(u.dlay.mat)c.mat=u.dlay.mat}else c.lay=dlNew()}return 1}
@@ -3345,14 +3363,16 @@ function svClick(a,v){switch(a){
  case 'ccUnit':{const u=U(v),d=u.ghost?null:fdims(u);sheet=null;ui.cc=Object.assign(ui.cc||{},{a:d?fin(d.a):'',b:d?fin(d.b):'',n:d?String(d.n):'',unit:v,loc:'',ex:null});go('cut','');return 1}
  case 'ccSnug':{if(role()!=='admin')return 1;const e=Math.max(0,Math.min(6,+v||0));S.prefs.snug=e;save();toast(`Every cut filter now gets ${fin(e)} in extra`);return 1}
  case 'ccPick':{const[x,y,n]=v.split('|');Object.assign(ui.cc,{a:x,b:y,n});setTimeout(()=>{const e=document.getElementById('ccout');if(e)e.scrollIntoView({behavior:scrollMode(),block:'start'})},30);return 1}
- case 'lbAll':ui.lbAll=v==='1';return 1;
- case 'lbPrint':{const g=document.getElementById('lbls'),pq=document.getElementById('printq');if(!g||!pq)return 1;pq.innerHTML='<div class="lbls">'+g.innerHTML+'</div>';document.body.classList.add('pq');setTimeout(()=>{try{window.print()}catch(e){}document.body.classList.remove('pq')},50);return 0}
+ case 'lbAll':ui.lbAll=v==='1';ui.lbOne=0;return 1;
+ case 'lbPrint':{const g=document.getElementById('lbls'),pq=document.getElementById('printq');if(!g||!pq)return 1;pq.innerHTML='<div class="lbls">'+g.innerHTML+'</div>';document.body.classList.add('pq');let t=0;const off=()=>{clearTimeout(t);removeEventListener('afterprint',off);document.body.classList.remove('pq')};addEventListener('afterprint',off);t=setTimeout(off,120000);setTimeout(()=>{try{window.print()}catch(e){off()}},50);return 0}
  case 'lbMark':{if(viewing()){toast('View only. Tap Back to me to make changes.');return 1}const ids=v.split(',').filter(Boolean);ids.forEach(i=>{const u=U(i);if(!u.ghost)u.labeled=true});save();toast(ids.length+' unit'+(ids.length>1?'s':'')+' marked as labeled');return 1}
  case 'uFix':ui.utab='specs';ui.uedit=true;return 1;
  case 'uPhotos':ui.utab='specs';ui.uedit=true;setTimeout(()=>{const e=document.getElementById('uphoto');if(e)e.scrollIntoView({behavior:scrollMode(),block:'center'})},60);return 1;
  case 'uLab':{if(viewing()){toast('View only. Tap Back to me to make changes.');return 1}const u=U(v);if(!u.ghost){u.labeled=true;save();toast(u.tag+' label confirmed')}return 1}
 }return 0}
-function hashUnit(){const m=/^#u=([^&]+)/.exec(location.hash||'');if(!m||!S.me)return;let id='';try{id=decodeURIComponent(m[1])}catch(e){}try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}const u=id&&U(id);if(!u||u.ghost||u.retired||L(u.loc).ghost){toast('That unit is not in the app. It may have been removed.');return}stack=[{v:home()}];go('place',u.loc);ui.utab='over';sheet={k:'unit',id:u.id,fresh:1};render()}
+const PENDU='dunham-pendu';
+function pendUnit(){const m=/^#u=([^&]+)/.exec(location.hash||'');if(!m)return;let id='';try{id=decodeURIComponent(m[1])}catch(e){}if(id)try{localStorage.setItem(PENDU,JSON.stringify({id,at:Date.now()}))}catch(e){}}
+function hashUnit(){const m=/^#u=([^&]+)/.exec(location.hash||'');let id='';if(m){try{id=decodeURIComponent(m[1])}catch(e){}}else{try{const p=JSON.parse(localStorage.getItem(PENDU)||'null');if(p&&p.id&&Date.now()-p.at<36e5)id=String(p.id);else if(p)localStorage.removeItem(PENDU)}catch(e){}}if(!id)return;if(!S.me){pendUnit();return}try{localStorage.removeItem(PENDU)}catch(e){}if(m)try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}const u=U(id);if(!u||u.ghost){toast('That unit is not in the app. It may have been removed.');return}const l=L(u.loc);if(u.retired||l.ghost||l.archived){sheet=null;stack=[{v:home()}];if(!l.ghost&&!l.archived)go('place',u.loc);render();toast(u.tag+(u.retired?' was retired, so it is off the unit list':l.ghost?' is at a site that was removed':' is at '+l.name+', which was archived')+'. You can take this label off.');return}stack=[{v:home()}];go('place',u.loc);ui.utab='over';sheet={k:'unit',id:u.id,fresh:1};render()}
 function hashRq(){const m=/^#rq=([^&]+)/.exec(location.hash||'');if(!m||!S.me)return;let id='';try{id=decodeURIComponent(m[1])}catch(e){}try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}const r=id&&S.partreq.find(q=>q.id===id);if(!r){toast('That part request is not in the app. It may have been removed.');return}stack=[{v:home()}];go('parts');ui.pqReady=null;sheet={k:'pqd',id:r.id,fresh:1};render()}
 function rqCopyOld(t){try{const x=document.createElement('textarea');x.value=t;x.style.position='fixed';x.style.opacity='0';document.body.appendChild(x);x.select();document.execCommand('copy');x.remove()}catch(e){}}
 const rqLink=id=>location.origin+location.pathname+'#rq='+encodeURIComponent(id);
@@ -3774,7 +3794,7 @@ function vDay(){
  ${cu?`<div class="ostep"><div class="onum">2</div><div class="obody"><h2>What you did today</h2><div class="meta">Check what goes on this order. Finish anything still open right here.</div>
   ${freeC.map(doneCard).join('')}${openC.map(openCard).join('')}
   ${!freeC.length&&!openC.length?'<div class="empty">Nothing from your list here. Add what you did below.</div>':''}
-  ${isAg&&freeC.some(w=>ui.sel.includes(w.id)&&w.xb)&&freeC.some(w=>ui.sel.includes(w.id)&&!w.xb)?`<div class="meta">This sends 2 orders for ${esc(l.name)}: one for the agreement work and one for the extra work. Your hours are not counted twice: the hours on the extra work come out of the hours you type below.</div>`:''}
+  ${orderCountNote(ui.sel.map(WK).filter(Boolean))}
   ${quickForm(freeC.length||openC.length)}</div></div>
  <div class="ostep"><div class="onum">3</div><div class="obody"><h2>Hours and notes</h2>
   ${hrsBox('Hours worked today',`<input id="rh" type="number" inputmode="decimal" step="0.25" min="0" value="${esc(hrs)}">`,hrs,{day:1,k:'day'})}
@@ -3925,16 +3945,16 @@ async function splitBill(b,btn){
 }
 /* Put several orders on one invoice. b.rep stays the first order, b.reps lists all of them, b.merged keeps the originals so they can be separated again. */
 const repsOf=b=>b.reps||(b.rep?[b.rep]:[]);
-const canCmb=b=>b.status==='draft'&&acctAdmin()&&!viewing()&&b.priced!==false&&b.rep&&!b.proj&&!b.kind;
+const canCmb=b=>editableDraft(b)&&b.rep&&!b.proj&&!b.kind;
 const ordNo=id=>{const r=S.reports.find(x=>x.id===id);return r?r.no||r.title:''};
-const oneTrip=ls=>{let seen=0;return ls.filter(l=>l.desc!=='Trip charge'||l.xb||!seen++)};
+const oneTrip=ls=>{let seen=0;return ls.filter(l=>!isTrip(l)||l.xb||!seen++)};
 function mergeBills(b,o,q){
- if(!b||!o||b===o||b.loc!==o.loc||!canCmb(b)||!canCmb(o))return;
+ if(!b||!o||b===o||b.loc!==o.loc||!canCmb(b)||!canCmb(o)||billCompat(b)!==billCompat(o))return;
  const snap=x=>{const c=JSON.parse(JSON.stringify(x));delete c.merged;return c};
  const days=x=>(x.jobs||[]).map(WK).filter(Boolean).map(w=>w.doneOn),sameDay=days(o).some(d=>days(b).includes(d));
  b.merged=[...(b.merged||[snap(b)]),...(o.merged||[snap(o)])];
  const oc=JSON.parse(JSON.stringify(o.lines)),autos=new Set();if(sameDay){const ab=new Set(guysPlan(b,billGuys(b).n).filter(x=>x.auto).map(x=>x.i)),ao=new Set(guysPlan(o,billGuys(o).n).filter(x=>x.auto).map(x=>x.i));b.lines.forEach((l,i)=>ab.has(i)&&autos.add(l));oc.forEach((l,i)=>ao.has(i)&&autos.add(l))}
- const ls=[...b.lines,...oc];b.lines=sameDay?oneTrip(ls):ls;
+ const ls=[...b.lines,...oc];b.lines=sameDay&&q?oneTrip(ls):ls;
  b.reps=[...new Set([...repsOf(b),...repsOf(o)])];b.jobs=[...new Set([...(b.jobs||[]),...(o.jobs||[])])];
  if(sameDay){delete b.guys;const g=billGuys(b).n;if(g>1){const kept=setGuys(b,g,{autos});b.flags=[...(b.flags||[]),'Crew of '+g+' on the same day, so labor and the truck charge use the '+CRW_N[crwI(g)]+' rate.'+(kept?' '+kept+(kept===1?' price someone typed was':' prices someone typed were')+' kept as typed. Check them.':'')]}}
  b.title=[b.title,o.title].filter(Boolean).join('; ');b.flags=[...new Set([...(b.flags||[]),...(o.flags||[])])];
@@ -3947,7 +3967,7 @@ function splitMerged(b){
 }
 function cmbRow(b){
  if(!canCmb(b))return '';
- const os=S.bills.filter(o=>o.id!==b.id&&o.loc===b.loc&&canCmb(o));
+ const os=S.bills.filter(o=>o.id!==b.id&&o.loc===b.loc&&canCmb(o)&&billCompat(b)===billCompat(o));
  if(!os.length&&!b.merged)return '';
  return `<div class="f">${b.merged?'Orders on this invoice: '+esc(repsOf(b).map(ordNo).join(', ')):'Put another order on this invoice'}</div>
   ${os.length?`<div class="row">${os.map(o=>B('bmerge','+ '+esc(ordNo(o.rep))+' · '+esc(P(o.by)?.name||'')+' · '+money(calc(o).charge),'chip',b.id+'|'+o.id)).join('')}</div>`:''}
@@ -3962,34 +3982,113 @@ const KGN={clean:'Cleaning and maintenance',fix:'Repairs',inst:'Installs'};
 const jobGrp=w=>{const k=jobKind(w),g=k==='Install'?'inst':/^(Repair|Diagnosis)$/.test(k)?'fix':'clean';return xbOf(w)?g+'*':g};
 const grpName=g=>KGN[g.replace(/\*$/,'')]+(/\*$/.test(g)?' (extra work)':'');
 const custKey=loc=>nk(L(loc)&&L(loc).name);
-const billCompat=b=>[custKey(b.loc),BL(b.loc).bill||'hourly',+b.tax||0,b.taxCode||'',qbNameOf(b.loc).name||''].join('|');
+const billCompat=b=>[b.loc,custKey(b.loc),BL(b.loc).bill||'hourly',+b.tax||0,b.taxCode||'',qbNameOf(b.loc).name||''].join('|');
 const custBills=k=>S.bills.filter(b=>b.status==='draft'&&b.rep&&!b.proj&&!b.kind&&custKey(b.loc)===k);
-const movable=b=>canCmb(b)&&!billRet(b).length&&!billReq(b).length;
+const movable=b=>canCmb(b);
+// Preserve the rate the office entered. The fraction changes billed quantity only.
+function editableDraft(b){
+ return !!b && b.status==='draft' && !b.sent && !b.qbInv && !(b.pays||[]).length &&
+  b.priced!==false && acctAdmin() && !viewing() && !billRet(b).length && !billReq(b).length;
+}
+function tripChoices(b){
+ if(!editableDraft(b))return '';
+ const trips=b.lines.filter(isTrip);
+ if(trips.length>1)return '<div class="meta">Several trips on this invoice. Review each line above.</div>';
+ const line=trips[0];
+ if(line && !line.xb && BL(b.loc).bill==='contract' && +line.price===0)
+  return '<div class="meta">Trip covered by the agreement</div>';
+ const full=tripOf(b.loc,billGuys(b).n);
+ const selected=!line?'none':+line.qty===full.qty/2?'half':+line.qty===full.qty?'full':'custom';
+ const rate=+(line||b.tripHeld||full).price;
+ const options=[['none','None',0],['half','Half',0.5],['full','Full',1]];
+ return '<div class="f">Trip charge</div><div class="row" role="group" aria-label="Trip charge">'+
+  options.map(([key,label,f])=>'<button type="button" class="chip'+(selected===key?' on':'')+'" style="min-height:48px" aria-pressed="'+(selected===key)+'" data-a="tripChoice" data-v="'+esc(b.id+'|'+key)+'">'+label+(f?' · '+money(full.qty*rate*f):'')+'</button>').join('')+'</div>';
+}
+function chooseTrip(b,choice){
+ if(!editableDraft(b)||!['none','half','full'].includes(choice))return false;
+ const trips=b.lines.filter(isTrip),old=trips[0],contract=BL(b.loc).bill==='contract';
+ if(trips.length>1 || (old && contract && !old.xb && +old.price===0))return false;
+ if(choice==='none'){
+  if(old){b.tripHeld={...old};b.lines.splice(b.lines.indexOf(old),1)}
+ }else{
+  const rate=tripOf(b.loc,billGuys(b).n);
+  const line=old||b.tripHeld||{desc:contract?'Trip charge (extra work)':'Trip charge',...(contract?{xb:1}:{}),price:rate.price,cost:0};
+  line.qty=rate.qty*(choice==='half'?0.5:1);
+  if(choice==='half')line.halfTrip=true;else delete line.halfTrip;
+  if(!old)b.lines.unshift(line);
+  delete b.tripHeld;
+ }
+ b.tripChoice=choice;
+ return true;
+}
+// Crew members submit independently. An office order must keep its own billing group.
+function submissionGroups(jobs){
+ const groups=Object.create(null);
+ for(const w of jobs){
+  const order=w.crew|| (w.officeOrder?w.id:'');
+  const key=w.loc?w.loc+(order?'|order-'+encodeURIComponent(order):'')+(xbOf(w)?'|x':''):'_';
+  (groups[key]??=[]).push(w);
+ }
+ if(groups._ && Object.keys(groups).length>1){
+  const first=Object.keys(groups).find(key=>key!=='_');
+  groups[first].push(...groups._);
+  delete groups._;
+ }
+ return groups;
+}
+function orderCountNote(jobs){
+ const count=Object.keys(submissionGroups(jobs)).length;
+ return count>1?'<div class="meta">This sends '+count+' orders. Each job’s hours count once.</div>':'';
+}
+function crewOrderKey(b){
+ const jobs=(b.jobs||[]).map(WK);
+ const first=jobs.find(w=>w?.crew);
+ if(!first||!jobs.every(w=>w&&(!w.loc||w.loc===b.loc&&w.crew===first.crew&&!!xbOf(w)===!!xbOf(first))))return '';
+ return first.crew+(xbOf(first)?'|extra':'|regular');
+}
+function relatedSites(b){
+ if(!acctAdmin()||!b.rep||!L(b.loc)?.name)return '';
+ const customer=custKey(b.loc);
+ const others=S.bills.filter(o=>o.loc!==b.loc && o.rep && L(o.loc)?.name && custKey(o.loc)===customer);
+ if(!others.length)return '';
+ const day=bill=>new Set((bill.jobs||[]).map(WK).map(w=>w?.doneOn).filter(Boolean));
+ const dates=day(b);
+ const linked=o=>b.siteLinks?.[o.id]??o.siteLinks?.[b.id]??[...day(o)].some(d=>dates.has(d));
+ const rows=others.filter(o=>linked(o)||editableDraft(b)&&editableDraft(o));
+ if(!rows.length)return '';
+ return '<details class="lsec2"><summary>Related invoices · '+rows.filter(linked).length+'</summary>'+
+  rows.sort((a,c)=>Number(linked(c))-Number(linked(a))).map(o=>{
+   const site=L(o.loc);
+   const label=esc(site.site||site.addr||site.name)+' · Order '+esc(repsOf(o).map(ordNo).join(', ')||invNo(o))+' · '+money(calc(o).charge)+' · '+esc(INVST[invState(o)][1]);
+   const action=editableDraft(b)&&editableDraft(o)?B('siteLink',linked(o)?'Unlink':'Link','ghost sm',b.id+'|'+o.id+'|'+(linked(o)?'off':'on')):'';
+   return '<div class="row between">'+B('cOpen',label,'linkish',o.rep)+action+'</div>';
+  }).join('')+'</details>';
+}
 const mvTargets=b=>movable(b)?custBills(custKey(b.loc)).filter(o=>o!==b&&movable(o)&&billCompat(o)===billCompat(b)):[];
 const isTrip=l=>/^Trip charge/.test(l.desc||'');
 const repOfJob=(b,id)=>(WK(id)&&WK(id).rep)||b.rep;
 /* Move jobs, with their own lines, from one draft invoice to another. An invoice left with no jobs goes away, and what was left on it goes with the last job.
    A trip charge is never added by a move. Add one with + Trip charge when it is charged. */
 function mvJobs(from,to,ids){
- if(!from||!to||from===to)return 0;const set=new Set(ids.filter(id=>(from.jobs||[]).includes(id)));if(!set.size)return 0;from.noCrewJoin=to.noCrewJoin=1;
- const days=x=>(x.jobs||[]).map(WK).filter(Boolean).map(w=>w.doneOn),sameVisit=to.loc===from.loc&&[...set].map(WK).filter(Boolean).some(w=>days(to).includes(w.doneOn));
+ if(!from||!to||from===to||from.loc!==to.loc||!movable(from)||!movable(to)||billCompat(from)!==billCompat(to))return 0;const set=new Set(ids.filter(id=>(from.jobs||[]).includes(id)));if(!set.size)return 0;from.noCrewJoin=to.noCrewJoin=1;
+ 
  const cp=x=>JSON.parse(JSON.stringify(x)),titles=[...set].map(WK).filter(Boolean).map(w=>w.title);
  let add=cp(from.lines.filter(l=>l.job&&set.has(l.job)));from.lines=from.lines.filter(l=>!(l.job&&set.has(l.job)));
  const movedReps=[...set].map(id=>repOfJob(from,id));from.jobs=from.jobs.filter(j=>!set.has(j));const empty=!from.jobs.length;
  if(empty){add=add.concat(cp(from.lines));from.lines=[]}
  let ls=[...to.lines,...add];
- if(sameVisit)ls=oneTrip(ls);
+ // Keep both trips for explicit office review when consolidating invoices.
  to.lines=ls;to.jobs=[...new Set([...(to.jobs||[]),...set])];
  const fl=(from.flags||[]).filter(f=>empty||titles.some(t=>t&&f.includes(t)));to.flags=[...new Set([...(to.flags||[]),...fl])];from.flags=(from.flags||[]).filter(f=>!fl.includes(f));
  const tr=[...new Set([...repsOf(to),...movedReps,...(empty?repsOf(from):[])])];if(tr.length>1)to.reps=tr;else delete to.reps;
  if(!empty){const fr=repsOf(from).filter(r=>r===from.rep||from.jobs.some(j=>repOfJob(from,j)===r));if(fr.length>1)from.reps=fr;else delete from.reps}
  delete from.merged;delete to.merged;
- const tt=x=>(x.jobs||[]).map(WK).filter(Boolean).map(w=>w.title).join('; ');to.title=tt(to);
+ const tt=x=>(x.jobs||[]).map(WK).filter(Boolean).map(billTitle).join('; ');to.title=tt(to);
  if(empty){const i=S.bills.indexOf(from);if(i>=0)S.bills.splice(i,1)}else from.title=tt(from);
  return set.size}
 /* A job of its own goes on its own invoice with its own order number, like moving extra work off an order. */
 async function mvNew(from,ids){
- ids=ids.filter(id=>(from.jobs||[]).includes(id)&&WK(id));if(!ids.length||ids.length>=(from.jobs||[]).length)return null;
+ ids=ids.filter(id=>(from.jobs||[]).includes(id)&&WK(id));if(!movable(from)||ids.some(id=>WK(id).loc&&WK(id).loc!==from.loc)||!ids.length||ids.length>=(from.jobs||[]).length)return null;
  const ws=ids.map(WK),base=S.reports.find(r=>r.id===repOfJob(from,ids[0])),ln=L(ws[0].loc||from.loc).name;
  const whole=base&&base.id!==from.rep&&(base.jobs||[]).length&&base.jobs.every(j=>ids.includes(j))&&ids.every(j=>repOfJob(from,j)===base.id)&&!S.bills.some(x=>x.rep===base.id);
  let rid=whole?base.id:null;
@@ -3999,7 +4098,7 @@ async function mvNew(from,ids){
   r2.text='Order '+nn.no+'\n'+repText(title,ids,'',base.by,base.date);
   S.reports.forEach(r=>{if((r.jobs||[]).some(j=>ids.includes(j)))r.jobs=r.jobs.filter(j=>!ids.includes(j))});ws.forEach(w=>w.rep=r2.id);S.reports.splice(S.reports.indexOf(base)+1,0,r2);rid=r2.id}
  if(!rid)return null;
- const nb={id:uid(),loc:ws[0].loc||from.loc,rep:rid,by:(S.reports.find(r=>r.id===rid)||{}).by||from.by,date:from.date,title:'',jobs:[],lines:[],flags:[],status:'draft',priced:true,tax:from.tax,...(from.taxCode?{taxCode:from.taxCode,taxCodeId:from.taxCodeId}:{}),...(from.taxHand?{taxHand:from.taxHand}:{})};
+ const nb={id:uid(),loc:from.loc,rep:rid,by:(S.reports.find(r=>r.id===rid)||{}).by||from.by,date:from.date,title:'',jobs:[],lines:[],flags:[],status:'draft',priced:true,tax:from.tax,...(from.taxCode?{taxCode:from.taxCode,taxCodeId:from.taxCodeId}:{}),...(from.taxHand?{taxHand:from.taxHand}:{})};
  S.bills.splice(S.bills.indexOf(from)+1,0,nb);mvJobs(from,nb,ids);delete nb.reps;return nb}
 /* How the invoices would look with one invoice per kind of work for each day of work. The invoice that already has the most of a kind keeps it. */
 function sortPlan(k){
@@ -4027,7 +4126,7 @@ function custCard(k){
  const dys=new Set(plan.groups.map(x=>x.g.split('@')[1])),sum=plan.groups.map(x=>{const [g,d]=x.g.split('@');return x.n+' '+(x.n>1?'jobs':'job')+' of '+grpName(g).toLowerCase()+(dys.size>1&&d?' on '+short(d):'')}).join(', ');
  return `<details class="card ccard" id="cust-${esc(k)}"${wide?' open':''}><summary><b>${esc(name)}</b><span class="meta"> · ${bs.length} invoice${bs.length>1?'s':''} to verify · ${money(tot)}${sites.size>1?' · '+sites.size+' sites':''}</span></summary>
  ${plan.need&&plan.groups.length>1||plan.groups.some(x=>x.moves.length)?`<div class="hint"><b>Sort by kind of work?</b> One invoice each for ${esc(sum)}. Work from different days stays apart. Nothing else changes.<div class="row">${B('cSort','Sort it this way','primary',k)}</div></div>`:''}
- ${tw.length?`<div class="hint warnh">Invoices ${esc(tw.map(invNo).join(' and '))} are for the same visit and each has a trip charge. Remove one if you only charge one trip.</div>`:''}
+ ${tw.length?`<div class="hint warnh">Invoices ${esc(tw.map(invNo).join(' and '))} are for the same visit and each has a trip charge. Check each invoice’s trip choice before verifying.</div>`:''}
  ${bs.map(inv).join('')}</details>`}
 function vCust(){
  if(priceRead())priceBills();
@@ -4064,8 +4163,7 @@ async function queueOrders(btn){
  if(!ui.sel.length){msg='Check at least one job for this order.';render();return}
  btn.disabled=true;btn.textContent='Submitting…';
  {const hrs=+(ui.rh??defHours())||0,js0=ui.sel.map(WK),known=js0.reduce((a,w)=>a+(+w.hours||0),0),open=js0.filter(w=>w.loc&&!(+w.hours>0));if(hrs>known&&open.length){/* split in hundredths so the parts add back up to the total */const c=Math.round((hrs-known)*100),each=Math.floor(c/open.length);open.forEach((w,i)=>w.hours=String((each+(i<c-each*open.length?1:0))/100))}}
- const js=ui.sel.map(WK),groups={};js.forEach(w=>{const k=(w.loc||'_')+(w.loc&&xbOf(w)?'|x':'');(groups[k]=groups[k]||[]).push(w)});
- if(groups._&&Object.keys(groups).length>1){const f=Object.keys(groups).find(k=>k!=='_');groups[f].push(...groups._);delete groups._}
+ const js=ui.sel.map(WK),groups=submissionGroups(js);
  const keys=Object.keys(groups),made=[],extra=hrsText()+fuText(ui.fuIds),notes=S.dn[S.me]||'';
  for(let k of keys){
   const ws=groups[k],isX=k.endsWith('|x'),gk=k;k=k.split('|')[0];const svc=mdY(ws.map(w=>w.doneOn||today()).sort().pop());
@@ -4077,7 +4175,7 @@ async function queueOrders(btn){
   const r={id:oid,no,svc,by:S.me,date:today(),time:new Date().toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}),title,jobs:ws.map(w=>w.id),locs:locName,read:false,by_user:S.uid,followups:first?(ui.fuIds||[]).slice():[]};if(nn.tmp)r.noTmp=1;
   r.at=new Date().toISOString();r.text='Order '+no+'\n'+repText(title,r.jobs,first?notes:'',S.me,today())+(first?extra:'')+timeText(S.me,today(),k!=='_'?k:null);
   ws.forEach(w=>w.rep=r.id);S.reports.unshift(r);made.push(r);
-  if(k!=='_'&&!S.bills.some(b=>b.id===bid||!b.kind&&(b.jobs||[]).some(j=>ws.some(w=>w.id===j)))){const b=priceRead()?makeBill(k,ws,r):{id:bid,loc:k,rep:r.id,by:r.by,date:today(),title:ws.map(w=>w.title).join('; '),jobs:ws.map(w=>w.id),lines:[],flags:[],status:'draft',priced:false};b.id=bid;S.bills.unshift(b)}
+  if(k!=='_'&&!S.bills.some(b=>b.id===bid||!b.kind&&(b.jobs||[]).some(j=>ws.some(w=>w.id===j)))){const b=priceRead()?makeBill(k,ws,r):{id:bid,loc:k,rep:r.id,by:r.by,date:today(),title:ws.map(billTitle).join('; '),jobs:ws.map(w=>w.id),lines:[],flags:[],status:'draft',priced:false};b.id=bid;S.bills.unshift(b)}
  }
  ui.fuIds=[];S.dn[S.me]='';ui.sel=[];ui.unsel=[];ui.rh=undefined;ui.ht={};ui.rt='';msg='';sheet=null;ui.ocust=undefined;ui.ocOther=false;ui.qxOpen=false;
  toast((made.length>1?'Orders ':'Order ')+made.map(r=>r.no).join(' and ')+(S.demo?' submitted in demo.':' queued for sync.'));save();render();
@@ -4275,10 +4373,10 @@ const partPrice=(loc,c)=>{c=+c||0;const s=smallOf(loc);return s&&c>0&&c<s.u?+(c*
 const partRule=(loc,c)=>{const s=smallOf(loc);return s&&+c>0&&+c<s.u?s.x+'× under '+money(s.u):'+'+mkOf(loc)+'%'};
 /* A crew change only reprices lines that still hold the price the app set. A price someone typed stays unless they choose to recalculate. */
 const autoLab=(b,l,n,m)=>{const w=WK(l.job),ot=w&&w.ot?PR().ot:1;return Math.abs(+l.price-+(labHr(b.loc,n,m)*ot).toFixed(2))<0.005};
-const autoTrk=(b,l,n)=>{const t=tripOf(b.loc,n);return Math.abs(+l.price-+t.price)<0.005&&+l.qty===+t.qty};
+const autoTrk=(b,l,n)=>{const t=tripOf(b.loc,n);return Math.abs(+l.price-+t.price)<0.005&&+l.qty===t.qty*(l.halfTrip?0.5:1)};
 function guysPlan(b,n,autos){const{n:n0,m}=billGuys(b);n=Math.max(1,Math.min(9,Math.round(+n)||1));const t=tripOf(b.loc,n),out=[];
  b.lines.forEach((l,i)=>{const d=l.desc||'';if(l.proj||l.bulk||!(+l.price>0))return;let k,to;
-  if(/^Trip charge/.test(d)){k='trk';to={qty:t.qty,price:+t.price}}
+  if(/^Trip charge/.test(d)){k='trk';to={qty:t.qty*(l.halfTrip?0.5:1),price:+t.price}}
   else if(/^Labor/.test(d)&&l.job){const w=WK(l.job);k='lab';to={qty:l.qty,price:+(labHr(b.loc,n,m)*(w&&w.ot?PR().ot:1)).toFixed(2)}}else return;
   const auto=autos?autos.has(l):k==='trk'?autoTrk(b,l,n0):autoLab(b,l,n0,m),same=Math.abs(+to.price-+l.price)<0.005&&+to.qty===+l.qty;
   out.push({i,l,k,auto,same,to})});return out}
@@ -4331,14 +4429,14 @@ function makeBill(loc,ws,r){
   if(xb==='flat'&&!(+(w.xp??bl.xflat)>0))flags.push('Type the set price for the extra work: '+w.title+'.')});
  const xj=new Set(ws.filter(xbOf).map(w=>w.id));
  if(mode==='contract'&&bl.partsIn&&!allProj)lines.forEach(l=>{if(!l.proj&&!l.cust&&l.price>0&&!xj.has(l.job)&&!l.xb){l.price=0;l.incl=1}});
- return {id:uid(),loc,rep:r.id,by:r.by,date:today(),title:ws.map(w=>w.title).join('; '),jobs:ws.map(w=>w.id),lines,flags,status:'draft',priced:true,...taxNew(loc),...(gn!==gm?{guys:gn}:{})};
+ return {id:uid(),loc,rep:r.id,by:r.by,date:today(),title:ws.map(billTitle).join('; '),jobs:ws.map(w=>w.id),lines,flags,status:'draft',priced:true,...taxNew(loc),...(gn!==gm?{guys:gn}:{})};
 }
 /* A note typed in a quick order's "Notes for the office" box, or passed on from one, is for the team only.
    It stays in the job, the order, unit history and the invoice review, but never in what the customer gets. */
 const offNote=w=>w?String(w.quick?(w.onote??w.notes??''):(w.onote||'')):'';
 const custNote=w=>w&&!w.quick?String(w.notes||''):'';
 const offUnit=(w,c)=>!!(w&&w.quick&&c&&c.note&&c.note===offNote(w));
-function visitJob(w,out,pv){out.push(w.title+(xbOf(w)?' (extra work, outside your service agreement)':''));(w.tasks||[]).filter(x=>x.done).forEach(x=>out.push('  Done: '+x.t));(w.units||[]).forEach(i=>{const u=U(i),c=(w.checks||{})[i]||{};if(!u)return;out.push('  '+u.tag+' ('+String(u.type||'').toLowerCase()+'): '+(Object.prototype.hasOwnProperty.call(SW,c.result)?SW[c.result]:'No result recorded')+((c.done||[]).length?'. '+c.done.join(', '):'')+(c.note&&!offUnit(w,c)?'. '+c.note:'')+(+c.lbs>0?'. Added '+c.lbs+' lb '+(c.ref||u.ref||'refrigerant'):''))});
+function visitJob(w,out,pv){out.push(billTitle(w)+(xbOf(w)?' (extra work, outside your service agreement)':''));(w.tasks||[]).filter(x=>x.done).forEach(x=>out.push('  Done: '+x.t));(w.units||[]).forEach(i=>{const u=U(i),c=(w.checks||{})[i]||{};if(!u)return;out.push('  '+u.tag+' ('+String(u.type||'').toLowerCase()+'): '+(Object.prototype.hasOwnProperty.call(SW,c.result)?SW[c.result]:'No result recorded')+((c.done||[]).length?'. '+c.done.join(', '):'')+(c.note&&!offUnit(w,c)?'. '+c.note:'')+(+c.lbs>0?'. Added '+c.lbs+' lb '+(c.ref||u.ref||'refrigerant'):''))});
   if((w.parts||[]).length)out.push('  Parts used: '+w.parts.map(p=>(p.qty>1?p.qty+' × ':'')+p.name).join(', '));if(custNote(w))out.push('  Notes: '+custNote(w));out.push('');return out}
 function visitText(b){const ws=(b.jobs||[]).map(WK).filter(Boolean),l=L(b.loc),bl=BL(b.loc),who=[...new Set(ws.map(payWho).filter(Boolean))].map(pName).join(' and ');
  const out=['Dunham HVAC · (951) 312-5767','Visit report for '+(l?.name||'')+(l?.site?', '+l.site:''),longDate(ws[0]?.doneOn||b.date)+(who?' · '+who:''),''];
@@ -4354,8 +4452,11 @@ const calc=b=>{const cost=b.lines.reduce((a,l)=>a+l.qty*l.cost,0),sub=b.lines.re
 const billText=b=>{const c=calc(b);return `Dunham Mechanical Services (Dunham HVAC) · (951) 312-5767 · Lic. #993612\nInvoice for ${L(b.loc).name}, ${mdY(b.date)}\nDue ${mdY(addD(b.date,30))} (net 30)\n${b.title}\n\n`+b.lines.map(l=>`${l.desc}  ${l.qty} x ${money(l.price)} = ${money(l.qty*l.price)}`).join('\n')+(c.tax?`\n\nSubtotal ${money(c.sub)}\nSales tax on parts (${b.tax}%) ${money(c.tax)}`:'')+`\n\nTotal ${money(c.charge)}\n\nPlease make your check payable to:\nDUNHAM MECHANICAL SERVICES\nOverdue accounts are subject to a service charge of 5% per month.`};
 /* A crew job is one order, so its people's invoices join into one by themselves. Not after someone splits or moves them. */
 function crewJoin(){if(!acctAdmin()||viewing())return 0;let n=0;
- for(const b of S.bills.slice().reverse()){if(!S.bills.includes(b)||!canCmb(b)||b.noCrewJoin||(b.merged&&!b.crewJoined))continue;
-  const os=crewBills(b).filter(o=>!o.noCrewJoin&&!o.merged);if(!os.length)continue;os.forEach(o=>{mergeBills(b,o,1);n++});b.crewJoined=1}
+ const byInvoiceId=(left,right)=>left.id===right.id?0:left.id<right.id?-1:1;
+ for(const b of S.bills.slice().sort(byInvoiceId)){if(!S.bills.includes(b)||!b.jobs?.some(id=>WK(id)?.crew)||!canCmb(b)||b.noCrewJoin||(b.merged&&!b.crewJoined))continue;
+  const key=crewOrderKey(b);
+  if(!key||b.tripChoice)continue;
+  const os=crewBills(b).filter(o=>!o.tripChoice&&!o.noCrewJoin&&(!o.merged||o.crewJoined)&&crewOrderKey(o)===key).sort(byInvoiceId);if(!os.length)continue;os.forEach(o=>{mergeBills(b,o,1);n++});b.crewJoined=1}
  return n}
 function priceBills(){let n=0;S.bills.forEach(b=>{if(b.priced===false&&b.jobs&&b.jobs.every(WK)){const nb=makeBill(b.loc,b.jobs.map(WK),{id:b.rep,by:b.by,guys:b.guys});b.lines=nb.lines;b.flags=nb.flags;b.tax=nb.tax;b.priced=true;n++}});n+=taxBills();n+=crewJoin();if(n)save()}
 const isPartLine=l=>+l.cost>0&&!l.proj&&(l.part||!/^(Labor|Flat rate|Trip charge)/.test(l.desc||''));
@@ -4367,7 +4468,7 @@ const crewRow=(b,can)=>{if(!b.lines.some(l=>+l.price>0&&!l.proj&&(/^Trip charge/
  const rv=can&&ui.guysRev&&ui.guysRev.bid===b.id?ui.guysRev:null,pl=rv?guysPlan(b,rv.n).filter(x=>!x.same):[],man=pl.filter(x=>!x.auto),r=rateOf(b.loc,g.n),src=`<details class="lsec2"><summary class="meta">Where these prices come from</summary><div class="meta">Labor: ${money(r.lab)} an hour ${r.labPer==='crew'?'for the crew':'per guy'}, from ${rateSrc(b.loc,g.n,'lab')}. Truck charge: ${money(r.trk)} ${r.trkPer==='guy'?'per guy':'per crew'}, from ${rateSrc(b.loc,g.n,'trk')}. Prices you type on a line always win.</div></details>`;
  const review=rv&&man.length?`<div class="hint" role="group" aria-label="Crew change review"><b>Change to ${rv.n>3?'4 or more':rv.n} ${rv.n===1?'guy':'guys'}?</b> ${man.length===1?'This price was':'These prices were'} typed or changed by hand:${pl.map(x=>`<div class="meta">${esc((x.l.desc||'').split(':')[0])}: ${x.k==='trk'&&+x.l.qty!==+x.to.qty?x.l.qty+' × ':''}${money(x.l.price)} → ${x.k==='trk'&&+x.l.qty!==+x.to.qty?x.to.qty+' × ':''}${money(x.to.price)}${x.auto?'':' <b>(typed)</b>'}</div>`).join('')}<div class="row">${B('bGuysKeep','Keep my prices','primary',b.id)}${B('bGuysAll','Use new prices for all','',b.id)}${B('bGuysNo','Cancel','ghost',b.id)}</div></div>`:'';
  return can?`<div class="row mkrow"><span class="meta">Guys on this visit</span>${[1,2,3,4].map(n=>B('bGuys',n===4?'4+':String(n),'chip'+(g.n===n||(n===4&&g.n>4)?' on':''),b.id+'|'+n)).join('')}</div>${g.n!==g.m?`<div class="meta">${g.m} logged hours. Priced as a crew of ${g.n}.</div>`:''}${review}${src}`:(g.n>1?`<div class="meta">Crew of ${g.n}</div>`:'')};
-const crewBills=b=>{if(!canCmb(b))return [];const ids=new Set((b.jobs||[]).map(WK).filter(w=>w&&w.crew).flatMap(w=>crewOf(w).map(x=>x.id)));if(!ids.size)return [];return S.bills.filter(o=>o!==b&&o.loc===b.loc&&canCmb(o)&&billCompat(o)===billCompat(b)&&(o.jobs||[]).some(j=>ids.has(j)))};
+const crewBills=b=>{if(!canCmb(b))return [];const ids=new Set((b.jobs||[]).map(WK).filter(w=>w&&w.crew).flatMap(w=>crewOf(w).map(x=>x.id)));if(!ids.size)return [];return S.bills.filter(o=>o!==b&&o.loc===b.loc&&(o.jobs||[]).some(j=>ids.has(j))&&canCmb(o)&&billCompat(o)===billCompat(b))};
 const crewBillRow=b=>{const os=crewBills(b);return os.length?`<div class="hint">The rest of this crew job is on ${os.length} other invoice${os.length>1?'s':''}. ${B('crwBill','Put the crew on one invoice','primary sm',b.id)}</div>`:''};
 const billCard=b=>{const ed=b=>b.status==='draft'&&acctAdmin(),dr=b=>b.status==='draft';return (b=>{const c=calc(b),rp=S.reports.find(r=>r.id===b.rep);return `<div class="card"><div class="wtop"><div><h2>${esc(L(b.loc).name)}</h2><div class="meta">${dayLabel(b.date,true)}${rp?' · '+esc(P(rp.by).name)+' · order '+esc(b.reps?b.reps.map(ordNo).join(', '):rp.no||rp.title):''}</div></div>${dr(b)?pill('p-Needs','To verify'):pill('p-done','Verified')}</div>
   <div class="meta">Billing: ${BILLN[BL(b.loc).bill||'hourly']}</div>${crewRow(b,ed(b))}${xbPick(b)}${ed(b)&&b.lines.some(isPartLine)?'<div class="meta">Each part can be charged at our cost, at the usual markup, or any price you type in We charge. The customer only sees what we charge, never our cost.</div>':''}${(b.flags||[]).map(f=>`<div class="hint" style="background:var(--warn-soft);color:var(--warn)">${esc(f)}</div>`).join('')}
@@ -4375,7 +4476,7 @@ const billCard=b=>{const ed=b=>b.status==='draft'&&acctAdmin(),dr=b=>b.status===
    <div class="lgrid"><label class="f">Qty<input id="bl-${b.id}-${i}-q" type="number" inputmode="decimal" step="0.25" data-bl="${b.id}|${i}|qty" value="${l.qty}"></label><label class="f">Our cost<input id="bl-${b.id}-${i}-c" type="number" inputmode="decimal" data-bl="${b.id}|${i}|cost" value="${l.cost}"></label><label class="f">We charge<input id="bl-${b.id}-${i}-p" type="number" inputmode="decimal" data-bl="${b.id}|${i}|price" value="${l.price}"></label></div>
    ${lnMk(b,l,i)}<div class="row between"><span class="meta">Line total ${money(l.qty*l.price)} · cost ${money(l.qty*l.cost)}${+l.cost>0?' · '+(BL(b.loc).bill==='contract'&&!(+l.price>0)&&!l.xb?'paid by the monthly price':mkLabel(l)):''}</span>${B('rmLine','Remove','ghost',b.id+'|'+i)}</div>`
    :`<div class="row between"><span>${esc(l.desc)}</span><span>${money(l.qty*l.price)}</span></div><div class="meta">${l.qty} × ${money(l.price)} · our cost ${money(l.qty*l.cost)}</div>`}${bkNote(l,'b',b.id,i,ed(b))}${qbLineRow(b,l,i)}</div>`).join('')}
-  ${ed(b)?`<div class="row">${B('addLine',I.plus+'Add line','ghost icon',b.id)}${b.lines.some(isTrip)?'':B('addTrip',I.plus+'Trip charge','ghost icon',b.id)}${B('bkStart',I.plus+'Bulk material','ghost icon','b|'+b.id)}</div>`+bkForm('b',b.id):''}
+  ${relatedSites(b)}${tripChoices(b)}${ed(b)?`<div class="row">${B('addLine',I.plus+'Add line','ghost icon',b.id)}${b.lines.some(isTrip)?'':B('addTrip',I.plus+'Trip charge','ghost icon',b.id)}${B('bkStart',I.plus+'Bulk material','ghost icon','b|'+b.id)}</div>`+bkForm('b',b.id):''}
   ${billPurch(b)}
   ${ed(b)?`<label class="f">Sales tax on parts %<input id="bt-${b.id}" type="number" inputmode="decimal" step="0.25" min="0" data-btax="${b.id}" value="${b.tax??''}" placeholder="0"></label>`:''}
   ${taxLine(b)}<div class="totals">${c.tax?`<div><span>Parts tax ${b.tax}%</span><b>${money(c.tax)}</b></div>`:''}<div><span>Our cost</span><b>${money(c.cost)}</b></div><div><span>We charge</span><b>${money(c.charge)}</b></div><div><span>Profit</span><b class="${c.margin<20&&BL(b.loc).bill!=='contract'?'lowm':''}">${money(c.profit)} · ${c.margin}%</b></div></div>${agNote(b)}
@@ -4402,7 +4503,7 @@ function vBills(){
    <div class="lgrid"><label class="f">Qty<input id="bl-${b.id}-${i}-q" type="number" inputmode="decimal" step="0.25" data-bl="${b.id}|${i}|qty" value="${l.qty}"></label><label class="f">Our cost<input id="bl-${b.id}-${i}-c" type="number" inputmode="decimal" data-bl="${b.id}|${i}|cost" value="${l.cost}"></label><label class="f">We charge<input id="bl-${b.id}-${i}-p" type="number" inputmode="decimal" data-bl="${b.id}|${i}|price" value="${l.price}"></label></div>
    ${lnMk(b,l,i)}<div class="row between"><span class="meta">Line total ${money(l.qty*l.price)} · cost ${money(l.qty*l.cost)}${+l.cost>0?' · '+(BL(b.loc).bill==='contract'&&!(+l.price>0)&&!l.xb?'paid by the monthly price':mkLabel(l)):''}</span>${B('rmLine','Remove','ghost',b.id+'|'+i)}</div>`
    :`<div class="row between"><span>${esc(l.desc)}</span><span>${money(l.qty*l.price)}</span></div><div class="meta">${l.qty} × ${money(l.price)} · our cost ${money(l.qty*l.cost)}</div>`}${bkNote(l,'b',b.id,i,ed(b))}${qbLineRow(b,l,i)}</div>`).join('')}
-  ${ed(b)?`<div class="row">${B('addLine',I.plus+'Add line','ghost icon',b.id)}${b.lines.some(isTrip)?'':B('addTrip',I.plus+'Trip charge','ghost icon',b.id)}${B('bkStart',I.plus+'Bulk material','ghost icon','b|'+b.id)}</div>`+bkForm('b',b.id):''}
+  ${relatedSites(b)}${tripChoices(b)}${ed(b)?`<div class="row">${B('addLine',I.plus+'Add line','ghost icon',b.id)}${b.lines.some(isTrip)?'':B('addTrip',I.plus+'Trip charge','ghost icon',b.id)}${B('bkStart',I.plus+'Bulk material','ghost icon','b|'+b.id)}</div>`+bkForm('b',b.id):''}
   ${billPurch(b)}
   ${ed(b)?`<label class="f">Sales tax on parts %<input id="bt-${b.id}" type="number" inputmode="decimal" step="0.25" min="0" data-btax="${b.id}" value="${b.tax??''}" placeholder="0"></label>`:''}
   ${taxLine(b)}<div class="totals">${c.tax?`<div><span>Parts tax ${b.tax}%</span><b>${money(c.tax)}</b></div>`:''}<div><span>Our cost</span><b>${money(c.cost)}</b></div><div><span>We charge</span><b>${money(c.charge)}</b></div><div><span>Profit</span><b class="${c.margin<20&&BL(b.loc).bill!=='contract'?'lowm':''}">${money(c.profit)} · ${c.margin}%</b></div></div>${agNote(b)}
@@ -4836,7 +4937,12 @@ const agNote=b=>{const bl=BL(b.loc),ws=(b.jobs||[]).map(WK).filter(Boolean);if(w
 const XBN={'':'Covered by the agreement',hourly:'Extra work, billed hourly',flat:'Extra work, set price'};
 const xbOf=w=>w&&w.loc&&BL(w.loc).bill==='contract'&&XBN[w.xb]&&w.xb?w.xb:'';
 const xbPick=b=>{if(b.status!=='draft'||!acctAdmin()||b.kind==='agreement'||BL(b.loc).bill!=='contract')return '';const ws=(b.jobs||[]).map(WK).filter(w=>w&&!pjQ(w));if(!ws.length)return '';return `<div class="xbbox"><div class="meta">Is this work part of the agreement? Extra work is billed on top of the monthly price.</div>${ws.map(w=>`<label class="f">${esc(w.title)}<select id="xb-${b.id}-${w.id}" data-bxb="${b.id}|${w.id}">${Object.entries(XBN).map(([k,t])=>`<option value="${k}"${(w.xb||'')===k?' selected':''}>${t}</option>`).join('')}</select></label>${w.xb==='flat'?`<label class="f">Set price for this work<input id="xp-${b.id}-${w.id}" type="number" inputmode="decimal" data-bxp="${b.id}|${w.id}" value="${w.xp??(BL(b.loc).xflat||'')}" placeholder="0"></label>`:''}`).join('')}<div class="meta">Changing this rebuilds the lines on this invoice.</div>${ws.length>1&&ws.some(w=>w.xb)&&ws.some(w=>!w.xb)?B('bsplit','Put the extra work on its own invoice','',b.id):''}</div>`};
-function rebill(b){const nb=makeBill(b.loc,(b.jobs||[]).map(WK).filter(Boolean),{id:b.rep,by:b.by,guys:b.guys});b.lines=nb.lines;b.flags=nb.flags;b.priced=true}
+function rebill(b){const nb=makeBill(b.loc,(b.jobs||[]).map(WK).filter(Boolean),{id:b.rep,by:b.by,guys:b.guys});
+ if(b.tripChoice){
+  nb.lines=nb.lines.filter(l=>!isTrip(l));
+  nb.lines.unshift(...b.lines.filter(isTrip));
+ }
+ b.lines=nb.lines;b.flags=nb.flags;b.priced=true}
 const agBills=lid=>S.bills.filter(b=>b.kind==='agreement'&&b.loc===lid);
 const monName=m=>new Date(m+'-15T12:00:00').toLocaleDateString('en-US',{month:'long',year:'numeric'});
 const agDone=(lid,m)=>S.work.filter(w=>w.loc===lid&&w.status==='done'&&!w.xb&&(w.doneOn||w.date||'').startsWith(m)).length;
@@ -5446,6 +5552,7 @@ async function loginSubmit(mail,b){
  finally{loginBusy=false}
 }
 function showLogin(note){
+ pendUnit();
  document.documentElement.classList.remove('fslock');document.body.classList.remove('fsmode');
  booting=false;
  whoEl.innerHTML='';navEl.innerHTML='';sheetEl.innerHTML='';
@@ -5987,7 +6094,7 @@ function shUnit(id){
  <div class="row utabs">${[['over','Overview'],['specs','Specs'+(filled?' '+filled:'')],['hist','History '+u.history.length],['parts','Parts']].map(([k,x])=>B('utab',x,'chip'+(t===k?' on':''),k)).join('')}</div>`;
  if(t==='over'){
   const q=[['Make',u.make],['Model',u.model],['Serial',u.serial],['Size',u.size],['Filters',fdesc(u)],['Installed',u.installed?longDate(u.installed)+(ageOf(u)?' · '+ageOf(u)+' old':''):''],['Warranty',u.warranty?(warr(u)?'Until ':'Ended ')+longDate(u.warranty):''],['Replaced',st.rp?longDate(st.rp.date)+' · counts below are the new unit. The old unit\'s visits stay in History.':'']].filter(x=>x[1]);
-  h+=`${phAll(u).length?`<div class="pstrip">${phAll(u).map((m,n)=>`<span class="pthumb big"><img class="ph" src="${th(m.src)}" data-full="${m.src}" alt="${esc((m.pl?'Nameplate':'Photo')+(m.cap?': '+m.cap:' '+(n+1))+' of '+u.tag)}"></span>`).join('')}</div>${phAll(u).some(m=>m.cap)?`<div class="meta">${phAll(u).filter(m=>m.cap).map(m=>(m.pl&&!/plate|chart|diagram/i.test(m.cap)?'Nameplate: ':'')+esc(m.cap)).join(' · ')}</div>`:''}`:''}${needChk(u)?`<div class="hint" style="background:var(--warn-soft);color:var(--warn)"><b>Needs a check by an admin or foreman.</b> ${esc(pFirst(u.chk.by))} added or changed this unit in a site survey${u.chk.at?' on '+longDate(String(u.chk.at).slice(0,10)):''}. ${boss()?'Look over the photos, kinds, nameplate details, filters and label. Fix anything wrong in Specs, then tap Details are right.':'An admin or foreman will look it over.'}${boss()&&canEd?`<div class="row" style="margin-top:6px">${B('uChk','Details are right','sm primary',id)}${phAll(u).length?B('plcOpen','Check against the photo','sm',id):''}${B('uChkEd','Fix in Specs','sm',id)}</div>`:''}</div>`:u.chk&&u.chk.ok&&boss()&&u.chk.by&&u.chk.at?`<div class="meta">Details checked by ${esc(pFirst(u.chk.by))} on ${longDate(String(u.chk.at).slice(0,10))}</div>`:''}${labOff(u)?`<div class="hint" style="background:var(--warn-soft);color:var(--warn)"><b>Label does not match.</b> The label on the unit says ${esc(u.labTxt)}, but in the app it is ${esc(u.tag)}. Check you are at the right unit. Then fix the label, or tap Fix details and change the number.${canEd?`<div class="row" style="margin-top:6px">${B('uFix','Fix details','sm primary',id)}</div>`:''}</div>`:u.labeled!==false&&u.labTxt?`<div class="meta">Label on the unit says ${esc(u.labTxt)}</div>`:''}${u.labeled===false?`<div class="hint" style="background:var(--warn-soft);color:var(--warn)"><b>Needs a number label.</b> No label seen on this unit yet. Write ${esc(u.tag)} on it, or put a printed label on it, then tap Label is on now. If it already has a different number on it, tap Fix details and change the unit number to match.${canEd?`<div class="row" style="margin-top:6px">${B('uLab','Label is on now','sm primary',id)}${B('uFix','Fix details','sm',id)}</div>`:''}</div>`:''}
+  h+=`${phAll(u).length?`<div class="pstrip">${phAll(u).map((m,n)=>`<span class="pthumb big"><img class="ph" src="${th(m.src)}" data-full="${m.src}" alt="${esc((m.pl?'Nameplate':'Photo')+(m.cap?': '+m.cap:' '+(n+1))+' of '+u.tag)}"></span>`).join('')}</div>${phAll(u).some(m=>m.cap)?`<div class="meta">${phAll(u).filter(m=>m.cap).map(m=>(m.pl&&!/plate|chart|diagram/i.test(m.cap)?'Nameplate: ':'')+esc(m.cap)).join(' · ')}</div>`:''}`:''}${needChk(u)?`<div class="hint" style="background:var(--warn-soft);color:var(--warn)"><b>Needs a check by an admin or foreman.</b> ${esc(pFirst(u.chk.by))} added or changed this unit in a site survey${u.chk.at?' on '+longDate(String(u.chk.at).slice(0,10)):''}. ${boss()?'Look over the photos, kinds, nameplate details, filters and label. Fix anything wrong in Specs, then tap Details are right.':'An admin or foreman will look it over.'}${boss()&&canEd?`<div class="row" style="margin-top:6px">${B('uChk','Details are right','sm primary',id)}${phAll(u).length?B('plcOpen','Check against the photo','sm',id):''}${B('uChkEd','Fix in Specs','sm',id)}</div>`:''}</div>`:u.chk&&u.chk.ok&&boss()&&u.chk.by&&u.chk.at?`<div class="meta">Details checked by ${esc(pFirst(u.chk.by))} on ${longDate(String(u.chk.at).slice(0,10))}</div>`:''}${labOff(u)?`<div class="hint" style="background:var(--warn-soft);color:var(--warn)"><b>Label does not match.</b> The label on the unit says ${esc(u.labTxt)}, but in the app it is ${esc(u.tag)}. Check you are at the right unit. Then fix the label, or tap Fix details and change the number.${canEd?`<div class="row" style="margin-top:6px">${B('uFix','Fix details','sm primary',id)}</div>`:''}</div>`:u.labeled!==false&&u.labTxt?`<div class="meta">Label on the unit says ${esc(u.labTxt)}</div>`:''}${u.labeled===false?`<div class="hint" style="background:var(--warn-soft);color:var(--warn)"><b>Needs a number label.</b> No label seen on this unit yet. Write ${esc(u.tag)} on it, or put a printed label on it, then tap Label is on now. If it already has a different number on it, tap Fix details and change the unit number to match.${canEd?`<div class="row" style="margin-top:6px">${B('uLab','Label is on now','sm primary',id)}${B('uFix','Fix details','sm',id)}${canSv()?B('lbOne','Print this label','sm',id):''}</div>`:''}</div>`:''}
   ${q.length?`<dl class="specdl">${q.map(([a,b])=>`<dt>${a}</dt><dd>${esc(b)}</dd>`).join('')}</dl>`:`<div class="hint">No specs yet. ${canEd?B('utab','Add the nameplate info','primary','specs'):''}</div>`}
   ${role()!=='office'?`<div class="row" style="margin-top:12px">${B('dgUnit','Diagnose '+esc(u.tag),'primary grow',id)}</div>${u.lastDiag?`<div class="meta">Last diagnosed ${longDate(u.lastDiag.date)} by ${esc(P(u.lastDiag.by)?.name||'')}.</div>`:''}`:''}
   ${(()=>{const t=[],sub=x=>`<span class="tgs">${x}</span>`,np=(u.photo?1:0)+(u.plate?1:0)+(u.more||[]).length;
@@ -6031,7 +6138,7 @@ function shUnit(id){
  }
  if(t==='parts'){{const ups=upItems(u);if(ups.length)h+=`<h2>Upkeep and the parts it uses</h2>${ups.map(i=>`<div class="upi"><div><b>${esc(i.what)}</b>${i.every?' · '+esc(i.every):''}${i.next?' · next '+short(i.next):''}</div>${i.plan?(i.plan.wash?`<div class="meta">${esc(i.plan.txt)}</div>`:upPlanHtml(i.plan)):'<div class="meta">No part linked.</div>'}</div>`).join('')}${boss()?'<div class="meta">Change these under Overview, Reminders.</div>':''}`}h+=unitParts(id);if(st.parts.length)h+=`<h2>Parts used</h2>${st.parts.map(p=>`<div class="row between"><span>${p.qty>1?p.qty+' × ':''}${esc(p.name)}</span><span class="meta">${short(p.date)}</span></div>`).join('')}`}
  h+=`${priceRead()?B('mkquote','Make a quote for '+esc(u.tag),'','u:'+id):''}
- ${boss()&&t==='over'?`<details class="umore"${ui.ret===id?' open':''}><summary>More for ${esc(u.tag)}</summary><label class="f">Level<select id="uf-lv" data-uf="${id}|lv">${LV.map(x=>`<option${lvOf(u)===x?' selected':''}>${x}</option>`).join('')}</select></label>${B('retire',ui.ret===id?'Tap again to retire':'Retire unit','danger',id)}<div class="meta">Retire a unit that was removed or replaced. Its history stays.</div></details>`:''}
+ ${boss()&&t==='over'?`<details class="umore"${ui.ret===id?' open':''}><summary>More for ${esc(u.tag)}</summary><label class="f">Level<select id="uf-lv" data-uf="${id}|lv">${LV.map(x=>`<option${lvOf(u)===x?' selected':''}>${x}</option>`).join('')}</select></label>${B('lbOne','Print a new label','',id)}${B('retire',ui.ret===id?'Tap again to retire':'Retire unit','danger',id)}<div class="meta">Retire a unit that was removed or replaced. Its history stays.</div></details>`:''}
  <div class="row">${B('close','Close','grow')}${canSched()?B('new','New work for '+esc(u.tag),'primary grow','u:'+id):''}</div>`;
  return h;
 }
@@ -6388,7 +6495,7 @@ async function plateRead(who){const o=plTarget(who);if(!o)return;if(who==='sv'&&
  if(!got.model&&!got.serial)m=srcs.some(isBlurry)?'The nameplate photo looks blurry, so it could not be read. Take a sharper one, or tap Check against the photo and type the details in.':'Could not read the model or serial from the photos. Tap Check against the photo to see the plate and type them in. A close, straight photo of just the plate reads best.';
  else{m=put.length?'Filled in the '+put.map(k=>nm[k]).join(', ').replace(/, ([^,]*)$/,' and $1')+' from the plate. Check each letter and number against the photo.':'';if(diff.length)m+=(m?' ':'')+diff.map(k=>'The plate seems to read '+nm[k]+' '+got[k]+', but it says '+o[k]+' here.').join(' ')+' Tap Check against the photo to see which is right.';if(weak.length)m+=(m?' ':'')+'The phone could not read the '+weak.map(k=>nm[k]).join(' or ')+' clearly, so what is here stays as it is. Check by eye with Check against the photo.';if(!m)m='The plate matches what is already filled in.';const miss=['model','serial'].filter(k=>!got[k]);if(miss.length){const have=miss.filter(k=>String(o[k]||'').trim()),none=miss.filter(k=>!String(o[k]||'').trim());if(none.length)m+=' Could not read the '+none.join(' or ')+', so type it in.';if(have.length)m+=' Could not read the '+have.join(' or ')+' from the photo, so what is here stays as it is.'}}
  ui.plate={who,d:o,msg:m};plcSync();render();toast(put.length?'Filled in from the plate':'Done reading the plate')}
-function plBtns(who,o){const st=ui.plate&&ui.plate.who===who&&ui.plate.d===o?ui.plate:null;return `<div class="row" style="margin:6px 0">${B('plRead',st&&st.busy?'Reading…':'Read the plate','sm primary',who)}${B('plcOpen','Check against the photo','sm',who)}</div>${st?`<div class="hint">${esc(st.msg)}</div>`:'<div class="meta">Read the plate fills in the make, model and serial from your nameplate photos. Check against the photo puts the photo and the boxes on one screen.</div>'}`}
+function plBtns(who,o){const st=ui.plate&&ui.plate.who===who&&ui.plate.d===o?ui.plate:null;return `<div class="row" style="margin:6px 0">${B('plRead',st&&st.busy?'Reading…':'Read the plate','sm primary',who)}${B('plcOpen','Check against the photo','sm',who)}</div>${st?`<div class="hint">${esc(st.msg)}</div>`:'<div class="meta">Read the plate fills in the make, model and serial from your nameplate photos. Check against the photo puts the photo and the boxes on one screen.</div>'}${window.EQR?EQR.panel(who,o):''}`}
 let plc=null;
 const PLC_F=[['make','Make'],['model','Model'],['serial','Serial'],['size','Size'],['ref','Refrigerant']];
 function plcOpen(who){const o=plTarget(who);if(!o)return;if(who!=='sv'&&viewing()){toast('View only. Tap Back to me to make changes.');return}document.querySelectorAll('.plc').forEach(x=>x.remove());plc={who,o,i:0,z:1,rot:0,el:document.createElement('div')};const el=plc.el;el.className='plc';el.setAttribute('role','dialog');el.setAttribute('aria-label','Check the nameplate');document.body.appendChild(el);document.body.style.overflow='hidden';el.addEventListener('click',plcClick);onSwipe(el,e=>!!plc&&plc.z===1&&!!e.target.closest('.plcimg'),d=>{if(!plc)return;const n=plSrcs(plc.o).length;if(n<2)return;plc.i=(plc.i+d+n)%n;plc.z=1;plc.rot=0;plcDraw()});plcDraw()}
@@ -6398,17 +6505,17 @@ function plcDraw(){if(!plc)return;const o=plc.o,a=plSrcs(o),m=plcSrc(),tg=plc.wh
  <div class="plcimg" style="--z:${plc.z}">${m?`<img alt="${esc((m.pl?'Nameplate':'Photo')+(m.cap?': '+m.cap:'')+' of '+tg)}">`:'<div class="empty">No photos yet.</div>'}</div>
  <div class="plcbar">${a.length>1?`<button type="button" class="sm" data-p="prev" aria-label="Last photo">‹</button><span class="meta">${plc.i+1} of ${a.length}${m&&m.cap?' · '+esc(m.cap):''}</span><button type="button" class="sm" data-p="next" aria-label="Next photo">›</button>`:`<span class="meta">${m&&m.cap?esc(m.cap):'1 photo'}</span>`}<span class="grow"></span><button type="button" class="sm" data-p="zout" aria-label="Zoom out">−</button><button type="button" class="sm" data-p="zin" aria-label="Zoom in">+</button><button type="button" class="sm" data-p="rot">Turn</button></div>
  <div class="plcf"><div class="meta">Zoom in with + and slide the photo around to read it. What you type saves as you go.</div><div class="grid2">${PLC_F.map(([k,lab])=>`<label class="f">${lab}<input id="plc-${k}" ${att(k)} value="${esc(o[k]||'')}" autocorrect="off" spellcheck="false"${k==='model'||k==='serial'?' autocapitalize="characters"':''}${k==='ref'?' list="plcrefs"':''}${k==='make'?' list="plcmakes"':''}></label>`).join('')}</div><datalist id="plcrefs">${REFS.map(r=>`<option value="${r}">`).join('')}</datalist><datalist id="plcmakes">${PL_MAKES.map(r=>`<option value="${r}">`).join('')}</datalist>
- <div class="row" style="margin-top:6px"><button type="button" class="sm" data-p="read">${ui.plate&&ui.plate.busy?'Reading…':'Read the plate'}</button></div><div class="meta" id="plc-msg">${ui.plate&&ui.plate.d===o?esc(plcMsg(ui.plate.msg)):''}</div></div>`;
+ <div class="row" style="margin-top:6px"><button type="button" class="sm" data-p="read">${ui.plate&&ui.plate.busy?'Reading…':'Read the plate'}</button></div><div class="meta" id="plc-msg">${ui.plate&&ui.plate.d===o?esc(plcMsg(ui.plate.msg)):''}</div><div id="plc-eqr">${window.EQR?EQR.panel(plc.who,o):''}</div></div>`;
  plcImg()}
 function plcImg(){const im=plc&&plc.el.querySelector('.plcimg img'),m=plcSrc();if(!im||!m)return;if(!plc.rot){im.src=m.src;return}const want=plc.rot,src=m.src;plPrep(src,0,want).then(c=>{if(plc&&plc.rot===want&&plcSrc()&&plcSrc().src===src)im.src=c.toDataURL('image/jpeg',.9)}).catch(()=>{im.src=src})}
 const plcMsg=t=>String(t||'').replace('Tap Check against the photo to see which is right.','Look at the photo above to see which is right.').replace('Tap Check against the photo to see the plate and type them in.','Type them in from the photo above.').replace(', or tap Check against the photo and type the details in.',', or type the details in from the photo above.').replace('Tap Check against the photo and type the details in.','Type the details in from the photo above.').replace('Check by eye with Check against the photo.','Check it by eye in the photo above.');
-function plcSync(){if(!plc)return;PLC_F.forEach(([k])=>{const e=document.getElementById('plc-'+k);if(e&&document.activeElement!==e)e.value=plc.o[k]||''});const b=plc.el.querySelector('[data-p="read"]');if(b)b.textContent=ui.plate&&ui.plate.busy?'Reading…':'Read the plate';const mm=document.getElementById('plc-msg');if(mm)mm.textContent=ui.plate&&ui.plate.d===plc.o?plcMsg(ui.plate.msg):''}
+function plcSync(){if(!plc)return;PLC_F.forEach(([k])=>{const e=document.getElementById('plc-'+k);if(e&&document.activeElement!==e)e.value=plc.o[k]||''});const b=plc.el.querySelector('[data-p="read"]');if(b)b.textContent=ui.plate&&ui.plate.busy?'Reading…':'Read the plate';const mm=document.getElementById('plc-msg');if(mm)mm.textContent=ui.plate&&ui.plate.d===plc.o?plcMsg(ui.plate.msg):'';const eq=document.getElementById('plc-eqr');if(eq&&window.EQR)eq.innerHTML=EQR.panel(plc.who,plc.o)}
 function plcClick(e){const b=e.target.closest('[data-p]');if(!b||!plc)return;const k=b.dataset.p,n=plSrcs(plc.o).length,box=plc.el.querySelector('.plcimg');
  if(k==='close'){plcClose();return}
  if(k==='prev'||k==='next'){plc.i=(plc.i+(k==='next'?1:-1)+n)%n;plc.z=1;plc.rot=0;plcDraw();return}
  if(k==='zin'||k==='zout'){const z0=plc.z;plc.z=Math.max(1,Math.min(5,plc.z+(k==='zin'?1:-1)));if(box){const cx=(box.scrollLeft+box.clientWidth/2)/z0,cy=(box.scrollTop+box.clientHeight/2)/z0;box.style.setProperty('--z',plc.z);requestAnimationFrame(()=>{if(!plc)return;box.scrollLeft=cx*plc.z-box.clientWidth/2;box.scrollTop=cy*plc.z-box.clientHeight/2})}return}
  if(k==='rot'){plc.rot=(plc.rot+1)%4;plcImg();return}
- if(k==='read'){plateRead(plc.who);return}}
+ if(k==='read'){window.EQR?EQR.read(plc.who):plateRead(plc.who);return}}
 function plcClose(){if(!plc)return;plc.el.remove();plc=null;document.body.style.overflow=sheet?'hidden':'';save();render()}
 let tessP=null;
 function loadTess(){return tessP||(tessP=new Promise((ok,no)=>{if(window.Tesseract)return ok(window.Tesseract);const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';s.onload=()=>ok(window.Tesseract);s.onerror=()=>{tessP=null;no(new Error('load'))};document.head.appendChild(s)}))}
@@ -6474,7 +6581,7 @@ function billSrc(b){
  const jobOf=l=>l.job&&WK(l.job)||ws.slice().sort((x,y)=>y.title.length-x.title.length).find(w=>(l.desc||'').includes(w.title));
  return b.lines.map((l,i)=>{const d=l.desc||'',r={l,i,rep:b.rep,ok:[],note:[],warn:[],pics:[]};
   if(l.bulk){const k=l.bulk;r.ok.push(bkText(k));if(priceRead())r.ok.push('Our cost '+money(k.cost)+' at '+money(k.uc)+' per '+(k.m==='area'?'ft of '+k.pn:k.u)+', waste included.');if(Math.abs((+l.qty||0)-(+fin(k.qty)||0))>0.01)r.warn.push('The line says '+l.qty+', but the cut sheet is for '+fin(k.qty)+'.');if((k.tossed||k.endS)&&k.why)r.note.push('Leftover thrown away: '+k.why+'.');if(!k.taken)r.note.push('Not taken out of stock yet. Tap Take it out of stock on the line.');else r.ok.push('Taken out of stock on '+longDate(k.taken)+'.');return r}
-  if(/^Trip charge/.test(d)){const g=billGuys(b),tp=tripOf(b.loc,g.n),cov=mode==='contract'&&!l.xb,t=cov?0:tp.price,src=(BL(b.loc).crw?'this customer\'s rates':'your price list')+(g.n>1?' for '+CRW_N[crwI(g.n)]:'');near(l.price,t)?r.ok.push(cov?'Covered by the service agreement.':'Truck charge from '+src+': '+money(t)+(tp.qty>1?' a guy, '+tp.qty+' guys':'')+'.'):r.warn.push('The rate from '+src+' is '+money(t)+'. This line charges '+money(l.price)+'.');if(!cov&&!near(l.qty,tp.qty))r.warn.push('The rate is per '+(tp.qty>1?'guy, so '+tp.qty:'crew, so 1')+'. This line has '+l.qty+'.');return r}
+  if(/^Trip charge/.test(d)){const g=billGuys(b),tp=tripOf(b.loc,g.n),cov=mode==='contract'&&!l.xb,t=cov?0:tp.price,src=(BL(b.loc).crw?'this customer\'s rates':'your price list')+(g.n>1?' for '+CRW_N[crwI(g.n)]:'');near(l.price,t)?r.ok.push(cov?'Covered by the service agreement.':'Truck charge from '+src+': '+money(t)+(tp.qty>1?' a guy, '+tp.qty+' guys':'')+'.'):r.warn.push('The rate from '+src+' is '+money(t)+'. This line charges '+money(l.price)+'.');if(l.halfTrip)r.ok.push('Half a trip on this invoice.');if(!cov&&!near(l.qty,tp.qty*(l.halfTrip?0.5:1)))r.warn.push('The rate is per '+(tp.qty>1?'guy, so '+tp.qty:'crew, so 1')+'. This line has '+l.qty+'.');return r}
   if(l.proj){const q=(S.quotes||[]).find(x=>x.id===l.proj);r.ok.push('Install'+(q?': '+(q.title||'project')+(q.no?', quote '+q.no:''):'')+'. Our cost is the labor and parts logged on it.');return r}
   if(/^(Labor|Flat rate)/.test(d)){const w=jobOf(l);if(!w){r.warn.push('No job on this order matches this line. It may have been typed in by hand.');return r}
    const ot=w.ot?PR().ot:1,flat=/^Flat rate/.test(d),who=w.doneBy||w.who,day=who&&w.doneOn&&typeof myShifts==='function'&&clockOn()?myShifts(who,w.doneOn):[],atSite=day.filter(x=>x.loc===w.loc),seg=atSite.length?atSite:day;
@@ -6753,7 +6860,10 @@ function parts2Click(a,v){
  case 'uedit':ui.uedit=!ui.uedit;if(!ui.uedit)save();return 1;
  case 'uChk':{if(viewing()){toast('View only. Tap Back to me to make changes.');return 1}const u=U(v);if(!u.ghost&&boss()){u.chk={ok:1,by:S.me,at:new Date().toISOString()};save();toast(u.tag+' details checked')}return 1}
  case 'plcOpen':plcOpen(v);return 1;
- case 'plRead':plateRead(v);return 1;
+ case 'plRead':(window.EQR?EQR.read(v):plateRead(v));return 1;
+ case 'eqrUse':if(window.EQR)EQR.use(v);return 1;
+ case 'eqrKeep':if(window.EQR)EQR.keep(v);return 1;
+ case 'eqrStop':if(window.EQR)EQR.stop(v);return 1;
  case 'uChkEd':ui.utab='specs';ui.uedit=true;return 1;
  case 'chkGo':sheet=null;ui.typeF='nochk';ui.move=false;ui.mv=null;ui.design=false;ui.mapMove=false;ui.pv='list';go('place',v);return 1;
  case 'rep':go('ureport',v);return 1;
@@ -7060,8 +7170,8 @@ function shRev(){const l=L(ui.ocust),js=ui.sel.map(WK).filter(Boolean),svc=mdY(j
  const wrongDay=js.some(w=>w.doneOn!==today());
  return `<h1>Is this right?</h1><div class="meta">Read it over before it goes to the office.</div>
  <div class="revcust"><span class="meta">Customer</span><b>${esc(l?.name||'No customer')}</b><span class="meta">${[l?.site,l?.addr].filter(Boolean).map(esc).join(' · ')}</span>${B('revCust','Wrong customer?','ghost')}</div>
- <dl class="specdl"><dt>Order number${l&&BL(l.id).bill==='contract'&&js.some(w=>xbOf(w))&&js.some(w=>!xbOf(w))?'s':''}</dt><dd>${esc(no)}${l&&BL(l.id).bill==='contract'&&js.some(w=>xbOf(w))&&js.some(w=>!xbOf(w))?' and '+orderLetter(ordLocalNext(svc)+1):''} <span class="meta">(about)</span></dd><dt>Service date</dt><dd>${longDate(js.map(w=>w.doneOn||today()).sort().pop())}${wrongDay?' <span class="meta">(some work is from an earlier day)</span>':''}</dd><dt>Hours</dt><dd>${hrs?esc(hrs)+' hr':'<span style="color:var(--warn)">Not entered</span>'}</dd></dl>
- ${l&&BL(l.id).bill==='contract'&&js.some(w=>xbOf(w))&&js.some(w=>!xbOf(w))?`<div class="meta"><b>This sends 2 orders.</b> One for the work the agreement covers, one for the extra work billed on top.</div>`:''}
+ <dl class="specdl"><dt>Orders</dt><dd>${Object.keys(submissionGroups(js)).length===1?esc(no)+' (about)':Object.keys(submissionGroups(js)).length+' separate orders'}</dd><dt>Service date</dt><dd>${longDate(js.map(w=>w.doneOn||today()).sort().pop())}${wrongDay?' <span class="meta">(some work is from an earlier day)</span>':''}</dd><dt>Hours</dt><dd>${hrs?esc(hrs)+' hr':'<span style="color:var(--warn)">Not entered</span>'}</dd></dl>
+ ${orderCountNote(js)}
  ${laborReview(js,hrs)}<h2>Work · ${js.length}</h2>${js.map(w=>`<div class="revjob"><b>${esc(w.title)}</b>${xbOf(w)?' '+pill('p-Needs','Extra work'):''}${w.loc&&w.loc!==ui.ocust?' <span class="pill p-Down">Different customer</span>':''}
   ${(w.tasks||[]).length||(w.left||[]).length?`<div class="meta">${(w.tasks||[]).map(x=>esc(tkLine(x,w))).concat(leftLines(w).map(esc)).join('<br>')}</div>`:''}
   ${uPills(w)}
@@ -8074,7 +8184,7 @@ if(a==='chatLeave'){if(viewing())return;if(!confirm('Leave this chat? You will s
   case 'who':{const mo=(draft.more||[]).filter(x=>x!==draft.who);if(!v){draft.who=null;draft.more=[];break}if(!canSched()){draft.who=v;draft.more=[];break}
    if(draft.who===v){draft.who=mo.shift()||null;draft.more=mo}else if(mo.includes(v))draft.more=mo.filter(x=>x!==v);else if(!draft.who){draft.who=v;draft.more=mo}else draft.more=[...mo,v];break}
   case 'saveNew':if(!draft.title.trim()&&(draft.tasks||[]).length){draft.title=autoTitle(draft);draft.autoT=true}if(!draft.title.trim()){msg='Type what needs doing.';break}
-   S.work.push({id:uid(),title:draft.title.trim(),...wtFields(draft),loc:draft.loc||null,units:draft.loc?draft.units:[],date:draft.date||today(),who:draft.who,urgent:draft.urgent,ot:!!draft.ot,repeat:+draft.repeat||0,repeatWk:+draft.repeatWk||0,status:'todo',checks:{},hours:'',parts:[],notes:'',...(draft.loc&&BL(draft.loc).bill==='contract'&&draft.xb?{xb:draft.xb,...(draft.xb==='flat'&&draft.xp!==''&&draft.xp!=null?{xp:+draft.xp||0}:{})}:{})});
+   S.work.push({id:uid(),title:draft.title.trim(),...(canSched()?{officeOrder:true}:{}),...wtFields(draft),loc:draft.loc||null,units:draft.loc?draft.units:[],date:draft.date||today(),who:draft.who,urgent:draft.urgent,ot:!!draft.ot,repeat:+draft.repeat||0,repeatWk:+draft.repeatWk||0,status:'todo',checks:{},hours:'',parts:[],notes:'',...(draft.loc&&BL(draft.loc).bill==='contract'&&draft.xb?{xb:draft.xb,...(draft.xb==='flat'&&draft.xp!==''&&draft.xp!=null?{xp:+draft.xp||0}:{})}:{})});
    {const lead=S.work[S.work.length-1],more=draft.who&&canSched()?(draft.more||[]).filter(x=>x&&x!==draft.who):[];more.forEach(pid=>crewAdd(lead,pid));draft.more=[];
    toast('Added'+(draft.who?' for '+P(draft.who).name+(more.length?' and '+more.length+' more':''):' to Unassigned')+(draft.date&&draft.date!==today()?', '+dayLabel(draft.date):''));}sheet=null;msg='';break;
   case 'start':WK(v).status='doing';toast('Job started');break;
@@ -8117,9 +8227,21 @@ if(a==='chatLeave'){if(viewing())return;if(!confirm('Leave this chat? You will s
   case 'verify':{const bl=S.bills.find(q=>q.id===v);if(!bl){toast('That invoice is not here anymore.');return}if(bl.status!=='draft'){toast('That invoice is already verified.');return}if(!canVerify()){toast('You do not have access to verify invoices.');return}if(billRet(bl).length){toast('This order was sent back for a fix. Verify it after the tech sends it again.');return}taxFreeze(bl);qbFreeze(bl);bl.status='verified';if(sheet&&sheet.k==='bchk')sheet=null;toast('Verified');break}
   case 'unverify':{const bl=S.bills.find(q=>q.id===v);if(!bl){toast('That invoice is not here anymore.');return}if(bl.status==='draft'){toast('That invoice is already open.');return}if(!canReopen()){toast('Only accounting can reopen an invoice.');return}qbThaw(bl);bl.status='draft';ui.bf='draft';break}
   case 'addLine':S.bills.find(q=>q.id===v).lines.push({desc:'',qty:1,cost:0,price:0});break;
-  case 'addTrip':{const bl=S.bills.find(q=>q.id===v);if(!bl||bl.status!=='draft'||!acctAdmin()||bl.lines.some(isTrip))return;const tp=tripOf(bl.loc,billGuys(bl).n),ct=BL(bl.loc).bill==='contract';bl.lines.unshift(ct?{desc:'Trip charge (extra work)',xb:1,qty:tp.qty,cost:0,price:tp.price}:{desc:'Trip charge',qty:tp.qty,cost:0,price:tp.price});save();render();toast('Trip charge added. Change the price on the line if needed.');return}
+  case 'siteLink':{
+   const [id,other,mode]=v.split('|'),left=S.bills.find(o=>o.id===id),right=S.bills.find(o=>o.id===other);
+   if(!editableDraft(left)||!editableDraft(right)||left.loc===right.loc||!L(left.loc)?.name||!L(right.loc)?.name||custKey(left.loc)!==custKey(right.loc))return;
+   const owner=id<other?left:right,peer=owner===left?right:left;
+   (owner.siteLinks??={})[peer.id]=mode==='on';
+   save();render();return
+  }
+  case 'tripChoice':{
+   const [id,choice]=v.split('|');
+   if(chooseTrip(S.bills.find(o=>o.id===id),choice)){save();render()}
+   return
+  }
+  case 'addTrip':{const draftBill=S.bills.find(q=>q.id===v);if(draftBill&&!draftBill.lines.some(isTrip)&&chooseTrip(draftBill,'full')){save();render();toast('Trip charge added.')}return}
   case 'blTrip':{const [l,k]=v.split('|');if(!acctAdmin()||!L(l))return;if(k==='ask')BL(l).trip='ask';else delete BL(l).trip;save();render();toast(k==='ask'?'New invoices for this customer start with no trip charge. Add one with + Trip charge when you charge it.':'New invoices for this customer start with a trip charge.');return}
-  case 'rmLine':S.bills.find(q=>q.id===x).lines.splice(+y,1);break;
+  case 'rmLine':{const invoice=S.bills.find(q=>q.id===x);if(!invoice||invoice.status!=='draft'||!acctAdmin()||viewing()||!invoice.lines[+y])return;if(isTrip(invoice.lines[+y]))invoice.tripChoice='none';invoice.lines.splice(+y,1);break}
   case 'bGuys':{const[bid,n]=v.split('|'),b=S.bills.find(q=>q.id===bid);if(!b||b.status!=='draft'||!acctAdmin()||viewing())break;
    if(guysPlan(b,+n).some(x=>!x.auto&&!x.same)){ui.guysRev={bid,n:Math.max(1,Math.min(9,Math.round(+n)||1))};break}
    ui.guysRev=null;setGuys(b,+n);toast('Priced for '+(+n>3?'4 or more':n)+(+n===1?' guy':' guys'));break}
@@ -8233,7 +8355,7 @@ document.addEventListener('input',e=>{
  else if(t.dataset.ql){const[id,i,k]=t.dataset.ql.split('|');QQ(id).linesAuto=false;QQ(id).lines[i][k]=k==='desc'?t.value:+t.value||0}
  else if(t.dataset.btax){const b=S.bills.find(x=>x.id===t.dataset.btax);if(b&&b.status==='draft'&&acctAdmin()){b.tax=Math.max(0,+t.value||0);b.taxHand=1}}
  else if(t.dataset.pr)S.price[t.dataset.pr]=+t.value||0;
- else if(t.dataset.bl){const[bid,i,k]=t.dataset.bl.split('|');S.bills.find(q=>q.id===bid).lines[i][k]=k==='desc'?t.value:+t.value||0}
+ else if(t.dataset.bl){const[bid,i,k]=t.dataset.bl.split('|');const invoice=S.bills.find(q=>q.id===bid),line=invoice?.lines[i];if(!line||!acctAdmin()||viewing()||invoice.status!=='draft')return;if(isTrip(line)){invoice.tripChoice='custom';if(k==='qty')delete line.halfTrip}line[k]=k==='desc'?t.value:+t.value||0}
  else if(t.id==='pn'){const c=bookCost(t.value.trim()),pp=document.getElementById('pp');if(c!=null&&pp)pp.value=c;return}
  else if(t.id==='dn'||t.id==='rt'||t.id==='rh'){if(t.id==='dn')S.dn[S.me]=t.value;else if(t.id==='rh')ui.rh=t.value;else ui.rt=t.value;document.getElementById('report').textContent=reportText()}
  else return;
@@ -8348,5 +8470,6 @@ document.addEventListener('change',e=>{const t=e.target;if(!t.dataset||!t.datase
 addEventListener('scroll',()=>{const t=sugId&&document.getElementById(sugId);if(t&&!sugEl.hidden)sugPlace(t)},{passive:true});
 if(window.visualViewport)visualViewport.addEventListener('resize',()=>{const t=sugId&&document.getElementById(sugId);if(t&&!sugEl.hidden)sugPlace(t)});
 </script>
+<script src="equip-review.js" defer></script>
 </body>
 </html>
