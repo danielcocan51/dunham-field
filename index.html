@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="20261215053000">
+<meta name="build" content="20261215060000">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <script>try{var t=localStorage.getItem("dunham-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
@@ -3729,7 +3729,7 @@ async function splitBill(b,btn){
  if(r){const svc=r.svc||mdY(r.date);
   const nn=await ordNum(svc);no=nn.no;
   const title=(ln+' (extra work): '+xs.map(w=>w.title).join(', ')).slice(0,90);
-  const r2={id:uid(),no,svc,by:r.by,date:r.date,time:r.time,title,jobs:xs.map(w=>w.id),locs:r.locs,read:r.read,by_user:r.by_user,followups:[]};if(nn.tmp)r2.noTmp=1;
+  const r2={id:uid(),no,svc,by:r.by,date:r.date,time:r.time,title,jobs:xs.map(w=>w.id),locs:r.locs,read:r.read,...(r.readBy&&typeof r.readBy==='object'?{readBy:{...r.readBy}}:{}),by_user:r.by_user,followups:[]};if(nn.tmp)r2.noTmp=1;
   r2.text='Order '+no+'\n'+repText(title,r2.jobs,'',r.by,r.date);
   r.jobs=(r.jobs||[]).filter(i=>!xs.some(w=>w.id===i));if((r.title||'').startsWith(ln+': '))r.title=(ln+': '+keep.map(WK).filter(Boolean).map(w=>w.title).join(', ')).slice(0,90);
   xs.forEach(w=>w.rep=r2.id);S.reports.splice(S.reports.indexOf(r)+1,0,r2);rid=r2.id}
@@ -6992,7 +6992,7 @@ function openFoundOrder(id){
  const r=S.reports.find(o=>o.id===id);
  if(!canOpenOrder(r)){toast('This order is no longer available here.');return}
  if(role()==='tech'){sheet={k:'sentOrder',id,fresh:1};return}
- sheet=null;stack=[{v:'reports'}];ui.ot='orders';ui.of='all';ui.oq='';ui.oAll=1;ui.open=id;anim=true;
+ sheet=null;stack=[{v:'reports'}];ui.ot='orders';ui.of='all';ui.oq='';ui.oAll=1;ui.open=id;readMark(r);anim=true;
  requestAnimationFrame(()=>{
   if(cur().v==='reports'&&curSeg()==='orders'&&ui.open===id)jumpTo(document.getElementById('order-'+id));
  });
@@ -7344,9 +7344,10 @@ function partsClick(a,v,b,e){
  case 'stQ':{const s=S.stock.find(q=>q.id===x);if(+y<0&&!s.qty)return 1;s.qty=Math.max(0,s.qty+(+y));invLog(s,{d:+y,kind:'adj',why:'Quick change'});return 1}
  case 'stUse':ui.stOpen=ui.stOpen===v&&ui.stMode==='use'?null:v;ui.stMode='use';return 1;
  case 'stMove':ui.stOpen=ui.stOpen===v&&ui.stMode==='move'?null:v;ui.stMode='move';return 1;
- case 'stUseGo':{const s=S.stock.find(q=>q.id===v),j=WK(val('stj')),n=Math.min(s.qty,Math.max(1,parseInt(val('stjq'))||1));if(!j){toast('Pick the job');return 1}s.qty-=n;invLog(s,{d:-n,job:j.id,kind:'use'});j.parts.push({name:s.name,qty:n,cost:s.cost??undefined,sell:s.sell??undefined,stock:s.id});ui.stOpen=null;toast(n+' × '+s.name+' added to '+j.title);return 1}
+ case 'stUseGo':{const s=S.stock.find(q=>q.id===v),j=WK(val('stj')),n=Math.min(s.qty,Math.max(1,parseInt(val('stjq'))||1));if(!j){toast('Pick the job');return 1}s.qty-=n;invLog(s,{d:-n,job:j.id,kind:'use'});j.parts.push({name:s.name,qty:n,cost:s.cost??undefined,sell:s.sell??undefined,stock:s.id,took:n});ui.stOpen=null;toast(n+' × '+s.name+' added to '+j.title);return 1}
  case 'stMoveGo':{const s=S.stock.find(q=>q.id===v),to=val('stpl'),n=Math.min(s.qty,Math.max(1,parseInt(val('stmq'))||1));const t=S.stock.find(q=>q.place===to&&nk(q.name)===nk(s.name));
-  if(t){t.qty+=n;(t.log=t.log||[]).push({d:n,by:S.me,at:today(),from:s.place})}else S.stock.push({id:uid(),name:s.name,qty:n,place:to,min:0,cost:s.cost,log:[{d:n,by:S.me,at:today(),from:s.place}]});s.qty-=n;(s.log=s.log||[]).push({d:-n,by:S.me,at:today(),to});if(!s.qty&&!s.min)S.stock=S.stock.filter(q=>q!==s);ui.stOpen=null;toast('Moved to '+to);return 1}
+  if(!s||!to||to===s.place){toast(!s?'That part is not here anymore.':'Pick a different place.');return 1}
+  if(t){t.qty+=n;invLog(t,{d:n,from:s.place,kind:'move'})}else{const nt={id:uid(),name:s.name,qty:n,place:to,min:0,cost:s.cost};['pn','vendor','qbItem','qbName','sell','taxable','cat','unit'].forEach(k=>{if(s[k]!=null&&s[k]!=='')nt[k]=s[k]});invLog(nt,{d:n,from:s.place,kind:'move'});S.stock.push(nt)}s.qty-=n;invLog(s,{d:-n,to,kind:'move'});if(!s.qty&&!s.min&&!(s.log||[]).some(e=>e.kind==='use'||e.job))S.stock=S.stock.filter(q=>q!==s);ui.stOpen=null;toast('Moved to '+to);return 1}
  case 'stReq':{const s=S.stock.find(q=>q.id===v);S.partreq.push({id:uid(),item:s.name,qty:stNeed(s),loc:null,unit:null,job:null,by:S.me,date:today(),status:'requested',note:'Restock '+s.place,log:[{s:'requested',by:S.me,at:new Date().toISOString()}]});toast('Request sent');return 1}
  }
  return 0;
@@ -7649,7 +7650,9 @@ if(a==='chatLeave'){if(viewing())return;if(!confirm('Leave this chat? You will s
   case 'allGood':confirmRemaining(WK(v));break;
   case 'addPart':{const n=canonPart(val('pn'));if(!n)break;const part={name:n,qty:Math.max(1,parseInt(val('pq'))||1)};notePart(n);if(ui.partCust){part.owner='cust';part.cost=0;WK(v).parts.push(part);break}
    if(priceRead()&&val('pp')!==''){part.cost=Math.max(0,+val('pp')||0);if(bookCost(n)==null)S.book.push({name:n,cost:part.cost})}WK(v).parts.push(part);break}
-  case 'rmPart':{const w_=WK(x),p_=w_.parts[+y];if(p_&&p_.fk){const[uu,kk]=p_.fk.split('|'),c_=w_.checks[uu],it_=upItems(U(uu)).find(i=>i.k===kk);if(c_&&it_){c_.done=(c_.done||[]).filter(d=>nk(d)!==nk(it_.done));upSync(w_,uu);toast('Part removed and put back in stock');break}}w_.parts.splice(+y,1);toast('Part removed');break}
+  case 'rmPart':{const w_=WK(x),p_=w_.parts[+y];if(p_&&p_.fk){const[uu,kk]=p_.fk.split('|'),c_=w_.checks[uu],it_=upItems(U(uu)).find(i=>i.k===kk);if(c_&&it_){c_.done=(c_.done||[]).filter(d=>nk(d)!==nk(it_.done));upSync(w_,uu);toast('Part removed and put back in stock');break}}let back='';if(p_&&p_.stock&&!p_.fk){const s_=S.stock.find(q=>q.id===p_.stock),k_=+(p_.took??0)||0;if(s_&&k_>0){s_.qty+=k_;invLog(s_,{d:k_,job:w_.id,kind:'return',why:'Removed from the job'});back=s_.place||''}}
+ if(p_&&p_.bulk&&p_.bulk.taken&&!p_.fk){const x_=S.stock.find(q=>q.id===p_.bulk.id);if(x_){x_.left=+((+x_.left||0)+(+p_.bulk.take||0)).toFixed(3);invLog(x_,{d:+(+p_.bulk.take||0).toFixed(3),job:w_.id,why:'Removed from the job'});back=back||x_.place||''}const sp_=p_.bulk.spareId&&S.stock.find(q=>q.id===p_.bulk.spareId);if(sp_&&p_.bulk.spare>0){sp_.qty=Math.max(0,sp_.qty-p_.bulk.spare);invLog(sp_,{d:-p_.bulk.spare,why:'Spare taken back',job:w_.id})}}
+ w_.parts.splice(+y,1);toast(back?'Part removed and put back in stock ('+back+')':'Part removed');break}
   case 'complete':msg=complete(WK(v));if(msg){const m=msg;setTimeout(()=>finJump(m),60)}break;
   case 'addLocX':ui.addLoc=0;render();return 1;
   case 'addLocOpen':ui.addLoc=1;render();setTimeout(()=>{const e=document.getElementById('ln');if(e){e.focus();e.scrollIntoView({block:'center'})}},30);return 1;
