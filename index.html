@@ -4431,6 +4431,8 @@ function makeBill(loc,ws,r){
   const qq=qtOf(w);if(qq){
    if(!lines.some(l=>l.quote===qq.id)){const prev=S.bills.some(b=>b.rep!==(r&&r.id)&&!(b.reps||[]).includes(r&&r.id)&&(b.lines||[]).some(l=>l.quote===qq.id&&+l.price>0));
     qq.lines.forEach((l,i)=>lines.push({desc:l.desc,qty:+l.qty||1,cost:+l.cost||0,price:prev?0:+l.price||0,quote:qq.id,qi:i,job:w.id}))}
+   (w.parts||[]).filter(p=>p.owner==='cust').forEach(p=>{lines.push({desc:'Customer supplied: '+p.name,qty:p.qty||1,cost:0,price:0,cust:1});
+    if(qq.lines.some(l=>+l.price>0&&invKey(l.desc||'').includes(invKey(p.name))))flags.push('The customer gave their own '+p.name+', but quote '+qq.no+' has a price for it. Lower that quote line if they should not pay for it.')});
    return}
   if(w.quote&&QQ(w.quote)&&!pjQ(w))flags.push(w.title+' came from quote '+QQ(w.quote).no+', which is not marked accepted, so it is billed by the hour.');
   const xb=xbOf(w),jm=xb||mode,h=+w.hours||0,ot=w.ot?PR().ot:1,tags=w.units.length?' ('+w.units.map(i=>U(i).tag).join(', ')+')':'';
@@ -7630,17 +7632,21 @@ const catOf=n=>{const x=CAT_ALL.find(c=>invKey(c.n)===invKey(n));if(x)return x.c
 const myTruck=()=>'Truck: '+(me()?.name||'').split(' ')[0];
 /* Where a part on a job came from. The tech picks the place, and that place's count goes down once. Picking another place puts it back first. */
 const pfOk=p=>p&&p.owner!=='cust'&&!p.fk&&!p.purchase&&!p.bulk;
+/* The pick also covers the customer's own part: no cost to us and no charge to them, but it stays on the record. */
+const pfAny=p=>p&&!p.fk&&!p.purchase&&!p.bulk;
 const pfOpts=p=>(S.stock||[]).filter(x=>!x.bulk&&!isBulk(x)&&invKey(x.name)===invKey(p.name)&&(x.qty>0||x.id===p.stock));
-function pfSet(w,i,sid){const p=w&&w.parts[i];if(!pfOk(p))return;
+function pfSet(w,i,sid){const p=w&&w.parts[i];if(!pfAny(p))return;
+ if(p.owner==='cust'){if(sid==='cust')return;delete p.owner;if('ocost' in p){if(p.ocost==null)delete p.cost;else p.cost=p.ocost;delete p.ocost}else if(+p.cost===0)delete p.cost}
  if(p.stock){const o=S.stock.find(q=>q.id===p.stock),k=+(p.took??0)||0;if(o&&k>0){o.qty+=k;invLog(o,{d:k,job:w.id,kind:'return',why:'Changed where it came from'})}delete p.stock;delete p.took}
  delete p.nostk;if(sid==='none'){p.nostk=1;return}
+ if(sid==='cust'){p.ocost=p.cost??null;p.owner='cust';p.cost=0;return}
  const s=sid&&S.stock.find(q=>q.id===sid);if(!s)return;const n=+p.qty||1,k=Math.min(s.qty,n);if(k>0){s.qty-=k;invLog(s,{d:-k,job:w.id,kind:'use'})}p.stock=s.id;p.took=k;
  if(k<n)toast('Only '+k+' '+(/^(Truck|At) /.test(s.place)?'on ':'at ')+s.place.replace(/^At /,'')+'. Fix the count on the stock page if that is wrong.')}
 /* New part on a job: if the tech's own truck has it, use that. They can pick another place. */
 function pfAuto(w,i){const p=w&&w.parts[i];if(!pfOk(p)||p.stock||p.nostk)return;const t=pfOpts(p).find(x=>x.place===myTruck()&&x.qty>0);if(t)pfSet(w,i,t.id)}
-function pfSel(w,p,i){if(!pfOk(p))return '';const os=pfOpts(p);if(!os.length&&!p.stock)return '';
+function pfSel(w,p,i){if(!pfAny(p))return '';const cu=p.owner==='cust',os=cu?pfOpts({name:p.name}):pfOpts(p);
  const lab=x=>(/^(Truck|At) /.test(x.place)?x.place.replace(/^At /,'Site: '):x.place)+' ('+(x.id===p.stock?x.qty+(+p.took||0):x.qty)+')';
- return `<label class="f pfrom">Came from<select data-pfrom="${w.id}|${i}" aria-label="Where ${esc(p.name)} came from">${p.stock||p.nostk?'':'<option value="" selected>Pick where it came from</option>'}${os.map(x=>`<option value="${x.id}"${x.id===p.stock?' selected':''}>${esc(lab(x))}</option>`).join('')}<option value="none"${p.nostk?' selected':''}>Bought it, not from stock</option></select></label>`}
+ return `<label class="f pfrom">Came from<select data-pfrom="${w.id}|${i}" aria-label="Where ${esc(p.name)} came from">${p.stock||p.nostk||cu?'':'<option value="" selected>Pick where it came from</option>'}${os.map(x=>`<option value="${x.id}"${x.id===p.stock?' selected':''}>${esc(lab(x))}</option>`).join('')}<option value="none"${p.nostk?' selected':''}>Bought it, not from stock</option><option value="cust"${cu?' selected':''}>The customer's own part</option></select></label>${cu?'<div class="meta pfrom">No cost to us and no charge on the invoice. It shows on the invoice as theirs.</div>':''}`}
 const usedSince=(rows,days)=>rows.reduce((a,s)=>a+(s.log||[]).filter(x=>x.d<0&&(x.kind==='use'||x.job||x.req)&&x.at>=D(-days)).reduce((b,x)=>b-x.d,0),0);
 function invLog(s,entry){(s.log=s.log||[]).push({by:S.me,at:today(),t:new Date().toISOString(),...entry})}
 function vInv(){
