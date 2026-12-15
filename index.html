@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="20261215070000">
+<meta name="build" content="20261215110000">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <script>try{var t=localStorage.getItem("dunham-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
@@ -34,7 +34,7 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 .tdbox{display:flex;flex-direction:column;gap:6px}.tdrow{flex-wrap:wrap;gap:6px}.tdrow .chip{flex:0 0 auto;white-space:normal;text-align:left}
 
 .crwg{display:grid;grid-template-columns:auto 1fr 1fr;gap:6px 8px;align-items:center;margin:8px 0}.crwg input,.crwg select{width:100%;min-width:0;margin:0}.crwg b{font-size:13px}.lsec2{margin:10px 0}.lsec2 summary{cursor:pointer;padding:6px 0}
-.lkbar{margin:8px 0}.lkd [data-a]:not(.lkok){opacity:.45}
+.lkbar{margin:8px 0}.ccard>summary{cursor:pointer;padding:4px 0}.cinv{border:1px solid var(--line);border-radius:12px;padding:10px;margin:8px 0}.cjob{padding:6px 0;border-top:1px solid var(--line)}.cjob:first-of-type{border-top:0}.lkd [data-a]:not(.lkok){opacity:.45}
 .repcmp{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}.repv{border:1px solid var(--line2);border-radius:12px;background:var(--surface);padding:8px;min-width:0;overflow-wrap:anywhere}.repv.on{border-color:var(--blue);box-shadow:0 0 0 1px var(--blue)}.repv.dim{opacity:.7}.repv p{margin:4px 0 8px}@media(max-width:360px){.repcmp{grid-template-columns:1fr}}
 </style>
 </head>
@@ -3836,6 +3836,90 @@ function cmbRow(b){
   ${os.length?`<div class="row">${os.map(o=>B('bmerge','+ '+esc(ordNo(o.rep))+' · '+esc(P(o.by)?.name||'')+' · '+money(calc(o).charge),'chip',b.id+'|'+o.id)).join('')}</div>`:''}
   ${b.merged?B('bunmerge','Separate into one invoice per order','ghost',b.id):''}`;
 }
+
+/* ===== Invoices by customer =====
+   Several people and several orders can end up at one customer. The office sorts the jobs into invoices: one job can move to another invoice for the same customer, or get its own.
+   Jobs only share an invoice when the sites bill the same way, use the same tax and go to the same QuickBooks customer. Prices someone typed stay as typed. */
+const jobKind=w=>{if(!w)return 'Repair';if(pjQ(w))return 'Install';const c={};(w.units||[]).forEach(i=>{const k=(w.checks||{})[i]&&w.checks[i].kind;if(k)c[k]=(c[k]||0)+1});const ks=Object.entries(c).sort((a,b)=>b[1]-a[1]);return ks.length?ks[0][0]:defKind(w)};
+const KGN={clean:'Cleaning and maintenance',fix:'Repairs',inst:'Installs'};
+const jobGrp=w=>{const k=jobKind(w),g=k==='Install'?'inst':/^(Repair|Diagnosis)$/.test(k)?'fix':'clean';return xbOf(w)?g+'*':g};
+const grpName=g=>KGN[g.replace(/\*$/,'')]+(/\*$/.test(g)?' (extra work)':'');
+const custKey=loc=>nk(L(loc)&&L(loc).name);
+const billCompat=b=>[custKey(b.loc),BL(b.loc).bill||'hourly',+b.tax||0,b.taxCode||'',qbNameOf(b.loc).name||''].join('|');
+const custBills=k=>S.bills.filter(b=>b.status==='draft'&&b.rep&&!b.proj&&!b.kind&&custKey(b.loc)===k);
+const movable=b=>canCmb(b)&&!billRet(b).length&&!billReq(b).length;
+const mvTargets=b=>movable(b)?custBills(custKey(b.loc)).filter(o=>o!==b&&movable(o)&&billCompat(o)===billCompat(b)):[];
+const isTrip=l=>/^Trip charge/.test(l.desc||'');
+const repOfJob=(b,id)=>(WK(id)&&WK(id).rep)||b.rep;
+/* Move jobs, with their own lines, from one draft invoice to another. An invoice left with no jobs goes away, and what was left on it goes with the last job. */
+function mvJobs(from,to,ids){
+ if(!from||!to||from===to)return 0;const set=new Set(ids.filter(id=>(from.jobs||[]).includes(id)));if(!set.size)return 0;
+ const days=x=>(x.jobs||[]).map(WK).filter(Boolean).map(w=>w.doneOn),sameVisit=to.loc===from.loc&&[...set].map(WK).filter(Boolean).some(w=>days(to).includes(w.doneOn));
+ const cp=x=>JSON.parse(JSON.stringify(x)),titles=[...set].map(WK).filter(Boolean).map(w=>w.title);
+ let add=cp(from.lines.filter(l=>l.job&&set.has(l.job)));from.lines=from.lines.filter(l=>!(l.job&&set.has(l.job)));
+ const movedReps=[...set].map(id=>repOfJob(from,id));from.jobs=from.jobs.filter(j=>!set.has(j));const empty=!from.jobs.length,trip=from.lines.find(isTrip);
+ if(empty){add=add.concat(cp(from.lines));from.lines=[]}
+ let ls=[...to.lines,...add];
+ if(sameVisit)ls=oneTrip(ls);
+ else if(!empty&&trip&&!to.lines.some(isTrip)){ls.unshift(cp(trip));to.flags=[...(to.flags||[]),'A trip charge was copied here with the moved work. Remove it if you only charge one trip for that visit.']}
+ to.lines=ls;to.jobs=[...new Set([...(to.jobs||[]),...set])];
+ const fl=(from.flags||[]).filter(f=>empty||titles.some(t=>t&&f.includes(t)));to.flags=[...new Set([...(to.flags||[]),...fl])];from.flags=(from.flags||[]).filter(f=>!fl.includes(f));
+ const tr=[...new Set([...repsOf(to),...movedReps,...(empty?repsOf(from):[])])];if(tr.length>1)to.reps=tr;else delete to.reps;
+ if(!empty){const fr=repsOf(from).filter(r=>r===from.rep||from.jobs.some(j=>repOfJob(from,j)===r));if(fr.length>1)from.reps=fr;else delete from.reps}
+ delete from.merged;delete to.merged;
+ const tt=x=>(x.jobs||[]).map(WK).filter(Boolean).map(w=>w.title).join('; ');to.title=tt(to);
+ if(empty){const i=S.bills.indexOf(from);if(i>=0)S.bills.splice(i,1)}else from.title=tt(from);
+ return set.size}
+/* A job of its own goes on its own invoice with its own order number, like moving extra work off an order. */
+async function mvNew(from,ids){
+ ids=ids.filter(id=>(from.jobs||[]).includes(id)&&WK(id));if(!ids.length||ids.length>=(from.jobs||[]).length)return null;
+ const ws=ids.map(WK),base=S.reports.find(r=>r.id===repOfJob(from,ids[0])),ln=L(ws[0].loc||from.loc).name;
+ const whole=base&&base.id!==from.rep&&(base.jobs||[]).length&&base.jobs.every(j=>ids.includes(j))&&ids.every(j=>repOfJob(from,j)===base.id)&&!S.bills.some(x=>x.rep===base.id);
+ let rid=whole?base.id:null;
+ if(!rid&&base){const svc=base.svc||mdY(base.date),nn=await ordNum(svc);if(!S.bills.includes(from))return null;
+  const title=(ln+': '+ws.map(w=>w.title).join(', ')).slice(0,90);
+  const r2={id:uid(),no:nn.no,svc,by:base.by,date:base.date,time:base.time,title,jobs:ids.slice(),locs:base.locs,read:base.read,...(base.readBy&&typeof base.readBy==='object'?{readBy:{...base.readBy}}:{}),by_user:base.by_user,followups:[],office:1};if(nn.tmp)r2.noTmp=1;
+  r2.text='Order '+nn.no+'\n'+repText(title,ids,'',base.by,base.date);
+  S.reports.forEach(r=>{if((r.jobs||[]).some(j=>ids.includes(j)))r.jobs=r.jobs.filter(j=>!ids.includes(j))});ws.forEach(w=>w.rep=r2.id);S.reports.splice(S.reports.indexOf(base)+1,0,r2);rid=r2.id}
+ if(!rid)return null;
+ const nb={id:uid(),loc:ws[0].loc||from.loc,rep:rid,by:(S.reports.find(r=>r.id===rid)||{}).by||from.by,date:from.date,title:'',jobs:[],lines:[],flags:[],status:'draft',priced:true,tax:from.tax,...(from.taxCode?{taxCode:from.taxCode,taxCodeId:from.taxCodeId}:{}),...(from.taxHand?{taxHand:from.taxHand}:{})};
+ S.bills.splice(S.bills.indexOf(from)+1,0,nb);mvJobs(from,nb,ids);delete nb.reps;return nb}
+/* How the invoices would look with one invoice per kind of work for each day of work. The invoice that already has the most of a kind keeps it. */
+function sortPlan(k){
+ const bs=custBills(k).filter(movable),buckets={};bs.forEach(b=>(buckets[billCompat(b)]??=[]).push(b));const out=[];
+ for(const bk in buckets){const list=buckets[bk],gs={};list.forEach(b=>(b.jobs||[]).forEach(j=>{const w=WK(j);if(w)(gs[jobGrp(w)+'@'+(w.doneOn||b.date||'')]??=[]).push({b,j})}));
+  const used=new Set();Object.entries(gs).sort((a,b)=>b[1].length-a[1].length).forEach(([g,js])=>{
+   const cnt=b=>js.filter(x=>x.b===b).length,t=list.filter(b=>!used.has(b)&&cnt(b)>0).sort((a,b)=>cnt(b)-cnt(a)||list.indexOf(a)-list.indexOf(b))[0]||null;if(t)used.add(t);
+   out.push({g,n:js.length,target:t,moves:js.filter(x=>x.b!==t)})})}
+ return {groups:out,need:out.some(x=>x.moves.length||!x.target)}}
+async function doSort(k){const p=sortPlan(k);let n=0,made=0;
+ for(const x of p.groups){let t=x.target;const ms=x.moves.filter(m=>S.bills.includes(m.b));if(!ms.length)continue;
+  if(!t){const f=ms[0].b,ids=ms.filter(m=>m.b===f).map(m=>m.j);t=await mvNew(f,ids);if(!t)continue;made++;n+=ids.length}
+  for(const m of ms){if(t.jobs.includes(m.j)||!S.bills.includes(m.b))continue;n+=mvJobs(m.b,t,[m.j])}}
+ return {n,made}}
+/* Two invoices for the same visit that both have a trip charge. */
+const tripTwice=bs=>{const seen={},out=new Set();bs.forEach(b=>{if(!b.lines.some(isTrip))return;(b.jobs||[]).map(WK).filter(Boolean).forEach(w=>{const key=b.loc+'|'+w.doneOn;if(seen[key]&&seen[key]!==b){out.add(seen[key]);out.add(b)}else seen[key]=b})});return [...out]};
+function custCard(k){
+ const bs=custBills(k);if(!bs.length)return '';const name=L(bs[0].loc).name,sites=new Set(bs.flatMap(b=>(b.jobs||[]).map(WK).filter(Boolean).map(w=>w.loc||b.loc)));
+ const plan=sortPlan(k),tw=tripTwice(bs),tot=bs.reduce((a,b)=>a+calc(b).charge,0),wide=ui.cOpen===k||bs.length>1;
+ const jobRow=(b,j)=>{const w=WK(j);if(!w)return '';const key=b.id+'|'+j,open=ui.cMv===key,ts=open?mvTargets(b):[];
+  return `<div class="cjob"><div class="row between"><span><b>${esc(w.title)}</b><span class="meta"> · ${esc(grpName(jobGrp(w)))} · ${esc(fName(P(payWho(w)))||'')}${w.doneOn?' · '+esc(short(w.doneOn)):''}${sites.size>1?' · '+esc(L(w.loc||b.loc).site||''):''}</span></span>${movable(b)&&(mvTargets(b).length||b.jobs.length>1)?B('cMv',open?'Cancel':'Move','ghost sm',key):''}</div>
+  ${open?`<div class="row">${ts.map(t=>B('cMvTo','To invoice '+esc(invNo(t)),'chip',key+'|'+t.id)).join('')}${b.jobs.length>1?B('cMvTo','Its own invoice','chip',key+'|new'):''}</div>${custBills(k).filter(o=>o!==b&&movable(o)&&billCompat(o)!==billCompat(b)).length?'<div class="meta">Some invoices for this customer are left out because their site bills a different way, uses a different tax or goes to a different QuickBooks customer.</div>':''}`:''}</div>`};
+ const inv=b=>`<div class="cinv"><div class="row between"><span><b>Invoice ${esc(invNo(b))}</b><span class="meta"> · ${money(calc(b).charge)} · order ${esc(repsOf(b).map(ordNo).join(', '))}${b.lines.some(isTrip)?'':' · no trip charge'}</span></span>${B('cOpen','Open','ghost sm',b.rep)}</div>
+  ${(b.jobs||[]).map(j=>jobRow(b,j)).join('')}${movable(b)?'':`<div class="meta">${b.priced===false?'Not priced yet, so it stays as it is for now.':billRet(b).length?'Sent back to the tech, so it stays as it is until they send it again.':billReq(b).length?'The tech asked to change it, so it stays as it is until you answer.':'Only an accounting admin can move jobs.'}</div>`}</div>`;
+ const dys=new Set(plan.groups.map(x=>x.g.split('@')[1])),sum=plan.groups.map(x=>{const [g,d]=x.g.split('@');return x.n+' '+(x.n>1?'jobs':'job')+' of '+grpName(g).toLowerCase()+(dys.size>1&&d?' on '+short(d):'')}).join(', ');
+ return `<details class="card ccard" id="cust-${esc(k)}"${wide?' open':''}><summary><b>${esc(name)}</b><span class="meta"> · ${bs.length} invoice${bs.length>1?'s':''} to verify · ${money(tot)}${sites.size>1?' · '+sites.size+' sites':''}</span></summary>
+ ${plan.need&&plan.groups.length>1||plan.groups.some(x=>x.moves.length)?`<div class="hint"><b>Sort by kind of work?</b> One invoice each for ${esc(sum)}. Work from different days stays apart. Nothing else changes.<div class="row">${B('cSort','Sort it this way','primary',k)}</div></div>`:''}
+ ${tw.length?`<div class="hint warnh">Invoices ${esc(tw.map(invNo).join(' and '))} are for the same visit and each has a trip charge. Remove one if you only charge one trip.</div>`:''}
+ ${bs.map(inv).join('')}</details>`}
+function vCust(){
+ if(priceRead())priceBills();
+ const ks=[...new Set(S.bills.filter(b=>b.status==='draft'&&b.rep&&!b.proj&&!b.kind).map(b=>custKey(b.loc)))],cnt=k=>custBills(k).length;
+ ks.sort((a,b)=>cnt(b)-cnt(a)||String(L(custBills(a)[0].loc).name).localeCompare(String(L(custBills(b)[0].loc).name)));
+ const many=ks.filter(k=>cnt(k)>1||ui.cOpen===k),one=ks.filter(k=>!many.includes(k));
+ return `<div class="row between"><h1>Invoices by customer</h1></div>${segRow()}<div class="meta">Every invoice waiting to verify, grouped by customer. Move a job to another invoice, give it its own invoice, or sort them by kind of work. Prices you typed stay as typed.</div>
+ ${many.map(custCard).join('')}${one.length?`<details class="pmlist"${many.length?'':' open'}><summary>Customers with one invoice · ${one.length}</summary>${one.map(custCard).join('')}</details>`:''}
+ ${ks.length?'':'<div class="empty">Nothing waiting to verify.</div>'}`}
 /* Order numbers. The next letter is the highest one this phone knows for that day plus one, or the server's next number if that is higher.
    A number made without the server (no signal) ends in "?" until sync gets a real one. Demo numbers are final. */
 const letterOf=no=>{const l=String(no||'').split(' ').pop().replace(/[^A-Z]/g,'');return l?letterNum(l):-1};
@@ -4048,7 +4132,7 @@ function vOrders(){
  <div class="row">${B('of','All','chip'+(f==='all'?' on':''),'all')}${B('of','To verify '+nd,'chip'+(f==='draft'?' on':''),'draft')}${B('of','Verified','chip'+(f==='ok'?' on':''),'ok')}</div>`:''}
  <input id="oq" type="search" placeholder="Order, customer, tech or notes" value="${esc(ui.oq||'')}" aria-label="Search orders">
  ${days.map(d=>`<h2>${dayLabel(d,true)}</h2><div class="repgrid">`+rs.filter(r=>r.date===d).map(r=>{const b=billOf(r),ot=ordTitle(r);return `<div id="order-${esc(r.id)}" class="card${ui.open===r.id?' open':''}"><button type="button" class="wmain" style="padding:0" data-a="rOpen" data-v="${r.id}"><span class="wtop"><span class="wtitle">${esc(ot.t||'Order '+(r.no||''))}</span>${retOn(r)?pill('p-urgent','Sent back'):showPrice&&b?(b.status==='draft'?pill('p-Needs','To verify'):pill('p-done','Verified')):isRead(r)?pill('p-done','Read'):pill('p-doing','New')}</span><span class="meta">${esc(r.locs||'No customer')} · ${esc(P(r.by)?.name||'')} · ${r.time}${showPrice&&b&&b.priced!==false?' · <b>'+money(calc(b).charge)+'</b>':''}</span><span class="meta">Order ${esc(r.no||'(number coming)')}${ot.x?' · extra work':''}</span></button>
-  ${ui.open===r.id?`${showPrice&&b?`<details class="pmlist"><summary>What the tech sent</summary><pre>${esc(r.text)}</pre></details>`:`<pre>${esc(r.text)}</pre>`}${retFix(r)}${retOn(r)&&r.by!==S.me?`<div class="hint warnh">Sent back to ${esc(fName(P(r.by))||'the tech')}: ${esc(r.ret.why)}</div>`:''}${retHist(r)}${repPhotos(r.jobs)}${showPrice?payHrsRows(r.jobs):''}${showPrice&&b?billCard(b):''}<div class="row">${B('copyRep','Copy order','grow',r.id)}</div>${edLink('reports',r.id)}${b?edLink('bills',b.id).replace('Edit history','Invoice edit history'):''}`:''}</div>`}).join('')+'</div>').join('')+(cut?B('oAll','Show all '+rs.length+' orders','ghost'):'')||`<div class="empty">${q||f!=='all'?'No orders match.':'No orders yet. When a tech submits one, it shows up here.'}</div>`}
+  ${ui.open===r.id?`${showPrice&&b?`<details class="pmlist"><summary>What the tech sent</summary><pre>${esc(r.text)}</pre></details>`:`<pre>${esc(r.text)}</pre>`}${retFix(r)}${retOn(r)&&r.by!==S.me?`<div class="hint warnh">Sent back to ${esc(fName(P(r.by))||'the tech')}: ${esc(r.ret.why)}</div>`:''}${retHist(r)}${repPhotos(r.jobs)}${showPrice?payHrsRows(r.jobs):''}${showPrice?S.bills.filter(x=>repsOf(x).includes(r.id)).map(billCard).join(''):''}<div class="row">${B('copyRep','Copy order','grow',r.id)}</div>${edLink('reports',r.id)}${b?edLink('bills',b.id).replace('Edit history','Invoice edit history'):''}`:''}</div>`}).join('')+'</div>').join('')+(cut?B('oAll','Show all '+rs.length+' orders','ghost'):'')||`<div class="empty">${q||f!=='all'?'No orders match.':'No orders yet. When a tech submits one, it shows up here.'}</div>`}
  ${timesheet()}
  ${showPrice?pricingCard():''}`;
 }
@@ -4172,7 +4256,7 @@ const billCard=b=>{const ed=b=>b.status==='draft'&&acctAdmin(),dr=b=>b.status===
   ${ed(b)?`<label class="f">Sales tax on parts %<input id="bt-${b.id}" type="number" inputmode="decimal" step="0.25" min="0" data-btax="${b.id}" value="${b.tax??''}" placeholder="0"></label>`:''}
   ${taxLine(b)}<div class="totals">${c.tax?`<div><span>Parts tax ${b.tax}%</span><b>${money(c.tax)}</b></div>`:''}<div><span>Our cost</span><b>${money(c.cost)}</b></div><div><span>We charge</span><b>${money(c.charge)}</b></div><div><span>Profit</span><b class="${c.margin<20&&BL(b.loc).bill!=='contract'?'lowm':''}">${money(c.profit)} · ${c.margin}%</b></div></div>${agNote(b)}
   ${(()=>{const n=billIssues(b);return B('bchk',(dr(b)?'Review everything before you verify':'See everything on this invoice')+(n?' · '+n+' to check':''),(dr(b)?'primary ':'')+'grow',b.id)})()}
-  ${qbCopyBox(b)}${cmbRow(b)}
+  ${qbCopyBox(b)}${cmbRow(b)}${movable(b)&&custBills(custKey(b.loc)).length>1?`<div class="row">${B('cGo','See all '+esc(L(b.loc).name)+' invoices together','ghost',custKey(b.loc))}</div>`:''}
   <div class="row">${B('copyBill','Copy invoice','grow',b.id)}${(b.jobs||[]).length?B('copyVisit','Copy visit report','grow',b.id):''}${dr(b)?(billRet(b).length?'':B('verify','Looks right, verify','grow',b.id)):acctAdmin()?B('unverify','Reopen','grow',b.id):''}</div>${retRow(b)}</div>`})(b)};
 const pricingCard=()=>` ${sp_()?`<div class="hint">The app keeps the books: invoices, payments and spending are in Invoices and Books above. Download them there for your accountant.</div>`:''}
  ${acctAdmin()?'':'<div class="hint">You can review and verify invoices. Changing prices or amounts needs an accounting admin.</div>'}
@@ -4242,7 +4326,7 @@ const perChips=(a,k)=>`<div class="row">${Object.entries(PERN).map(([x,t])=>B(a,
 const kv=(a,b,cls)=>`<div class="kv${cls?' '+cls:''}"><span>${a}</span><b>${b}</b></div>`;
 const pct=n=>Math.round(n*100)+'%';
 
-function moneySegs(){const s=[['orders','Orders'],['units','Unit lists']];if(sp_())s.push(['inv','Invoices'],['books','Books']);if(priceRead())s.push(['inst','Installs']);if(sp_())s.push(['jobs','Job profit']);if(acctAdmin())s.push(['pay','Payroll'],['rcpt','Receipts']);if(role()==='admin')s.push(['team','Team']);if(canAudit())s.push(['edits','Edit history']);return s}
+function moneySegs(){const s=[['orders','Orders'],['units','Unit lists']];if(sp_())s.push(['inv','Invoices'],['books','Books']);if(acctAdmin())s.push(['cust','By customer']);if(priceRead())s.push(['inst','Installs']);if(sp_())s.push(['jobs','Job profit']);if(acctAdmin())s.push(['pay','Payroll'],['rcpt','Receipts']);if(role()==='admin')s.push(['team','Team']);if(canAudit())s.push(['edits','Edit history']);return s}
 const curSeg=()=>{const s=moneySegs().map(x=>x[0]);return s.includes(ui.ot)?ui.ot:'orders'};
 function segRow(){
  const all=moneySegs();if(all.length<2)return '';
@@ -4252,7 +4336,7 @@ function segRow(){
  const row=items=>`<div class="row segrow seggrid${items.length===3?' trio':''}">${items.map(([x,t])=>B('ot',t+(x==='inv'&&nl?' · '+nl:''),'chip'+(k===x?' on':''),x)).join('')}</div>`;
  return `<div class="moneyNav" role="group" aria-label="Order tools">${row(primary)}${more.length?toolsFold('orders-'+k,'More tools',row(more),String(more.length)):''}</div>`
 }
-function vReports(){const k=curSeg();if(k==='orders')return vOrders();return {units:()=>vReport(ui.repSc&&(ui.repSc==='all'||!L(ui.repSc).ghost)?ui.repSc:'all',1),inv:vInvoices,books:vBooks,inst:vInst,jobs:vJobProfit,pay:vPayroll,rcpt:vKmRcpt,team:vPerf,edits:()=>vEdits(null,1)}[k]()}
+function vReports(){const k=curSeg();if(k==='orders')return vOrders();return {units:()=>vReport(ui.repSc&&(ui.repSc==='all'||!L(ui.repSc).ghost)?ui.repSc:'all',1),inv:vInvoices,cust:vCust,books:vBooks,inst:vInst,jobs:vJobProfit,pay:vPayroll,rcpt:vKmRcpt,team:vPerf,edits:()=>vEdits(null,1)}[k]()}
 
 /* ----- Invoices ----- */
 function vInvoices(){
@@ -7811,6 +7895,14 @@ if(a==='chatLeave'){if(viewing())return;if(!confirm('Leave this chat? You will s
   case 'qxadd':{const q=ui.qx;if(!q)break;if(ui.ocust&&q.loc!==ui.ocust){ui.qmsg='Return to the original customer before adding this work.';break}ui.qmsg=quickIssue(q);if(ui.qmsg)break;if(!q.loc){ui.qmsg='Pick the customer.';break}if(!q.title.trim()){const td=[...new Set(Object.values(q.units).flatMap(x=>x.done||[]))];if(td.length)q.title=td.join(', ').slice(0,90);else{const ids=Object.keys(q.units);if(ids.length)q.title=[...new Set(ids.map(i=>q.units[i].kind||'Work'))].join(', ')+' on '+ids.map(i=>U(i).tag).join(', ')}}if(!q.title.trim()){ui.qmsg='Say what you did, or tap what you did on a unit.';break}if(perJob()&&!(+q.hours>0)){ui.qmsg='Enter your hours.';break}
    const ids=Object.keys(q.units),w={id:uid(),title:q.title.trim(),loc:q.loc,units:ids,date:today(),who:S.me,urgent:false,status:'doing',checks:{},hours:q.hours,parts:q.parts,notes:'',onote:q.note,quick:true};if(q.xb&&BL(q.loc).bill==='contract'){const xf=+BL(q.loc).xflat||0;w.xb=xf>0?'flat':'hourly';if(xf>0)w.xp=xf}
    ids.forEach(i=>w.checks[i]={result:q.units[i].result,kind:q.units[i].kind,done:(q.units[i].done||[]).slice(),note:q.units[i].result!=='Good'?q.note:''});S.work.push(w);const err=complete(w,true);if(err){S.work=S.work.filter(j=>j!==w);ui.qmsg=err;break}ui.qx=null;ui.qxOpen=false;toast('Added. It is checked in your order below.');break}
+  case 'cMv':ui.cMv=ui.cMv===v?null:v;render();return;
+  case 'cMvTo':{const [fid,jid,tid]=v.split('|'),f=S.bills.find(x=>x.id===fid);if(!f||!movable(f)){toast('That invoice can not be changed right now.');return}
+   if(tid==='new'){b.disabled=true;mvNew(f,[jid]).then(nb=>{ui.cMv=null;if(nb){save();toast('It has its own invoice now: '+invNo(nb)+'.')}else toast('It could not get its own invoice. Try again.');render()});return}
+   const t=S.bills.find(x=>x.id===tid);if(!t||!mvTargets(f).includes(t)){toast('That invoice can not take this job.');return}
+   mvJobs(f,t,[jid]);ui.cMv=null;save();render();toast('Moved to invoice '+invNo(t)+'.');return}
+  case 'cSort':{b.disabled=true;b.textContent='Sorting…';doSort(v).then(r=>{ui.cMv=null;ui.cOpen=v;if(r.n)save();render();toast(r.n?'Sorted. '+custBills(v).length+' invoices for this customer now.':'Nothing to move.')});return}
+  case 'cGo':ui.ot='cust';ui.cOpen=v;ui.cMv=null;render();setTimeout(()=>{const e=document.getElementById('cust-'+v);if(e)e.scrollIntoView({behavior:scrollMode(),block:'start'})},40);return;
+  case 'cOpen':ui.ot='orders';ui.of='all';ui.oq='';{const r=S.reports.find(q=>q.id===v);if(!r)break;ui.oAll=true;ui.open=r.id;readMark(r);render();setTimeout(()=>{const e=document.getElementById('order-'+r.id);if(e)e.scrollIntoView({behavior:scrollMode(),block:'start'})},40);return}
   case 'bmerge':{const [x,y]=v.split('|');mergeBills(S.bills.find(q=>q.id===x),S.bills.find(q=>q.id===y));return}
   case 'bunmerge':splitMerged(S.bills.find(x=>x.id===v));return;
   case 'bsplit':{const bl=S.bills.find(x=>x.id===v);if(!bl||bl.status!=='draft')return;splitBill(bl,b);return}
