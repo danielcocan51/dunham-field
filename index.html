@@ -1424,7 +1424,7 @@ const crewCan=()=>canSched()&&!viewing();
 const crewNames=w=>crewOf(w).filter(x=>x.id!==w.id&&x.who).map(x=>fName(P(x.who))).filter(Boolean);
 const crewBusy=x=>x.status==='done'||+x.hours>0||Object.values(x.checks||{}).some(c=>c&&c.result)||(x.tasks||[]).some(t=>t.done)||(x.parts||[]).length>0;
 function crewAdd(w,pid){if(!w||w.status==='done')return null;if(crewOf(w).some(x=>x.who&&x.who===pid))return null;if(!w.crew)w.crew='c'+uid();
- const n={id:uid(),title:w.title,loc:w.loc||null,units:[],date:w.date,who:pid||null,urgent:!!w.urgent,ot:!!w.ot,repeat:0,repeatWk:0,status:'todo',checks:{},hours:'',parts:[],notes:'',tasks:[],crew:w.crew,...(w.wt?{wt:w.wt}:{}),...(w.tt?{tt:1}:{}),...(w.instr?{instr:w.instr}:{}),...(w.unote?{unote:{...w.unote}}:{}),...(w.xb?{xb:w.xb}:{}),...(w.xp!=null?{xp:w.xp}:{})};
+ const n={id:uid(),title:w.title,loc:w.loc||null,units:[],date:w.date,who:pid||null,urgent:!!w.urgent,ot:!!w.ot,repeat:0,repeatWk:0,status:'todo',checks:{},hours:'',parts:[],notes:'',tasks:[],crew:w.crew,...(w.wt?{wt:w.wt}:{}),...(w.tt?{tt:1}:{}),...(w.instr?{instr:w.instr}:{}),...(w.unote?{unote:{...w.unote}}:{}),...(w.xb?{xb:w.xb}:{}),...(w.xp!=null?{xp:w.xp}:{}),...(w.quote?{quote:w.quote}:{})};
  S.work.push(n);return n}
 const crewUnitOk=(x,u)=>!!x&&x.status!=='done'&&(x.units||[]).includes(u)&&!(x.checks&&x.checks[u]&&x.checks[u].result);
 function crewMoveUnit(from,u,to){if(!from||!to||from===to||from.crew!==to.crew||to.status==='done'||!crewUnitOk(from,u))return 0;
@@ -3949,6 +3949,8 @@ const repsOf=b=>b.reps||(b.rep?[b.rep]:[]);
 const canCmb=b=>editableDraft(b)&&b.rep&&!b.proj&&!b.kind;
 const ordNo=id=>{const r=S.reports.find(x=>x.id===id);return r?r.no||r.title:''};
 const oneTrip=ls=>{let seen=0;return ls.filter(l=>!isTrip(l)||l.xb||!seen++)};
+/* A quote is billed once: when two invoices for the same quoted work join, keep one copy of each quoted line (the charged one). */
+const oneQuote=ls=>{const best={};ls.forEach(l=>{if(!l.quote)return;const k=l.quote+'|'+l.qi;if(!best[k]||+l.price>+best[k].price)best[k]=l});return ls.filter(l=>!l.quote||best[l.quote+'|'+l.qi]===l)};
 function mergeBills(b,o,q){
  if(!b||!o||b===o||b.loc!==o.loc||!canCmb(b)||!canCmb(o)||billCompat(b)!==billCompat(o))return;
  const snap=x=>{const c=JSON.parse(JSON.stringify(x));delete c.merged;return c};
@@ -3956,11 +3958,12 @@ function mergeBills(b,o,q){
  b.merged=[...(b.merged||[snap(b)]),...(o.merged||[snap(o)])];
  const oc=JSON.parse(JSON.stringify(o.lines)),autos=new Set();if(sameDay){const ab=new Set(guysPlan(b,billGuys(b).n).filter(x=>x.auto).map(x=>x.i)),ao=new Set(guysPlan(o,billGuys(o).n).filter(x=>x.auto).map(x=>x.i));b.lines.forEach((l,i)=>ab.has(i)&&autos.add(l));oc.forEach((l,i)=>ao.has(i)&&autos.add(l))}
  // Same visit: one trip charge, unless the office already picked the trip on either invoice. Then both stay for the office to review.
- const picked=b.tripChoice||o.tripChoice,ls=[...b.lines,...oc],twoTrips=ls.filter(l=>isTrip(l)&&!l.xb).length>1,one=sameDay&&!picked;b.lines=one?oneTrip(ls):ls;if(picked)b.tripChoice=picked;
+ const picked=b.tripChoice||o.tripChoice,ls=[...b.lines,...oc],lq=oneQuote(ls),twoTrips=lq.filter(l=>isTrip(l)&&!l.xb).length>1,one=sameDay&&!picked;b.lines=one?oneTrip(lq):lq;if(picked)b.tripChoice=picked;
  if(one&&twoTrips&&!q)b.flags=[...(b.flags||[]),'Both orders had a trip charge for the same visit, so one is kept. Change it under Trip charge if needed.'];
  b.reps=[...new Set([...repsOf(b),...repsOf(o)])];b.jobs=[...new Set([...(b.jobs||[]),...(o.jobs||[])])];
  if(sameDay){delete b.guys;const g=billGuys(b).n;if(g>1){const kept=setGuys(b,g,{autos});b.flags=[...(b.flags||[]),'Crew of '+g+' on the same day, so labor and the truck charge use the '+CRW_N[crwI(g)]+' rate.'+(kept?' '+kept+(kept===1?' price someone typed was':' prices someone typed were')+' kept as typed. Check them.':'')]}}
  b.title=[b.title,o.title].filter(Boolean).join('; ');b.flags=[...new Set([...(b.flags||[]),...(o.flags||[])])];
+ const bq=[...new Set(b.lines.filter(l=>l.quote).map(l=>l.quote))].map(QQ).filter(Boolean);if(bq.length)b.flags=[...b.flags.filter(f=>!bq.some(q=>f.includes('quote '+q.no+' ')||f.includes('quote '+q.no+'.'))),...qtFlags((b.jobs||[]).map(WK).filter(Boolean),b.lines)];
  S.bills.splice(S.bills.indexOf(o),1);
  if(q)return;save();render();toast(b.reps.length+' orders are on one invoice now.');
 }
@@ -4381,7 +4384,7 @@ const partRule=(loc,c)=>{const s=smallOf(loc);return s&&+c>0&&+c<s.u?s.x+'× und
 const autoLab=(b,l,n,m)=>{const w=WK(l.job),ot=w&&w.ot?PR().ot:1;return Math.abs(+l.price-+(labHr(b.loc,n,m)*ot).toFixed(2))<0.005};
 const autoTrk=(b,l,n)=>{const t=tripOf(b.loc,n);return Math.abs(+l.price-+t.price)<0.005&&+l.qty===t.qty*(l.halfTrip?0.5:1)};
 function guysPlan(b,n,autos){const{n:n0,m}=billGuys(b);n=Math.max(1,Math.min(9,Math.round(+n)||1));const t=tripOf(b.loc,n),out=[];
- b.lines.forEach((l,i)=>{const d=l.desc||'';if(l.proj||l.bulk||!(+l.price>0))return;let k,to;
+ b.lines.forEach((l,i)=>{const d=l.desc||'';if(l.proj||l.quote||l.bulk||!(+l.price>0))return;let k,to;
   if(/^Trip charge/.test(d)){k='trk';to={qty:t.qty*(l.halfTrip?0.5:1),price:+t.price}}
   else if(/^Labor/.test(d)&&l.job){const w=WK(l.job);k='lab';to={qty:l.qty,price:+(labHr(b.loc,n,m)*(w&&w.ot?PR().ot:1)).toFixed(2)}}else return;
   const auto=autos?autos.has(l):k==='trk'?autoTrk(b,l,n0):autoLab(b,l,n0,m),same=Math.abs(+to.price-+l.price)<0.005&&+to.qty===+l.qty;
@@ -4417,12 +4420,18 @@ const orderLetter=n=>{let s='';n=n+1;while(n>0){n--;s=String.fromCharCode(65+n%2
 const letterNum=l=>[...l].reduce((a,c)=>a*26+(c.charCodeAt(0)-64),0)-1;
 const mdY=iso=>{if(!iso||!/^\d{4}-\d\d-\d\d/.test(iso))return '';const[y,m,d]=iso.split('-');return `${+m}/${+d}/${y}`};
 function makeBill(loc,ws,r){
- const lines=[],bl=BL(loc),mode=bl.bill||'hourly',flags=[],allProj=ws.length&&ws.every(pjQ),gm=guysOf(ws),gn=r&&+r.guys>0?+r.guys:gm,tp=tripOf(loc,gn);
- if(mode==='hourly'&&!allProj&&tripAuto(loc)&&+tp.price>0)lines.push({desc:'Trip charge',qty:tp.qty,cost:0,price:tp.price});
- if(mode==='contract'&&!allProj&&tripAuto(loc)){const allX=ws.every(w=>xbOf(w)==='hourly');lines.push(allX?{desc:'Trip charge (extra work)',xb:1,qty:tp.qty,cost:0,price:tp.price}:{desc:'Trip charge (covered by service agreement)',qty:1,cost:0,price:0})}
+ const lines=[],bl=BL(loc),mode=bl.bill||'hourly',flags=[],allProj=ws.length&&ws.every(pjQ),noAuto=allProj||ws.length&&ws.every(w=>pjQ(w)||qtOf(w)),gm=guysOf(ws),gn=r&&+r.guys>0?+r.guys:gm,tp=tripOf(loc,gn);
+ if(mode==='hourly'&&!noAuto&&tripAuto(loc)&&+tp.price>0)lines.push({desc:'Trip charge',qty:tp.qty,cost:0,price:tp.price});
+ if(mode==='contract'&&!noAuto&&tripAuto(loc)){const allX=ws.every(w=>xbOf(w)==='hourly');lines.push(allX?{desc:'Trip charge (extra work)',xb:1,qty:tp.qty,cost:0,price:tp.price}:{desc:'Trip charge (covered by service agreement)',qty:1,cost:0,price:0})}
  ws.forEach(w=>{const pq=pjQ(w);if(pq){const p=projOf(pq),prev=p.bills.filter(b=>b.rep!==(r&&r.id)).reduce((a,b)=>a+calc(b).charge,0),last=p.js.every(j=>j.id===w.id||j.status==='done'||ws.includes(j)),rest=Math.max(0,+(p.contract-prev).toFixed(2)),jc=+(laborCostOf(w)+partsCostOf(w)).toFixed(2);
    lines.push({desc:'Install: '+(pq.title||'project')+(last?(prev?' (rest of the contract)':' (contract price)'):' (cost so far)'),qty:1,cost:jc,price:last?rest:0,proj:pq.id});
    if(!last)flags.push(w.title+' is part of an install that is not finished. Bill the customer from the install page, or on the last visit.');else if(prev)flags.push(money(prev)+' was already billed for this install. This invoice is the rest of the contract.');return}
+  /* Work from an accepted quote is billed at the quoted price, once. Hours and parts stay on the job for the office to compare. */
+  const qq=qtOf(w);if(qq){
+   if(!lines.some(l=>l.quote===qq.id)){const prev=S.bills.some(b=>b.rep!==(r&&r.id)&&!(b.reps||[]).includes(r&&r.id)&&(b.lines||[]).some(l=>l.quote===qq.id&&+l.price>0));
+    qq.lines.forEach((l,i)=>lines.push({desc:l.desc,qty:+l.qty||1,cost:+l.cost||0,price:prev?0:+l.price||0,quote:qq.id,qi:i,job:w.id}))}
+   return}
+  if(w.quote&&QQ(w.quote)&&!pjQ(w))flags.push(w.title+' came from quote '+QQ(w.quote).no+', which is not marked accepted, so it is billed by the hour.');
   const xb=xbOf(w),jm=xb||mode,h=+w.hours||0,ot=w.ot?PR().ot:1,tags=w.units.length?' ('+w.units.map(i=>U(i).tag).join(', ')+')':'';
   if(h&&anyPay()&&payWho(w)&&!payOf(payWho(w)))flags.push('Set '+pName(payWho(w))+"'s hourly pay in Team. Our labor cost uses the usual "+money(PR().cost)+' an hour for now.');
   if(jm==='flat')lines.push({desc:(xb?'Extra work, set price: ':'Flat rate visit: ')+billTitle(w)+tags+(w.tasks&&w.tasks.some(x=>x.done)?' · '+taskSum(w.tasks.filter(x=>x.done),w):''),job:w.id,xb:xb?1:undefined,qty:1,cost:+(h*rateFor(w)*ot).toFixed(2),price:+((xb?(w.xp??bl.xflat??0):(bl.flat||0))*(w.ot?PR().ot:1)).toFixed(2)});
@@ -4433,6 +4442,8 @@ function makeBill(loc,ws,r){
   if(w.ot)flags.push(w.title+' was after hours. Overtime rate applied.');
   if(!h&&jm!=='flat')flags.push(w.title+' has no hours entered.');
   if(xb==='flat'&&!(+(w.xp??bl.xflat)>0))flags.push('Type the set price for the extra work: '+w.title+'.')});
+ flags.push(...qtFlags(ws,lines));
+ if(lines.some(l=>l.quote&&isTrip(l))){const ai=lines.findIndex(l=>isTrip(l)&&!l.quote&&!l.xb);if(ai>=0)lines.splice(ai,1)}
  const xj=new Set(ws.filter(xbOf).map(w=>w.id));
  if(mode==='contract'&&bl.partsIn&&!allProj)lines.forEach(l=>{if(!l.proj&&!l.cust&&l.price>0&&!xj.has(l.job)&&!l.xb){l.price=0;l.incl=1}});
  return {id:uid(),loc,rep:r.id,by:r.by,date:today(),title:ws.map(billTitle).join('; '),jobs:ws.map(w=>w.id),lines,flags,status:'draft',priced:true,...taxNew(loc),...(gn!==gm?{guys:gn}:{})};
@@ -4908,6 +4919,13 @@ function projOf(q){
  return {contract,budget,labor,parts,hours,qHours:qLaborHrs(q),spent,pur,bills,billed,paid,js,left:budget-spent,pct:budget>0?Math.round(spent/budget*100):0,expProfit:contract-budget,nowProfit:contract-spent,done:!!js.length&&js.every(w=>w.status==='done')};
 }
 const pjQ=w=>{const q=w&&w.proj&&QQ(w.proj);return q&&q.install?q:null};
+/* Notes for the office on work billed from a quote: the quoted price, a quote already billed, more hours than quoted, parts not on the quote. */
+const qtFlags=(ws,lines)=>{const qd={};ws.forEach(w=>{const qq=qtOf(w);if(!qq)return;const d=qd[qq.id]=qd[qq.id]||{q:qq,h:0,n:0,xp:[]};d.n++;d.h+=+w.hours||0;(w.parts||[]).forEach(p=>{if(p.owner!=='cust'&&!qq.lines.some(l=>invKey(l.desc||'').includes(invKey(p.name))))d.xp.push((p.qty>1?p.qty+' × ':'')+p.name)});(w.units||[]).forEach(i=>{const c=(w.checks||{})[i]||{};if(+c.lbs>0)d.xp.push(c.lbs+' lb refrigerant for '+U(i).tag)})});
+ const out=[];Object.values(qd).forEach(d=>{const q=d.q,qh=q.lines.filter(l=>/^Labor/.test(l.desc||'')).reduce((a,l)=>a+(+l.qty||0),0),tot=q.lines.reduce((a,l)=>a+(+l.qty||1)*(+l.price||0),0),prev=!lines.some(l=>l.quote===q.id&&+l.price>0);
+  out.push(prev?'Quote '+q.no+' was already billed on another invoice, so its lines are $0 here. Change them if this visit is extra.':'Billed at the price on quote '+q.no+' ('+money(tot)+'). Change the lines if the work changed.');
+  if(qh&&d.h>qh+1e-9)out.push('The tech'+(d.n>1?'s':'')+' sent '+fin(d.h)+' hours on quote '+q.no+'. The quote had '+fin(qh)+'.');
+  if(d.xp.length)out.push('Used on quote '+q.no+' but not on the quote: '+d.xp.join(', ')+'. Add a line if the customer pays for it.')});return out};
+const qtOf=w=>{const q=w&&w.quote&&QQ(w.quote);return q&&!q.install&&q.status==='accepted'&&(q.lines||[]).length?q:null};
 function instState(q){if(q.status==='declined')return 'off';if(q.status!=='accepted')return 'quote';const p=projOf(q);return p.done?'done':'active'}
 function vInst(){
  const f=ui.inf||'active',qs=S.quotes.filter(q=>q.install).filter(q=>f==='all'?instState(q)!=='off':instState(q)===f).sort((a,b)=>b.date.localeCompare(a.date)),cnt=k=>S.quotes.filter(q=>q.install&&instState(q)===k).length;
@@ -6201,7 +6219,7 @@ function complete(w,stay){
  if(pending.length)return 'Check each remaining unit before finishing.';
  let carry=null;if(openT.length){
   const remaining=[...new Set([...move,...openT.flatMap(t=>t.u||[]).filter(id=>w.units.includes(id))])];
-  carry={id:uid(),title:openT.length===1?openT[0].t:w.title+' (not finished)',loc:w.loc,units:remaining,date:today(),who:w.loc?null:w.who,urgent:w.urgent,ot:false,status:'todo',checks:{},hours:'',parts:[],notes:'Left over from '+w.title,catchup:w.id,...(w.wt?{wt:w.wt}:{}),...(w.instr?{instr:w.instr}:{}),...(w.unote?{unote:{...w.unote}}:{}),...(w.xb?{xb:w.xb}:{}),tasks:openT.map(x=>({id:tkId(),t:x.t,u:x.u,done:false,...(x.k?{k:x.k}:{}),...(x.note?{note:x.note}:{})}))};}
+  carry={id:uid(),title:openT.length===1?openT[0].t:w.title+' (not finished)',loc:w.loc,units:remaining,date:today(),who:w.loc?null:w.who,urgent:w.urgent,ot:false,status:'todo',checks:{},hours:'',parts:[],notes:'Left over from '+w.title,catchup:w.id,...(w.wt?{wt:w.wt}:{}),...(w.instr?{instr:w.instr}:{}),...(w.unote?{unote:{...w.unote}}:{}),...(w.xb?{xb:w.xb}:{}),...(w.quote?{quote:w.quote}:{}),tasks:openT.map(x=>({id:tkId(),t:x.t,u:x.u,done:false,...(x.k?{k:x.k}:{}),...(x.note?{note:x.note}:{})}))};}
  if(perJob()&&w.loc&&!(+w.hours>0))return 'Enter the hours on site.';
  if(carry){if(perJob()&&w.loc&&!(+w.hours>0))return 'Enter the hours on site.';w.units=w.units.filter(id=>!move.includes(id));w.tasks=w.tasks.filter(x=>x.done);w.left=openT.map(x=>({t:x.t,u:x.u||[],...(x.k?{k:x.k}:{})}));w.carry=carry.id;S.work.push(carry);S.partreq.forEach(r=>{if(r.job===w.id&&move.includes(r.unit))r.job=carry.id})}
  w.status='done';w.doneOn=today();w.doneBy=S.me;S.partreq.forEach(r=>{if((r.install===w.id||w.parts.some(p=>p.req===r.id))&&['requested','ordered','ready'].includes(r.status)){r.status='installed';rqLog(r,'installed')}});const nxSum=[];let fu=0;
@@ -8224,7 +8242,7 @@ if(a==='chatLeave'){if(viewing())return;if(!confirm('Leave this chat? You will s
    q.lines.push(y==='labor'?{desc:'Labor',qty:1,cost:PR().cost,price:bl.bill==='contract'?0:labHr(q.loc,1)}:y==='ref'?{desc:'Refrigerant (estimate)',qty:1,cost:PR().refCost,price:PR().refPrice}:y==='trip'?{desc:'Trip charge',qty:1,cost:0,price:tripOf(q.loc,1).price}:{desc:'',qty:1,cost:0,price:0});break}
   case 'qpadd':{const n=canonPart(val('qpn'));if(!n)break;const c=bookCost(n)??0;QQ(v).lines.push({desc:n,qty:Math.max(1,parseInt(val('qpq'))||1),cost:c,price:partPrice(QQ(v).loc,c)});ui.qpart=null;break}
   case 'qst':{const q=QQ(x);q.status=y;toast('Quote '+QST[y].toLowerCase());break}
-  case 'qjob':{const q=QQ(v),w={id:uid(),title:(q.title||'Quoted work')+' (quote '+q.no+')',loc:q.loc||null,units:q.units.slice(),date:D(1),who:null,urgent:false,status:'todo',checks:{},hours:'',parts:[],notes:q.scope};if(q.install){w.proj=q.id;w.title='Install: '+(q.title||'project')}S.work.push(w);q.job=w.id;toast('Job created on the board, unassigned for tomorrow.');break}
+  case 'qjob':{const q=QQ(v),w={id:uid(),title:(q.title||'Quoted work')+' (quote '+q.no+')',loc:q.loc||null,units:q.units.slice(),date:D(1),who:null,urgent:false,status:'todo',checks:{},hours:'',parts:[],notes:q.scope,quote:q.id};if(q.install){w.proj=q.id;w.title='Install: '+(q.title||'project')}S.work.push(w);q.job=w.id;toast('Job created on the board, unassigned for tomorrow.');break}
   case 'qcopy':return copy(quoteText(QQ(v)),b);
   case 'qdel':if(ui.qdel!==v){ui.qdel=v;break}S.quotes=S.quotes.filter(q=>q.id!==v);ui.qdel=null;if(cur().v==='quote')back();toast('Quote deleted');break;
   case 'qdup':{const o=QQ(v),q=JSON.parse(JSON.stringify(o));delete q._log;Object.assign(q,{id:uid(),no:qNo(),qd:mdY(today()),date:today(),by:S.me,status:'draft',valid:D(30)});delete q.job;S.quotes.unshift(q);stack[stack.length-1]={v:'quote',a:q.id};anim=true;scrollTo(0,0);toast('Copied as quote '+q.no);break}
