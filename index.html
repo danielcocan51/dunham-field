@@ -4902,25 +4902,87 @@ function shQbLink(){
   `<div class="meta">Linked${q.co?' to '+esc(q.co):''}. Only you can unlink it. Unlinking stops the app reading QuickBooks until it is connected again.</div>${B('qbo',q.sure?'Tap again to unlink':'Unlink QuickBooks',q.sure?'danger':'','disconnect')}`;
  return `<div class="wtop"><h1>QuickBooks link</h1>${B('close','Close','ghost')}</div>${body}`;
 }
-/* Draft invoices for QuickBooks: preview only. There is no send path here on purpose.
-   Nothing goes to QuickBooks until Daniel says go on that exact change. */
-function qbDraftOf(b){const d=qbCopyData(b),why=[];
+/* Draft invoices for QuickBooks. Off unless the server switch QBO_DRAFTS names the linked company (sandbox or production).
+   When on, the office taps twice to make one invoice in QuickBooks as a draft: an unsent invoice, or an estimate if the server says so.
+   The app never emails it and has no send path. The office checks it in QuickBooks and sends it from there. */
+const qbDr=()=>S.demo?{on:true,as:'invoice',demo:1}:((ui.qb||{}).drafts||{on:false});
+const qbAsW=as=>as==='estimate'?'estimate':'draft invoice';
+/* What the server gets: the same numbers as the QuickBooks copy, plus the QuickBooks ids for the customer, items and tax code. */
+function qbDraftIn(b){const d=qbCopyData(b),c=d.cust?qbFind('customers',d.cust):null,tc=d.rate?qbTC(d.code,b.taxCodeId):null;
+ return {bill:b.id,no:String(d.no||''),date:b.date,due:addD(b.date,30),cust:c?c.name:(d.cust||''),custId:c&&c.id!=null?String(c.id):'',
+  taxCode:tc?tc.name:'',taxCodeId:tc&&tc.id!=null?String(tc.id):'',rate:d.rate,sub:d.sub,tax:d.tax,total:d.total,
+  lines:d.lines.map(x=>{const it=x.item?qbFind('items',x.item):null;return {item:it?it.name:(x.item||''),itemId:it&&it.id!=null?String(it.id):'',desc:x.desc,qty:x.qty,rate:x.rate,amt:x.amt,tx:!!x.tx}})}}
+function qbDraftOf(b){const d=qbCopyData(b),why=[],dr=qbDr(),lists=qbL('customers').length&&qbL('items').length;
  if(!d.cust)why.push('No QuickBooks customer picked');else if(qbL('customers').length&&!qbFind('customers',d.cust))why.push(d.cust+' is not in the QuickBooks customer list');
  if(!d.lines.length)why.push('No lines on it');
  d.lines.forEach(x=>{if(!x.item)why.push('A line has no QuickBooks item: '+(x.desc||'no description'));else if(qbL('items').length&&!qbFind('items',x.item))why.push(x.item+' is not in the QuickBooks item list')});
  if(d.rate&&!d.code)why.push('No tax code picked for this site');
+ else if(d.rate&&qbL('taxCodes').length&&!qbTC(d.code,b.taxCodeId))why.push(d.code+' is not in the QuickBooks tax code list');
+ const sum=Math.round(d.lines.reduce((a,x)=>a+x.amt,0)*100)/100;if(d.lines.length&&Math.abs(sum-d.sub)>0.015)why.push('The lines add up to '+money(sum)+', not the subtotal '+money(d.sub));
+ if(dr.on&&!dr.demo&&!lists)why.push('Bring in the QuickBooks lists first, so the app has the QuickBooks ids');
  return {b,d,why:[...new Set(why)]}}
-function qbDraftCard(){if(!acctAdmin())return '';const ds=S.bills.filter(b=>b.lines&&noQb(b)).sort((x,y)=>String(x.date).localeCompare(String(y.date))).map(qbDraftOf),ok=ds.filter(x=>!x.why.length).length,show=ds.slice(0,30);
- return `<div class="card"><h2>Draft invoices for QuickBooks (preview)</h2>
- <div class="meta">What the app would put in QuickBooks as draft invoices: one for each verified invoice with no QuickBooks number yet. This is a preview only. Nothing is sent, and the app has no way to send it yet.</div>
- ${ds.length?`<div class="kv"><span>Ready to draft</span><b>${ok}</b></div><div class="kv"><span>Need a fix first</span><b>${ds.length-ok}</b></div>
- ${show.map(({b,d,why})=>`<details class="lsec2"><summary><b>Invoice ${esc(d.no)}</b> · ${esc(d.cust||L(b.loc)?.name||'')} · ${money(d.total)} ${why.length?pill('p-todo','Fix first'):pill('p-done','Ready')}</summary>
- ${why.length?`<div class="hint warnh">${why.map(esc).join('<br>')}</div>`:''}
+/* Verified invoices with no QuickBooks number, plus practice drafts so the office can see them. */
+const qbDraftList=()=>S.bills.filter(b=>b.lines&&(noQb(b)||(b.qbDraft&&b.status!=='draft'&&!b.qbInv)));
+function qbDraftState(b){const m=(ui.qbd||{})[b.id]||{},x=b.qbDraft,dr=qbDr();
+ if(x)return `${m.err?`<div class="err">${m.err.map(esc).join('<br>')}</div>`:''}<div class="hint">${x.demo?'Practice only. ':''}In QuickBooks as ${qbAsW(x.as)} #${esc(x.no||x.id)}${x.env==='sandbox'?' in the practice company':''}. Not sent. ${x.demo?'Nothing went to QuickBooks.':'Check it in QuickBooks and send it from there.'}</div>`;
+ if(!dr.on)return '';
+ return `${m.err?`<div class="err">${m.err.map(esc).join('<br>')}</div>`:''}<div class="row">${m.busy?`<div class="meta">${esc(m.busy)}</div>`:B('qbDraftGo',m.sure?'Tap again to put it in QuickBooks':(dr.demo?'Try putting it in QuickBooks (practice)':'Put in QuickBooks as a '+qbAsW(dr.as)),m.sure?'primary grow':'grow',b.id)}</div>`}
+function qbDraftCard(){if(!acctAdmin())return '';const dr=qbDr(),ds=qbDraftList().sort((x,y)=>String(x.date).localeCompare(String(y.date))).map(qbDraftOf),made=ds.filter(x=>x.b.qbDraft).length,ok=ds.filter(x=>!x.why.length&&!x.b.qbDraft).length,show=ds.slice(0,30);
+ const intro=dr.demo?'Sample mode: the button below only practices. Nothing goes to QuickBooks.':dr.on?`Tap Put in QuickBooks to make the invoice there as ${dr.as==='estimate'?'an estimate. An estimate does not touch your books until it is turned into an invoice in QuickBooks.':'a draft invoice. QuickBooks counts it in sales and money owed as soon as it is made, even before it is sent.'} The app never emails it. Check it in QuickBooks and send it from there.${(ui.qb||{}).env==='sandbox'?' This goes to the practice company, not your real books.':''}`:'What the app would put in QuickBooks as draft invoices: one for each verified invoice with no QuickBooks number yet. This is a preview only. Nothing is sent. Putting drafts in QuickBooks is switched off.';
+ return `<div class="card"><h2>Draft invoices for QuickBooks${dr.on?'':' (preview)'}</h2>
+ <div class="meta">${intro}</div>
+ ${ds.length?`<div class="kv"><span>Ready to draft</span><b>${ok}</b></div><div class="kv"><span>Need a fix first</span><b>${ds.filter(x=>x.why.length&&!x.b.qbDraft).length}</b></div>${made?`<div class="kv"><span>Already in QuickBooks</span><b>${made}</b></div>`:''}
+ ${show.map(({b,d,why})=>`<details class="lsec2"${(ui.qbd||{})[b.id]?' open':''}><summary><b>Invoice ${esc(d.no)}</b> · ${esc(d.cust||L(b.loc)?.name||'')} · ${money(d.total)} ${b.qbDraft?pill('p-done','In QuickBooks'):why.length?pill('p-todo','Fix first'):pill('p-done','Ready')}</summary>
+ ${why.length&&!b.qbDraft?`<div class="hint warnh">${why.map(esc).join('<br>')}</div>`:''}
  <div class="kv"><span>Customer</span><b>${esc(d.cust||'Not picked')}</b></div><div class="kv"><span>Invoice date</span><b>${esc(d.date)}</b></div><div class="kv"><span>Due date</span><b>${esc(d.due)}</b></div><div class="kv"><span>Note in QuickBooks</span><b>From Dunham Field, invoice ${esc(d.no)}</b></div>
  ${d.lines.map(x=>`<div class="line"><div class="row between" style="flex-wrap:nowrap"><b>${esc(x.item||'No QuickBooks item')}</b><b>${money(x.amt)}</b></div><div class="meta">${esc(x.desc)}</div><div class="meta">Qty ${x.qty} · Rate ${money(x.rate)} · Taxable ${x.tx?'yes':'no'}</div></div>`).join('')}
  <div class="kv"><span>Tax code</span><b>${esc(qbTaxWords(d))}</b></div><div class="totals"><div><span>Subtotal</span><b>${money(d.sub)}</b></div><div><span>Tax</span><b>${money(d.tax)}</b></div><div><span>Total</span><b>${money(d.total)}</b></div></div>
- ${d.off!=null?`<div class="meta">QuickBooks rounds each line, so its total may show ${money(d.off)}.</div>`:''}</details>`).join('')}
+ ${d.off!=null?`<div class="meta">QuickBooks rounds each line, so its total may show ${money(d.off)}.</div>`:''}${why.length&&!b.qbDraft?'':qbDraftState(b)}</details>`).join('')}
  ${ds.length>show.length?`<div class="meta">And ${ds.length-show.length} more.</div>`:''}`:'<div class="meta">Nothing to draft. Every verified invoice has its QuickBooks number.</div>'}</div>`}
+/* Two taps. The server checks everything again, reads the customer, items and tax code back from QuickBooks, and makes at most one per invoice. */
+async function qbDraftGo(id){const b=S.bills.find(x=>x.id===id),M=ui.qbd=ui.qbd||{},m=M[id]=M[id]||{};
+ if(!b||b.status==='draft'||b.qbDraft||b.qbInv||m.busy)return render();
+ const{why}=qbDraftOf(b);if(why.length){m.err=why;m.sure=0;return render()}
+ if(!m.sure){m.sure=1;m.err=null;return render()}
+ m.sure=0;m.err=null;const dr=qbDr(),body=qbDraftIn(b);
+ if(dr.demo){b.qbDraft={id:'p'+id,no:'P-'+body.no,env:'practice',as:'invoice',at:new Date().toISOString(),by:S.me,total:body.total,demo:1};save();delete M[id];toast('Practice only. Nothing went to QuickBooks.');return render()}
+ m.busy='Putting it in QuickBooks…';render();
+ try{
+  const tok=(await sb.auth.getSession()).data.session?.access_token;if(!tok)throw new Error('Sign in again first.');
+  const r=await fetch(SB_URL+'/functions/v1/qbo',{method:'POST',headers:{'Content-Type':'application/json',apikey:SB_KEY,Authorization:'Bearer '+tok},body:JSON.stringify({action:'draft',draft:body})});
+  const d=await r.json().catch(()=>({}));m.busy='';
+  if(r.ok&&d.ok){const b2=S.bills.find(x=>x.id===id)||b;
+   b2.qbDraft={id:String(d.id||''),no:String(d.no||''),env:d.env,as:d.as,at:d.at||new Date().toISOString(),by:S.real||S.me,total:d.total};
+   if(d.diff)b2.qbDraft.diff=d.diff;
+   if(d.env==='production'&&d.as!=='estimate'&&d.no&&!b2.qbInv)b2.qbInv=String(d.no);
+   save();delete M[id];
+   toast(d.already?'It was already in QuickBooks as #'+(d.no||d.id)+'. No second copy made.':'In QuickBooks as '+qbAsW(d.as)+' #'+(d.no||d.id)+'. Not sent.');
+   if(d.warn)M[id]={err:[String(d.warn)]};
+   if(d.diff)toast('QuickBooks shows a total of '+money(d.total)+'. Check the tax on it in QuickBooks.');
+   return render()}
+  if(d.error==='drafts_off'){ui.qb=Object.assign(ui.qb||{},{drafts:{on:false}});throw ['Putting drafts in QuickBooks is switched off on the server.']}
+  if(r.status===403)throw ['Only the owner or accounting admin can do this.'];
+  if(d.error==='not_connected')throw ['QuickBooks is not linked.'];
+  if(d.error==='busy')throw d.why||['Another tap is still working on this invoice. Wait two minutes, then try again.'];
+  throw Array.isArray(d.why)&&d.why.length?d.why:['QuickBooks did not answer. Try again in a minute. It will not make a second copy.'];
+ }catch(e){m.busy='';m.err=Array.isArray(e)?e:[e&&e.message||'Could not reach QuickBooks. Try again.']}
+ render()}
+/* Unlink: only once the draft is gone or voided in QuickBooks. The server checks QuickBooks first. */
+async function qbDraftForget(id){const b=S.bills.find(x=>x.id===id),M=ui.qbd=ui.qbd||{},m=M[id]=M[id]||{};
+ if(!b||!b.qbDraft||m.busy)return render();
+ if(!m.unsure){m.unsure=1;m.err=null;return render()}
+ m.unsure=0;const x=b.qbDraft,drop=()=>{const b2=S.bills.find(y=>y.id===id)||b;if(b2.qbInv&&b2.qbInv===x.no&&x.env==='production')delete b2.qbInv;delete b2.qbDraft;save();delete M[id];toast('Unlinked from QuickBooks');render()};
+ if(x.demo||S.demo)return drop();
+ m.busy='Checking QuickBooks…';render();
+ try{
+  const tok=(await sb.auth.getSession()).data.session?.access_token;if(!tok)throw new Error('Sign in again first.');
+  const r=await fetch(SB_URL+'/functions/v1/qbo',{method:'POST',headers:{'Content-Type':'application/json',apikey:SB_KEY,Authorization:'Bearer '+tok},body:JSON.stringify({action:'draft_forget',bill:id})});
+  const d=await r.json().catch(()=>({}));m.busy='';
+  if(r.ok&&d.ok)return drop();
+  if(d.error==='drafts_off')throw ['Putting drafts in QuickBooks is switched off on the server, so the app cannot check QuickBooks. Ask Daniel.'];
+  throw Array.isArray(d.why)&&d.why.length?d.why:['QuickBooks did not answer. Try again.'];
+ }catch(e){m.busy='';m.err=Array.isArray(e)?e:[e&&e.message||'Could not reach QuickBooks. Try again.']}
+ render()}
 function qbCard(){
  if(S.demo||viewing()||!acctAdmin()||!sb)return '';
  const q=ui.qb;if(!q){setTimeout(()=>qbo('status'),0);return `<div class="card"><h2>QuickBooks</h2><div class="meta">Checking the QuickBooks link…</div></div>`}
@@ -4930,7 +4992,8 @@ function qbCard(){
  else if(q.err)body=`<div class="err">${esc(q.err)}</div>${B('qbo','Try again','','status')}`;
  else if(!q.configured)body=`<div class="meta">Almost ready. The QuickBooks keys still need to be added on the server.</div>${B('qbo','Check again','','status')}`;
  else if(!q.connected)body=`<div class="meta">Link QuickBooks so the app can read customers, invoices and payments. It only reads. Nothing in QuickBooks changes.</div>${prac}${B('qbo','Connect QuickBooks','primary','start')}`;
- else body=`<div class="kv"><span>Linked${q.co?' to <b>'+esc(q.co)+'</b>':''}</span><b>${pill('p-done','Connected')}</b></div><div class="meta">Since ${esc(short((q.connected.at||'').slice(0,10)))}. It only reads. Nothing in QuickBooks changes.</div>${prac}
+ else body=`<div class="kv"><span>Linked${q.co?' to <b>'+esc(q.co)+'</b>':''}</span><b>${pill('p-done','Connected')}</b></div><div class="meta">Since ${esc(short((q.connected.at||'').slice(0,10)))}. ${q.drafts&&q.drafts.on?'It reads, and makes a draft only when the office taps Put in QuickBooks.':'It only reads. Nothing in QuickBooks changes.'}</div>${prac}
+  ${q.drafts&&q.drafts.on?`<div class="meta">Drafts are on: the office can put verified invoices in QuickBooks as ${qbAsW(q.drafts.as)}s. The app never sends them.</div>`:''}
   <div class="row">${B('qbr','See QuickBooks records','primary grow')}</div>${qbListsLine(q)}
   <div class="row">${B('qbo','Check the link','grow','company')}</div>`;
  return `<div class="card"><h2>QuickBooks</h2>${body}</div>`;
@@ -4949,7 +5012,7 @@ async function qbo(act){
   if(act==='company'){if(!r.ok)throw new Error(r.status===409?'QuickBooks is not linked.':'QuickBooks did not answer. Try again, or ask Daniel to connect it again.');q.co=d.name||'';q.busy='';toast('QuickBooks link works');return render()}
   if(act==='disconnect'){if(!r.ok)throw new Error('Could not unlink. Try again.');ui.qb={busy:''};toast('QuickBooks unlinked');return qbo('status')}
   if(!r.ok)throw new Error('Could not reach the QuickBooks link. Try again.');
-  Object.assign(q,{configured:!!d.configured,env:d.env,connected:d.connected||null,busy:''});
+  Object.assign(q,{configured:!!d.configured,env:d.env,connected:d.connected||null,drafts:d.drafts&&d.drafts.on?{on:true,as:d.drafts.as==='estimate'?'estimate':'invoice'}:{on:false},busy:''});
   if(q.connected&&!q.co)return qbo('company');
  }catch(e){q.busy='';q.err=e.message==='signin'?'Sign in again to manage QuickBooks.':(e.message||'Could not reach the QuickBooks link.')}
  render();
@@ -6880,17 +6943,21 @@ function qbCopyText(b){const d=qbCopyData(b);
  return ['QuickBooks invoice','Customer: '+(d.cust||'(pick the QuickBooks customer)'),'Invoice date: '+d.date,'Due date: '+d.due+' (net 30)','Our invoice: '+d.no,'Tax code: '+qbTaxWords(d),'',
   ...d.lines.flatMap((x,i)=>[(i+1)+'. '+(x.item||'(no QuickBooks item)'),'   '+x.desc,'   Qty '+x.qty+' · Rate '+money(x.rate)+' · Amount '+money(x.amt)+' · Taxable '+(x.tx?'Yes':'No')]),'',
   'Subtotal '+money(d.sub),'Tax'+(d.rate?' '+tpct(d.rate):'')+' '+money(d.tax),'Total '+money(d.total)].join('\n')}
+/* An invoice the app itself put in QuickBooks (not practice). Its number and reopening stay locked until it is unlinked. */
+const qbMade=b=>!!(b&&b.qbDraft&&!b.qbDraft.demo);
+function qbMadeBox(b){if(!b.qbDraft)return '';const x=b.qbDraft,m=(ui.qbd||{})[b.id]||{},can=!viewing();
+ return `<div class="hint">${x.demo?'Practice only. ':''}The app put this in QuickBooks as ${qbAsW(x.as)} #${esc(x.no||x.id)}${x.env==='sandbox'?' in the practice company':''} on ${esc(mdY(String(x.at||'').slice(0,10)))}. Not sent.${x.diff?' QuickBooks shows a different total. Check the tax there.':''}</div>${m.err?`<div class="err">${m.err.map(esc).join('<br>')}</div>`:''}${can?`<div class="row">${m.busy?`<div class="meta">${esc(m.busy)}</div>`:B('qbDraftForget',m.unsure?'Tap again to unlink':'Unlink from QuickBooks',m.unsure?'danger grow':'grow',b.id)}</div><div class="meta">Unlink only after you delete or void it in QuickBooks. The app checks QuickBooks first.</div>`:''}`}
 function qbCopyBox(b){if(!acctAdmin()||!b||!b.lines)return '';const d=qbCopyData(b),m=(ui.qbm||{})[b.id],can=!viewing(),dr=b.status==='draft',warn=t=>`<span style="color:var(--warn)">${t}</span>`;
  const hits=!m?'':m.busy?'<div class="meta">Looking in QuickBooks…</div>':m.err?`<div class="err">${esc(m.err)}</div>`:(m.demo?'<div class="meta">Sample mode: these QuickBooks invoices are made up.</div>':'')+(m.hits.length?m.hits.map((h,k)=>`<div class="kv"><span>#${esc(h.no)} · ${esc(mdY(h.date))} · ${money(h.total)}</span>${b.qbInv===h.no?pill('p-done','Saved'):can?B('qbUseInv','Use #'+esc(h.no),'sm',b.id+'|'+k):''}</div>`).join(''):`<div class="meta">No QuickBooks invoice for ${esc(d.cust)} with a total of ${money(d.total)} within 7 days of ${esc(d.date)}. ${m.n} invoices checked.</div>`);
  return `<details class="lsec2 qbcopy"><summary><b>QuickBooks copy</b>${b.qbInv?' · QuickBooks #'+esc(b.qbInv):dr?'':' · not in QuickBooks yet'}</summary>
- <div class="meta">Laid out the way QuickBooks asks for it, so you can type it in. The app never changes QuickBooks.</div>
+ <div class="meta">Laid out the way QuickBooks asks for it, so you can type it in.${qbDr().on?' The app only makes a draft when the office taps Put in QuickBooks on the Books tab. It never sends it.':' The app never changes QuickBooks.'}</div>${qbMadeBox(b)}
  <div class="kv"><span>Customer</span><b>${d.cust?esc(d.cust):warn('Not picked')}</b></div><div class="kv"><span>Invoice date</span><b>${esc(d.date)}</b></div><div class="kv"><span>Due date</span><b>${esc(d.due)}</b></div><div class="kv"><span>Our invoice</span><b>${esc(d.no)}</b></div>
  ${d.lines.map(x=>`<div class="line"><div class="row between" style="flex-wrap:nowrap"><b>${x.item?esc(x.item):warn('No QuickBooks item')}</b><b>${money(x.amt)}</b></div><div class="meta">${esc(x.desc)}</div><div class="meta">Qty ${x.qty} · Rate ${money(x.rate)} · Taxable ${x.tx?'yes':'no'}</div></div>`).join('')}
  <div class="kv"><span>Tax code</span><b>${d.rate&&!d.code?warn(esc(qbTaxWords(d))):esc(qbTaxWords(d))}</b></div>
  <div class="totals"><div><span>Subtotal</span><b>${money(d.sub)}</b></div><div><span>Tax${d.rate?' '+tpct(d.rate):''}</span><b>${money(d.tax)}</b></div><div><span>Total</span><b>${money(d.total)}</b></div></div>
  ${d.off!=null?`<div class="meta">QuickBooks rounds each line, so its total may show ${money(d.off)}.</div>`:''}
  <div class="row">${B('qbCopy','Copy for QuickBooks','grow',b.id)}</div>
- ${dr?'<div class="meta">Verify this invoice first. Then type it into QuickBooks and put its QuickBooks number here.</div>':`<label class="f">QuickBooks invoice number<input id="bqinv-${b.id}" data-bqinv="${b.id}" value="${esc(b.qbInv||'')}" placeholder="Type it once it is in QuickBooks" autocomplete="off"${can?'':' disabled'}></label>${can?`<div class="row">${B('qbFindInv','Find it in QuickBooks','grow',b.id)}</div>`:''}${hits}`}</details>`}
+ ${dr?'<div class="meta">Verify this invoice first. Then type it into QuickBooks and put its QuickBooks number here.</div>':`<label class="f">QuickBooks invoice number<input id="bqinv-${b.id}" data-bqinv="${b.id}" value="${esc(b.qbInv||'')}" placeholder="Type it once it is in QuickBooks" autocomplete="off"${can&&!qbMade(b)?'':' disabled'}></label>${can&&!qbMade(b)?`<div class="row">${B('qbFindInv','Find it in QuickBooks','grow',b.id)}</div>`:''}${hits}`}</details>`}
 function demoQbInvoices(){const out=[];S.bills.filter(b=>b.status!=='draft'&&calc(b).charge>0.005).forEach((b,i)=>{const cust=qbNameOf(b.loc).name||(L(b.loc)?.name||''),tot=Math.round(calc(b).charge*100)/100;
   out.push({Id:String(5000+i),DocNumber:String(1001+i),TxnDate:addD(b.date,1),CustomerRef:{name:cust},TotalAmt:tot});
   if(i%3===0)out.push({Id:String(7000+i),DocNumber:String(3001+i),TxnDate:addD(b.date,2),CustomerRef:{name:cust},TotalAmt:+(tot+25).toFixed(2)})});return out}
@@ -6924,17 +6991,19 @@ function qbMapCard(){if(!acctAdmin())return '';const m=qbMap(),cs=S.locs.filter(
  ${cs.length?`<div class="f">Maintenance item for each customer</div><div class="meta">QuickBooks keeps one maintenance item per customer. Leave one empty to use the maintenance item above.</div>${cs.map(l=>`<label class="f">${esc(l.name)}<select id="qbkc-${l.id}" data-qbkc="${l.id}"${dis}>${qbOptsD('items',(m.cust||{})[l.id]||'',m.maint?'Same as above: '+m.maint:'Pick one')}</select></label>`).join('')}`:''}`
  :`<div class="meta">Bring in QuickBooks lists first. Then pick the QuickBooks item for labor, trip charge, parts and the rest.</div>`}</div>`}
 function qbbClick(a,v,btn){
- if(!/^(qbCopy|qbFindInv|qbUseInv|bTaxSite)$/.test(a))return 0;
+ if(!/^(qbCopy|qbFindInv|qbUseInv|bTaxSite|qbDraftGo|qbDraftForget)$/.test(a))return 0;
  if(a==='qbCopy'){const b=S.bills.find(x=>x.id===v);if(b&&acctAdmin())copy(qbCopyText(b),btn);return 2}
  if(viewing()){toast('View only. Tap Back to me to make changes.');return 1}
  if(!acctAdmin())return 1;
  const[id,k]=String(v).split('|'),b=S.bills.find(x=>x.id===id);if(!b){toast('That invoice is not here anymore.');return 1}
  if(a==='qbFindInv'){qbMatch(id);return 2}
- if(a==='qbUseInv'){const h=(((ui.qbm||{})[id]||{}).hits||[])[+k];if(h&&b.status!=='draft'){b.qbInv=h.no;save();toast('QuickBooks number saved')}return 1}
+ if(a==='qbDraftGo'){qbDraftGo(id);return 2}
+ if(a==='qbDraftForget'){qbDraftForget(id);return 2}
+ if(a==='qbUseInv'){const h=(((ui.qbm||{})[id]||{}).hits||[])[+k];if(h&&b.status!=='draft'&&!qbMade(b)){b.qbInv=h.no;save();toast('QuickBooks number saved')}return 1}
  if(a==='bTaxSite'){if(b.status==='draft'){delete b.taxHand;taxSync(b);save();toast("Using the site's tax code")}return 1}
  return 1}
 function qbbInput(t){const d=t.dataset;if(!d||!d.bqinv)return 0;const b=S.bills.find(x=>x.id===d.bqinv);
- if(b&&acctAdmin()&&!viewing()&&b.status!=='draft'){const v=String(t.value||'').trim().slice(0,40);if(v)b.qbInv=v;else delete b.qbInv;save()}return 1}
+ if(b&&acctAdmin()&&!viewing()&&b.status!=='draft'&&!qbMade(b)){const v=String(t.value||'').trim().slice(0,40);if(v)b.qbInv=v;else delete b.qbInv;save()}return 1}
 function qbbChange(t){const d=t.dataset;if(!d)return 0;
  if(d.bqinv){render();return 1}
  if(!(d.bqi||d.btc||d.bqn||d.qbk||d.qbkc))return 0;
@@ -8442,7 +8511,7 @@ if(a==='chatLeave'){if(viewing())return;if(!confirm('Leave this chat? You will s
   case 'qprint':{const q=QQ(v),pq=document.getElementById('printq');pq.innerHTML=`<div class="qdoc"><img src="logo-light.svg" alt="Dunham HVAC" style="width:200px"><pre>${esc(quoteText(q))}</pre></div>`;document.body.classList.add('pq');setTimeout(()=>{try{window.print()}catch(e){}document.body.classList.remove('pq')},50);return}
   case 'quotes':go('quotes');break;
   case 'verify':{const bl=S.bills.find(q=>q.id===v);if(!bl){toast('That invoice is not here anymore.');return}if(bl.status!=='draft'){toast('That invoice is already verified.');return}if(!canVerify()){toast('You do not have access to verify invoices.');return}if(billRet(bl).length){toast('This order was sent back for a fix. Verify it after the tech sends it again.');return}taxFreeze(bl);qbFreeze(bl);bl.status='verified';if(sheet&&sheet.k==='bchk')sheet=null;toast('Verified');break}
-  case 'unverify':{const bl=S.bills.find(q=>q.id===v);if(!bl){toast('That invoice is not here anymore.');return}if(bl.status==='draft'){toast('That invoice is already open.');return}if(!canReopen()){toast('Only accounting can reopen an invoice.');return}qbThaw(bl);bl.status='draft';ui.bf='draft';break}
+  case 'unverify':{const bl=S.bills.find(q=>q.id===v);if(!bl){toast('That invoice is not here anymore.');return}if(bl.status==='draft'){toast('That invoice is already open.');return}if(!canReopen()){toast('Only accounting can reopen an invoice.');return}if(qbMade(bl)){toast('This invoice is in QuickBooks as #'+(bl.qbDraft.no||bl.qbDraft.id)+'. Delete or void it in QuickBooks, then tap Unlink on its QuickBooks copy, before you reopen it.');return}if(bl.qbDraft&&bl.qbDraft.demo)delete bl.qbDraft;qbThaw(bl);bl.status='draft';ui.bf='draft';break}
   case 'addLine':S.bills.find(q=>q.id===v).lines.push({desc:'',qty:1,cost:0,price:0});break;
   case 'siteLink':{
    const [id,other,mode]=v.split('|'),left=S.bills.find(o=>o.id===id),right=S.bills.find(o=>o.id===other);
