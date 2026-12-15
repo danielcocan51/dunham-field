@@ -8,7 +8,7 @@ Field can email customers by itself: a note when a job is finished, a reminder t
 - `index.ts`: the Supabase function `customer-email`.
 - `migration.sql`: the `email_log` table and the trigger that queues a "job finished" email.
 - `cron.sql`: runs the function every 5 minutes.
-- `test/test.mjs`: `node server/customer-email/test/test.mjs`, no installs needed.
+- `test/test.mjs`: `node _server/customer-email/test/test.mjs`, no installs needed.
 
 ## Setup (needs Daniel's yes for each step)
 1. Make an account with an email sending service (built for Resend; about $20 a month for 50,000 emails, free for 3,000 a month and 100 a day).

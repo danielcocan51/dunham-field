@@ -1,4 +1,4 @@
-// Run: node server/customer-email/test/test.mjs   (no installs needed)
+// Run: node _server/customer-email/test/test.mjs   (no installs needed)
 import fs from 'node:fs'; import vm from 'node:vm'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
 const here=path.dirname(fileURLToPath(import.meta.url)), root=path.resolve(here,'../../..');
 const L=await import(path.join(here,'../logic.mjs'));
