@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="20261215044500">
+<meta name="build" content="20261215050000">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <script>try{var t=localStorage.getItem("dunham-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
@@ -2189,7 +2189,7 @@ function vPlace_(id){
  ${open.length?'<h2>Open work here</h2>'+open.map(w=>card(w,false,1)).join(''):''}
  ${custHist(id)}
  ${canLoc()&&!viewing()?`<details class="card lsec"><summary><h2>Customer details</h2></summary><div class="grid2"><label class="f">Name<input id="lnm" data-lf="${id}|name" value="${esc(l.name)}"></label><label class="f">Site<input id="lst" data-lf="${id}|site" value="${esc(l.site||'')}"></label></div><label class="f">Who is in charge of this customer<select id="llead" data-lf="${id}|lead"><option value="">Nobody picked</option>${S.people.filter(p=>['super','admin','foreman'].includes(p.role)).map(p=>`<option value="${p.id}"${l.lead===p.id?' selected':''}>${esc(p.name)} · ${esc(pTitle(p))}</option>`).join('')}</select></label><div class="meta">They make sure the work here gets done. They show first when a tech asks the team for help.</div>${role()==='admin'?`<div class="row between" style="align-items:center"><span class="meta">Removing hides the customer and their units. Past orders stay.</span>${B('archLoc',ui.arch===id?'Tap again to remove':'Remove customer','danger sm',id)}</div>`:''}</details>`:''}
- ${clockSiteCard(id)}${swapCard(id)}<details class="card lsec"${boss()?'':' open'}><summary><h2>Site notes</h2></summary>${boss()?`<label class="f">Address<input id="lad" data-lf="${id}|addr" value="${esc(l.addr||'')}" placeholder="Street, city" autocomplete="off"></label><label class="f">Access, keys, ladders, safety<textarea id="la" rows="2" data-lf="${id}|access">${esc(l.access)}</textarea></label><label class="check"><input type="checkbox" id="lshare" data-lshare="${id}"${l.shared?' checked':''}>Parts swap with their maintenance</label><div class="meta">Only for customers you trade parts with, like Gavina. Leave it off everywhere else: we bill every part we use there, as normal. When on, techs check their stock first, parts of theirs are not billed, and the swap card keeps score.</div><label class="f">On-site contact<input id="lc" data-lf="${id}|contact" value="${esc(l.contact)}" placeholder="Name and title"></label><div class="grid2"><label class="f">Contact phone<input id="lcp" type="tel" inputmode="tel" data-lf="${id}|cphone" value="${esc(l.cphone||'')}"></label><label class="f">Contact email<input id="lce" type="email" inputmode="email" data-lf="${id}|cemail" value="${esc(l.cemail||'')}"></label></div>`:`${l.addr?`<div>${esc(l.addr)}</div>`:''}<div>${esc(l.access)||'No notes yet.'}</div>${l.contact?`<div class="meta">Contact: ${esc(l.contact)}</div>`:''}`}<div class="meta">Techs see these notes at the top of every job here.</div></details>
+ ${clockSiteCard(id)}${swapCard(id)}${stUsedCard(id)}<details class="card lsec"${boss()?'':' open'}><summary><h2>Site notes</h2></summary>${boss()?`<label class="f">Address<input id="lad" data-lf="${id}|addr" value="${esc(l.addr||'')}" placeholder="Street, city" autocomplete="off"></label><label class="f">Access, keys, ladders, safety<textarea id="la" rows="2" data-lf="${id}|access">${esc(l.access)}</textarea></label><label class="check"><input type="checkbox" id="lshare" data-lshare="${id}"${l.shared?' checked':''}>Parts swap with their maintenance</label><div class="meta">Only for customers you trade parts with, like Gavina. Leave it off everywhere else: we bill every part we use there, as normal. When on, techs check their stock first, parts of theirs are not billed, and the swap card keeps score.</div><label class="f">On-site contact<input id="lc" data-lf="${id}|contact" value="${esc(l.contact)}" placeholder="Name and title"></label><div class="grid2"><label class="f">Contact phone<input id="lcp" type="tel" inputmode="tel" data-lf="${id}|cphone" value="${esc(l.cphone||'')}"></label><label class="f">Contact email<input id="lce" type="email" inputmode="email" data-lf="${id}|cemail" value="${esc(l.cemail||'')}"></label></div>`:`${l.addr?`<div>${esc(l.addr)}</div>`:''}<div>${esc(l.access)||'No notes yet.'}</div>${l.contact?`<div class="meta">Contact: ${esc(l.contact)}</div>`:''}`}<div class="meta">Techs see these notes at the top of every job here.</div></details>
  ${acctAdmin()?`<details class="card lsec"><summary><h2>Billing for this customer</h2></summary><label class="f">Bill to (name and email for invoices)<input id="lbt" data-blf="${id}|billto" value="${esc(BL(id).billto||'')}" placeholder="Accounts payable, ap@customer.com"></label><select id="lb" data-lbill="${id}" aria-label="Billing type">${Object.entries(BILLN).map(([k,t])=>`<option value="${k}"${BL(id).bill===k?' selected':''}>${t}</option>`).join('')}</select>${BL(id).bill==='flat'?`<label class="f">Set price per visit<input id="lfl" type="number" inputmode="decimal" data-blf="${id}|flat" value="${BL(id).flat||0}"></label>`:''}${BL(id).bill==='contract'?agSetup(id):''}${custRates(id)}<div class="meta">${BL(id).bill==='contract'?'Each visit shows $0 on its invoice. Bill the monthly price once a month from here.'+(BL(id).partsIn?' Parts and refrigerant are included too.':' Parts and refrigerant are still billed on the visit.'):BL(id).bill==='flat'?'One set price per visit. Parts and refrigerant are billed on top. Work with no parts, like cleaning filters or power washing, is just the set price.':'Trip charge, hours times the labor rate, then parts and refrigerant.'}</div><label class="f">Follow up on unpaid invoices after (days)<input id="lfu" type="number" min="1" inputmode="numeric" data-blf="${id}|fu" value="${esc(String(BL(id).fu||''))}" placeholder="${+PR().fuDays>0?PR().fuDays:30}, same as everyone"></label>${qbSiteBox(id)}</details>`:''}
  ${boss()&&S.units.some(u=>u.loc===id&&!u.retired)?addUnitsCard(id):''}`;
 }
@@ -5134,9 +5134,22 @@ function demoSeed(){
   {id:'pu2',by:'alex',date:D(-3),vendor:'Johnstone Supply',lines:[{desc:'Run capacitor 45/5',qty:1,amt:21.5,mine:false}],tax:1.88,pay:'card',for:'job',job:'d10',loc:'cwh',receipt:rc('JOHNSTONE'),status:'reviewed'},
   {id:'pu3',by:'jordan',date:D(-1),vendor:"Lowe's",lines:[{desc:'Item',qty:1,amt:42.1,mine:false}],tax:0,pay:'card',for:'unsure',receipt:rc("LOWE'S"),status:'new'}];
  S.purchases.forEach(p=>{p.total=+(p.lines.reduce((a,l)=>a+l.amt,0)+p.tax).toFixed(2);p.company=purCompany(p)});WK('d10').checks['cwh-RTU2'].photo=ph('RTU-2 service valve');
- demoLong();demoMoney();demoTypes();demoYear();
+ demoLong();demoMoney();demoTypes();demoYear();demoStock();
 }
 /* Demo: invoices, books, an install and the team view */
+/* Demo stock: made-up part numbers, vendors and links to the made-up QuickBooks items. */
+function demoStock(){
+ const set=(id,o)=>{const s=S.stock.find(x=>x.id===id);if(s)Object.assign(s,o)};
+ set('st1',{qbItem:'Belt',pn:'BLT-A42',vendor:'Sample Supply Co',max:8});
+ set('st2',{qbItem:'Capacitor',pn:'CAP-4505',vendor:'Sample Supply Co'});
+ set('st3',{qbItem:'Filter',pn:'FLT-20202',vendor:'Parts Warehouse',max:36});
+ set('st4',{qbItem:'Contactor',pn:'CON-2P40',vendor:'Parts Warehouse'});
+ set('st5',{pn:'PAD-SC12',vendor:'Valley Motor Shop',min:3});
+ set('st6',{qbItem:'Refrigerant',pn:'REF-410-25',vendor:'Sample Supply Co'});
+ set('bkref',{qbItem:'Refrigerant',vendor:'Sample Supply Co'});
+ const use=(w,sid)=>{const s=S.stock.find(x=>x.id===sid);if(!w||!s)return;w.parts.filter(p=>invKey(p.name)===invKey(s.name)&&!p.stock&&!p.owner).forEach(p=>{const n=+p.qty||1;p.stock=s.id;p.took=n;(s.log=s.log||[]).push({d:-n,job:w.id,kind:'use',by:w.doneBy||w.who||'chris',at:w.doneOn||w.date})})};
+ S.work.filter(w=>w.status==='done').forEach(w=>use(w,'st2'));
+}
 function demoMoney(){
  const H=(id,title,loc,us,days,who,hrs,o={})=>{const w=Object.assign({id,title,loc,units:us,date:D(-days),who,urgent:false,status:'done',doneOn:D(-days+(o.late||0)),doneBy:who,checks:{},hours:String(hrs),parts:[],notes:''},o);delete w.late;us.forEach(u=>w.checks[u]=w.checks[u]||{result:'Good'});S.work.push(w);return w};
  const p=(name,cost,qty)=>({name,cost,qty:qty||1});
@@ -6309,10 +6322,15 @@ function shStd(id){
   <div class="f">Fix the count</div><div class="row" style="flex-wrap:nowrap"><input id="adjq" type="number" min="0" value="${s.qty}" style="width:70px;flex:none" aria-label="Real amount"><select id="adjw" aria-label="Reason"><option value="">Why?</option>${[...(/^At /.test(s.place)?['Their maintenance used it (no charge, swap)','Their maintenance used it (bill them)']:[]),'Counted','Damaged','Lost','Returned to supplier','Found more','Used, not logged'].map(x=>`<option>${x}</option>`).join('')}</select>${B('stAdj','Save','',s.id)}</div>
   ${B('stReq','Request more','ghost sm',s.id)}</div>
  ${reqs.length?`<div class="hint">${reqs.length} open request${reqs.length>1?'s':''} for this: ${reqs.map(r=>esc(reqFor(r))).join(', ')}.</div>`:''}
- <h2>Details for ${esc(s.place.replace(/^At /,''))}</h2><div class="grid2"><label class="f">Reorder when down to<input id="ste-min" type="number" min="0" data-ste="${s.id}|min" value="${s.min||0}"></label>
- ${priceRead()?`<label class="f">Our cost each<input id="ste-c" type="number" inputmode="decimal" data-ste="${s.id}|cost" value="${s.cost??''}"></label><label class="f">We usually charge<input id="ste-s" type="number" inputmode="decimal" data-ste="${s.id}|sell" value="${s.sell??''}" placeholder="${s.cost!=null?mkPrice(s.cost).toFixed(2):'Usual markup'}"></label>`:''}<label class="f">Part or model number<input id="ste-pn" data-ste="${s.id}|pn" value="${esc(s.pn||'')}"></label><label class="f">Note<input id="ste-n" data-ste="${s.id}|note" value="${esc(s.note||'')}" placeholder="Shelf, bin, which van"></label></div>
- ${priceRead()?`<div class="meta">Leave We usually charge empty to use the usual ${PR().markup}% markup. You can still change the price on each invoice, and the customer never sees our cost.</div>`:''}
- <h2>History · used ${usedSince([s],30)} in 30 days</h2><div class="tl">${(s.log||[]).slice().reverse().map(x=>{const w=x.job&&WK(x.job);return `<div class="tli"><b>${x.d>0?'+':''}${x.d}</b>${x.kind==='recv'?' received':x.kind==='count'?' after a count':x.kind==='adj'?' · '+esc(x.why||'adjusted'):''}${x.from?' from '+esc(x.from):''} · ${esc(P(x.by)?.name||'')}${w?' · used on '+esc(L(w.loc)?.name||'')+': '+esc(w.title):''}${x.to?' · moved to '+esc(x.to):''}<small>${longDate(x.at)}</small></div>`}).join('')||'<div class="meta">No changes yet.</div>'}</div>
+ ${stQbBlock(s)}
+ <h2>Details for ${esc(s.place.replace(/^At /,''))}</h2><div class="grid2"><label class="f">Reorder when down to<input id="ste-min" type="number" min="0" data-ste="${s.id}|min" value="${s.min||0}"></label><label class="f">Order up to<input id="ste-max" type="number" min="0" data-ste="${s.id}|max" value="${s.max??''}" placeholder="${(+s.min||0)*2}"></label>
+ ${priceRead()?`<label class="f">Our cost each<input id="ste-c" type="number" inputmode="decimal" data-ste="${s.id}|cost" value="${s.cost??''}" placeholder="${stQb(s)&&+stQb(s).cost>0?(+stQb(s).cost).toFixed(2):''}"></label><label class="f">We usually charge<input id="ste-s" type="number" inputmode="decimal" data-ste="${s.id}|sell" value="${s.sell??''}" placeholder="${stQb(s)&&+stQb(s).price>0?(+stQb(s).price).toFixed(2):stCost(s)!=null?mkPrice(stCost(s)).toFixed(2):'Usual markup'}"></label>`:''}<label class="f">Part number or SKU<input id="ste-pn" data-ste="${s.id}|pn" value="${esc(s.pn||'')}" placeholder="${esc((stQb(s)||{}).sku||'')}"></label><label class="f">Vendor<input id="ste-v" data-ste="${s.id}|vendor" list="stvend" value="${esc(s.vendor||'')}" placeholder="Who we buy it from" autocomplete="off"></label>
+ ${stQbSee()?`<label class="f">Taxable<select id="ste-t" data-ste="${s.id}|taxable"${stQbEd()?'':' disabled'}><option value=""${typeof s.taxable==='boolean'?'':' selected'}>${stQb(s)?'Same as QuickBooks ('+(stQb(s).taxable?'Yes':'No')+')':'Not set'}</option><option value="yes"${s.taxable===true?' selected':''}>Yes</option><option value="no"${s.taxable===false?' selected':''}>No</option></select></label>`:''}<label class="f">Note<input id="ste-n" data-ste="${s.id}|note" value="${esc(s.note||'')}" placeholder="Shelf, bin, which van"></label></div>
+ <datalist id="stvend">${[...new Map([...qbL('vendors').map(x=>x.name),...vendorNames(['Johnstone Supply','Ferguson','Grainger','Winsupply'])].map(n=>[nk(n),n])).values()].map(n=>`<option value="${esc(n)}">`).join('')}</datalist>
+ ${s.vendor&&qbL('vendors').length&&!qbFind('vendors',s.vendor)&&stQbSee()?'<div class="meta">This vendor is not in the QuickBooks vendor list.</div>':''}
+ ${priceRead()?`<div class="meta">Leave We usually charge empty to use ${stQb(s)&&+stQb(s).price>0?'the QuickBooks price':'the usual '+PR().markup+'% markup'}. You can still change the price on each invoice, and the customer never sees our cost.</div>`:''}
+ ${stItemUse(s)}
+ <h2>History · used ${usedSince([s],30)} in 30 days</h2><div class="tl">${(s.log||[]).slice().reverse().map(x=>{const w=x.job&&WK(x.job);if(x.kind==='edit')return `<div class="tli">Changed ${esc(ST_FN[x.f]||x.f)}${['cost','sell'].includes(x.f)&&!priceRead()?'':' to '+esc(stFv(x.f,x.v))+(x.was!=null&&x.was!==''?' (was '+esc(stFv(x.f,x.was))+')':'')}${x.why?' · '+esc(x.why):''} · ${esc(P(x.by)?.name||'')}<small>${longDate(x.at)}</small></div>`;return `<div class="tli"><b>${x.d>0?'+':''}${x.d}</b>${x.kind==='recv'?' received':x.kind==='count'?' · Count'+(x.now!=null?' (was '+x.was+', counted '+x.now+')':''):x.kind==='adj'?' · '+esc(x.why||'adjusted'):''}${x.from?' from '+esc(x.from):''} · ${esc(P(x.by)?.name||'')}${w?' · used on '+esc(L(w.loc)?.name||'')+': '+esc(w.title):''}${x.to?' · moved to '+esc(x.to):''}<small>${longDate(x.at)}</small></div>`}).join('')||'<div class="meta">No changes yet.</div>'}</div>
  ${boss()?B('stDel',ui.stDel===s.id?'Tap again to remove':'Remove from inventory','danger',s.id):''}`;
 }
 function parts2Click(a,v){
@@ -7047,36 +7065,37 @@ function peekUnit(id,fromEl){const u=ix('u',S.units,id);if(!u)return;const old=d
 
 /* ===== Inventory: by item, by place, my truck, reorder, count, value ===== */
 const invKey=n=>nk(n);
-const invItems=()=>{const m=new Map();S.stock.forEach(s=>{if(s.bulk)return;const k=invKey(s.name);if(!m.has(k))m.set(k,{key:k,name:s.name,rows:[],qty:0,min:0,cost:null,cat:s.cat||catOf(s.name),pn:s.pn||''});const it=m.get(k);it.rows.push(s);it.qty+=s.qty;it.min+=(+s.min||0);if(s.cost!=null&&it.cost==null)it.cost=+s.cost;if(s.pn&&!it.pn)it.pn=s.pn});return [...m.values()].sort((a,b)=>a.name.localeCompare(b.name))};
+const invItems=()=>{const m=new Map();S.stock.forEach(s=>{if(s.bulk)return;const k=invKey(s.name);if(!m.has(k))m.set(k,{key:k,name:s.name,rows:[],qty:0,min:0,cost:null,cat:s.cat||catOf(s.name),pn:stPn(s)});const it=m.get(k);it.rows.push(s);it.qty+=s.qty;it.min+=(+s.min||0);if(it.cost==null&&stCost(s)!=null)it.cost=stCost(s);if(!it.pn&&stPn(s))it.pn=stPn(s)});return [...m.values()].sort((a,b)=>a.name.localeCompare(b.name))};
 const catOf=n=>{const x=CAT_ALL.find(c=>invKey(c.n)===invKey(n));if(x)return x.c;const t=invKey(n);return /belt/.test(t)?'Belts':/filter/.test(t)?'Filters':/cap|µf/.test(t)?'Capacitors':/contactor|relay/.test(t)?'Contactors and relays':/motor/.test(t)?'Motors':/r-?\d{2,3}|refrigerant/.test(t)?'Refrigerant and refrigeration':'Other'};
 const myTruck=()=>'Truck: '+(me()?.name||'').split(' ')[0];
 const usedSince=(rows,days)=>rows.reduce((a,s)=>a+(s.log||[]).filter(x=>x.d<0&&(x.kind==='use'||x.job||x.req)&&x.at>=D(-days)).reduce((b,x)=>b-x.d,0),0);
 function invLog(s,entry){(s.log=s.log||[]).push({by:S.me,at:today(),t:new Date().toISOString(),...entry})}
 function vInv(){
  const mode=(ui.imr||{})[role()]||(role()==='tech'?'truck':'item'),items=invItems(),low=items.filter(it=>it.rows.some(s=>s.min&&s.qty<=s.min)),val=S.stock.reduce((a,s)=>a+(+s.cost||0)*s.qty,0),q=(ui.iq||'').toLowerCase();
- const modes=[['truck','My truck'],['item','By item'],['place','By place'],['reorder','Reorder'+(low.length?' · '+low.length:'')],['count','Count'],...(priceRead()?[['value','Value']]:[])];
+ const modes=[['truck','My truck'],['item','By item'],['place','By place'],['reorder','Reorder'+(low.length?' · '+low.length:'')],['count','Count'],['usage','Usage'],...(stValOk()?[['value','Value']]:[])];
  let h=`<div class="row">${modes.map(([k,t])=>B('imode',t,'chip sm'+(mode===k?' on':''),k)).join('')}</div>
  <div class="row" style="flex-wrap:nowrap"><input id="iq" type="search" data-iq="1" list="invn" autocomplete="off" value="${esc(ui.iq||'')}" placeholder="Find a part" aria-label="Find in inventory" class="grow"><datalist id="invn">${[...new Map(S.stock.map(x=>[nk(x.name),x.name])).values()].map(n=>`<option value="${esc(n)}">`).join('')}</datalist>${B('stNew',I.plus+'Add','icon',)}${B('invRecv','Receive','primary')}</div>`;
+ if(stQbSee()){const nq=stNotInQb().length;if(nq)h+=`<div class="hint row between" style="flex-wrap:nowrap"><span><b>${nq}</b> item${nq===1?' is':'s are'} not in QuickBooks${qbL('items').length?'':'. Bring in QuickBooks lists first.'}</span>${stQbEd()&&qbL('items').length?B('stMatch','Match by name','sm'):''}</div>`}
  const fq=nk(q),fil=it=>!fq||invKey(it.name).includes(fq)||invKey(it.pn).includes(fq);
  const row=(it,place)=>{const rows=place?it.rows.filter(s=>s.place===place):it.rows,qty=rows.reduce((a,s)=>a+s.qty,0),lowR=rows.some(s=>s.min&&s.qty<=s.min);
-  return `<div class="invrow${lowR?' low':''}"><button type="button" class="invmain" data-a="stOpenD" data-v="${rows[0].id}"><b>${esc(it.name)}</b><span class="meta">${esc(it.cat)}${it.pn?' · '+esc(it.pn):''}${place?'':' · '+(rows.length===1?esc(plP(rows[0].place.replace(/^At /,''))):rows.map(s=>s.qty+' '+esc(atP(s.place.replace(/^At /,'')))).join(', '))}${priceRead()&&it.cost!=null?' · '+money(it.cost)+' ea':''}</span></button>
+  return `<div class="invrow${lowR?' low':''}"><button type="button" class="invmain" data-a="stOpenD" data-v="${rows[0].id}"><b>${esc(it.name)}</b><span class="meta">${stQbSee()&&!it.rows.some(stQb)?'<b>Not in QuickBooks</b> · ':''}${esc(it.cat)}${it.pn?' · '+esc(it.pn):''}${place?'':' · '+(rows.length===1?esc(plP(rows[0].place.replace(/^At /,''))):rows.map(s=>s.qty+' '+esc(atP(s.place.replace(/^At /,'')))).join(', '))}${priceRead()&&it.cost!=null?' · '+money(it.cost)+' ea':''}</span></button>
   ${place?`<span class="qtyctl">${B('stQ','−','',rows[0].id+'|-1')}<b>${qty}</b>${B('stQ','+','',rows[0].id+'|1')}</span>`:`<b class="invq">${qty}</b>`}${lowR?pill('p-Needs','Low'):''}</div>`};
  if(mode==='truck'){const tp=myTruck(),its=items.filter(it=>it.rows.some(s=>s.place===tp)).filter(fil);
   h+=`<h2>${esc(plP(tp))} · ${(n=>n+(n===1?' item':' items'))(its.reduce((a,it)=>a+it.rows.filter(s=>s.place===tp).reduce((b,s)=>b+s.qty,0),0))}</h2><div class="meta">What you carry. Use something on a job, or tap + and − after a count.</div>${its.map(it=>row(it,tp)).join('')||`<div class="empty">Nothing listed on your truck. Tap Receive or Add and pick ${esc(tp)}.</div>`}`}
  if(mode==='item'){const its=items.filter(fil);h+=`<div class="meta">${its.length} item${its.length===1?'':'s'} · ${its.reduce((a,it)=>a+it.qty,0)} on hand${(()=>{const n=new Set(its.flatMap(it=>it.rows.map(r=>r.place))).size;return n?' across '+n+' place'+(n===1?'':'s'):''})()}</div>${its.map(it=>row(it)).join('')||(fq?'<div class="empty">Nothing matches. Tap Add to put it in.</div>':'<div class="empty">Nothing in inventory yet. Tap Receive to log what you have.</div>')}`}
  if(mode==='place'){const ps=[...new Set(S.stock.map(s=>s.place))].sort();h+=ps.map(p=>{const its=items.filter(it=>it.rows.some(s=>s.place===p)).filter(fil);return its.length?`<div class="invgroup"><div class="wtop"><h2>${esc(plP(p))}</h2><span class="meta">${its.length} item${its.length===1?'':'s'}${priceRead()?' · '+money(S.stock.filter(s=>s.place===p).reduce((a,s)=>a+(+s.cost||0)*s.qty,0)):''}</span></div>${its.map(it=>row(it,p)).join('')}</div>`:''}).join('')||'<div class="empty">Nothing in inventory yet.</div>'}
- if(mode==='reorder'){const its=low.filter(fil);h+=`<div class="meta">Items at or under their reorder point. One tap starts part requests so they get ordered.</div>${its.map(it=>{const need=it.rows.filter(s=>s.min&&s.qty<=s.min).map(s=>({s,n:Math.max(1,s.min*2-s.qty)}));return `<div class="invrow low"><button type="button" class="invmain" data-a="stOpenD" data-v="${it.rows[0].id}"><b>${esc(it.name)}</b><span class="meta">${need.map(x=>esc(x.s.place)+': '+x.s.qty+' left, reorder at '+x.s.min).join(' · ')}</span></button><b class="invq">+${need.reduce((a,x)=>a+x.n,0)}</b></div>`}).join('')||'<div class="empty">Nothing is low. Set a reorder point on an item to watch it.</div>'}
-  ${its.length?`<div class="row">${B('invReqAll','Request all '+its.length,'primary grow')}${B('invCopy','Copy order list','grow')}</div>`:''}`}
+ if(mode==='reorder')h+=stReorderView();
+ if(mode==='usage')h+=stUsageView();
  if(mode==='count'){const ps=[...new Set(S.stock.map(s=>s.place))].sort(),p=ui.icp&&ps.includes(ui.icp)?ui.icp:(ps.includes(myTruck())?myTruck():ps[0]);
   const rows=S.stock.filter(s=>s.place===p&&!s.bulk).sort((a,b)=>a.name.localeCompare(b.name)),cnt=ui.icnt||(ui.icnt={});
   h+=ps.length?`<label class="f">Place to count<select id="icp" data-icp="1">${ps.map(x=>`<option${x===p?' selected':''}>${esc(x)}</option>`).join('')}</select></label><div class="meta">Type what you actually see. Leave blank if it matches. Saving logs the difference.</div>
   ${rows.map(s=>`<div class="invrow"><span class="invmain"><b>${esc(s.name)}</b><span class="meta">Should be ${s.qty}</span></span><input class="cnt" type="number" inputmode="numeric" min="0" id="ic-${s.id}" data-icnt="${s.id}" value="${cnt[s.id]??''}" placeholder="${s.qty}" aria-label="Counted ${esc(s.name)}"></div>`).join('')}
   ${B('invCountSave','Save count','primary')}`:'<div class="empty">Nothing to count yet.</div>'}
- if(mode==='value'&&priceRead()){const byP=[...new Set(S.stock.map(s=>s.place))].map(p=>[p,S.stock.filter(s=>s.place===p).reduce((a,s)=>a+(+s.cost||0)*s.qty,0)]).sort((a,b)=>b[1]-a[1]),byC=[...new Set(items.map(i=>i.cat))].map(c=>[c,items.filter(i=>i.cat===c).reduce((a,i)=>a+i.rows.reduce((b,s)=>b+(+s.cost||0)*s.qty,0),0)]).sort((a,b)=>b[1]-a[1]);
-  const used=items.map(it=>[it,usedSince(it.rows,30)]).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]).slice(0,8),nocost=items.filter(it=>it.cost==null).length;
-  h+=`<div class="stat"><div><b>${money(val)}</b>On hand at cost</div><div><b>${items.reduce((a,i)=>a+i.qty,0)}</b>Units on hand</div><div><b>${low.length}</b>Low</div></div>
+ if(mode==='value'&&stValOk()){const sv=stValue(),byP=sv.byPlace,byC=sv.byCat,val=sv.total;
+  const used=items.map(it=>[it,usedSince(it.rows,30)]).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]).slice(0,8),nocost=sv.nocost;
+  h+=`<div class="stat"><div><b id="stvaltot">${money(val)}</b>On hand at cost</div><div><b>${items.reduce((a,i)=>a+i.qty,0)}</b>Units on hand</div><div><b>${low.length}</b>Low</div></div>
   ${nocost?`<div class="hint">${nocost} item${nocost>1?'s have':' has'} no cost yet, so the value is low. Open them and add a cost.</div>`:''}
-  <h2>By place</h2>${byP.map(([p,v])=>`<div class="row between"><span>${esc(plP(p))}</span><b>${money(v)}</b></div>`).join('')}
+  <div class="meta">On hand times cost. Bulk material counts what is left on the roll or spool.</div><h2>By place</h2>${byP.map(([p,v])=>`<div class="row between"><span>${esc(plP(p))}</span><b>${money(v)}</b></div>`).join('')}
   <h2>By category</h2>${byC.map(([c,v])=>`<div class="row between"><span>${esc(c)}</span><b>${money(v)}</b></div>`).join('')}
   ${(()=>{const cp=S.work.filter(w=>w.status==='done'&&w.doneOn>=D(-90)).flatMap(w=>w.parts.filter(p=>p.owner==='cust').map(p=>({...p,loc:w.loc})));if(!cp.length)return '';const sv=cp.reduce((a,p)=>a+(+(bookCost(p.name)??(S.stock.find(x=>invKey(x.name)===invKey(p.name))?.cost)??0))*(p.qty||1),0);return `<h2>Customer-supplied parts, last 90 days</h2><div class="row between"><span>${cp.reduce((a,p)=>a+(p.qty||1),0)} parts used from customers' stock</span><b>${sv?'saved about '+money(sv):''}</b></div>${[...new Set(cp.map(p=>p.loc))].map(lid=>`<div class="meta">${esc(L(lid).name)}: ${cp.filter(p=>p.loc===lid).map(p=>(p.qty>1?p.qty+' × ':'')+esc(p.name)).join(', ')}</div>`).join('')}`})()}
   ${(()=>{const rows=S.locs.filter(l=>l.shared&&!l.archived).flatMap(l=>swapBal(l.id).filter(b=>b.owe).map(b=>({l,b})));return rows.length?`<h2>Floating with customers</h2>${rows.map(({l,b})=>`<div class="row between"><span>${esc(l.name)}: ${esc(b.item)}</span><b>${oweTxt(b.owe)}</b></div>`).join('')}`:''})()}
@@ -7096,16 +7115,155 @@ function invClick(a,v){switch(a){
  case 'imode':(ui.imr=ui.imr||{})[role()]=v;return 1;
  case 'invRecv':ui.rv={name:'',qty:1,cost:'',place:role()==='tech'?myTruck():'Shop',vendor:''};msg='';sheet={k:'recv',fresh:1};return 1;
  case 'invRecvSave':{const r=ui.rv,n=Math.max(1,parseInt(r.qty)||1),name=canonPart(r.name);if(!name){msg='What came in?';return 1}notePart(name);let s=S.stock.find(x=>x.place===r.place&&invKey(x.name)===invKey(name));if(!s){s={id:uid(),name,qty:0,place:r.place,min:0,cost:null,cat:catOf(name)};S.stock.push(s)}s.qty+=n;if(priceRead()&&r.cost!=='')s.cost=+r.cost;invLog(s,{d:n,kind:'recv',from:r.vendor||''});sheet=null;msg='';toast(n+' × '+name+' added to '+r.place);return 1}
- case 'invReqAll':{let n=0;invItems().filter(it=>it.rows.some(s=>s.min&&s.qty<=s.min)).forEach(it=>it.rows.filter(s=>s.min&&s.qty<=s.min).forEach(s=>{if(S.partreq.some(r=>invKey(r.item)===invKey(s.name)&&['requested','ordered'].includes(r.status)))return;S.partreq.push({id:uid(),item:s.name,qty:Math.max(1,s.min*2-s.qty),loc:null,unit:null,job:null,by:S.me,date:today(),status:'requested',note:'Restock '+s.place,pn:s.pn||'',log:[{s:'requested',by:S.me,at:new Date().toISOString()}]});n++}));toast(n?n+' request'+(n>1?'s':'')+' started':'Already requested');return 1}
- case 'invCopy':{const t=invItems().filter(it=>it.rows.some(s=>s.min&&s.qty<=s.min)).map(it=>`${it.rows.filter(s=>s.min&&s.qty<=s.min).reduce((a,s)=>a+Math.max(1,s.min*2-s.qty),0)} × ${it.name}${it.pn?' ('+it.pn+')':''}`).join('\n');navigator.clipboard?.writeText('Dunham HVAC order\n'+t).then(()=>toast('Copied. Paste it into a text or email to the supplier.'),()=>toast('Could not copy'));return 0}
- case 'invCountSave':{let ch=0;for(const[id,val] of Object.entries(ui.icnt||{})){if(val===''||val==null)continue;const s=S.stock.find(x=>x.id===id);if(!s)continue;const n=Math.max(0,parseInt(val)||0);if(n!==s.qty){invLog(s,{d:n-s.qty,kind:'count',why:'Count'});s.qty=n;ch++}}ui.icnt={};toast(ch?ch+' item'+(ch>1?'s':'')+' corrected':'Count matched. Nothing changed.');return 1}
- case 'invCsv':invDownload('dunham-inventory-'+today()+'.csv',[['Item','Part number','Category','Place','Qty','Reorder at','Cost each','Value'],...S.stock.map(s=>[s.name,s.pn||'',s.cat||catOf(s.name),s.place,s.qty,s.min||0,s.cost??'',s.cost!=null?(s.cost*s.qty).toFixed(2):''])]);return 0;
- case 'invLogCsv':invDownload('dunham-inventory-history-'+today()+'.csv',[['Date','Item','Place','Change','Kind','Who','Job','Note'],...S.stock.flatMap(s=>(s.log||[]).map(x=>[x.at,s.name,s.place,x.d,x.kind||(x.job?'use':x.to?'move':x.d>0?'add':'remove'),P(x.by)?.name||'',x.job&&WK(x.job)?WK(x.job).title:'',[x.why,x.from,x.to&&'to '+x.to].filter(Boolean).join(' ')]))].sort((a,b)=>String(b[0]).localeCompare(String(a[0]))));return 0;
+ case 'invReqAll':{let n=0;invItems().filter(it=>it.rows.some(s=>s.min&&s.qty<=s.min)).forEach(it=>it.rows.filter(s=>s.min&&s.qty<=s.min).forEach(s=>{if(S.partreq.some(r=>invKey(r.item)===invKey(s.name)&&['requested','ordered'].includes(r.status)))return;S.partreq.push({id:uid(),item:s.name,qty:stNeed(s),loc:null,unit:null,job:null,by:S.me,date:today(),status:'requested',note:'Restock '+s.place,pn:stPn(s),log:[{s:'requested',by:S.me,at:new Date().toISOString()}]});n++}));toast(n?n+' request'+(n>1?'s':'')+' started':'Already requested');return 1}
+ case 'invCopy':{const t=invItems().filter(it=>it.rows.some(s=>s.min&&s.qty<=s.min)).map(it=>`${it.rows.filter(s=>s.min&&s.qty<=s.min).reduce((a,s)=>a+stNeed(s),0)} × ${it.name}${it.pn?' ('+it.pn+')':''}`).join('\n');navigator.clipboard?.writeText('Dunham HVAC order\n'+t).then(()=>toast('Copied. Paste it into a text or email to the supplier.'),()=>toast('Could not copy'));return 0}
+ case 'invCountSave':{let ch=0;for(const[id,val] of Object.entries(ui.icnt||{})){if(val===''||val==null)continue;const s=S.stock.find(x=>x.id===id);if(!s)continue;const n=Math.max(0,parseInt(val)||0);if(n!==s.qty){invLog(s,{d:n-s.qty,kind:'count',why:'Count',was:s.qty,now:n});s.qty=n;ch++}}ui.icnt={};toast(ch?ch+' item'+(ch>1?'s':'')+' corrected':'Count matched. Nothing changed.');return 1}
+ case 'invCsv':invDownload('dunham-inventory-'+today()+'.csv',[['Item','Part number','QuickBooks item','Vendor','Category','Place','Qty','Reorder at','Order up to','Cost each','Price','Taxable','Value'],...S.stock.map(s=>{const c=stCost(s),t=stTax(s);return [s.name,stPn(s),stQb(s)?stQb(s).name:'Not in QuickBooks',s.vendor||'',s.cat||catOf(s.name),s.place,s.qty,s.min||0,stTarget(s),c??'',stSell(s)??'',t==null?'':t?'Yes':'No',c!=null?(c*s.qty).toFixed(2):'']})]);return 0;
+ case 'invLogCsv':invDownload('dunham-inventory-history-'+today()+'.csv',[['Date','Item','Place','Change','Kind','Who','Job','Note'],...S.stock.flatMap(s=>(s.log||[]).map(x=>[x.at,s.name,s.place,x.d,x.kind||(x.job?'use':x.to?'move':x.d>0?'add':'remove'),P(x.by)?.name||'',x.job&&WK(x.job)?WK(x.job).title:'',[x.kind==='edit'?(ST_FN[x.f]||x.f)+': '+stFv(x.f,x.was)+' to '+stFv(x.f,x.v):'',x.why,x.from,x.to&&'to '+x.to].filter(Boolean).join(' ')]))].sort((a,b)=>String(b[0]).localeCompare(String(a[0]))));return 0;
  case 'stAdj':{const s=S.stock.find(x=>x.id===v),n=parseInt(val('adjq')),why=val('adjw');if(isNaN(n)){toast('Type the new amount');return 1}if(!why){toast('Pick a reason');return 1}
   const took=s.qty-n;if(n!==s.qty){invLog(s,{d:n-s.qty,kind:'adj',why});s.qty=Math.max(0,n)}
   if(/bill them/.test(why)&&took>0){const l=S.locs.find(x=>'At '+x.name===s.place);if(l){const w={id:uid(),title:'Parts used by '+l.name+' maintenance',loc:l.id,units:[],date:today(),who:S.me,urgent:false,ot:false,status:'done',doneOn:today(),doneBy:S.me,checks:{},hours:'',parts:[{name:s.name,qty:took,cost:s.cost??undefined,stock:s.id}],notes:'Taken from our stock kept on site.'};S.work.push(w);toast(took+' × '+s.name+' goes on your next order for '+l.name);return 1}}
   toast('Updated');return 1}
+ }return stClick(a,v)}
+
+/* ===== K6: stock linked to QuickBooks items (read only), usage, reorder by vendor, value ===== */
+const ST_VO='View only. Tap Back to me to make changes.';
+const stQbEd=()=>(priceRead()||boss())&&!viewing();
+const stQbSee=()=>role()!=='tech';
+const stValOk=()=>acctAdmin()||priceRead();
+const stQb=s=>s&&s.qbItem?qbFind('items',s.qbItem):undefined;
+const stPn=s=>(s&&s.pn)||(stQb(s)||{}).sku||'';
+const stCost=s=>s.cost!=null&&s.cost!==''?+s.cost:(q=>q&&+q.cost>0?+q.cost:null)(stQb(s));
+const stSell=s=>s.sell!=null&&s.sell!==''?+s.sell:(q=>q&&+q.price>0?+q.price:null)(stQb(s));
+const stTax=s=>typeof s.taxable==='boolean'?s.taxable:(q=>q?!!q.taxable:null)(stQb(s));
+const stTarget=s=>(+s.max||0)>0?+s.max:(+s.min||0)*2;
+const stNeed=s=>Math.max(1,stTarget(s)-(+s.qty||0));
+const stIsLow=s=>!s.bulk&&!!s.min&&s.qty<=s.min;
+const stSame=s=>S.stock.filter(x=>invKey(x.name)===invKey(s.name));
+const ST_ITEMF=['qbItem','pn','vendor','sell','taxable'];
+const ST_FN={qbItem:'QuickBooks item',pn:'part number',vendor:'vendor',cost:'cost',sell:'price',taxable:'taxable',min:'reorder point',max:'order up to',note:'note'};
+const stFv=(f,v)=>v==null||v===''?'blank':f==='taxable'?(v?'Yes':'No'):['cost','sell'].includes(f)?money(v):String(v);
+/* One entry per item name (all places together). */
+function stKeys(){const m=new Map();S.stock.forEach(s=>{const k=invKey(s.name);if(!k)return;if(!m.has(k))m.set(k,{key:k,name:s.name,rows:[]});m.get(k).rows.push(s)});return [...m.values()].sort((a,b)=>a.name.localeCompare(b.name))}
+const stKeyQb=k=>k.rows.map(stQb).find(Boolean);
+const stNotInQb=()=>stKeys().filter(k=>!stKeyQb(k));
+/* Suggest a QuickBooks item by SKU or name. Only a suggestion: nothing is saved until someone taps. */
+function stSuggest(name,pn){
+ const its=qbL('items');if(!its.length)return null;
+ const W=t=>qbKey(t).split(/[^a-z0-9\/.]+/).filter(Boolean).map(x=>x.length>3?x.replace(/s$/,''):x),last=n=>String(n).split(':').pop(),sw=W(name),p=nk(pn);
+ let best=null,bs=0;
+ its.forEach(q=>{let sc=0;const qn=last(q.name),qw=W(qn);
+  if(p&&q.sku&&nk(q.sku)===p)sc=100;
+  else if(nk(q.name)===invKey(name)||nk(qn)===invKey(name))sc=90;
+  else if(qw.length&&qw.every(w=>sw.includes(w)))sc=10+qw.length*5;
+  else if(sw.length&&sw.every(w=>qw.includes(w)))sc=20;
+  if(sc&&q.type!=='Service')sc+=1;
+  if(sc>bs){bs=sc;best=q}});
+ return best?best.name:null}
+function stEdit(id,k,raw){
+ if(viewing()){toast(ST_VO);return false}
+ const s=S.stock.find(x=>x.id===id);if(!s||!ST_FN[k])return false;
+ if(['cost','sell'].includes(k)&&!priceRead())return false;
+ if(['qbItem','taxable'].includes(k)&&!stQbEd())return false;
+ let v;
+ if(['min','max','cost','sell'].includes(k))v=raw===''||raw==null||isNaN(+raw)?null:Math.max(0,+raw);
+ else if(k==='taxable')v=raw===true||raw==='yes'?true:raw===false||raw==='no'?false:null;
+ else v=String(raw??'').replace(/\s+/g,' ').trim().slice(0,120)||null;
+ if(k==='min'&&v==null)v=0;
+ if(k==='max'&&v===0)v=null;
+ const rows=ST_ITEMF.includes(k)?stSame(s):[s];let n=0;
+ rows.forEach(r=>{const was=r[k]??null;if(String(was??'')===String(v??''))return;if(v==null)delete r[k];else r[k]=v;invLog(r,{d:0,kind:'edit',f:k,was,v});n++;
+  if(k==='qbItem'&&v)stQbFill(r)});
+ return n>0}
+/* When an item is first linked, blank fields take the QuickBooks item's values. Each fill is in the history. */
+function stQbFill(r){const q=stQb(r);if(!q)return;
+ const fill=(f,val)=>{if(val==null||val===''||(r[f]!=null&&r[f]!==''))return;r[f]=val;invLog(r,{d:0,kind:'edit',f,was:null,v:val,why:'From QuickBooks'})};
+ fill('pn',q.sku||null);
+ if(priceRead()){fill('cost',+q.cost>0?+q.cost:null);fill('sell',+q.price>0?+q.price:null)}}
+/* Usage: what left stock for a job or a customer, from the stock history and bulk material taken on bills. */
+function stUsage(from,to){
+ const out=[],inR=d=>(!from||d>=from)&&(!to||d<=to);
+ S.stock.forEach(s=>(s.log||[]).forEach(x=>{
+  const d=+x.d||0,at=String(x.at||'').slice(0,10);if(!d||x.kind==='edit'||x.kind==='count'||!inR(at))return;
+  let job=null,loc=null,q=0;
+  if(x.job&&d<0&&x.kind!=='adj'){job=x.job;q=-d}
+  else if(x.job&&d>0&&(x.kind==='return'||/put back/i.test(x.why||''))){job=x.job;q=-d}
+  else if(x.req&&d<0){const r=S.partreq.find(y=>y.id===x.req);job=r?(r.install||r.job||null):null;loc=r?r.loc||null:null;q=-d}
+  else if(d<0&&/their maintenance used it/i.test(x.why||'')&&/^At /.test(s.place)){const l=S.locs.find(y=>'At '+y.name===s.place);if(!l)return;loc=l.id;q=-d;
+   if(/bill them/i.test(x.why))job=(S.work.find(w=>w.loc===l.id&&w.date===at&&w.parts.some(p=>p.stock===s.id))||{}).id||null}
+  else return;
+  const w=job&&WK(job);if(!loc&&w)loc=w.loc;
+  out.push({s,key:invKey(s.name),name:s.name,place:s.place,q:+q.toFixed(3),job:job||null,loc:loc||null,at,by:x.by,u:s.bulk?s.bulk.u||'':''})}));
+ (S.bills||[]).forEach(b=>(b.lines||[]).forEach(l=>{const k=l.bulk;if(!k||!k.taken||l.job||!inR(String(k.taken).slice(0,10)))return;const s=S.stock.find(y=>y.id===k.id);if(!s)return;
+  out.push({s,key:invKey(s.name),name:s.name,place:s.place,q:+(+k.take||0).toFixed(3),job:(b.jobs||[]).length===1?b.jobs[0]:null,loc:b.loc||null,at:String(k.taken).slice(0,10),by:b.by,u:s.bulk?s.bulk.u||'':'',bill:b.id})}));
+ return out.filter(e=>e.q)}
+const stSum=a=>+a.reduce((t,e)=>t+e.q,0).toFixed(3);
+function stGroup(ev,f){const m=new Map();ev.forEach(e=>{const k=e[f]||'';if(!m.has(k))m.set(k,[]);m.get(k).push(e)});return [...m.entries()].map(([k,a])=>({k,q:stSum(a),ev:a})).filter(g=>g.q).sort((a,b)=>b.q-a.q)}
+function stUseItems(from,to){const ev=stUsage(from,to),m=new Map();ev.forEach(e=>{if(!m.has(e.key))m.set(e.key,{key:e.key,name:e.name,u:e.u,ev:[]});m.get(e.key).ev.push(e)});
+ return [...m.values()].map(it=>({...it,q:stSum(it.ev),jobs:stGroup(it.ev,'job'),locs:stGroup(it.ev,'loc')})).filter(it=>it.q).sort((a,b)=>b.q-a.q||a.name.localeCompare(b.name))}
+const stRange=()=>{const r=ui.su||(ui.su={from:D(-90),to:today()});return r};
+const stJobTxt=j=>{const w=j&&WK(j);return w?(w.title||'Job')+' · '+short(w.doneOn||w.date):'No job, taken for the customer'};
+const stQtyTxt=(q,u)=>fin(q)+(u?' '+u:'');
+function stUseBlock(it,open){
+ return `<div class="invrow"><button type="button" class="invmain" data-a="stUseOpen" data-v="${esc(it.key)}"><b>${esc(it.name)}</b><span class="meta">${it.jobs.filter(g=>g.k).length} job${it.jobs.filter(g=>g.k).length===1?'':'s'} · ${it.locs.filter(g=>g.k).length} customer${it.locs.filter(g=>g.k).length===1?'':'s'}</span></button><b class="invq">${esc(stQtyTxt(it.q,it.u))}</b></div>
+ ${open?`<div class="card"><h3>Per job</h3>${it.jobs.map(g=>`<div class="row between"><span>${g.k&&WK(g.k)?esc(L(WK(g.k).loc).name||'')+': ':''}${esc(stJobTxt(g.k))}</span><b>${esc(stQtyTxt(g.q,it.u))}</b></div>`).join('')}
+  <h3>Per customer</h3>${it.locs.map(g=>`<div class="row between"><span>${g.k?esc(L(g.k).name||'Customer'):'Not tied to a customer'}</span><b>${esc(stQtyTxt(g.q,it.u))}</b></div>`).join('')}
+  <div class="row">${B('stOpenD','Open item','sm',it.ev[0].s.id)}</div></div>`:''}`}
+function stUsageView(){const r=stRange(),its=stUseItems(r.from,r.to),fq=nk(ui.iq||''),L_=its.filter(it=>!fq||it.key.includes(fq));
+ return `<div class="meta">Parts taken out of stock for jobs and customers. It comes from the stock history and material taken on orders.</div>
+ <div class="grid2"><label class="f">From<input type="date" id="su-from" data-su="from" value="${esc(r.from)}"></label><label class="f">To<input type="date" id="su-to" data-su="to" value="${esc(r.to)}"></label></div>
+ <div class="row">${[[30,'30 days'],[90,'90 days'],[365,'1 year']].map(([n,t])=>B('stUseDays',t,'chip sm'+(r.from===D(-n)&&r.to===today()?' on':''),String(n))).join('')}</div>
+ ${L_.map(it=>stUseBlock(it,ui.suOpen===it.key)).join('')||'<div class="empty">Nothing was taken out of stock in these dates.</div>'}`}
+/* Customer page: parts from stock used at this customer. */
+function stUsedCard(lid){const ev=stUsage(D(-365),today()).filter(e=>e.loc===lid);if(!ev.length)return '';
+ const m=new Map();ev.forEach(e=>{if(!m.has(e.key))m.set(e.key,{name:e.name,u:e.u,id:e.s.id,ev:[]});m.get(e.key).ev.push(e)});
+ const its=[...m.values()].map(x=>({...x,q:stSum(x.ev),jobs:new Set(x.ev.map(e=>e.job).filter(Boolean)).size})).filter(x=>x.q).sort((a,b)=>b.q-a.q);if(!its.length)return '';
+ return `<details class="card lsec"><summary><h2>Parts used here</h2></summary><div class="meta">From stock in the last year.</div>${its.map(x=>`<div class="row between"><button type="button" class="linkish" data-a="stOpenD" data-v="${x.id}">${esc(x.name)}</button><span>${esc(stQtyTxt(x.q,x.u))}${x.jobs?' · '+x.jobs+' job'+(x.jobs===1?'':'s'):''}</span></div>`).join('')}</details>`}
+/* Reorder: low items grouped by vendor, with how many to order to get back to the order up to amount. Nothing is ordered or sent. */
+function stReorder(){const m=new Map();
+ S.stock.filter(stIsLow).forEach(s=>{const v=(s.vendor||'').trim(),vk=nk(v);if(!m.has(vk))m.set(vk,{vendor:v,items:new Map()});const g=m.get(vk),k=invKey(s.name);
+  if(!g.items.has(k))g.items.set(k,{key:k,name:s.name,pn:stPn(s),cost:stCost(s),need:0,rows:[]});const it=g.items.get(k),n=stNeed(s);it.need+=n;it.rows.push({s,n});if(!it.pn)it.pn=stPn(s);if(it.cost==null)it.cost=stCost(s)});
+ return [...m.values()].map(g=>({vendor:g.vendor,items:[...g.items.values()].sort((a,b)=>a.name.localeCompare(b.name))})).sort((a,b)=>(!a.vendor)-(!b.vendor)||a.vendor.localeCompare(b.vendor))}
+function stReorderText(g){return 'Dunham HVAC order'+(g.vendor?' for '+g.vendor:'')+'\n'+g.items.map(it=>`${it.need} x ${it.name}${it.pn?' (part '+it.pn+')':''}`).join('\n')}
+function stReorderView(){const gs=stReorder(),fq=nk(ui.iq||''),pr=priceRead();
+ if(!gs.length)return '<div class="empty">Nothing is low. Set a reorder point on an item to watch it.</div>';
+ return `<div class="meta">Items at or under their reorder point, by vendor. The amount gets each one back to its order up to number (2 times the reorder point if none is set). Nothing is ordered or sent from here.</div>
+ ${gs.map((g,i)=>{const its=g.items.filter(it=>!fq||it.key.includes(fq)||nk(it.pn).includes(fq));if(!its.length)return '';return `<div class="invgroup"><div class="wtop"><h2>${esc(g.vendor||'No vendor set')}</h2>${B('stCopyV','Copy',' sm',String(i))}</div>
+  ${its.map(it=>`<div class="invrow low"><button type="button" class="invmain" data-a="stOpenD" data-v="${it.rows[0].s.id}"><b>${esc(it.name)}</b><span class="meta">${it.pn?'Part '+esc(it.pn)+' · ':''}${pr&&it.cost!=null?'last cost '+money(it.cost)+' · ':''}${it.rows.map(x=>esc(plP(x.s.place))+': '+x.s.qty+' left, order up to '+stTarget(x.s)).join(' · ')}</span></button><b class="invq">+${it.need}</b></div>`).join('')}</div>`}).join('')}
+ <div class="row">${B('invReqAll','Make part requests','primary grow')}${B('stReCsv','Download list (CSV)','grow')}</div>`}
+/* Stock value at cost: on hand x cost. Bulk material counts what is left at its cost per unit. */
+function stValue(){let total=0;const byP=new Map(),byC=new Map();
+ S.stock.forEach(s=>{const c=stCost(s);let v=0;if(c!=null)v=s.bulk?(+s.left||0)*(c/bkPer(s)):(+s.qty||0)*c;v=+v.toFixed(2);total+=v;byP.set(s.place,(byP.get(s.place)||0)+v);const cat=s.bulk?'Bulk':(s.cat||catOf(s.name));byC.set(cat,(byC.get(cat)||0)+v)});
+ const srt=m=>[...m.entries()].map(([k,v])=>[k,+v.toFixed(2)]).sort((a,b)=>b[1]-a[1]);
+ return {total:+total.toFixed(2),byPlace:srt(byP),byCat:srt(byC),nocost:stKeys().filter(k=>k.rows.every(s=>stCost(s)==null)).length}}
+function shStMatch(){const m=ui.stm||{},ks=stNotInQb(),ed=stQbEd();
+ return `<div class="wtop"><h1>Match to QuickBooks</h1>${B('close','Close','ghost')}</div>
+ <div class="meta">Items in stock with no QuickBooks item. A guess by name or part number is picked for you. Check each one, then tap Link. Nothing is linked until you tap.</div>
+ ${qbL('items').length?'':'<div class="hint">Bring in QuickBooks lists first, in Settings.</div>'}
+ ${ks.map(k=>{const r=m[k.key]||{q:'',on:false};return `<div class="card"><label class="row" style="flex-wrap:nowrap"><input type="checkbox" data-stmon="${esc(k.key)}"${r.on?' checked':''}${ed?'':' disabled'}><b class="grow">${esc(k.name)}</b></label>
+  <label class="f">QuickBooks item<select data-stm="${esc(k.key)}"${ed?'':' disabled'}>${qbOpts('items',r.q||'')}</select></label>${r.sug&&r.q===r.sug?'<div class="meta">Suggested by name or part number</div>':''}</div>`}).join('')||'<div class="empty">Every item is linked to QuickBooks.</div>'}
+ ${ks.length&&ed?`<div class="row">${B('close','Cancel','grow')}${B('stMatchSave','Link '+ks.filter(k=>(m[k.key]||{}).on&&(m[k.key]||{}).q).length+' checked','primary grow')}</div>`:''}`}
+function stChange(t){
+ if(t.dataset.su){const r=stRange();r[t.dataset.su]=t.value||(t.dataset.su==='to'?today():'');render();return 1}
+ if(t.dataset.stm&&ui.stm){const r=ui.stm[t.dataset.stm]||(ui.stm[t.dataset.stm]={q:'',on:false});r.q=t.value;r.on=!!t.value;render();return 1}
+ if(t.dataset.stmon&&ui.stm){const r=ui.stm[t.dataset.stmon]||(ui.stm[t.dataset.stmon]={q:'',on:false});r.on=!!t.checked&&!!r.q;if(t.checked&&!r.q)toast('Pick the QuickBooks item first');render();return 1}
+ return 0}
+function stClick(a,v){switch(a){
+ case 'stUseDays':ui.su={from:D(-(+v||90)),to:today()};return 1;
+ case 'stUseOpen':ui.suOpen=ui.suOpen===v?null:v;return 1;
+ case 'stMatch':{if(!stQbEd()){toast(viewing()?ST_VO:'Only the office or a boss can link QuickBooks items.');return 1}ui.stm={};stNotInQb().forEach(k=>{const r=k.rows[0],sug=stSuggest(k.name,stPn(r));ui.stm[k.key]={q:sug||'',on:!!sug,sug:sug||''}});sheet={k:'stmatch',fresh:1};return 1}
+ case 'stMatchSave':{if(viewing()){toast(ST_VO);return 1}if(!stQbEd())return 1;let n=0;stNotInQb().forEach(k=>{const r=(ui.stm||{})[k.key];if(!r||!r.on||!r.q||!qbFind('items',r.q))return;if(stEdit(k.rows[0].id,'qbItem',qbFind('items',r.q).name))n++});ui.stm=null;sheet=null;save();toast(n?n+' item'+(n>1?'s':'')+' linked to QuickBooks':'Nothing was linked');return 1}
+ case 'stLinkOne':{if(viewing()){toast(ST_VO);return 1}const i=v.indexOf('|'),q=qbFind('items',v.slice(i+1));if(!q||!stQbEd())return 1;if(stEdit(v.slice(0,i),'qbItem',q.name)){save();toast('Linked to '+q.name)}return 1}
+ case 'stCopyV':{const g=stReorder()[+v];if(!g)return 1;const b=document.querySelector('[data-a="stCopyV"][data-v="'+v+'"]');copy(stReorderText(g),b||document.createElement('b'));toast('Copied. Paste it where you need it.');return 0}
+ case 'stReCsv':{const pr=priceRead();invDownload('dunham-reorder-'+today()+'.csv',[['Vendor','Item','Part number','Order','Place','On hand','Reorder at','Order up to',...(pr?['Last cost']:[])],...stReorder().flatMap(g=>g.items.flatMap(it=>it.rows.map(x=>[g.vendor||'No vendor set',it.name,it.pn,x.n,x.s.place,x.s.qty,x.s.min||0,stTarget(x.s),...(pr?[it.cost??'']:[])])))]);return 0}
  }return 0}
+/* Stock item sheet: the QuickBooks link and what this item was used on. */
+function stQbBlock(s){if(!stQbSee())return '';const q=stQb(s),ed=stQbEd(),pr=priceRead();
+ const sug=!q&&ed?stSuggest(s.name,stPn(s)):null;
+ return `<h2>QuickBooks</h2>${ed?`<label class="f">QuickBooks item<select id="ste-qb" data-ste="${s.id}|qbItem">${qbOpts('items',s.qbItem||'')}</select></label>`:''}
+ ${q?`<div class="meta">${esc(q.name)}${q.type?' · '+esc(q.type):''}${q.sku?' · SKU '+esc(q.sku):''}${pr&&+q.price>0?' · price '+money(q.price):''}${pr&&+q.cost>0?' · cost '+money(q.cost):''} · ${q.taxable?'taxable':'not taxable'}${q.income?' · '+esc(q.income):''}</div>`:`<div class="hint"><b>Not in QuickBooks.</b> ${s.qbItem?'The item '+esc(s.qbItem)+' is not in the QuickBooks list. ':''}${ed?'Pick the QuickBooks item it is billed as.':'The office can link it.'}${sug?' '+B('stLinkOne','Link to '+esc(sug),'sm',s.id+'|'+sug):''}</div>`}`}
+function stItemUse(s){const r=stRange(),it=stUseItems(r.from,r.to).find(x=>x.key===invKey(s.name));
+ return `<h2>Used ${it?esc(stQtyTxt(it.q,it.u)):'none'} · ${short(r.from)} to ${short(r.to)}</h2>${it?`<div class="meta">Per job</div>${it.jobs.map(g=>`<div class="row between"><span>${g.k&&WK(g.k)?esc(L(WK(g.k).loc).name||'')+': ':''}${esc(stJobTxt(g.k))}</span><b>${esc(stQtyTxt(g.q,it.u))}</b></div>`).join('')}<div class="meta">Per customer</div>${it.locs.map(g=>`<div class="row between"><span>${g.k?esc(L(g.k).name||'Customer'):'Not tied to a customer'}</span><b>${esc(stQtyTxt(g.q,it.u))}</b></div>`).join('')}`:'<div class="meta">Nothing taken out of stock in these dates. Change the dates on Inventory, Usage.</div>'}`}
 
 /* ===== Parts swap with a customer: who used whose, without counting their stock ===== */
 const SWAPD={took:'We used theirs',gave:'They used ours',weback:'We gave one back',theyback:'They gave one back'};
@@ -7179,7 +7337,7 @@ function partsClick(a,v,b,e){
  case 'stUseGo':{const s=S.stock.find(q=>q.id===v),j=WK(val('stj')),n=Math.min(s.qty,Math.max(1,parseInt(val('stjq'))||1));if(!j){toast('Pick the job');return 1}s.qty-=n;invLog(s,{d:-n,job:j.id,kind:'use'});j.parts.push({name:s.name,qty:n,cost:s.cost??undefined,sell:s.sell??undefined,stock:s.id});ui.stOpen=null;toast(n+' × '+s.name+' added to '+j.title);return 1}
  case 'stMoveGo':{const s=S.stock.find(q=>q.id===v),to=val('stpl'),n=Math.min(s.qty,Math.max(1,parseInt(val('stmq'))||1));const t=S.stock.find(q=>q.place===to&&nk(q.name)===nk(s.name));
   if(t){t.qty+=n;(t.log=t.log||[]).push({d:n,by:S.me,at:today(),from:s.place})}else S.stock.push({id:uid(),name:s.name,qty:n,place:to,min:0,cost:s.cost,log:[{d:n,by:S.me,at:today(),from:s.place}]});s.qty-=n;(s.log=s.log||[]).push({d:-n,by:S.me,at:today(),to});if(!s.qty&&!s.min)S.stock=S.stock.filter(q=>q!==s);ui.stOpen=null;toast('Moved to '+to);return 1}
- case 'stReq':{const s=S.stock.find(q=>q.id===v);S.partreq.push({id:uid(),item:s.name,qty:Math.max(1,s.min*2-s.qty),loc:null,unit:null,job:null,by:S.me,date:today(),status:'requested',note:'Restock '+s.place,log:[{s:'requested',by:S.me,at:new Date().toISOString()}]});toast('Request sent');return 1}
+ case 'stReq':{const s=S.stock.find(q=>q.id===v);S.partreq.push({id:uid(),item:s.name,qty:stNeed(s),loc:null,unit:null,job:null,by:S.me,date:today(),status:'requested',note:'Restock '+s.place,log:[{s:'requested',by:S.me,at:new Date().toISOString()}]});toast('Request sent');return 1}
  }
  return 0;
 }
@@ -7232,7 +7390,7 @@ function partsChange(t){
  if(t.dataset.stf&&ui.st){ui.st[t.dataset.stf]=t.value;rend(t);return 1}
  if(t.dataset.plate&&t.files[0]){const u=U(t.dataset.plate);busy('Adding photo…');imgSmart(t.files[0],1400,260000).then(d=>{u.plate=d;save();render();toast('Nameplate photo saved');blurCheck([d])}).catch(photoErr);return 1}
  if(t.dataset.pqe){const[id,k]=t.dataset.pqe.split('|'),r=S.partreq.find(q=>q.id===id);if(!r)return 1;let v=t.value;if(k==='item'){v=String(v).replace(/\s+/g,' ').trim().slice(0,120);if(!v){t.value=r.item||'';toast('The part needs a name.');return 1}if(v!==r.item){if(!r.orig)r.orig=r.item;r.item=v;rqLog(r,'edit',{f:'part name',v});save()}rend(t);return 1}if(k==='qty')v=Math.max(1,parseInt(v)||1);if(k==='cost')v=v===''?null:+v;if(r[k]!==v){r[k]=v;if(['vendor','po','eta','pick'].includes(k))rqLog(r,'edit',{f:{vendor:'supplier',po:'PO',eta:'expected date',pick:'pick up'}[k],v:k==='pick'?(P(v)?.name||'nobody'):k==='eta'?longDate(v):v})}if(k==='eta'&&v&&r.status==='requested'){r.status='ordered';rqLog(r,'ordered')}save();rend(t);return 1}
- if(t.dataset.ste){const[id,k]=t.dataset.ste.split('|'),q=S.stock.find(x=>x.id===id);q[k]=['min','cost','sell'].includes(k)?(t.value===''?null:+t.value):t.value;if(k==='sell')S.stock.forEach(x=>{if(invKey(x.name)===invKey(q.name))x.sell=q.sell});save();rend(t);return 1}
+ if(t.dataset.ste){const[id,k]=t.dataset.ste.split('|');if(stEdit(id,k,t.value))save();rend(t);return 1}
  if(t.dataset.pua){const[id,k]=t.dataset.pua.split('|'),p=S.purchases.find(q=>q.id===id);p[k]=t.value||null;if(k==='order'&&t.value&&p.for==='unsure')p.for='job';save();render();return 1}
  return 0;
 }
@@ -7282,7 +7440,7 @@ function render_(){
  mountMap();fsMount();
  screenTransition(c,tabs);
  const st=sheetEl.querySelector('.sheet')?.scrollTop||0;
- patch(sheetEl,sheet?`<div class="sheetwrap${sheet.fresh?' anim':''} sk-${sheet.k}" data-a="close"><div class="sheet" role="dialog" aria-modal="true"><div class="grab"></div>${sheet.k==='sentOrder'?sentOrder(sheet.id):sheet.k==='recv'?shRecv():sheet.k==='search'?shSearch():sheet.k==='person'?shPerson(sheet.id):sheet.k==='contacts'?shContacts():sheet.k==='cat'?shCat():sheet.k==='rev'?shRev():sheet.k==='bulk'?shBulk():sheet.k==='blist'?shBList(sheet.id):sheet.k==='pqd'?shPq(sheet.id):sheet.k==='bchk'?shBchk(sheet.id):sheet.k==='std'?shStd(sheet.id):sheet.k==='diag'?shDiag():sheet.k==='buy'?shBuy():sheet.k==='preq'?shReq():sheet.k==='stock'?shStock():sheet.k==='task'?shTask():sheet.k==='walk'?shWalk():sheet.k==='viewas'?shViewAs():sheet.k==='menu'?shMenu():sheet.k==='qblink'?shQbLink():sheet.k==='new'?shNew():sheet.k==='assign'?shAssign(sheet.id):shUnit(sheet.id)+edLink('units',sheet.id)}</div></div>`:'');
+ patch(sheetEl,sheet?`<div class="sheetwrap${sheet.fresh?' anim':''} sk-${sheet.k}" data-a="close"><div class="sheet" role="dialog" aria-modal="true"><div class="grab"></div>${sheet.k==='sentOrder'?sentOrder(sheet.id):sheet.k==='recv'?shRecv():sheet.k==='search'?shSearch():sheet.k==='person'?shPerson(sheet.id):sheet.k==='contacts'?shContacts():sheet.k==='cat'?shCat():sheet.k==='rev'?shRev():sheet.k==='bulk'?shBulk():sheet.k==='blist'?shBList(sheet.id):sheet.k==='pqd'?shPq(sheet.id):sheet.k==='bchk'?shBchk(sheet.id):sheet.k==='std'?shStd(sheet.id):sheet.k==='stmatch'?shStMatch():sheet.k==='diag'?shDiag():sheet.k==='buy'?shBuy():sheet.k==='preq'?shReq():sheet.k==='stock'?shStock():sheet.k==='task'?shTask():sheet.k==='walk'?shWalk():sheet.k==='viewas'?shViewAs():sheet.k==='menu'?shMenu():sheet.k==='qblink'?shQbLink():sheet.k==='new'?shNew():sheet.k==='assign'?shAssign(sheet.id):shUnit(sheet.id)+edLink('units',sheet.id)}</div></div>`:'');
  if(sheet){const se=sheetEl.querySelector('.sheet');if(!sheet.fresh)se.scrollTop=st;else se.scrollTop=0;sheet.fresh=0}
  if(ui.restoreY!=null){const y=ui.restoreY;ui.restoreY=null;restoreBoard();void document.documentElement.scrollHeight;scrollTo(0,y);
   const tok=ui.scrollTok={c:cur(),n:stack.length,sh:!!sheet};requestAnimationFrame(()=>{if(ui.scrollTok!==tok)return;ui.scrollTok=null;if(cur()!==tok.c||stack.length!==tok.n||!!sheet!==tok.sh)return;if(Math.abs(scrollY-y)>2)scrollTo(0,y)})}
@@ -7617,6 +7775,7 @@ document.addEventListener('input',e=>{
 document.addEventListener('change',e=>{
  const t=e.target;
  if(t.id==='va'){if(t.value===S.real){location.reload();return}S.me=t.value;sheet=null;stack=[{v:home()}];anim=true;msg='';scrollTo(0,0);render();return}
+ if(stChange(t))return;
  if(t.dataset.edwho){ui.edWho=t.value;ui.edN=50;render();return}if(t.dataset.edt){ui.edT=t.value;ui.edN=50;render();return}
  if(viewing()){toast('View only. Tap Back to me to make changes.');render();return}
  if(t.dataset.wt||t.dataset.wset){const p_=(t.dataset.wt||t.dataset.wset).split('|'),gj=WK(p_[0]);if(goneJob(gj)){keepEdit(p_[0],t.dataset.wt?'wt:'+p_[1]:'wset:'+p_[1]+'|'+p_[2],t.dataset.wt?t.checked:t.value);goneSay(gj);render();return}}
