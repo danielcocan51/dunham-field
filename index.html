@@ -3331,6 +3331,7 @@ function repData(sc,k){const all=sc==='all',l=all?null:L(sc),us=repUnits(sc),sit
   const ts=Object.entries(tot).sort();if(ts.length)extra=[['Totals'],['Size','Type','How many'],...ts.map(([key,n])=>{const [sz,kd]=key.split('|');return [sz,kd+(kd==='Washable metal'?' (wash, no need to buy)':kd==='Cut from a roll'?' (pieces to cut)':''),String(n)]})];
   {const nu=new Set(rows.map(x=>x[all?1:0])).size;sum=rows.length+' filter line'+(rows.length===1?'':'s')+' on '+nu+' unit'+(nu===1?'':'s')}if(none.length)foot='No filter info yet: '+none.join(', ');}
  else if(k==='fill'){cols=[...pc,'Unit','What to find','Write it here'];const BELTK=['Rooftop unit','Make-up air unit','Exhaust fan','Swamp cooler','Chiller'];
+  let lastS=null;/* All sites: show the site name once, on the first line of its group, so the blank column has room on a phone. */
   us.forEach(u=>{const it=[],ad=t=>it.push(t);
    if(!u.make)ad('Make (brand)');if(!u.model)ad('Model number');if(!u.serial)ad('Serial number');if(!u.size)ad('Size (tons or BTU)');
    if(u.type==='Rooftop unit'&&!FHEAT.some(f=>hasK(u,f))&&!hasK(u,'Cooling only'))ad('Heat type: gas, electric, heat pump or cooling only');
@@ -3343,7 +3344,7 @@ function repData(sc,k){const all=sc==='all',l=all?null:L(sc),us=repUnits(sc),sit
    if(u.labeled===false)ad('Put the number label on. It should say '+u.tag);else if(labOff(u))ad('The label says '+u.labTxt+'. Fix the label or the unit number');
    (u.rems||[]).forEach(r=>{if(!String(r.what||'').trim())ad('Name the reminder with no name (what it is for)')});
    if(needChk(u))ad('Admin or foreman: check the details '+pFirst(u.chk.by)+' added');
-   it.forEach((t,i)=>rows.push([...pre(u),i?'':u.tag,t,'']));if(it.length)rows.push([...pre(u),'','Notes','']);});
+   it.forEach((t,i)=>{const sn=all?site(u):'';rows.push([...(all?[sn===lastS?'':sn]:[]),i?'':u.tag,t,'']);lastS=sn});if(it.length)rows.push([...(all?['']:[]),'','Notes','']);});
   const nu=new Set();us.forEach(u=>{if(rows.some(x=>x[all?1:0]===u.tag))nu.add(u.id)});
   sum=rows.length?nu.size+' of '+us.length+' unit'+(us.length===1?'':'s')+' still missing something. Write on the blank lines, then type it into each unit\'s Specs.':'';foot=rows.length?'Filled in by: ______________________   Date: ____________':'';}
  else if(k==='attn'){cols=[...pc,'Unit','What needs attention'];
