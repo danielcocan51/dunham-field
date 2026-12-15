@@ -1,7 +1,7 @@
 import { JSDOM, VirtualConsole } from "jsdom";
 import fs from "fs";
 const html = fs.readFileSync(process.argv[2], "utf8");
-const hook = `<script>window.T={get S(){return S},get ui(){return ui},set ui(v){ui=v},startDemo,qbDraftOf,qbDraftIn,qbDraftCard,qbDraftGo,qbDraftForget,qbCopyBox,qbCard,qbbClick,qbo,qbMade,noQb,calc,render:()=>render(),set sb(v){sb=v},get sb(){return sb}}</script></body>`;
+const hook = `<script>window.T={get S(){return S},get ui(){return ui},set ui(v){ui=v},startDemo,qbDraftOf,qbDraftIn,qbDraftCard,qbDraftGo,qbDraftForget,qbCopyBox,qbCard,qbbClick,qbo,qbMade,noQb,calc,qbbChange,qbSentCard,qbPracCard,qbPracText,qbDraftList,render:()=>render(),set sb(v){sb=v},get sb(){return sb}}</script></body>`;
 const vc = new VirtualConsole(); const errs=[]; vc.on("jsdomError", e => errs.push(String(e.message||e))); vc.on("error", e=>errs.push(String(e)));
 const dom = new JSDOM(html.replace("const sb=window.supabase?","let sb=window.supabase?").replace(/<\/body>(?![\s\S]*<\/body>)/, hook), { runScripts: "dangerously", pretendToBeVisual: true, url: "https://field.dunhamhvac.com/", virtualConsole: vc,
   beforeParse(w){ w.matchMedia=()=>({matches:false,addListener(){},removeListener(){},addEventListener(){},removeEventListener(){}}); w.scrollTo=()=>{}; w.HTMLElement.prototype.scrollIntoView=()=>{}; }});
@@ -53,6 +53,22 @@ if(!o.why.length){
   w.document.getElementById('ru').click(); await tick();
   ok(b.status==='draft' && !b.qbDraft, "reopen allowed and practice draft cleared: "+b.status);
 }
+// office setting: unsent invoice to start, estimate when picked
+ok(T.qbDraftCard().includes('data-qbas="1"') && T.qbDraftCard().includes('value="invoice" selected'), "setting shows, unsent invoice to start");
+{const el=w.document.createElement('select');el.dataset.qbas='1';el.innerHTML='<option value="estimate">e</option>';el.value='estimate';T.qbbChange(el);
+ ok(S.acct.qbDraftAs==='estimate', "estimate saved as office setting");
+ ok(T.qbDraftCard().includes('value="estimate" selected'), "setting shows estimate");
+ el.innerHTML='<option value="invoice">i</option>';el.value='invoice';T.qbbChange(el); ok(!('qbDraftAs' in S.acct), "back to unsent invoice");}
+// practice run in sample mode makes no calls
+{let calls0=0;const of=w.fetch;w.fetch=async()=>{calls0++;return {ok:true,status:200,json:async()=>({})}};
+ T.qbbClick('qbPrac','');await tick();
+ const p=T.ui.qbp; ok(p && p.rows.length>0, "practice run lists recent invoices: "+(p&&p.rows.length));
+ ok(p.rows.every(x=>{const bb=S.bills.find(y=>y.id===x.id);return bb.date>=new Date(Date.now()-31*864e5).toISOString().slice(0,10)}), "only last 30 days");
+ const txt=T.qbPracText(); ok(/Nothing was put in QuickBooks/.test(txt) && /would go in as unsent invoices/.test(txt), "report text");
+ ok(T.qbPracCard().includes('Copy the report') && !T.qbPracCard().includes('qbPracQb'), "sample mode has no QuickBooks check button");
+ ok(calls0===0, "practice run made no calls"); w.fetch=of;}
+// sent list in sample mode shows the practice draft made earlier, if any
+{const any=S.bills.some(x=>x.qbDraft);const c=T.qbSentCard(); ok(c.includes('Sent to QuickBooks') && (!any || c.includes('Practice')), "sent list in sample mode");}
 // production lock: a real draft blocks reopen and the number box
 const b2 = vb.find(x=>x!==b) || b; if(b2.status==='draft'){b2.status='sent'}
 b2.qbDraft={id:'55',no:'1044',env:'production',as:'invoice',at:'2026-12-15T10:00:00Z',by:'sarah',total:100}; b2.qbInv='1044';
@@ -97,6 +113,36 @@ if(b3){ b3.status=b3.status==='draft'?'sent':b3.status; delete b3.qbInv; delete 
    ok(T.ui.qb.drafts.on===false && T.ui.qbd[b3.id].err[0].includes('switched off'), "off turns button off");
    ok(!T.qbDraftCard().includes('data-a="qbDraftGo"'), "no button when off");
    ok(T.qbDraftCard().includes('preview'), "preview title when off");
+   // office setting goes with the call; the server's fixed choice wins
+   T.ui.qb.drafts={on:true,as:'invoice'}; S.acct.qbDraftAs='estimate'; reply={status:409,body:{error:'busy'}};
+   T.qbbClick('qbDraftGo',b3.id); T.qbbClick('qbDraftGo',b3.id); await tick(); await tick();
+   ok(calls.at(-1).body.as==='estimate', "office pick sent with the draft");
+   T.ui.qb.drafts={on:true,as:'invoice',fixed:true};
+   T.qbbClick('qbDraftGo',b3.id); T.qbbClick('qbDraftGo',b3.id); await tick(); await tick();
+   ok(calls.at(-1).body.as==='invoice' && T.qbDraftCard().includes('The server is set to make draft invoices'), "server choice wins when set");
+   delete S.acct.qbDraftAs; T.ui.qb.drafts={on:true,as:'invoice'};
+   // no signal
+   const f0=w.fetch; w.fetch=async()=>{throw new Error('net')};
+   T.qbbClick('qbDraftGo',b3.id); T.qbbClick('qbDraftGo',b3.id); await tick(); await tick();
+   ok(/Could not reach the app server/.test(T.ui.qbd[b3.id].err[0]) && !b3.qbDraft, "no signal in plain words");
+   w.fetch=f0;
+   // what went to QuickBooks, from the server
+   reply={status:200,body:{rows:[{bill_id:b3.id,state:'done',qbo_type:'invoice',qbo_id:'77',doc_no:'1050',total:12.5,pid:'daniel',at:'2026-12-15T11:00:00Z'},{bill_id:'gone1',state:'failed',qbo_type:'invoice',at:'2026-12-14T11:00:00Z',pid:'daniel'}]}};
+   T.qbbClick('qbSent',''); await tick(); await tick();
+   ok(calls.at(-1).body.action==='draft_list', "sent list asks the server");
+   const sc=T.qbSentCard(); ok(sc.includes('Invoice #1050') && sc.includes('Did not go') && sc.includes('not in the app now'), "sent list shows number and failures");
+   reply={status:400,body:{error:'action'}}; T.qbbClick('qbSent',''); await tick(); await tick();
+   ok(T.ui.qbs.err[0].includes('server update first'), "old server in plain words");
+   // practice run checked with QuickBooks, reads only
+   T.qbbClick('qbPrac',''); await tick();
+   const ready=T.ui.qbp.rows.filter(x=>!x.why.length);
+   if(ready.length){
+    const n0=calls.length; reply={status:200,body:{results:[{bill:ready[0].id,ok:false,why:['Motor is inactive in QuickBooks.']}]}};
+    T.qbbClick('qbPracQb',''); for(let i=0;i<10;i++)await tick();
+    const sent=calls.slice(n0); ok(sent.length===Math.ceil(ready.length/20) && sent.every(c=>c.body.action==='draft_check' && c.body.drafts.length<=20), "practice check uses read-only calls, 20 at a time");
+    ok(T.ui.qbp.qb[ready[0].id] && !T.ui.qbp.qb[ready[0].id].ok && T.qbPracCard().includes('would be turned down'), "practice check shows QuickBooks answer");
+    ok(/QuickBooks check: Motor is inactive/.test(T.qbPracText()), "report has QuickBooks answer");
+   } else console.log("no ready invoices in last 30 days for practice check");
    // check failure from server
    T.ui.qb.drafts={on:true,as:'invoice'}; reply={status:400,body:{error:'check',why:['Motor is inactive in QuickBooks.']}};
    T.qbbClick('qbDraftGo',b3.id); T.qbbClick('qbDraftGo',b3.id); await tick(); await tick();

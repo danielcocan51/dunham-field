@@ -2,11 +2,12 @@
 // Reads lists and records. Since the drafts change, it can also make a draft invoice for the office,
 // but only when the QBO_DRAFTS secret equals the linked environment. It never emails or sends anything.
 // Secrets (set in Supabase > Edge Functions > Secrets): QBO_CLIENT_ID, QBO_CLIENT_SECRET, QBO_ENV (sandbox | production),
-// QBO_DRAFTS (off | sandbox | production, default off), QBO_DRAFT_AS (invoice | estimate, default invoice).
+// QBO_DRAFTS (off | sandbox | production, default off), QBO_DRAFT_AS (invoice | estimate; unset = the office picks in the app,
+// unsent invoice to start).
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { endpoints, tidOf } from "./intuit.ts";
 import { isSealed, open, seal } from "./seal.ts";
-import { draft, draftsOn, forget, type DraftAs, type Io, type PushRow } from "./draft.ts";
+import { draft, draftsOn, dryRun, forget, plainThrow, type DraftAs, type Io, type PushRow } from "./draft.ts";
 
 const SB_URL = Deno.env.get("SUPABASE_URL")!;
 const ANON = Deno.env.get("SUPABASE_ANON_KEY")!;
@@ -27,7 +28,8 @@ const cfg = () => {
     api: env === "production" ? "https://quickbooks.api.intuit.com" : "https://sandbox-quickbooks.api.intuit.com",
     redirect: `${SB_URL}/functions/v1/qbo-callback`,
     drafts: (Deno.env.get("QBO_DRAFTS") || "off").trim().toLowerCase(),
-    draftAs: ((Deno.env.get("QBO_DRAFT_AS") || "invoice").trim().toLowerCase() === "estimate" ? "estimate" : "invoice") as DraftAs,
+    // Set: fixed for everyone. Unset: the office setting in the app decides (unsent invoice to start).
+    draftAs: (((v) => v === "estimate" || v === "invoice" ? v : "")((Deno.env.get("QBO_DRAFT_AS") || "").trim().toLowerCase())) as DraftAs | "",
   };
 };
 const admin = createClient(SB_URL, SRV, { auth: { persistSession: false } });
@@ -118,7 +120,7 @@ async function realmKey(realm: string) {
   const h = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode("qbo-push:" + realm)));
   return Array.from(h.slice(0, 12), (b) => b.toString(16).padStart(2, "0")).join("");
 }
-async function drafter(c: ReturnType<typeof cfg>, pid: string, realm: string): Promise<Io> {
+async function drafter(c: ReturnType<typeof cfg>, pid: string, realm: string, want?: unknown): Promise<Io> {
   const rk = await realmKey(realm);
   const call = async (method: "GET" | "POST", path: string, body?: unknown, requestId?: string) => {
     const row = await freshToken(c, pid);
@@ -142,7 +144,7 @@ async function drafter(c: ReturnType<typeof cfg>, pid: string, realm: string): P
     env: c.env,
     realm: rk,
     switchOn: c.drafts,
-    as: c.draftAs,
+    as: c.draftAs || (want === "estimate" ? "estimate" : "invoice"),
     pid,
     now: () => Date.now(),
     newId: () => crypto.randomUUID(),
@@ -181,7 +183,7 @@ Deno.serve(async (req) => {
   const [{ data: ok }, { data: pid }] = await Promise.all([user.rpc("my_acct_admin"), user.rpc("my_pid")]);
   if (ok !== true || !pid) return j(req, { error: "not_allowed" }, 403);
 
-  let body: { action?: string; entity?: string; start?: number; draft?: unknown; bill?: string } = {};
+  let body: { action?: string; entity?: string; start?: number; draft?: unknown; drafts?: unknown; bill?: string; as?: unknown } = {};
   try { body = await req.json(); } catch { /* empty */ }
   const c = cfg();
   const configured = !!(c.id && c.secret);
@@ -192,7 +194,7 @@ Deno.serve(async (req) => {
         return j(req, {
           configured, env: c.env, redirect: c.redirect,
           connected: row ? { realm: row.realm_id, at: row.connected_at, by: row.connected_by, refresh_expires: row.refresh_expires } : null,
-          drafts: draftsOn(c.drafts, c.env) ? { on: true, as: c.draftAs } : { on: false },
+          drafts: draftsOn(c.drafts, c.env) ? { on: true, as: c.draftAs || null, fixed: !!c.draftAs } : { on: false },
         });
       }
       case "start": {
@@ -232,10 +234,31 @@ Deno.serve(async (req) => {
         }
         const row = await getConn(c);
         if (!row) return j(req, { error: "not_connected" }, 409);
-        const io = await drafter(c, pid, String(row.realm_id));
+        let io: Io;
+        try { io = await drafter(c, pid, String(row.realm_id), body.as); } catch (e) { return j(req, { error: "qbo", why: [plainThrow(e)] }, 502); }
         const out = body.action === "draft" ? await draft(body.draft as never, io) : await forget(String(body.bill || ""), io);
         await log(pid, body.action, out.status === 200, JSON.stringify(out.body).slice(0, 300));
         return j(req, out.body, out.status);
+      }
+      // What went to QuickBooks, newest first. Reads the app's own table only. Works with drafts on or off.
+      case "draft_list": {
+        const row = await getConn(c);
+        if (!row) return j(req, { rows: [], connected: false });
+        const rk = await realmKey(String(row.realm_id));
+        const { data, error } = await admin.from("qbo_push")
+          .select("bill_id,state,qbo_type,qbo_id,doc_no,total,pid,at,note,attempt")
+          .eq("env", c.env).eq("realm", rk).order("at", { ascending: false }).limit(200);
+        if (error) return j(req, { rows: [], missing: error.code === "42P01" });
+        return j(req, { rows: data || [], env: c.env });
+      }
+      // Practice run: checks up to 20 invoices against QuickBooks by reading only. Never writes. Works with drafts on or off.
+      case "draft_check": {
+        const row = await getConn(c);
+        if (!row) return j(req, { error: "not_connected" }, 409);
+        const io = await drafter(c, pid, String(row.realm_id));
+        const out = await dryRun(body.drafts as never, io);
+        await log(pid, "draft_check", true, out.length + " checked, " + out.filter((x) => x.ok).length + " ready");
+        return j(req, { env: c.env, results: out });
       }
       case "disconnect": {
         if (pid !== OWNER) {
