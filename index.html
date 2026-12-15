@@ -281,7 +281,7 @@ nav.tabs{position:fixed;bottom:0;left:0;right:0;z-index:6;background:color-mix(i
 .steps{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}.step{font-size:15px;font-weight:600;text-align:center;padding:8px 2px;border-radius:8px;background:var(--bg);color:var(--muted)}.step small{display:block;font-weight:400;font-size:13px;min-height:14px}.step.on{background:var(--blue-soft);color:var(--blue)}.step.cur{background:var(--blue);color:var(--surface)}
 .ucard{flex:none;border:1px solid var(--line);border-left:5px solid var(--line2);border-radius:12px;padding:10px 12px;display:grid;gap:6px}.ucard.Down{border-left-color:var(--red)}.ucard.Needs{border-left-color:var(--warn)}.ucard.Good{border-left-color:var(--good)}.ucard.Unknown{border-left-color:#9fb0c2}.svcount{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 2px}.svcount span{background:var(--card,#fff);border:1px solid var(--line);border-radius:10px;padding:6px 9px;font-size:13px}.svhere{outline:3px solid var(--warn);outline-offset:3px;border-radius:8px;transition:outline-color .6s}.p-Unknown{background:var(--line);color:var(--muted)}.tile.Unknown{border-style:dashed}.tile.Unknown small{color:var(--muted)}
 .tl{display:grid;gap:8px}.tli{border-left:2px solid var(--line2);padding-left:10px;font-size:16px}.tli small{display:block;color:var(--muted)}
-.utabs{position:sticky;top:-6px;z-index:2;background:var(--bg);padding:8px 0 6px;margin:0 -4px;padding-left:4px;padding-right:4px}.specdl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:0}.specdl dt{color:var(--muted)}.specdl dd{margin:0;font-weight:600;overflow-wrap:anywhere}
+.utabs{position:sticky;top:-6px;z-index:2;background:var(--bg);padding:8px 0 6px;margin:0 -4px;padding-left:4px;padding-right:4px}.dlwrap{overflow:auto;margin:6px 0 10px;border:1px solid var(--line);border-radius:10px;background:var(--surface);padding:6px}.dlwrap svg{display:block;max-width:none;transition:transform .3s}.dlwrap.tilt{perspective:900px}.dlwrap.tilt svg{transform:rotateX(50deg) rotateZ(-20deg) scale(.9);transform-origin:50% 50%}.dlrun{fill:none;stroke:var(--blue);stroke-linecap:round;stroke-linejoin:round;opacity:.8}.dlrun.far{stroke:var(--warn);opacity:1}.dlunit{fill:var(--navy)}.dlunit+.dltx{fill:#fff}.dltx{font-size:12px;fill:var(--ink)}.dlsz{font-size:11px;fill:var(--muted)}.dlgr{fill:var(--good)}.dlfits{display:flex;flex-wrap:wrap;gap:6px 12px;margin:6px 0}.dlfit{display:inline-flex;align-items:center;gap:4px}.dlfit .meta{min-width:0}.specdl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:0}.specdl dt{color:var(--muted)}.specdl dd{margin:0;font-weight:600;overflow-wrap:anywhere}
 .specg{flex:none;border:1px solid var(--line);border-radius:12px;padding:0 12px}.specg .dgh{padding:0;background:none}.specg.open{padding-bottom:12px}.ustat{grid-template-columns:repeat(4,1fr)}
 .wlfilters{display:grid;grid-template-columns:1fr 1fr;gap:8px}.wlfilters input{grid-column:1/-1}@media(min-width:900px){.wlfilters{grid-template-columns:2fr 1fr 1fr 1fr}.wlfilters input{grid-column:auto}}
 .wlgroup{flex:none;border:1px solid var(--line);border-radius:14px;background:var(--surface);overflow:hidden}.wlhead{display:flex;justify-content:space-between;align-items:center;padding:6px 12px;background:var(--bg);border-bottom:1px solid var(--line)}
@@ -2889,12 +2889,63 @@ function dcRunOut(){const c=ui.dc||{},r=dRun(c),row=(a,b)=>`<dt>${a}</dt><dd>${b
  if(tips.length)h+=`<div class="card"><h2>Ways to get it back</h2><ul class="ccsteps">${tips.map(x=>`<li>${x}</li>`).join('')}</ul></div>`;
  return h+'<div class="meta">Numbers are typical values from duct fitting tables. Real fittings vary, so use them to compare, then check with a reading.</div>'}
 const tcResLine=lose=>`<div class="ccbig"><b>${tf(Math.max(0,lose),0)}%</b><span>less air on this run</span></div>`;
+/* Duct layout: a supply system drawn as a tree of runs from the unit. Air is typed only at the grilles;
+   each trunk carries the sum of what is past it. Every run is sized at one friction rate, and the
+   pressure is added up along each path so the longest path and the balancing are shown. */
+const DL_FIT=['el90','el45','off','red','tee','boot'];
+const dlNew=()=>({fr:'0.08',secs:[{id:'s'+uid().slice(0,5),name:'Main trunk',par:'',len:'20',cfm:'',fit:{}}]});
+const dlKids=(lay,id)=>lay.secs.filter(s=>s.par===id);
+const dlUnder=(lay,id)=>{const out=new Set([id]);let grew=true;while(grew){grew=false;lay.secs.forEach(s=>{if(s.par&&out.has(s.par)&&!out.has(s.id)){out.add(s.id);grew=true}})}return out};
+function dlCalc(lay,mat){const eps=(DMAT[mat]||DMAT.metal)[1],fr=fnum(lay.fr)||0.08,by={},res={};lay.secs.forEach(s=>by[s.id]=s);
+ const q=id=>{const k=dlKids(lay,id);return k.length?k.reduce((a,s)=>a+q(s.id),0):Math.max(0,fnum(by[id].cfm)||0)};
+ lay.secs.forEach(s=>{const Q=q(s.id),L=Math.max(0,fnum(s.len)||0);if(!Q){res[s.id]={Q:0,L,need:1};return}
+  const dExact=dForFric(Q,fr,eps),D=DROUND.find(x=>x>=dExact-0.05)||Math.ceil(dExact),A=Math.PI*D*D/4/144,V=Q/A,vp=Math.pow(V/4005,2);
+  const st=dFric(Q,D,eps).dp*L/100,f=s.fit||{},fp=DFIT.reduce((a,[k,,cv])=>a+(+f[k]||0)*cv*vp,0);
+  const rw=dRectW(D,8),rect=rw>0?Math.ceil(rw/2)*2:0;
+  res[s.id]={Q,L,D,V,st,fp,dp:st+fp,rect}});
+ const pathOf=id=>{const p=[];let s=by[id],n=0;while(s&&n++<200){p.unshift(s.id);s=s.par?by[s.par]:null}return p};
+ const ends=lay.secs.filter(s=>!dlKids(lay,s.id).length).map(s=>{const p=pathOf(s.id);return {id:s.id,path:p,dp:p.reduce((a,x)=>a+(res[x].dp||0),0),len:p.reduce((a,x)=>a+(res[x].L||0),0)}});
+ const worst=ends.reduce((a,e)=>!a||e.dp>a.dp?e:a,null);
+ const pipe={},fits={};lay.secs.forEach(s=>{const r=res[s.id];if(!r.D)return;pipe[r.D]=(pipe[r.D]||0)+r.L;DFIT.forEach(([k,t])=>{const n=+(s.fit||{})[k]||0;if(n){const key=t+'|'+r.D;fits[key]=(fits[key]||0)+n}})});
+ return {res,ends,worst,pipe,fits,total:q(lay.secs.find(s=>!s.par)?.id||'')}}
+function dlSvg(lay,c){const r=dlCalc(lay,c.mat),root=lay.secs.find(s=>!s.par);if(!root)return '';
+ let leaf=0;const pos={},place=(id,dep)=>{const k=dlKids(lay,id);if(!k.length){pos[id]={x:dep,y:leaf++};return}k.forEach(s=>place(s.id,dep+1));const ys=k.map(s=>pos[s.id].y);pos[id]={x:dep,y:(Math.min(...ys)+Math.max(...ys))/2}};
+ place(root.id,0);const W=Math.max(1,...Object.values(pos).map(p=>p.x))+1,H=Math.max(1,leaf),X=x=>40+x*150,Y=y=>30+y*56,w=X(W)+20,h=Y(H-1)+50;
+ const worst=new Set(r.worst?r.worst.path:[]);
+ let g=`<rect x="2" y="${Y(pos[root.id].y)-16}" width="34" height="32" rx="4" class="dlunit"/><text x="19" y="${Y(pos[root.id].y)+4}" text-anchor="middle" class="dltx">Unit</text>`;
+ lay.secs.forEach(s=>{const p=pos[s.id],pp=s.par?pos[s.par]:null,x0=pp?X(pp.x)+0:36,y0=pp?Y(pp.y):Y(p.y),x1=X(p.x)+110,y1=Y(p.y),rr=r.res[s.id];
+  const path=pp?`M${X(pp.x)+110} ${y0} L${X(p.x)} ${y0} L${X(p.x)} ${y1} L${x1} ${y1}`:`M${x0} ${y1} L${x1} ${y1}`;
+  g+=`<path d="${path}" class="dlrun${worst.has(s.id)?' far':''}" stroke-width="${rr.D?Math.max(2,Math.min(12,rr.D/2)):2}"/>`;
+  g+=`<text x="${X(p.x)+55}" y="${y1-8}" text-anchor="middle" class="dltx">${esc(s.name||'Run')}</text><text x="${X(p.x)+55}" y="${y1+16}" text-anchor="middle" class="dlsz">${rr.D?rr.D+' in · '+dFpm(rr.Q)+' CFM':'Type the air'}</text>`;
+  if(!dlKids(lay,s.id).length)g+=`<rect x="${x1}" y="${y1-6}" width="12" height="12" class="dlgr"/>`});
+ return `<div class="dlwrap${c.tilt?' tilt':''}"><svg viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" role="img" aria-label="Duct layout drawing">${g}</svg></div>`}
+function dlEdit(c){const lay=c.lay||(c.lay=dlNew()),u=c.unit?U(c.unit):null,can=!viewing();
+ const fitName=Object.fromEntries(DFIT.map(([k,t])=>[k,t]));
+ const card=s=>{const kids=dlKids(lay,s.id),bad=dlUnder(lay,s.id),opts=s.par?lay.secs.filter(x=>!bad.has(x.id)).map(x=>[x.id,x.name||'Run']):[['','The unit']];
+  return `<div class="card dlsec"><div class="grid2"><label class="f">Name<input data-dl="${s.id}|name" value="${esc(s.name||'')}" placeholder="Like Office branch"></label><label class="f">Comes off<select data-dl="${s.id}|par">${opts.map(([v,t])=>`<option value="${v}"${s.par===v?' selected':''}>${esc(t)}</option>`).join('')}</select></label></div>
+  <div class="grid2"><label class="f">Length (ft)<input data-dl="${s.id}|len" inputmode="decimal" value="${esc(String(s.len||''))}" placeholder="Like 20"></label>${kids.length?`<div class="meta" style="align-self:end">Air is added up from the ${kids.length} run${kids.length===1?'':'s'} past it.</div>`:`<label class="f">Air at the grille (CFM)<input data-dl="${s.id}|cfm" inputmode="numeric" value="${esc(String(s.cfm||''))}" placeholder="Like 150"></label>`}</div>
+  <div class="dlfits">${DL_FIT.map(k=>{const n=+(s.fit||{})[k]||0;return `<span class="dlfit"><span class="meta">${esc(fitName[k])}</span>${B('dlFit','−','chip',s.id+'|'+k+'|-1')}<b>${n}</b>${B('dlFit','+','chip',s.id+'|'+k+'|1')}</span>`}).join('')}</div>
+  <div class="row">${B('dlAdd','Add a run off this','',s.id)}${s.par?B('dlRm',kids.length?'Remove this and what is past it':'Remove','danger',s.id):''}</div></div>`};
+ return `<div class="hint">Draw the supply ducts as runs off the unit. Type the air at each grille. The app adds up the trunks, sizes every run and finds the run that needs the most pressure.</div>
+ <div class="card"><div class="grid2"><label class="f">Friction (in. per 100 ft)<input data-dl="|fr" inputmode="decimal" value="${esc(String(lay.fr||''))}" placeholder="0.08"></label><label class="f">Duct type<select id="dc-mat" data-dc="mat">${Object.entries(DMAT).map(([k,[t]])=>`<option value="${k}"${c.mat===k?' selected':''}>${t}</option>`).join('')}</select></label></div>
+ <div class="row">${B('dlTilt',c.tilt?'Flat drawing':'Tilted view','chip'+(c.tilt?' on':''))}${u&&can?B('dlSave','Save to '+esc(u.tag),'primary'):''}${B('dlClear','Start over','')}</div>${u?'':'<div class="meta">Open this from a unit to keep the layout with that unit.</div>'}</div>
+ <div id="dldraw">${dlSvg(lay,c)}</div>${lay.secs.map(card).join('')}`}
+function dlOut(c){const lay=c.lay||dlNew(),r=dlCalc(lay,c.mat),row=(a,b)=>`<dt>${a}</dt><dd>${b}</dd>`,nm=id=>esc((lay.secs.find(s=>s.id===id)||{}).name||'Run');
+ const miss=lay.secs.filter(s=>!r.res[s.id].Q);
+ let h=`<div class="card"><h2>${r.total?dFpm(r.total)+' CFM in all':'Type the air at the grilles'}</h2>${miss.length?`<div class="meta">No air yet on: ${miss.map(s=>nm(s.id)).join(', ')}.</div>`:''}`;
+ if(r.worst&&r.worst.dp>0)h+=`<dl class="specdl">${row('Run that needs the most pressure',r.worst.path.map(nm).join(' to '))}${row('Pressure for that run',d3(r.worst.dp)+' in. of water')}${row('Length of that run',d1(r.worst.len)+' ft')}</dl><div class="meta">Check the blower can give this plus the coil, filter and grilles. Runs that need less get a damper to even them out.</div>`;
+ h+='</div>';
+ h+=`<div class="card"><h2>Each run</h2><div class="rtab"><table><thead><tr><th>Run</th><th>CFM</th><th>Round</th><th>Or 8 in. tall</th><th>Speed (ft/min)</th><th>Pressure</th></tr></thead><tbody>${lay.secs.map(s=>{const x=r.res[s.id];return `<tr><td>${nm(s.id)}</td><td>${x.Q?dFpm(x.Q):''}</td><td>${x.D?x.D+' in':''}</td><td>${x.rect?x.rect+' x 8':''}</td><td>${x.V?dFpm(x.V):''}</td><td>${x.D?d3(x.dp):''}</td></tr>`}).join('')}</tbody></table></div></div>`;
+ if(r.worst&&r.ends.length>1){const bal=r.ends.filter(e=>e.id!==r.worst.id&&r.worst.dp-e.dp>0.005);if(bal.length)h+=`<div class="card"><h2>Dampers to even it out</h2>${bal.map(e=>`<div class="meta">${nm(e.id)}: close it about ${d3(r.worst.dp-e.dp)} in. of water.</div>`).join('')}</div>`}
+ const pe=Object.entries(r.pipe).sort((a,b)=>b[0]-a[0]),fe=Object.entries(r.fits).sort();
+ if(pe.length)h+=`<div class="card"><h2>Material list</h2><dl class="specdl">${pe.map(([d,l])=>row(d+' in round pipe',Math.ceil(l)+' ft')).join('')}${fe.map(([k,n])=>{const [t,d]=k.split('|');return row(esc(t)+', '+d+' in',String(n))}).join('')}</dl><div class="meta">Add a little extra for cuts and waste.</div></div>`;
+ return h}
 function vDuct(){const c=ui.dc||(ui.dc={});if(!c.mode)c.mode='size';if(!c.mat)c.mat='metal';if(!c.by)c.by='fric';if(c.fr==null)c.fr='0.08';if(!c.shape)c.shape='round';
  const inp=(k,lab,ph,mode)=>`<label class="f">${lab}<input id="dc-${k}" data-dc="${k}" inputmode="${mode||'decimal'}" value="${esc(String(c[k]||''))}" placeholder="${ph}"></label>`;
  const chips=(a,cur,list)=>`<div class="row">${list.map(([k,t])=>B(a,t,'chip'+(cur===k?' on':''),k)).join('')}</div>`;
  const u=c.unit?U(c.unit):null;
  let h=`<h1>Duct calculator</h1>${u?`<div class="meta">For ${esc(u.tag)}${u.size?' · '+esc(u.size):''}</div>`:''}
- ${chips('dcMode',c.mode,[['size','Size a duct'],['check','Check a duct'],['air','Find the airflow'],['loss','Friction rate'],['run','Obstacles and turns']])}`;
+ ${chips('dcMode',c.mode,[['size','Size a duct'],['check','Check a duct'],['air','Find the airflow'],['loss','Friction rate'],['run','Obstacles and turns'],['lay','Lay out a system']])}`;
  const mat=`<label class="f">Duct type<select id="dc-mat" data-dc="mat">${Object.entries(DMAT).map(([k,[t]])=>`<option value="${k}"${c.mat===k?' selected':''}>${t}</option>`).join('')}</select></label>`;
  const cfm=`<div class="grid2">${inp('q','Airflow (CFM)','Like 1200')}${inp('tons','Or tons (400 CFM each)','Like 3')}</div>`;
  if(c.mode==='size')h+=`<div class="hint">Type the airflow. The app finds the round size and rectangle sizes that carry it.</div><div class="card">${cfm}
@@ -2908,6 +2959,7 @@ function vDuct(){const c=ui.dc||(ui.dc={});if(!c.mode)c.mode='size';if(!c.mat)c.
  else if(c.mode==='air')h+=`<div class="hint">Find the CFM a unit or duct is moving.</div>
   <div class="card"><h2>From a speed reading</h2><div class="meta">Read the speed with an anemometer and type the duct size.</div><div class="grid2">${inp('av','Air speed (feet per minute)','Like 750','numeric')}${inp('ad','Round size (inches)','Like 12')}</div><div class="grid2">${inp('aw','Or rectangle width','Like 20')}${inp('ah','Rectangle height','Like 10')}</div></div>
   <div class="card"><h2>From the temperatures</h2><div class="meta">For heat: input BTU times efficiency, or the output BTU off the nameplate.</div><div class="grid2">${inp('hb','Heat output (BTU)','Like 74000','numeric')}${inp('hr','Supply minus return (°F)','Like 45')}</div></div>`;
+ else if(c.mode==='lay')h+=dlEdit(c);
  else if(c.mode==='run'){const f=c.fit||{},n=k=>+f[k]||0;
   h+=`<div class="hint">Add the turns and anything in the way on one duct run. The app shows how much pressure each one takes and how much air you lose.</div>
   <div class="card"><h2>The duct</h2>${chips('dcShape',c.shape,[['round','Round'],['rect','Rectangle']])}
@@ -2943,6 +2995,7 @@ function dcOut(){const c=ui.dc||{},eps=(DMAT[c.mat]||DMAT.metal)[1],Q=dcQ(),row=
   if(v&&A){const q=v*A;out+=`<div class="card"><h2>${dFpm(q)} CFM</h2><div class="meta">About ${d1(q/400)} tons worth of air at 400 CFM a ton.</div></div>`}
   const hb=fnum(c.hb),hr=fnum(c.hr);if(hb&&hr){const q=hb/(1.08*hr);out+=`<div class="card"><h2>${dFpm(q)} CFM from the heat</h2><div class="meta">${dFpm(hb)} BTU and a ${d1(hr)}°F rise. Check the rise is inside the range on the nameplate.</div></div>`}
   return out||'<div class="empty">Fill in either box to see the CFM.</div>'}
+ if(c.mode==='lay')return dlOut(c);
  if(c.mode==='run')return dcRunOut();
  const es=fnum(c.es),cl=fnum(c.cl),tl=fnum(c.sl)+fnum(c.rl)+fnum(c.fit);if(!es||!tl)return '<div class="empty">Type what the blower can give and the run lengths.</div>';
  const left=es-cl;if(left<=0)return '<div class="empty">The coil, filter and grilles take all of it. Nothing is left for the ducts.</div>';
@@ -3250,9 +3303,15 @@ function svClick(a,v){switch(a){
  case 'labels':ui.lbAll=0;go('labels',v);return 1;
  case 'dcOpen':ui.dc=Object.assign(ui.dc||{},{unit:null});go('duct','');return 1;
  case 'dcUnit':{const u=U(v),t=+((u.specs&&u.specs.tons)||(String(u.size||'').match(/([\d.]+)\s*ton/i)||[])[1]||0);ui.dc=Object.assign(ui.dc||{},{unit:v,mode:'size',q:'',tons:t?String(t):''});sheet=null;go('duct','');return 1}
- case 'dcMode':ui.dc=Object.assign(ui.dc||{},{mode:v});return 1;
+ case 'dcMode':{ui.dc=Object.assign(ui.dc||{},{mode:v});const c=ui.dc;if(v==='lay'&&!c.lay){const u=c.unit?U(c.unit):null;if(u&&!u.ghost&&u.dlay&&Array.isArray(u.dlay.secs)&&u.dlay.secs.length){c.lay={fr:u.dlay.fr||'0.08',secs:JSON.parse(JSON.stringify(u.dlay.secs))};if(u.dlay.mat)c.mat=u.dlay.mat}else c.lay=dlNew()}return 1}
  case 'dcBy':ui.dc=Object.assign(ui.dc||{},{by:v});return 1;
  case 'dcShape':ui.dc=Object.assign(ui.dc||{},{shape:v});return 1;
+ case 'dlAdd':{const c=ui.dc;if(!c||!c.lay)return 1;const p=c.lay.secs.find(x=>x.id===v);if(!p)return 1;if(c.lay.secs.length>=40){toast('A layout can have up to 40 runs.');return 1}c.lay.secs.push({id:'s'+uid().slice(0,5),name:'Run '+(c.lay.secs.length+1),par:v,len:'10',cfm:'',fit:{}});return 1}
+ case 'dlRm':{const c=ui.dc;if(!c||!c.lay)return 1;const s=c.lay.secs.find(x=>x.id===v);if(!s||!s.par)return 1;const gone=dlUnder(c.lay,v);c.lay.secs=c.lay.secs.filter(x=>!gone.has(x.id));toast(gone.size>1?gone.size+' runs removed':'Run removed');return 1}
+ case 'dlFit':{const c=ui.dc;if(!c||!c.lay)return 1;const [id,k,dd]=v.split('|'),s=c.lay.secs.find(x=>x.id===id);if(!s||!DL_FIT.includes(k))return 1;s.fit=s.fit||{};s.fit[k]=Math.max(0,Math.min(20,(+s.fit[k]||0)+(+dd)));return 1}
+ case 'dlTilt':ui.dc=Object.assign(ui.dc||{},{tilt:!(ui.dc&&ui.dc.tilt)});return 1;
+ case 'dlClear':{const c=ui.dc;if(!c)return 1;if(!c.dlSure){c.dlSure=1;toast('Tap Start over again to clear this layout. A layout saved on a unit stays until you save again.');return 1}c.dlSure=0;c.lay=dlNew();return 1}
+ case 'dlSave':{if(viewing()){toast('View only. Tap Back to me to make changes.');return 1}const c=ui.dc,u=c&&c.unit?U(c.unit):null;if(!u||u.ghost||u.retired||!c.lay)return 1;u.dlay={fr:String(c.lay.fr||''),mat:c.mat||'metal',secs:c.lay.secs.map(s=>({id:s.id,name:String(s.name||'').slice(0,60),par:s.par||'',len:String(s.len||''),cfm:String(s.cfm||''),fit:{...(s.fit||{})}})),by:S.me,at:new Date().toISOString()};save();toast('Layout saved to '+u.tag);return 1}
  case 'dcFit':{const [k,dd]=v.split('|'),c=ui.dc=ui.dc||{};c.fit=c.fit||{};c.fit[k]=Math.max(0,Math.min(20,(+c.fit[k]||0)+(+dd)));return 1}
  case 'dcDmp':ui.dc=Object.assign(ui.dc||{},{dmp:v});return 1;
  case 'dcSag':ui.dc=Object.assign(ui.dc||{},{sag:v});return 1;
@@ -7639,7 +7698,8 @@ function partsInput(t){
  if(t.dataset.bmc&&ui.bm){const[i,k]=t.dataset.bmc.split('|');ui.bm.f.cuts[+i][k]=t.value;const o=document.getElementById('bkout');if(o)o.innerHTML=bkOut();return 1}
  if(t.dataset.bke&&ui.bkEd){ui.bkEd[t.dataset.bke]=t.value;return 1}
  if(t.dataset.ccc&&ui.cc){const[i,k]=t.dataset.ccc.split('|');ui.cc.cuts[+i][k]=t.value;const o=document.getElementById('ccout');if(o)o.innerHTML=ccStickOut();return 1}
- if(t.dataset.dc){const c=ui.dc=ui.dc||{};c[t.dataset.dc]=t.value;if(t.dataset.dc==='q'&&t.value)c.tons='';if(t.dataset.dc==='tons'&&t.value)c.q='';const o=document.getElementById('dcout');if(o)o.innerHTML=dcOut();if(t.dataset.dc==='q'||t.dataset.dc==='tons'){const z=document.getElementById(t.dataset.dc==='q'?'dc-tons':'dc-q');if(z&&t.value)z.value=''}return 1}
+ if(t.dataset.dl&&ui.dc&&ui.dc.lay){const lay=ui.dc.lay,[id,k]=t.dataset.dl.split('|');if(!id){lay[k]=t.value}else{const s=lay.secs.find(x=>x.id===id);if(!s)return 1;if(k==='par'){if(!dlUnder(lay,id).has(t.value)&&lay.secs.some(x=>x.id===t.value))s.par=t.value;render();return 1}s[k]=t.value}const o=document.getElementById('dcout');if(o)o.innerHTML=dcOut();const g=document.getElementById('dldraw');if(g)g.innerHTML=dlSvg(lay,ui.dc);return 1}
+ if(t.dataset.dc){const c=ui.dc=ui.dc||{};c[t.dataset.dc]=t.value;if(t.dataset.dc==='mat'&&c.mode==='lay'){const g=document.getElementById('dldraw');if(g&&c.lay)g.innerHTML=dlSvg(c.lay,c)}if(t.dataset.dc==='q'&&t.value)c.tons='';if(t.dataset.dc==='tons'&&t.value)c.q='';const o=document.getElementById('dcout');if(o)o.innerHTML=dcOut();if(t.dataset.dc==='q'||t.dataset.dc==='tons'){const z=document.getElementById(t.dataset.dc==='q'?'dc-tons':'dc-q');if(z&&t.value)z.value=''}return 1}
  if(t.dataset.cc){const c=ui.cc=ui.cc||{};c[t.dataset.cc]=t.value;if(t.dataset.cc==='W'||t.dataset.cc==='Lft'){try{localStorage.setItem('dh_ccroll',JSON.stringify({W:c.W,Lft:c.Lft}))}catch(_){}}const o=document.getElementById('ccout');if(o)o.innerHTML=ui.cc.mode==='stick'?ccStickOut():ccOut();const sn=document.getElementById('ccsnug');if(sn)sn.innerHTML=ccSnugBtn();return 1}
  if(t.dataset.umc){const[x,j]=t.dataset.umc.split('|');pcSet(U(x),j,t.value);return 1}
  if(t.dataset.fx){const[c,i,k]=t.dataset.fx.split('|'),L_=c==='sv'?ui.sv&&ui.sv.fx:U(c).fx,s=L_&&L_[+i];if(s){if(k==='L'||k==='W'||k==='T'){const q=fPart(s.size)||{L:'',W:'',T:''};q[k]=t.value.trim();s.size=fJoin(q)}else s[k]=t.value}return 1}
