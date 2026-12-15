@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="20261214200000">
+<meta name="build" content="20261214201500">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <script>try{var t=localStorage.getItem("dunham-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
@@ -4688,18 +4688,39 @@ function teamEdit(p){const foremen=S.people.filter(f=>f.role==='foreman'&&f.id!=
  ${p.role==='tech'?`<label class="f"><input id="tesv" type="checkbox"${p.can_survey?' checked':''}> Can map sites (add units on a site survey)</label>`:''}
  ${self?'<div class="meta">You can not change your own role.</div>':''}${msg?`<div class="err">${msg}</div>`:''}
  <div class="row">${B('tSave','Save','primary grow',p.id)}${B('tEdit','Cancel','grow','')}</div></div>`}
-let loginEmail='';
+let loginEmail='',loginBusy=false;
+function loginProblem(e,mail){
+ const msg=String(e?.message||'');
+ if(mail&&(e?.code==='over_email_send_rate_limit'||/email rate limit/i.test(msg)))return 'No email was sent. Field reached its shared hourly email limit. Try again in up to an hour, or sign in with your password.';
+ if(e?.status===429||/seconds|rate limit|too many/i.test(msg))return mail?'Please wait before requesting another email. Check your inbox for the most recent link.':'Too many attempts. Wait a few minutes before trying again.';
+ if(!mail&&(e?.code==='invalid_credentials'||/invalid login credentials/i.test(msg)))return 'Email or password did not match. Use the email listed in Team.';
+ if(mail&&/smtp|sending.*email|mailer/i.test(msg))return 'Field could not send the email. Use a password or ask an admin for help.';
+ return mail?'Could not confirm the email request. Check your connection and inbox before retrying.':'Could not sign in. Check your connection and try again.'}
+async function loginSubmit(mail,b){
+ if(loginBusy||b.disabled)return;
+ const em=val('le'),pw=mail?'':val('lpw');loginEmail=em;
+ if(!/^\S+@\S+\.\S+$/.test(em))return showLogin('Type your full email.');
+ if(!mail&&!pw)return showLogin('Type your password or request a sign-in email.');
+ loginBusy=true;b.disabled=true;b.textContent=mail?'Sending…':'Signing in…';
+ try{
+  const {error}=await withTimeout(mail?sb.auth.signInWithOtp({email:em,options:{emailRedirectTo:location.origin+location.pathname}}):sb.auth.signInWithPassword({email:em,password:pw}),20000);
+  if(S.me||!b.isConnected)return;
+  if(error)return showLogin(loginProblem(error,mail));
+  if(mail)showCode();else boot()
+ }catch(e){if(!S.me&&b.isConnected)showLogin(loginProblem(e,mail))}
+ finally{loginBusy=false}
+}
 function showLogin(note){
  document.documentElement.classList.remove('fslock');document.body.classList.remove('fsmode');
  booting=false;
  whoEl.innerHTML='';navEl.innerHTML='';sheetEl.innerHTML='';
- pageEl.innerHTML=`<div class="card" style="margin-top:24px"><h1>Sign in</h1><div class="meta">Sign in with your work email and password.</div>
- <input id="le" type="email" autocomplete="email" inputmode="email" placeholder="you@dunhamhvac.com" aria-label="Email" value="${esc(loginEmail)}"><input id="lpw" type="password" autocomplete="current-password" placeholder="Password" aria-label="Password">${note?`<div class="err">${esc(note)}</div>`:''}<button type="button" class="primary" data-a="loginpw">Sign in</button><button type="button" class="ghost" data-a="login">No password? Email me a sign-in link</button><div class="meta">Forgot it? Ask Mark or Daniel for a new one.</div><div class="meta"><a href="privacy.html" target="_blank" rel="noopener">Privacy policy</a> · <a href="eula.html" target="_blank" rel="noopener">License agreement</a></div></div><div class="card"><h2>See it in action</h2><div class="meta">Try a sample company with jobs, reports and invoices. No sign-in needed and nothing is saved.</div>${B('demo','Open the demo','')}</div>`;
+ pageEl.innerHTML=`<div class="card" style="margin-top:24px"><h1>Sign in</h1><div class="meta">Use the email listed in Team.</div>
+ <input id="le" type="email" autocomplete="email" inputmode="email" placeholder="you@dunhamhvac.com" aria-label="Email" value="${esc(loginEmail)}"><input id="lpw" type="password" autocomplete="current-password" placeholder="Password" aria-label="Password">${note?`<div class="err">${esc(note)}</div>`:''}<button type="button" class="primary" data-a="loginpw">Sign in</button><button type="button" class="ghost" data-a="login">Email me a sign-in link</button><div class="meta">Signed in elsewhere? Open Menu → Change password there. Otherwise, an authorized admin can use Team → New password.</div><div class="meta"><a href="privacy.html" target="_blank" rel="noopener">Privacy policy</a> · <a href="eula.html" target="_blank" rel="noopener">License agreement</a></div></div><div class="card"><h2>See it in action</h2><div class="meta">Try a sample company with jobs, reports and invoices. No sign-in needed and nothing is saved.</div>${B('demo','Open the demo','')}</div>`;
 }
 function showCode(note){
- pageEl.innerHTML=`<div class="card" style="margin-top:24px"><h1>Enter your code</h1><div class="meta">We emailed a code to <b>${esc(loginEmail)}</b>. It may take a minute. If the email has a link instead of a code, just tap the link on this phone.</div>
+ pageEl.innerHTML=`<div class="card" style="margin-top:24px"><h1>Check your email</h1><div class="meta">Check <b>${esc(loginEmail)}</b> and your spam folder. Open the latest sign-in link or enter the code below.</div>
  <input id="lc6" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="123456" aria-label="Sign-in code" style="font-size:24px;letter-spacing:.3em;text-align:center">${note?`<div class="err">${esc(note)}</div>`:''}
- <button type="button" class="primary" data-a="verify6">Sign in</button><button type="button" class="ghost" data-a="relogin">Use a different email or resend</button></div>`;
+ <button type="button" class="primary" data-a="verify6">Sign in</button><button type="button" class="ghost" data-a="relogin">Back to password or change email</button></div>`;
  setTimeout(()=>document.getElementById('lc6')?.focus(),50);
 }
 function demoSeed(){
@@ -6782,10 +6803,7 @@ document.addEventListener('click',e=>{
  const b=e.target.closest('[data-a]');if(!b)return;
  const a=b.dataset.a,v=b.dataset.v||'',[x,y,z]=v.split('|');
  if(a==='jobJump'||a==='jump'){jumpTo(document.getElementById(a==='jump'?'u-'+v:v));return}
- if(a==='login'){const em=val('le');if(!/^\S+@\S+\.\S+$/.test(em)){showLogin('Type your full email.');return}b.disabled=true;b.textContent='Sending…';
-  loginEmail=em;sb.auth.signInWithOtp({email:em,options:{emailRedirectTo:location.origin+location.pathname}}).then(({error})=>{if(error)showLogin(/rate|seconds/i.test(error.message)?'Too many codes sent. Wait a minute and try again.':error.message);else showCode()});return}
- if(a==='loginpw'){const em=val('le'),pw=val('lpw');loginEmail=em;if(!/^\S+@\S+\.\S+$/.test(em)){showLogin('Type your full email.');return}if(!pw){showLogin('Type your password.');return}b.disabled=true;b.textContent='Signing in…';
-  sb.auth.signInWithPassword({email:em,password:pw}).then(({error})=>{if(error)showLogin(/invalid/i.test(error.message)?'That email and password do not match.':/rate|seconds|many/i.test(error.message)?'Too many tries. Wait a minute and try again.':'Could not sign in. Check your signal and try again.');else boot()});return}
+ if(a==='login'||a==='loginpw')return loginSubmit(a==='login',b);
  if(a==='pwChange'){sheet=null;render();pwChange();return}
  if(a==='pwNew'){pwNew(v);return}
  if(a==='relogin'){showLogin();return}
