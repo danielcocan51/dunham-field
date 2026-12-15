@@ -3997,7 +3997,9 @@ function editableDraft(b){
  return !!b && b.status==='draft' && !b.sent && !b.qbInv && !(b.pays||[]).length &&
   b.priced!==false && acctAdmin() && !viewing() && !billRet(b).length && !billReq(b).length;
 }
-// Read-only what-if tool. No order, report, job, payroll or invoice writes.
+/* Move finished tasks to another invoice (Daniel, Dec 15: the office can move one or more tasks however it wants at review).
+   Some of a job's finished tasks: they become a job of their own on the same order, with the billed hours the office types, then move.
+   Every finished task of a job: the whole job moves, parts too, like Move on the customer page. Trip charges stay where they are. */
 function taskSplitGroups(b){
  if(!movable(b)||!S.bills.includes(b)||!L(b.loc))return [];
  const groups=[];
@@ -4005,7 +4007,7 @@ function taskSplitGroups(b){
   const w=WK(id);
   if(!w||w.loc!==b.loc||w.status!=='done'||S.bills.some(o=>o!==b&&(o.jobs||[]).includes(id)))continue;
   const done=(w.tasks||[]).filter(t=>t.done);
-  const lines=b.lines.filter(l=>l.job===id&&!l.part&&!l.bulk&&!l.proj&&/^Labor\b/.test(l.desc||''));
+  const lines=b.lines.filter(l=>l.job===id&&!l.part&&!l.bulk&&!l.proj&&!l.quote&&/^Labor\b/.test(l.desc||''));
   if(!done.length||done.some(t=>!t.id)||new Set(done.map(t=>t.id)).size!==done.length||lines.length!==1)continue;
   const line=lines[0];
   if(!Number.isFinite(+line.qty)||!(+line.qty>0)||!Number.isFinite(+line.price)||line.price==null||line.price===''||+line.price<0)continue;
@@ -4013,60 +4015,104 @@ function taskSplitGroups(b){
  }
  return groups
 }
-function previewTaskSplit(b,to,requests){
+const splitTitle=(w,ts)=>{if(!w.tt||!(w.tasks||[]).length)return w.title;const ks=[...new Set(ts.map(x=>x.k).filter(Boolean))];return ks.join(' + ')||w.wt||w.title};
+/* Keeps the line's own start (crew, after hours, covered, extra work) and says which tasks it is for. */
+const splitDesc=(line,w,ts)=>{const d=String(line.desc||'Labor'),i=d.indexOf(': '),pre=i>0?d.slice(0,i):'Labor',tags=(w.units||[]).length?' ('+w.units.map(u=>U(u).tag).join(', ')+')':'';return pre+': '+splitTitle(w,ts)+tags+(ts.length?' · '+taskSum(ts,w):'')};
+function taskSplitCore(b,requests){
  const changed={error:'The draft or tasks changed. Reopen the invoice and select again.'};
- if(!movable(b)||!S.bills.includes(b)||(to!==null&&!mvTargets(b).includes(to)))return changed;
- if(!requests.length)return {error:'Select at least one completed task.'};
- const groups=taskSplitGroups(b),seen=new Set(),keep=b.lines.slice(),send=[],rows=[];
+ if(!movable(b)||!S.bills.includes(b))return changed;
+ if(!requests.length)return {error:'Pick at least one finished task.'};
+ const groups=taskSplitGroups(b),seen=new Set(),plan=[];
  for(const {job,ids,hours} of requests){
   const group=groups.find(g=>g.w.id===job);
   if(!group||seen.has(job)||!ids.length)return changed;
   seen.add(job);
   const {w,line,done}=group,selected=done.filter(t=>ids.includes(t.id)),rest=done.filter(t=>!ids.includes(t.id));
   if(selected.length!==ids.length)return changed;
-  const qty=rest.length?Number(String(hours??'').trim()):+line.qty;
-  if(rest.length&&(!/^(?:\d+\.?\d{0,2}|\.\d{1,2})$/.test(String(hours??'').trim())||!(qty>0&&qty<+line.qty)))
-   return {error:'Enter billed hours above 0 and below '+(+line.qty)+' for '+pName(payWho(w))+'. Use up to two decimals.'};
-  const make=(ts,h)=>({...line,qty:h,desc:'Labor'+(w.ot?' (after hours)':'')+(line.xb?' (extra work)':'')+': '+taskSum(ts,w)});
-  const i=keep.indexOf(line),move=make(selected,qty),stay=rest.length?make(rest,+(line.qty-qty).toFixed(8)):null;
-  if(stay)keep[i]=stay;else keep.splice(i,1);
-  send.push(move);
-  rows.push({job,by:payWho(w),ids:[...ids],move,stay});
+  if(!rest.length){plan.push({w,whole:1});continue}
+  const hs=String(hours??'').trim(),qty=Number(hs);
+  if(!/^(?:\d+\.?\d{0,2}|\.\d{1,2})$/.test(hs)||!(qty>0&&qty<+line.qty))
+   return {error:'Type the billed hours that go with the picked tasks for '+pName(payWho(w))+': above 0 and below '+(+line.qty)+', up to two decimals.'};
+  plan.push({w,line,selected,rest,qty});
  }
- const amt=(bill,lines)=>Math.round(calc({...bill,lines}).charge*100);
- const src=amt(b,b.lines),dst=to?amt(to,to.lines):0,a=amt(b,keep),d=amt(to||b,[...(to?to.lines:[]),...send]);
- if(![src,dst,a,d].every(Number.isSafeInteger)||src+dst!==a+d)return {error:'Totals do not reconcile to the cent. Review the billed quantities and rates.'};
- return {src,dst,a,d,rows,empty:keep.length===0}
+ const ids=[],rows=[];
+ for(const p of plan){
+  const w=p.w;
+  if(p.whole){ids.push(w.id);rows.push({by:payWho(w),whole:1,title:billTitle(w),parts:b.lines.filter(l=>l.job===w.id&&!/^Labor\b/.test(l.desc||'')).length});continue}
+  const {line,selected,qty}=p,part=qty/+line.qty,pick=new Set(selected.map(t=>t.id));
+  const w2=JSON.parse(JSON.stringify(w));
+  w2.id=uid();w2.splitFrom=w.id;w2.tasks=w2.tasks.filter(t=>t.done&&pick.has(t.id));w2.parts=[];w2.pics=[];w2.notes='';delete w2.onote;
+  const us=new Set(w2.tasks.flatMap(t=>t.u||[]));w2.units=(w.units||[]).filter(u=>us.has(u));w2.checks={};w2.units.forEach(u=>{const c={...((w.checks||{})[u]||{})};delete c.lbs;w2.checks[u]=c});
+  /* Pay stays the same in total: the hours sent, and any paid hours the office set, are shared in the same proportion. */
+  const sh=(x,k)=>{if(x[k]==null||x[k]==='')return;const t=+x[k]||0,m=+(t*part).toFixed(2);w2[k]=m;x[k]=+(t-m).toFixed(2)};sh(w,'hours');sh(w,'ph');
+  w.tasks=w.tasks.filter(t=>!(t.done&&pick.has(t.id)));
+  const i=b.lines.indexOf(line),stay={...line,qty:+(+line.qty-qty).toFixed(8),desc:splitDesc(line,w,w.tasks.filter(t=>t.done))},move={...line,job:w2.id,qty,desc:splitDesc(line,w2,w2.tasks)};
+  b.lines.splice(i,1,stay,move);
+  S.work.splice(S.work.indexOf(w)+1,0,w2);
+  S.reports.forEach(r=>{const j=(r.jobs||[]).indexOf(w.id);if(j>=0)r.jobs.splice(j+1,0,w2.id)});
+  b.jobs.splice(b.jobs.indexOf(w.id)+1,0,w2.id);
+  ids.push(w2.id);rows.push({by:payWho(w),move,stay});
+ }
+ b.title=(b.jobs||[]).map(WK).filter(Boolean).map(billTitle).join('; ');
+ return {ids,rows}
 }
-function taskSplitTool(b){
- const groups=taskSplitGroups(b);
- if(!groups.length)return '';
- const options=mvTargets(b).map(o=>'<option value="'+esc(o.id)+'">'+esc(ordNo(o.rep)||o.title||o.id)+' · '+money(calc(o).charge)+'</option>').join('');
- return '<details class="card" data-split-preview="'+esc(b.id)+'"><summary style="padding:14px 0">Preview moving tasks</summary>'+
-  '<div class="hint">Preview only. Rates stay as entered. Trips and materials stay on their current invoices. Payroll stays unchanged.</div>'+
-  groups.map(({w,line,done})=>'<div data-split-job="'+esc(w.id)+'"><div class="f">'+esc(pName(payWho(w)))+' · '+esc(billTitle(w))+' · '+(+line.qty)+' h at '+money(line.price)+'</div>'+
-   done.map(t=>'<label style="display:flex;align-items:center;gap:12px;min-height:48px"><input type="checkbox" style="width:24px;flex:none" value="'+esc(t.id)+'">'+esc(taskSum([t],w))+'</label>').join('')+
-   (done.length>1?'<label class="f" data-split-qty style="display:none">Billed hours to move<input type="text" inputmode="decimal" autocomplete="off" placeholder="Enter hours"></label>':'')+'</div>').join('')+
-  '<label class="f">Destination<select><option value="">New invoice at this site</option>'+options+'</select></label>'+
-  '<div role="status" aria-live="polite">Select completed tasks to compare totals.</div></details>'
+/* Runs the real move on a copy of everything and reads the totals, so what it shows is what Move them does. */
+function previewTaskSplit(b,to,requests){
+ const changed={error:'The draft or tasks changed. Reopen the invoice and select again.'};
+ if(!movable(b)||!S.bills.includes(b)||(to!==null&&!mvTargets(b).includes(to)))return changed;
+ const cents=(bl,k)=>Math.round(calc(bl)[k]*100),trips=ls=>ls.filter(isTrip).reduce((a,l)=>a+l.qty*l.price,0);
+ const keep=S,bi=S.bills.indexOf(b),ti=to?S.bills.indexOf(to):-1;
+ const src=cents(b,'charge'),dst=to?cents(to,'charge'):0,subIn=cents(b,'sub')+(to?cents(to,'sub'):0),tripIn=trips(b.lines)+(to?trips(to.lines):0);
+ let out;
+ try{
+  S=JSON.parse(JSON.stringify(keep));IXV++;
+  const cb=S.bills[bi],ct=ti>=0?S.bills[ti]:null,res=taskSplitCore(cb,requests);
+  if(res.error)out=res;
+  else if(ct){mvJobs(cb,ct,res.ids);const left=S.bills.includes(cb);out={...res,src,dst,a:left?cents(cb,'charge'):0,d:cents(ct,'charge'),empty:!left,subOut:(left?cents(cb,'sub'):0)+cents(ct,'sub'),tripOut:(left?trips(cb.lines):0)+trips(ct.lines)}}
+  else if(res.ids.length>=(cb.jobs||[]).length)out={error:'Leave at least one task on this invoice, or pick another invoice to move them to.'};
+  else{const set=new Set(res.ids),mv=cb.lines.filter(l=>set.has(l.job)),st=cb.lines.filter(l=>!set.has(l.job));const nb={...cb,lines:mv},ob={...cb,lines:st};
+   out={...res,src,dst:0,a:cents(ob,'charge'),d:cents(nb,'charge'),empty:false,subOut:cents(ob,'sub')+cents(nb,'sub'),tripOut:trips(st)+trips(mv)}}
+ }finally{S=keep;IXV++}
+ if(out.error)return out;
+ const lost=Math.round((tripIn-out.tripOut)*100);
+ if(subIn!==out.subOut+lost)return {error:'Totals do not add up to the cent. Check the billed hours and rates.'};
+ return {...out,tripLost:lost}
 }
-function showTaskSplit(e){
- const root=e.target.closest?.('[data-split-preview]');
- if(!root)return;
- const b=S.bills.find(o=>o.id===root.dataset.splitPreview),id=root.querySelector('select').value;
+function taskSplitReq(root){
  const requests=[];
  root.querySelectorAll('[data-split-job]').forEach(g=>{
   const boxes=[...g.querySelectorAll('input[type=checkbox]')],ids=boxes.filter(x=>x.checked).map(x=>x.value),label=g.querySelector('[data-split-qty]');
   if(label)label.style.display=ids.length&&ids.length<boxes.length?'block':'none';
   if(ids.length)requests.push({job:g.dataset.splitJob,ids,hours:label?.querySelector('input').value});
  });
- const res=previewTaskSplit(b,id?S.bills.find(o=>o.id===id):null,requests),out=root.querySelector('[role=status]');
+ const id=root.querySelector('select').value;
+ return {requests,to:id?S.bills.find(o=>o.id===id)||undefined:null}
+}
+function taskSplitTool(b){
+ const groups=taskSplitGroups(b);
+ if(!groups.length)return '';
+ const options=mvTargets(b).map(o=>'<option value="'+esc(o.id)+'">Invoice '+esc(invNo(o))+' · '+money(calc(o).charge)+'</option>').join('');
+ return '<details class="card" data-split-preview="'+esc(b.id)+'"><summary style="padding:14px 0">Move finished tasks</summary>'+
+  '<div class="hint">Pick the tasks and where they go. If you pick some of a job’s tasks, type the billed hours that go with them, and they become a job of their own on the same order. If you pick all of them, the whole job moves, parts too. Trip charges stay where they are. Pay stays the same.</div>'+
+  groups.map(({w,line,done})=>'<div data-split-job="'+esc(w.id)+'"><div class="f">'+esc(pName(payWho(w)))+' · '+esc(billTitle(w))+' · '+(+line.qty)+' h at '+money(line.price)+'</div>'+
+   done.map(t=>'<label style="display:flex;align-items:center;gap:12px;min-height:48px"><input type="checkbox" style="width:24px;flex:none" value="'+esc(t.id)+'">'+esc(taskSum([t],w))+'</label>').join('')+
+   (done.length>1?'<label class="f" data-split-qty style="display:none">Billed hours that go with them<input type="text" inputmode="decimal" autocomplete="off" placeholder="Hours"></label>':'')+'</div>').join('')+
+  '<label class="f">Move them to<select><option value="">A new invoice at this site</option>'+options+'</select></label>'+
+  '<div role="status" aria-live="polite">Pick finished tasks to see both totals.</div><div class="row">'+B('tsMove','Move them','primary',b.id)+'</div></details>'
+}
+function showTaskSplit(e){
+ const root=e.target.closest?.('[data-split-preview]');
+ if(!root||e.target.closest('[data-a]'))return;
+ const b=S.bills.find(o=>o.id===root.dataset.splitPreview),{requests,to}=taskSplitReq(root),out=root.querySelector('[role=status]');
+ if(!b||to===undefined){out.textContent='The draft or tasks changed. Reopen the invoice and select again.';return}
+ const res=previewTaskSplit(b,to,requests);
  if(res.error){out.textContent=res.error;return}
  const delta=(name,a,d)=>'<div class="row between"><b>'+name+'</b><span>'+money(a/100)+' → '+money(d/100)+'</span></div>';
  const detail=(title,l)=>'<div class="meta">'+title+' · '+esc(l.desc)+' · '+(+l.qty)+' h × '+money(l.price)+'</div>';
- out.innerHTML='<div class="totals">'+delta('This invoice',res.src,res.a)+delta(id?'Other invoice':'New invoice',res.dst,res.d)+'</div>'+
-  (res.empty?'<div>Original invoice would be empty.</div>':'')+
-  res.rows.map(r=>'<b>'+esc(pName(r.by))+'</b>'+detail('Moves',r.move)+(r.stay?detail('Stays',r.stay):'')).join('')+'<div class="meta">Preview only. Nothing has moved.</div>';
+ out.innerHTML='<div class="totals">'+delta('This invoice',res.src,res.a)+delta(to?'Invoice '+esc(invNo(to)):'New invoice',res.dst,res.d)+'</div>'+
+  (res.empty?'<div>This invoice would be empty, so it goes away.</div>':'')+
+  (res.tripLost?'<div>One trip charge of '+money(res.tripLost/100)+' comes off, because both invoices are for the same visit.</div>':'')+
+  res.rows.map(r=>'<b>'+esc(pName(r.by))+'</b>'+(r.whole?'<div class="meta">The whole job moves: '+esc(r.title)+(r.parts?', with its parts':'')+'</div>':detail('Moves',r.move)+detail('Stays',r.stay))).join('')+'<div class="meta">Nothing has moved yet.</div>';
 }
 document.addEventListener('input',showTaskSplit);
 document.addEventListener('change',showTaskSplit);
@@ -8383,6 +8429,12 @@ if(a==='chatLeave'){if(viewing())return;if(!confirm('Leave this chat? You will s
    if(tid==='new'){b.disabled=true;mvNew(f,[jid]).then(nb=>{ui.cMv=null;if(nb){save();toast('It has its own invoice now: '+invNo(nb)+'.')}else toast('It could not get its own invoice. Try again.');render()});return}
    const t=S.bills.find(x=>x.id===tid);if(!t||!mvTargets(f).includes(t)){toast('That invoice can not take this job.');return}
    mvJobs(f,t,[jid]);ui.cMv=null;save();render();toast('Moved to invoice '+invNo(t)+'.');return}
+  case 'tsMove':{const root=b.closest('[data-split-preview]'),f=S.bills.find(x=>x.id===v);if(!root||!f){toast('That invoice can not be changed right now.');return}
+   const {requests,to}=taskSplitReq(root);if(to===undefined){toast('That invoice is gone. Pick another one.');return}
+   const pv=previewTaskSplit(f,to,requests);if(pv.error){toast(pv.error);return}
+   const res=taskSplitCore(f,requests);if(res.error){toast(res.error);return}
+   if(to){mvJobs(f,to,res.ids);save();render();toast('Moved to invoice '+invNo(to)+'.');return}
+   b.disabled=true;mvNew(f,res.ids).then(nb=>{save();render();toast(nb?'They are on their own invoice now: '+invNo(nb)+'.':'They are a job of their own on this invoice, but the new invoice could not be made. Try again.')});return}
   case 'cSort':{b.disabled=true;b.textContent='Sorting…';doSort(v).then(r=>{ui.cMv=null;ui.cOpen=v;if(r.n)save();render();toast(r.n?'Sorted. '+custBills(v).length+' invoices for this customer now.':'Nothing to move.')});return}
   case 'crwBill':{const cb=S.bills.find(q=>q.id===v);if(!cb)return;const os=crewBills(cb);if(!os.length){toast('Nothing to put together.');return}os.forEach(o=>mergeBills(cb,o));toast('The crew is on one invoice now.');return}
   case 'meGo':{const[sg,f]=v.split('|');ui.ot=sg;if(sg==='orders'&&f)ui.bf=f;if(sg==='inv'&&f)ui.ivf=f;scrollTo(0,0);render();return}
