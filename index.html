@@ -15,6 +15,7 @@
 <link rel="icon" type="image/png" sizes="96x96" href="favicon-96.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="equip-review.css">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <meta name="robots" content="noindex, nofollow">
 <title>Dunham HVAC Field</title>
@@ -6388,7 +6389,7 @@ async function plateRead(who){const o=plTarget(who);if(!o)return;if(who==='sv'&&
  if(!got.model&&!got.serial)m=srcs.some(isBlurry)?'The nameplate photo looks blurry, so it could not be read. Take a sharper one, or tap Check against the photo and type the details in.':'Could not read the model or serial from the photos. Tap Check against the photo to see the plate and type them in. A close, straight photo of just the plate reads best.';
  else{m=put.length?'Filled in the '+put.map(k=>nm[k]).join(', ').replace(/, ([^,]*)$/,' and $1')+' from the plate. Check each letter and number against the photo.':'';if(diff.length)m+=(m?' ':'')+diff.map(k=>'The plate seems to read '+nm[k]+' '+got[k]+', but it says '+o[k]+' here.').join(' ')+' Tap Check against the photo to see which is right.';if(weak.length)m+=(m?' ':'')+'The phone could not read the '+weak.map(k=>nm[k]).join(' or ')+' clearly, so what is here stays as it is. Check by eye with Check against the photo.';if(!m)m='The plate matches what is already filled in.';const miss=['model','serial'].filter(k=>!got[k]);if(miss.length){const have=miss.filter(k=>String(o[k]||'').trim()),none=miss.filter(k=>!String(o[k]||'').trim());if(none.length)m+=' Could not read the '+none.join(' or ')+', so type it in.';if(have.length)m+=' Could not read the '+have.join(' or ')+' from the photo, so what is here stays as it is.'}}
  ui.plate={who,d:o,msg:m};plcSync();render();toast(put.length?'Filled in from the plate':'Done reading the plate')}
-function plBtns(who,o){const st=ui.plate&&ui.plate.who===who&&ui.plate.d===o?ui.plate:null;return `<div class="row" style="margin:6px 0">${B('plRead',st&&st.busy?'Reading…':'Read the plate','sm primary',who)}${B('plcOpen','Check against the photo','sm',who)}</div>${st?`<div class="hint">${esc(st.msg)}</div>`:'<div class="meta">Read the plate fills in the make, model and serial from your nameplate photos. Check against the photo puts the photo and the boxes on one screen.</div>'}`}
+function plBtns(who,o){const st=ui.plate&&ui.plate.who===who&&ui.plate.d===o?ui.plate:null;return `<div class="row" style="margin:6px 0">${B('plRead',st&&st.busy?'Reading…':'Read the plate','sm primary',who)}${B('plcOpen','Check against the photo','sm',who)}</div>${st?`<div class="hint">${esc(st.msg)}</div>`:'<div class="meta">Read the plate fills in the make, model and serial from your nameplate photos. Check against the photo puts the photo and the boxes on one screen.</div>'}${window.EQR?EQR.panel(who,o):''}`}
 let plc=null;
 const PLC_F=[['make','Make'],['model','Model'],['serial','Serial'],['size','Size'],['ref','Refrigerant']];
 function plcOpen(who){const o=plTarget(who);if(!o)return;if(who!=='sv'&&viewing()){toast('View only. Tap Back to me to make changes.');return}document.querySelectorAll('.plc').forEach(x=>x.remove());plc={who,o,i:0,z:1,rot:0,el:document.createElement('div')};const el=plc.el;el.className='plc';el.setAttribute('role','dialog');el.setAttribute('aria-label','Check the nameplate');document.body.appendChild(el);document.body.style.overflow='hidden';el.addEventListener('click',plcClick);onSwipe(el,e=>!!plc&&plc.z===1&&!!e.target.closest('.plcimg'),d=>{if(!plc)return;const n=plSrcs(plc.o).length;if(n<2)return;plc.i=(plc.i+d+n)%n;plc.z=1;plc.rot=0;plcDraw()});plcDraw()}
@@ -6398,17 +6399,17 @@ function plcDraw(){if(!plc)return;const o=plc.o,a=plSrcs(o),m=plcSrc(),tg=plc.wh
  <div class="plcimg" style="--z:${plc.z}">${m?`<img alt="${esc((m.pl?'Nameplate':'Photo')+(m.cap?': '+m.cap:'')+' of '+tg)}">`:'<div class="empty">No photos yet.</div>'}</div>
  <div class="plcbar">${a.length>1?`<button type="button" class="sm" data-p="prev" aria-label="Last photo">‹</button><span class="meta">${plc.i+1} of ${a.length}${m&&m.cap?' · '+esc(m.cap):''}</span><button type="button" class="sm" data-p="next" aria-label="Next photo">›</button>`:`<span class="meta">${m&&m.cap?esc(m.cap):'1 photo'}</span>`}<span class="grow"></span><button type="button" class="sm" data-p="zout" aria-label="Zoom out">−</button><button type="button" class="sm" data-p="zin" aria-label="Zoom in">+</button><button type="button" class="sm" data-p="rot">Turn</button></div>
  <div class="plcf"><div class="meta">Zoom in with + and slide the photo around to read it. What you type saves as you go.</div><div class="grid2">${PLC_F.map(([k,lab])=>`<label class="f">${lab}<input id="plc-${k}" ${att(k)} value="${esc(o[k]||'')}" autocorrect="off" spellcheck="false"${k==='model'||k==='serial'?' autocapitalize="characters"':''}${k==='ref'?' list="plcrefs"':''}${k==='make'?' list="plcmakes"':''}></label>`).join('')}</div><datalist id="plcrefs">${REFS.map(r=>`<option value="${r}">`).join('')}</datalist><datalist id="plcmakes">${PL_MAKES.map(r=>`<option value="${r}">`).join('')}</datalist>
- <div class="row" style="margin-top:6px"><button type="button" class="sm" data-p="read">${ui.plate&&ui.plate.busy?'Reading…':'Read the plate'}</button></div><div class="meta" id="plc-msg">${ui.plate&&ui.plate.d===o?esc(plcMsg(ui.plate.msg)):''}</div></div>`;
+ <div class="row" style="margin-top:6px"><button type="button" class="sm" data-p="read">${ui.plate&&ui.plate.busy?'Reading…':'Read the plate'}</button></div><div class="meta" id="plc-msg">${ui.plate&&ui.plate.d===o?esc(plcMsg(ui.plate.msg)):''}</div><div id="plc-eqr">${window.EQR?EQR.panel(plc.who,o):''}</div></div>`;
  plcImg()}
 function plcImg(){const im=plc&&plc.el.querySelector('.plcimg img'),m=plcSrc();if(!im||!m)return;if(!plc.rot){im.src=m.src;return}const want=plc.rot,src=m.src;plPrep(src,0,want).then(c=>{if(plc&&plc.rot===want&&plcSrc()&&plcSrc().src===src)im.src=c.toDataURL('image/jpeg',.9)}).catch(()=>{im.src=src})}
 const plcMsg=t=>String(t||'').replace('Tap Check against the photo to see which is right.','Look at the photo above to see which is right.').replace('Tap Check against the photo to see the plate and type them in.','Type them in from the photo above.').replace(', or tap Check against the photo and type the details in.',', or type the details in from the photo above.').replace('Tap Check against the photo and type the details in.','Type the details in from the photo above.').replace('Check by eye with Check against the photo.','Check it by eye in the photo above.');
-function plcSync(){if(!plc)return;PLC_F.forEach(([k])=>{const e=document.getElementById('plc-'+k);if(e&&document.activeElement!==e)e.value=plc.o[k]||''});const b=plc.el.querySelector('[data-p="read"]');if(b)b.textContent=ui.plate&&ui.plate.busy?'Reading…':'Read the plate';const mm=document.getElementById('plc-msg');if(mm)mm.textContent=ui.plate&&ui.plate.d===plc.o?plcMsg(ui.plate.msg):''}
+function plcSync(){if(!plc)return;PLC_F.forEach(([k])=>{const e=document.getElementById('plc-'+k);if(e&&document.activeElement!==e)e.value=plc.o[k]||''});const b=plc.el.querySelector('[data-p="read"]');if(b)b.textContent=ui.plate&&ui.plate.busy?'Reading…':'Read the plate';const mm=document.getElementById('plc-msg');if(mm)mm.textContent=ui.plate&&ui.plate.d===plc.o?plcMsg(ui.plate.msg):'';const eq=document.getElementById('plc-eqr');if(eq&&window.EQR)eq.innerHTML=EQR.panel(plc.who,plc.o)}
 function plcClick(e){const b=e.target.closest('[data-p]');if(!b||!plc)return;const k=b.dataset.p,n=plSrcs(plc.o).length,box=plc.el.querySelector('.plcimg');
  if(k==='close'){plcClose();return}
  if(k==='prev'||k==='next'){plc.i=(plc.i+(k==='next'?1:-1)+n)%n;plc.z=1;plc.rot=0;plcDraw();return}
  if(k==='zin'||k==='zout'){const z0=plc.z;plc.z=Math.max(1,Math.min(5,plc.z+(k==='zin'?1:-1)));if(box){const cx=(box.scrollLeft+box.clientWidth/2)/z0,cy=(box.scrollTop+box.clientHeight/2)/z0;box.style.setProperty('--z',plc.z);requestAnimationFrame(()=>{if(!plc)return;box.scrollLeft=cx*plc.z-box.clientWidth/2;box.scrollTop=cy*plc.z-box.clientHeight/2})}return}
  if(k==='rot'){plc.rot=(plc.rot+1)%4;plcImg();return}
- if(k==='read'){plateRead(plc.who);return}}
+ if(k==='read'){window.EQR?EQR.read(plc.who):plateRead(plc.who);return}}
 function plcClose(){if(!plc)return;plc.el.remove();plc=null;document.body.style.overflow=sheet?'hidden':'';save();render()}
 let tessP=null;
 function loadTess(){return tessP||(tessP=new Promise((ok,no)=>{if(window.Tesseract)return ok(window.Tesseract);const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';s.onload=()=>ok(window.Tesseract);s.onerror=()=>{tessP=null;no(new Error('load'))};document.head.appendChild(s)}))}
@@ -6753,7 +6754,10 @@ function parts2Click(a,v){
  case 'uedit':ui.uedit=!ui.uedit;if(!ui.uedit)save();return 1;
  case 'uChk':{if(viewing()){toast('View only. Tap Back to me to make changes.');return 1}const u=U(v);if(!u.ghost&&boss()){u.chk={ok:1,by:S.me,at:new Date().toISOString()};save();toast(u.tag+' details checked')}return 1}
  case 'plcOpen':plcOpen(v);return 1;
- case 'plRead':plateRead(v);return 1;
+ case 'plRead':(window.EQR?EQR.read(v):plateRead(v));return 1;
+ case 'eqrUse':if(window.EQR)EQR.use(v);return 1;
+ case 'eqrKeep':if(window.EQR)EQR.keep(v);return 1;
+ case 'eqrStop':if(window.EQR)EQR.stop(v);return 1;
  case 'uChkEd':ui.utab='specs';ui.uedit=true;return 1;
  case 'chkGo':sheet=null;ui.typeF='nochk';ui.move=false;ui.mv=null;ui.design=false;ui.mapMove=false;ui.pv='list';go('place',v);return 1;
  case 'rep':go('ureport',v);return 1;
@@ -8348,5 +8352,6 @@ document.addEventListener('change',e=>{const t=e.target;if(!t.dataset||!t.datase
 addEventListener('scroll',()=>{const t=sugId&&document.getElementById(sugId);if(t&&!sugEl.hidden)sugPlace(t)},{passive:true});
 if(window.visualViewport)visualViewport.addEventListener('resize',()=>{const t=sugId&&document.getElementById(sugId);if(t&&!sugEl.hidden)sugPlace(t)});
 </script>
+<script src="equip-review.js" defer></script>
 </body>
 </html>
