@@ -360,6 +360,7 @@ input[type=file]{padding:6px;font-size:16px;color:var(--muted)}input[type=file]:
 .addt{border:1px dashed var(--line2);background:none;border-radius:999px;padding:2px 10px;min-height:28px;font-size:14px;font-weight:600;color:var(--blue)}
 .prcard:not(.open)>:not(.dgh){display:none}.prcard .dgh{padding:0;background:none}
 a{color:var(--blue)}dd a{text-decoration:none;font-weight:600}
+label.f.pfrom{margin:2px 0 10px;font-size:13px}
 .ocard{grid-template-columns:minmax(0,1fr)}.grid2>*{min-width:0}label.f input,label.f select,label.f textarea{min-width:0;max-width:100%;box-sizing:border-box}
 .seg button{min-width:0}.stat>div{min-width:0}.stat b{font-size:clamp(17px,5.6vw,28px);overflow-wrap:anywhere}
 .boot{display:grid;gap:12px;padding-top:8px}.sk{border-radius:14px;background:linear-gradient(90deg,var(--line) 0%,var(--surface) 50%,var(--line) 100%);background-size:200% 100%;animation:shim 1.2s linear infinite}.sk-t{height:28px;width:45%}.sk-s{height:14px;width:65%}.sk-c{height:84px}.sk-c.short{width:70%}@keyframes shim{to{background-position:-200% 0}}
@@ -3439,7 +3440,7 @@ function vWork(id){
  if(lock)return h+`<div class="card"><h2>Completed</h2><div class="meta">${w.hours?w.hours+' hr on site':''}${w.parts.length?' · '+w.parts.map(p=>esc(p.name)).join(', '):''}</div>${custNote(w)?`<div>${esc(custNote(w))}</div>`:''}</div>`;
  return h+`<div class="card" id="job-summary">${finSum(w)}<h2>${w.loc?'Finish job':'Finish to-do'}</h2>${w.tasks&&w.tasks.some(x=>!x.done)&&w.tasks.some(x=>x.done)?`<div class="hint">${w.tasks.filter(x=>!x.done).length} task${w.tasks.filter(x=>!x.done).length>1?'s are':' is'} not checked off. Finishing bills only what is checked. The rest stays open as a new job for ${w.who?esc(P(w.who)?.name.split(' ')[0]||''):'the board'}.</div>`:''}
  ${w.loc?`${perJob()?hrsBox('Hours on site',`<input id="hrs" type="number" inputmode="decimal" step="0.25" min="0" data-w="${id}|hours" value="${esc(w.hours)}">`,w.hours,{k:'w|'+id}):''}
- ${w.parts.map((p,i)=>`<div class="row between"><span>${p.qty||1} × ${esc(p.name)}${p.owner==='cust'?' <span class="pill p-todo">Theirs</span>':''}</span><span class="row">${priceRead()&&(p.cost??bookCost(p.name))!=null?money((p.cost??bookCost(p.name))*(p.qty||1)):''}${B('rmPart','Remove','ghost',id+'|'+i)}</span></div>`).join('')}
+ ${w.parts.map((p,i)=>`<div class="row between"><span>${p.qty||1} × ${esc(p.name)}${p.owner==='cust'?' <span class="pill p-todo">Theirs</span>':''}</span><span class="row">${priceRead()&&(p.cost??bookCost(p.name))!=null?money((p.cost??bookCost(p.name))*(p.qty||1)):''}${B('rmPart','Remove','ghost',id+'|'+i)}</span></div>${pfSel(w,p,i)}`).join('')}
  <datalist id="pb">${partNames().map(n=>`<option value="${esc(n)}">`).join('')}</datalist>
  <div class="row between">${B('catOpen',I.plus+'Pick parts from the list','primary icon','job|'+id)}${l&&l.shared||ui.partCust?`<label class="check" style="margin:0"><input type="checkbox" id="pcust" data-pcust="1"${ui.partCust?' checked':''}>Theirs</label>`:''}</div>${l&&l.shared?`<div class="meta">${esc(l.name)} shares parts with their maintenance. Check their stock first. Switch to Theirs when you use one of their parts: it is not billed and counts in the parts swap.${(()=>{const o=swapBal(l.id).filter(b=>b.owe);return o.length?' Right now: '+o.map(b=>esc(b.item)+' '+oweTxt(b.owe)+(b.owe>0?' (take theirs first)':'')).join(', ')+'.':''})()}</div>`:''}<label class="f">Or type a part<input id="pn" list="pb" placeholder="Start typing, like A42 belt" autocomplete="off"></label>
  <div class="row" style="flex-wrap:nowrap"><label class="f grow">Qty<input id="pq" type="number" inputmode="numeric" min="1" value="1"></label>${priceRead()?'<label class="f grow">Our cost each<input id="pp" type="number" inputmode="decimal" placeholder="$"></label>':''}<span style="align-self:flex-end">${B('addPart','Add','',id)}</span></div>`:''}
@@ -3490,7 +3491,7 @@ function vWalk(id){
  const fixed=w.units.filter(i=>w.checks[i]?.plan==='now'&&w.checks[i].result!=='Good').length,later=w.units.filter(i=>w.checks[i]?.result!=='Good'&&w.checks[i]?.plan&&w.checks[i].plan!=='now').length,undecided=w.units.filter(i=>w.checks[i]?.result!=='Good'&&!w.checks[i]?.plan).length;
  h+=`<div class="card"><h2>Finish walk-through</h2><div class="meta">${w.units.length} checked · ${fixed} fixed on the spot · ${later} for later${undecided?` · <b>${undecided} need a decision</b>`:''}</div>
  ${perJob()?hrsBox('Hours on site',`<input id="whrs" type="number" inputmode="decimal" step="0.25" min="0" data-w="${w.id}|hours" value="${esc(w.hours)}">`,w.hours,{k:'w|'+w.id}):''}
- ${w.parts.map((p,i)=>`<div class="row between"><span>${p.qty||1} × ${esc(p.name)}${p.owner==='cust'?' <span class="pill p-todo">Theirs</span>':''}</span>${B('rmPart','Remove','ghost',w.id+'|'+i)}</div>`).join('')}
+ ${w.parts.map((p,i)=>`<div class="row between"><span>${p.qty||1} × ${esc(p.name)}${p.owner==='cust'?' <span class="pill p-todo">Theirs</span>':''}</span>${B('rmPart','Remove','ghost',w.id+'|'+i)}</div>${pfSel(w,p,i)}`).join('')}
  <datalist id="pb">${partNames().map(n=>`<option value="${esc(n)}">`).join('')}</datalist>
  ${B('catOpen',I.plus+'Pick parts used','icon',`job|${w.id}`)}<input id="pn" list="pb" placeholder="Or type a part" aria-label="Part used" autocomplete="off"><div class="row" style="flex-wrap:nowrap"><label class="f grow">Qty<input id="pq" type="number" value="1" min="1" aria-label="Qty"></label>${priceRead()?'<label class="f grow">Our cost each<input id="pp" type="number" inputmode="decimal" placeholder="$" aria-label="Our cost each"></label>':''}<span style="align-self:flex-end">${B('addPart','Add','',w.id)}</span></div>
  <textarea id="wnotes" data-w="${w.id}|notes" rows="2" placeholder="Summary for the customer (optional)">${esc(w.notes)}</textarea>
@@ -7023,6 +7024,7 @@ function bulkChange(t){
  if(t.dataset.rv&&ui.rv){ui.rv[t.dataset.rv]=t.value;return 1}
  if(t.dataset.lshare){const l=L(t.dataset.lshare);l.shared=t.checked;save();render();return 1}
  if(t.dataset.pcust){ui.partCust=t.checked;render();return 1}
+ if(t.dataset.pfrom){const[wid,i]=t.dataset.pfrom.split('|'),w=WK(wid);if(w&&t.value){pfSet(w,+i,t.value);save()}render();return 1}
  if(t.dataset.qa){ui.qa=ui.qa||{};ui.qa[t.dataset.qa]=Math.max(0,Math.min(50,parseInt(t.value)||0));render();return 1}
  if(t.dataset.ocs){if(t.value){ui.ocust=t.value;ui.unsel=[];if(ui.qx&&!quickHasWork(ui.qx))ui.qx.loc=t.value}render();return 1}
  if(t.dataset.nxw||t.dataset.nxd){const[w,u]=(t.dataset.nxw||t.dataset.nxd).split('|'),c=ck(WK(w),u);if(t.dataset.nxw)c.nextWho=t.value;else c.nextDate=t.value;save();render();return 1}
@@ -7087,7 +7089,7 @@ function shCat(){const c=ui.cat,t=c.t,u=t.unit&&U(t.unit),q=c.q.trim().toLowerCa
  <h2>Browse</h2><div class="row">${CATALOG.map(([n])=>B('catC',n,'chip'+(c.c===n?' on':''),n)).join('')}</div>
  ${cat?`${cat[1].length>1?`<div class="row">${cat[1].map(([g])=>B('catG',g,'chip sm'+(grp[0]===g?' on':''),g)).join('')}</div>`:''}<div class="pgrid${c.c==='Belts'?' belts':''}">${grp[1].map(chip).join('')}</div>`:''}`}`}
 function catApply(n){const t=ui.cat.t;ui.cat.added[n]=(ui.cat.added[n]||0)+1;notePart(n);
- if(t.kind==='job'){const w=WK(t.id),cu=!!ui.partCust,ex=w.parts.find(p=>p.name===n&&!p.purchase&&!p.stock&&(p.owner==='cust')===cu);if(ex)ex.qty=(ex.qty||1)+1;else w.parts.push(cu?{name:n,qty:1,unit:t.unit||undefined,owner:'cust',cost:0}:{name:n,qty:1,unit:t.unit||undefined})}
+ if(t.kind==='job'){const w=WK(t.id),cu=!!ui.partCust,ex=w.parts.find(p=>p.name===n&&!p.purchase&&!p.fk&&(p.owner==='cust')===cu&&(!p.stock||p.took===(+p.qty||1)&&(S.stock.find(q=>q.id===p.stock)?.qty||0)>0));if(ex){const i=w.parts.indexOf(ex),sid=ex.stock;ex.qty=(ex.qty||1)+1;if(sid){const s=S.stock.find(q=>q.id===sid);if(s&&s.qty>0){s.qty--;invLog(s,{d:-1,job:w.id,kind:'use'});ex.took=(+ex.took||0)+1}}}else{w.parts.push(cu?{name:n,qty:1,unit:t.unit||undefined,owner:'cust',cost:0}:{name:n,qty:1,unit:t.unit||undefined});pfAuto(w,w.parts.length-1)}}
  else if(t.kind==='qx'){const ex=ui.qx.parts.find(p=>p.name===n);if(ex)ex.qty=(ex.qty||1)+1;else ui.qx.parts.push({name:n,qty:1})}
  else{if(t.kind==='diag'){const x=ui.dg.comp[t.key];if(x)x.part=n}else if(t.kind==='req')ui.pr.item=n;else if(t.kind==='stock')ui.st.name=n;else if(t.kind==='pur'){ui.pu.lines.push({desc:n,qty:1,amt:'',mine:false})}else if(t.kind==='rv'){ui.rv.name=n}
   sheet=ui.catBack;ui.catBack=null;if(sheet)sheet.fresh=0;return}
@@ -7626,6 +7628,19 @@ const invKey=n=>nk(n);
 const invItems=()=>{const m=new Map();S.stock.forEach(s=>{if(s.bulk)return;const k=invKey(s.name);if(!m.has(k))m.set(k,{key:k,name:s.name,rows:[],qty:0,min:0,cost:null,cat:s.cat||catOf(s.name),pn:stPn(s)});const it=m.get(k);it.rows.push(s);it.qty+=s.qty;it.min+=(+s.min||0);if(it.cost==null&&stCost(s)!=null)it.cost=stCost(s);if(!it.pn&&stPn(s))it.pn=stPn(s)});return [...m.values()].sort((a,b)=>a.name.localeCompare(b.name))};
 const catOf=n=>{const x=CAT_ALL.find(c=>invKey(c.n)===invKey(n));if(x)return x.c;const t=invKey(n);return /belt/.test(t)?'Belts':/filter/.test(t)?'Filters':/cap|µf/.test(t)?'Capacitors':/contactor|relay/.test(t)?'Contactors and relays':/motor/.test(t)?'Motors':/r-?\d{2,3}|refrigerant/.test(t)?'Refrigerant and refrigeration':'Other'};
 const myTruck=()=>'Truck: '+(me()?.name||'').split(' ')[0];
+/* Where a part on a job came from. The tech picks the place, and that place's count goes down once. Picking another place puts it back first. */
+const pfOk=p=>p&&p.owner!=='cust'&&!p.fk&&!p.purchase&&!p.bulk;
+const pfOpts=p=>(S.stock||[]).filter(x=>!x.bulk&&!isBulk(x)&&invKey(x.name)===invKey(p.name)&&(x.qty>0||x.id===p.stock));
+function pfSet(w,i,sid){const p=w&&w.parts[i];if(!pfOk(p))return;
+ if(p.stock){const o=S.stock.find(q=>q.id===p.stock),k=+(p.took??0)||0;if(o&&k>0){o.qty+=k;invLog(o,{d:k,job:w.id,kind:'return',why:'Changed where it came from'})}delete p.stock;delete p.took}
+ delete p.nostk;if(sid==='none'){p.nostk=1;return}
+ const s=sid&&S.stock.find(q=>q.id===sid);if(!s)return;const n=+p.qty||1,k=Math.min(s.qty,n);if(k>0){s.qty-=k;invLog(s,{d:-k,job:w.id,kind:'use'})}p.stock=s.id;p.took=k;
+ if(k<n)toast('Only '+k+' '+(/^(Truck|At) /.test(s.place)?'on ':'at ')+s.place.replace(/^At /,'')+'. Fix the count on the stock page if that is wrong.')}
+/* New part on a job: if the tech's own truck has it, use that. They can pick another place. */
+function pfAuto(w,i){const p=w&&w.parts[i];if(!pfOk(p)||p.stock||p.nostk)return;const t=pfOpts(p).find(x=>x.place===myTruck()&&x.qty>0);if(t)pfSet(w,i,t.id)}
+function pfSel(w,p,i){if(!pfOk(p))return '';const os=pfOpts(p);if(!os.length&&!p.stock)return '';
+ const lab=x=>(/^(Truck|At) /.test(x.place)?x.place.replace(/^At /,'Site: '):x.place)+' ('+(x.id===p.stock?x.qty+(+p.took||0):x.qty)+')';
+ return `<label class="f pfrom">Came from<select data-pfrom="${w.id}|${i}" aria-label="Where ${esc(p.name)} came from">${p.stock||p.nostk?'':'<option value="" selected>Pick where it came from</option>'}${os.map(x=>`<option value="${x.id}"${x.id===p.stock?' selected':''}>${esc(lab(x))}</option>`).join('')}<option value="none"${p.nostk?' selected':''}>Bought it, not from stock</option></select></label>`}
 const usedSince=(rows,days)=>rows.reduce((a,s)=>a+(s.log||[]).filter(x=>x.d<0&&(x.kind==='use'||x.job||x.req)&&x.at>=D(-days)).reduce((b,x)=>b-x.d,0),0);
 function invLog(s,entry){(s.log=s.log||[]).push({by:S.me,at:today(),t:new Date().toISOString(),...entry})}
 function vInv(){
@@ -8217,7 +8232,7 @@ if(a==='chatLeave'){if(viewing())return;if(!confirm('Leave this chat? You will s
   case 'more':ck(WK(x),y).open=1;break;
   case 'allGood':confirmRemaining(WK(v));break;
   case 'addPart':{const n=canonPart(val('pn'));if(!n)break;const part={name:n,qty:Math.max(1,parseInt(val('pq'))||1)};notePart(n);if(ui.partCust){part.owner='cust';part.cost=0;WK(v).parts.push(part);break}
-   if(priceRead()&&val('pp')!==''){part.cost=Math.max(0,+val('pp')||0);if(bookCost(n)==null)S.book.push({name:n,cost:part.cost})}WK(v).parts.push(part);break}
+   if(priceRead()&&val('pp')!==''){part.cost=Math.max(0,+val('pp')||0);if(bookCost(n)==null)S.book.push({name:n,cost:part.cost})}WK(v).parts.push(part);pfAuto(WK(v),WK(v).parts.length-1);break}
   case 'rmPart':{const w_=WK(x),p_=w_.parts[+y];if(p_&&p_.fk){const[uu,kk]=p_.fk.split('|'),c_=w_.checks[uu],it_=upItems(U(uu)).find(i=>i.k===kk);if(c_&&it_){c_.done=(c_.done||[]).filter(d=>nk(d)!==nk(it_.done));upSync(w_,uu);toast('Part removed and put back in stock');break}}let back='';if(p_&&p_.stock&&!p_.fk){const s_=S.stock.find(q=>q.id===p_.stock),k_=+(p_.took??0)||0;if(s_&&k_>0){s_.qty+=k_;invLog(s_,{d:k_,job:w_.id,kind:'return',why:'Removed from the job'});back=s_.place||''}}
  if(p_&&p_.bulk&&p_.bulk.taken&&!p_.fk){const x_=S.stock.find(q=>q.id===p_.bulk.id);if(x_){x_.left=+((+x_.left||0)+(+p_.bulk.take||0)).toFixed(3);invLog(x_,{d:+(+p_.bulk.take||0).toFixed(3),job:w_.id,why:'Removed from the job'});back=back||x_.place||''}const sp_=p_.bulk.spareId&&S.stock.find(q=>q.id===p_.bulk.spareId);if(sp_&&p_.bulk.spare>0){sp_.qty=Math.max(0,sp_.qty-p_.bulk.spare);invLog(sp_,{d:-p_.bulk.spare,why:'Spare taken back',job:w_.id})}}
  w_.parts.splice(+y,1);toast(back?'Part removed and put back in stock ('+back+')':'Part removed');break}
