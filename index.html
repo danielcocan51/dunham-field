@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="20261215110000">
+<meta name="build" content="20261215130000">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <script>try{var t=localStorage.getItem("dunham-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
@@ -4360,7 +4360,7 @@ const perChips=(a,k)=>`<div class="row">${Object.entries(PERN).map(([x,t])=>B(a,
 const kv=(a,b,cls)=>`<div class="kv${cls?' '+cls:''}"><span>${a}</span><b>${b}</b></div>`;
 const pct=n=>Math.round(n*100)+'%';
 
-function moneySegs(){const s=[['orders','Orders'],['units','Unit lists']];if(sp_())s.push(['inv','Invoices'],['books','Books']);if(acctAdmin())s.push(['cust','By customer']);if(priceRead())s.push(['inst','Installs']);if(sp_())s.push(['jobs','Job profit']);if(acctAdmin())s.push(['pay','Payroll'],['rcpt','Receipts']);if(role()==='admin')s.push(['team','Team']);if(canAudit())s.push(['edits','Edit history']);return s}
+function moneySegs(){const s=[['orders','Orders'],['units','Unit lists']];if(sp_())s.push(['inv','Invoices'],['books','Books']);if(acctAdmin())s.push(['cust','By customer']);if(priceRead())s.push(['inst','Installs']);if(sp_())s.push(['jobs','Job profit']);if(acctAdmin())s.push(['pay','Payroll'],['rcpt','Receipts'],['month','Month end']);if(role()==='admin')s.push(['team','Team']);if(canAudit())s.push(['edits','Edit history']);return s}
 const curSeg=()=>{const s=moneySegs().map(x=>x[0]);return s.includes(ui.ot)?ui.ot:'orders'};
 function segRow(){
  const all=moneySegs();if(all.length<2)return '';
@@ -4370,7 +4370,62 @@ function segRow(){
  const row=items=>`<div class="row segrow seggrid${items.length===3?' trio':''}">${items.map(([x,t])=>B('ot',t+(x==='inv'&&nl?' · '+nl:''),'chip'+(k===x?' on':''),x)).join('')}</div>`;
  return `<div class="moneyNav" role="group" aria-label="Order tools">${row(primary)}${more.length?toolsFold('orders-'+k,'More tools',row(more),String(more.length)):''}</div>`
 }
-function vReports(){const k=curSeg();if(k==='orders')return vOrders();return {units:()=>vReport(ui.repSc&&(ui.repSc==='all'||!L(ui.repSc).ghost)?ui.repSc:'all',1),inv:vInvoices,cust:vCust,books:vBooks,inst:vInst,jobs:vJobProfit,pay:vPayroll,rcpt:vKmRcpt,team:vPerf,edits:()=>vEdits(null,1)}[k]()}
+/* Month end (K8) and questions for the accountant (K9). Reads only; nothing goes to QuickBooks. Ticks and questions are saved in the audited accounting setup as S.acct.monthEnd[YYYY-MM] = {tick:{key:{by,at}}, qs:[{id,t,by,at,done}]}. */
+const meYm=()=>{const v=ui.meM;if(v&&/^\d{4}-\d{2}$/.test(v))return v;const d=dObj(today());d.setDate(1);d.setMonth(d.getMonth()-1);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')};
+const meRange=ym=>{const[y,m]=ym.split('-').map(Number),e=new Date(y,m,0).getDate();return [ym+'-01',ym+'-'+String(e).padStart(2,'0')]};
+const meIn=(d,rg)=>!!d&&d>=rg[0]&&d<=rg[1];
+const meName=ym=>{const[y,m]=ym.split('-').map(Number);return new Date(y,m-1,15).toLocaleString('en-US',{month:'long',year:'numeric'})};
+const meR=ym=>((S.acct&&S.acct.monthEnd)||{})[ym]||{};
+const meW=ym=>{S.acct=S.acct||{};const all=S.acct.monthEnd||(S.acct.monthEnd={});return all[ym]||(all[ym]={tick:{},qs:[]})};
+const meCan=()=>acctAdmin()&&!viewing();
+function mePayDue(rg){const ws=[];for(let w=wkStart(rg[0]);w<=rg[1];w=addD(w,7))if(addD(w,7)<=today())ws.push(w);
+ return ws.flatMap(w=>payWeek(w).filter(r=>r.tot>0.005&&(!r.paid||Math.abs(+r.paid.amt-r.tot)>0.005)).map(r=>({w,r})))}
+function meData(ym){const rg=meRange(ym),bs=S.bills.filter(b=>meIn(b.date,rg)&&!b.proj&&!b.kind),pur=(S.purchases||[]).filter(p=>meIn(p.date,rg));
+ const draft=bs.filter(b=>b.status==='draft'),noqb=bs.filter(noQb),unsent=bs.filter(b=>invState(b)==='unsent'),nocust=bs.filter(b=>b.status!=='draft'&&calc(b).charge>0.005&&!billCust(b));
+ const rmiss=pur.filter(p=>p.status!=='reviewed'&&kmMiss(p).length),back=pur.filter(p=>kmFrom(p)==='me'&&p.reimb!=='paid'),pay=mePayDue(rg),stk=(S.stock||[]).filter(s=>!stQb(s));
+ const auto=[
+  {k:'verify',t:'Every order for the month is verified',n:draft.length,bad:draft.length+' order'+(draft.length===1?' is':'s are')+' still to verify',go:'orders|draft'},
+  {k:'qb',t:'Every invoice is typed into QuickBooks, with its number here',n:noqb.length,bad:noqb.length+' invoice'+(noqb.length===1?' has':'s have')+' no QuickBooks number',go:'orders|noqb'},
+  {k:'cust',t:'Every customer has its QuickBooks name',n:nocust.length,bad:nocust.length+' invoice'+(nocust.length===1?' has':'s have')+' no QuickBooks customer',go:'orders|verified'},
+  {k:'sent',t:'Every invoice is sent to the customer',n:unsent.length,bad:unsent.length+' invoice'+(unsent.length===1?' is':'s are')+' not sent',go:'inv|unsent'},
+  {k:'rcpt',t:'Every receipt says where the money came from and its QuickBooks account',n:rmiss.length,bad:rmiss.length+' receipt'+(rmiss.length===1?' is':'s are')+' missing details',go:'rcpt|'},
+  {k:'back',t:'People who paid with their own money are paid back',n:back.length,bad:back.length+' receipt'+(back.length===1?' is':'s are')+' not paid back yet',go:'rcpt|'},
+  {k:'pay',t:'Payroll is paid for every week in the month',n:pay.length,bad:pay.length+' person-week'+(pay.length===1?'':'s')+' still to pay',go:'pay|'},
+  {k:'stock',t:'Stock items are linked to QuickBooks items',n:stk.length,bad:stk.length+' stock item'+(stk.length===1?' has':'s have')+' no QuickBooks item. Link them on Parts, under Stock.',go:''}];
+ const hand=[{k:'bank',t:'Bank and card accounts matched in QuickBooks'},{k:'tax',t:'Sales tax for the month checked in QuickBooks'},{k:'files',t:'Month files sent to the accountant'}];
+ return {rg,bs,pur,auto,hand,stk}}
+function meAutoQs(ym){const d=meData(ym),out=[];
+ d.bs.filter(b=>b.status!=='draft'&&b.taxHand).forEach(b=>out.push('Invoice '+invNo(b)+' ('+(L(b.loc)?.name||'')+') has tax typed by hand at '+tpct(b.tax)+'. Is that rate right?'));
+ d.bs.filter(b=>b.status!=='draft'&&(b.lines||[]).some(l=>+l.price>0&&!l.qbItem&&!qbItemOf(b,l).name)).forEach(b=>out.push('Invoice '+invNo(b)+' has lines with no QuickBooks item. Which item should they use?'));
+ d.pur.filter(p=>p.status!=='reviewed'&&!kmCat(p)).forEach(p=>out.push('Receipt from '+(p.vendor||'a store')+' on '+longDate(p.date)+' for '+money(purCompany(p)||0)+' has no QuickBooks account. Which account?'));
+ return out.slice(0,30)}
+function meFiles(ym,k){if(!meCan())return;const rg=meRange(ym),tag=ym;
+ if(k==='inv')return invDownload('invoices-'+tag+'.csv',[['Invoice','Date','Customer','QuickBooks customer','QuickBooks number','Total','Paid','Balance','Sent','Status'],...invs().filter(b=>meIn(b.date,rg)).map(b=>{const c=calc(b);return [invNo(b),b.date,L(b.loc)?.name||'',billCust(b)||'',b.qbInv||'',c.charge.toFixed(2),paidOf(b).toFixed(2),Math.max(0,balOf(b)).toFixed(2),b.sent||'',INVST[invState(b)][1]]})]);
+ if(k==='pays')return invDownload('payments-'+tag+'.csv',[['Date','Invoice','Customer','Amount','How','Note'],...invs().flatMap(b=>(b.pays||[]).map(p=>({...p,b}))).filter(p=>meIn(p.date,rg)).map(p=>[p.date,invNo(p.b),L(p.b.loc)?.name||'',(+p.amt).toFixed(2),p.how||'',p.ref||''])]);
+ if(k==='rcpt'){const f=ui.kmFrom,t=ui.kmTo;ui.kmFrom=rg[0];ui.kmTo=rg[1];try{kmBankDl()}finally{ui.kmFrom=f;ui.kmTo=t}return}
+ if(k==='back')return kmBackDl();
+ if(k==='hours'){const r2=[rg[0],addD(rg[1],1)];return invDownload('hours-'+tag+'.csv',[['Name','Pay type','Regular hours','Overtime hours','Total hours'],...[false,true].flatMap(con=>kmAdpRows(r2,con).map(r=>[r.p.name,con?'Contractor':'Payroll',r.regP.toFixed(2),r.otP.toFixed(2),(r.regP+r.otP).toFixed(2)]))])}
+ if(k==='stock')return invDownload('stock-value-'+tag+'.csv',[['Item','Part number','QuickBooks item','Qty','Cost each','Value'],...(S.stock||[]).map(s=>{const c=stCost(s);return [s.name,stPn(s),stQb(s)?stQb(s).name:'',s.qty,c==null?'':(+c).toFixed(2),c==null?'':(c*(+s.qty||0)).toFixed(2)]})]);
+ if(k==='qs')return invDownload('questions-for-the-accountant-'+tag+'.csv',[['Question','Asked by','Day','Answered'],...meAutoQs(ym).map(q=>[q,'The app',today(),'']),...(meR(ym).qs||[]).map(q=>[q.t,P(q.by)?.name||'',String(q.at||'').slice(0,10),q.done?'Yes':''])])}
+const ME_F=[['inv','Invoices'],['pays','Payments received'],['rcpt','Receipts for the bank feed'],['back','Pay-me-back list'],['hours','Hours worked'],['stock','Stock value'],['qs','Questions for the accountant']];
+function vMonthEnd(){if(!acctAdmin())return '<div class="empty">Only accounting admins see month end.</div>';
+ const ym=meYm(),d=meData(ym),r=meR(ym),tick=r.tick||{},can=meCan(),aq=meAutoQs(ym),qs=r.qs||[];
+ const ok=d.auto.filter(x=>!x.n).length+d.hand.filter(x=>tick[x.k]).length,all=d.auto.length+d.hand.length;
+ const who=x=>x?' <span class="meta">'+esc(fName(P(x.by))||'')+', '+esc(String(x.at||'').slice(0,10))+'</span>':'';
+ return `<div class="row between"><h1>Month end</h1><input id="mem" type="month" data-mem="1" value="${ym}" aria-label="Month"></div>
+ <div class="meta">What to finish before ${esc(meName(ym))} goes to the accountant. The app checks most of it for you. Nothing here changes QuickBooks.</div>
+ <div class="card"><h2>${esc(meName(ym))} · ${ok} of ${all} done</h2>
+ ${d.auto.map(x=>`<div class="cwrow"><span>${x.n?'○':'✓'} ${esc(x.t)}${x.n?`<br><span class="meta">${esc(x.bad)}</span>`:''}</span>${x.n&&x.go?B('meGo','Open','ghost sm',x.go):''}</div>`).join('')}
+ ${d.hand.map(x=>`<label class="check cwrow"><span><input type="checkbox" id="met-${x.k}" data-metick="${ym}|${x.k}"${tick[x.k]?' checked':''}${can?'':' disabled'}> ${esc(x.t)}${who(tick[x.k])}</span></label>`).join('')}
+ ${ok===all?'<div class="hint">Everything for this month is done.</div>':''}</div>
+ <div class="card"><h2>Files for the accountant</h2><div class="meta">Spreadsheets for ${esc(meName(ym))}. Download them one at a time, or all at once.</div>
+ <div class="row" style="flex-wrap:wrap">${ME_F.map(([k,t])=>B('meDl',t,'ghost sm',ym+'|'+k)).join('')}</div>${B('meDlAll','Download all '+ME_F.length+' files','primary',ym)}</div>
+ <div class="card"><h2>Questions for the accountant${aq.length+qs.filter(q=>!q.done).length?' · '+(aq.length+qs.filter(q=>!q.done).length)+' open':''}</h2>
+ ${aq.length?`<div class="f">The app found these</div>${aq.map(q=>`<div class="cwrow"><span>${esc(q)}</span></div>`).join('')}`:'<div class="meta">The app found nothing to ask about this month.</div>'}
+ ${qs.length?`<div class="f">Your questions</div>${qs.map(q=>`<div class="cwrow"><span${q.done?' style="text-decoration:line-through"':''}>${esc(q.t)}${who(q)}</span>${can?B('meQDone',q.done?'Not answered':'Answered','ghost sm',ym+'|'+q.id):''}</div>`).join('')}`:''}
+ ${can?`<div class="wladd" style="padding:0"><input id="meq" placeholder="Type a question for the accountant" aria-label="New question">${B('meQAdd','Add','',ym)}</div>`:''}
+ ${B('meCopy','Copy all questions','ghost',ym)}</div>`}
+function vReports(){const k=curSeg();if(k==='orders')return vOrders();return {units:()=>vReport(ui.repSc&&(ui.repSc==='all'||!L(ui.repSc).ghost)?ui.repSc:'all',1),inv:vInvoices,cust:vCust,books:vBooks,inst:vInst,jobs:vJobProfit,pay:vPayroll,rcpt:vKmRcpt,month:vMonthEnd,team:vPerf,edits:()=>vEdits(null,1)}[k]()}
 
 /* ----- Invoices ----- */
 function vInvoices(){
@@ -7943,6 +7998,12 @@ if(a==='chatLeave'){if(viewing())return;if(!confirm('Leave this chat? You will s
    mvJobs(f,t,[jid]);ui.cMv=null;save();render();toast('Moved to invoice '+invNo(t)+'.');return}
   case 'cSort':{b.disabled=true;b.textContent='Sorting…';doSort(v).then(r=>{ui.cMv=null;ui.cOpen=v;if(r.n)save();render();toast(r.n?'Sorted. '+custBills(v).length+' invoices for this customer now.':'Nothing to move.')});return}
   case 'crwBill':{const cb=S.bills.find(q=>q.id===v);if(!cb)return;const os=crewBills(cb);if(!os.length){toast('Nothing to put together.');return}os.forEach(o=>mergeBills(cb,o));toast('The crew is on one invoice now.');return}
+  case 'meGo':{const[sg,f]=v.split('|');ui.ot=sg;if(sg==='orders'&&f)ui.bf=f;if(sg==='inv'&&f)ui.ivf=f;scrollTo(0,0);render();return}
+  case 'meDl':{const[ym,k]=v.split('|');meFiles(ym,k);toast('Spreadsheet downloaded');return}
+  case 'meDlAll':{if(!meCan())return;ME_F.forEach(([k],i)=>setTimeout(()=>meFiles(v,k),i*500));toast(ME_F.length+' spreadsheets are downloading');return}
+  case 'meQAdd':{if(!meCan())return;const q=val('meq').slice(0,300);if(!q){toast('Type a question first.');return}meW(v).qs.push({id:uid(),t:q,by:S.me,at:new Date().toISOString()});save();render();toast('Question added');return}
+  case 'meQDone':{if(!meCan())return;const[ym,id]=v.split('|'),q=(meW(ym).qs||[]).find(x=>x.id===id);if(!q)return;if(q.done)delete q.done;else q.done=new Date().toISOString();save();render();return}
+  case 'meCopy':{const ym=v,ls=[...meAutoQs(ym),...(meR(ym).qs||[]).filter(q=>!q.done).map(q=>q.t)];if(!ls.length){toast('No open questions to copy.');return}const txt='Questions for '+meName(ym)+':\n'+ls.map((q,i)=>(i+1)+'. '+q).join('\n');try{navigator.clipboard.writeText(txt).then(()=>toast('Questions copied'),()=>toast('Could not copy. Download them instead.'))}catch(e){toast('Could not copy. Download them instead.')}return}
   case 'cGo':ui.ot='cust';ui.cOpen=v;ui.cMv=null;render();setTimeout(()=>{const e=document.getElementById('cust-'+v);if(e)e.scrollIntoView({behavior:scrollMode(),block:'start'})},40);return;
   case 'cOpen':ui.ot='orders';ui.of='all';ui.oq='';{const r=S.reports.find(q=>q.id===v);if(!r)break;ui.oAll=true;ui.open=r.id;readMark(r);render();setTimeout(()=>{const e=document.getElementById('order-'+r.id);if(e)e.scrollIntoView({behavior:scrollMode(),block:'start'})},40);return}
   case 'bmerge':{const [x,y]=v.split('|');mergeBills(S.bills.find(q=>q.id===x),S.bills.find(q=>q.id===y));return}
@@ -8035,6 +8096,8 @@ document.addEventListener('change',e=>{
  if(t.dataset.edwho){ui.edWho=t.value;ui.edN=50;render();return}if(t.dataset.edt){ui.edT=t.value;ui.edN=50;render();return}
  if(viewing()){toast('View only. Tap Back to me to make changes.');render();return}
  if(t.dataset.wt||t.dataset.wset){const p_=(t.dataset.wt||t.dataset.wset).split('|'),gj=WK(p_[0]);if(goneJob(gj)){keepEdit(p_[0],t.dataset.wt?'wt:'+p_[1]:'wset:'+p_[1]+'|'+p_[2],t.dataset.wt?t.checked:t.value);goneSay(gj);render();return}}
+ if(t.dataset.mem){if(/^\d{4}-\d{2}$/.test(t.value))ui.meM=t.value;render();return}
+ if(t.dataset.metick){const[ym,k]=t.dataset.metick.split('|');if(!meCan()){render();return}const tk=meW(ym).tick=meW(ym).tick||{};if(t.checked)tk[k]={by:S.me,at:new Date().toISOString()};else delete tk[k];save();render();return}
  if(t.dataset.crw){const[k,fid,a]=t.dataset.crw.split('|'),from=WK(fid),to=WK(t.value);if(!crewCan()){render();return}
   const ok=k==='u'?crewMoveUnit(from,a,to):crewMoveTask(from,+a,to);if(ok){if(to.who&&to.who!==S.me)asgNow(to);save();toast((k==='u'?(U(a)?.tag||'Unit'):'Fix')+' now with '+(to.who?fName(P(to.who)):'nobody yet'))}else toast('That one is already started or done, so it stays.');render();return}
  if(t.dataset.wt){const[w,i]=t.dataset.wt.split('|'),j=WK(w),x=j.tasks[+i];x.done=t.checked;x.by=t.checked?S.me:null;if(t.checked&&j.status==='todo')j.status='doing';save();render();return}
