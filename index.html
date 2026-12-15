@@ -3955,7 +3955,9 @@ function mergeBills(b,o,q){
  const days=x=>(x.jobs||[]).map(WK).filter(Boolean).map(w=>w.doneOn),sameDay=days(o).some(d=>days(b).includes(d));
  b.merged=[...(b.merged||[snap(b)]),...(o.merged||[snap(o)])];
  const oc=JSON.parse(JSON.stringify(o.lines)),autos=new Set();if(sameDay){const ab=new Set(guysPlan(b,billGuys(b).n).filter(x=>x.auto).map(x=>x.i)),ao=new Set(guysPlan(o,billGuys(o).n).filter(x=>x.auto).map(x=>x.i));b.lines.forEach((l,i)=>ab.has(i)&&autos.add(l));oc.forEach((l,i)=>ao.has(i)&&autos.add(l))}
- const ls=[...b.lines,...oc];b.lines=sameDay&&q?oneTrip(ls):ls;
+ // Same visit: one trip charge, unless the office already picked the trip on either invoice. Then both stay for the office to review.
+ const picked=b.tripChoice||o.tripChoice,ls=[...b.lines,...oc],twoTrips=ls.filter(l=>isTrip(l)&&!l.xb).length>1,one=sameDay&&!picked;b.lines=one?oneTrip(ls):ls;if(picked)b.tripChoice=picked;
+ if(one&&twoTrips&&!q)b.flags=[...(b.flags||[]),'Both orders had a trip charge for the same visit, so one is kept. Change it under Trip charge if needed.'];
  b.reps=[...new Set([...repsOf(b),...repsOf(o)])];b.jobs=[...new Set([...(b.jobs||[]),...(o.jobs||[])])];
  if(sameDay){delete b.guys;const g=billGuys(b).n;if(g>1){const kept=setGuys(b,g,{autos});b.flags=[...(b.flags||[]),'Crew of '+g+' on the same day, so labor and the truck charge use the '+CRW_N[crwI(g)]+' rate.'+(kept?' '+kept+(kept===1?' price someone typed was':' prices someone typed were')+' kept as typed. Check them.':'')]}}
  b.title=[b.title,o.title].filter(Boolean).join('; ');b.flags=[...new Set([...(b.flags||[]),...(o.flags||[])])];
@@ -4078,7 +4080,10 @@ function mvJobs(from,to,ids){
  const movedReps=[...set].map(id=>repOfJob(from,id));from.jobs=from.jobs.filter(j=>!set.has(j));const empty=!from.jobs.length;
  if(empty){add=add.concat(cp(from.lines));from.lines=[]}
  let ls=[...to.lines,...add];
- // Keep both trips for explicit office review when consolidating invoices.
+ // Same visit: one trip charge, unless the office already picked the trip on either invoice. Then both stay for the office to review.
+ const days=x=>(x.jobs||[]).map(WK).filter(Boolean).map(w=>w.doneOn),sameVisit=[...set].map(WK).filter(Boolean).some(w=>days(to).includes(w.doneOn)),picked=to.tripChoice||from.tripChoice;
+ if(sameVisit&&!picked&&ls.filter(l=>isTrip(l)&&!l.xb).length>1){ls=oneTrip(ls);to.flags=[...(to.flags||[]),'Both orders had a trip charge for the same visit, so one is kept. Change it under Trip charge if needed.']}
+ if(picked&&empty)to.tripChoice=picked;
  to.lines=ls;to.jobs=[...new Set([...(to.jobs||[]),...set])];
  const fl=(from.flags||[]).filter(f=>empty||titles.some(t=>t&&f.includes(t)));to.flags=[...new Set([...(to.flags||[]),...fl])];from.flags=(from.flags||[]).filter(f=>!fl.includes(f));
  const tr=[...new Set([...repsOf(to),...movedReps,...(empty?repsOf(from):[])])];if(tr.length>1)to.reps=tr;else delete to.reps;
