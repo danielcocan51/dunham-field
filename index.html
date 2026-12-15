@@ -34,7 +34,7 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 .tdbox{display:flex;flex-direction:column;gap:6px}.tdrow{flex-wrap:wrap;gap:6px}.tdrow .chip{flex:0 0 auto;white-space:normal;text-align:left}
 
 .crwg{display:grid;grid-template-columns:auto 1fr 1fr;gap:6px 8px;align-items:center;margin:8px 0}.crwg input,.crwg select{width:100%;min-width:0;margin:0}.crwg b{font-size:13px}.lsec2{margin:10px 0}.lsec2 summary{cursor:pointer;padding:6px 0}
-.lkbar{margin:8px 0}.ccard>summary{cursor:pointer;padding:4px 0}.cinv{border:1px solid var(--line);border-radius:12px;padding:10px;margin:8px 0}.cjob{padding:6px 0;border-top:1px solid var(--line)}.cjob:first-of-type{border-top:0}.lkd [data-a]:not(.lkok){opacity:.45}
+.lkbar{margin:8px 0}.cwrow{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-top:1px solid var(--line)}.cwrow select{max-width:55%}.ccard>summary{cursor:pointer;padding:4px 0}.cinv{border:1px solid var(--line);border-radius:12px;padding:10px;margin:8px 0}.cjob{padding:6px 0;border-top:1px solid var(--line)}.cjob:first-of-type{border-top:0}.lkd [data-a]:not(.lkok){opacity:.45}
 .repcmp{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}.repv{border:1px solid var(--line2);border-radius:12px;background:var(--surface);padding:8px;min-width:0;overflow-wrap:anywhere}.repv.on{border-color:var(--blue);box-shadow:0 0 0 1px var(--blue)}.repv.dim{opacity:.7}.repv p{margin:4px 0 8px}@media(max-width:360px){.repcmp{grid-template-columns:1fr}}
 </style>
 </head>
@@ -1402,10 +1402,40 @@ const groupT=us=>TN.map(t=>[t,us.filter(u=>u.type===t).sort((a,b)=>a.tag.localeC
 const openLoad=pid=>S.work.filter(w=>w.who===pid&&w.status!=='done').length;
 
 const partWait=w=>w.status!=='done'&&(w.parts||[]).some(p=>{const r=p.req&&S.partreq.find(q=>q.id===p.req);return r&&!['ready','installed','canceled'].includes(r.status)});
+/* Crew jobs (CSS .cwrow). One order can go to several people. Each person keeps their own job record, linked by the same w.crew, so their hours, pay, unit checks and orders stay their own. An admin or foreman gives out the units and the fixes. */
+const crewOf=w=>w&&w.crew?S.work.filter(x=>x.crew===w.crew):w?[w]:[];
+const crewCan=()=>canSched()&&!viewing();
+const crewNames=w=>crewOf(w).filter(x=>x.id!==w.id&&x.who).map(x=>fName(P(x.who))).filter(Boolean);
+const crewBusy=x=>x.status==='done'||+x.hours>0||Object.values(x.checks||{}).some(c=>c&&c.result)||(x.tasks||[]).some(t=>t.done)||(x.parts||[]).length>0;
+function crewAdd(w,pid){if(!w||w.status==='done')return null;if(crewOf(w).some(x=>x.who&&x.who===pid))return null;if(!w.crew)w.crew='c'+uid();
+ const n={id:uid(),title:w.title,loc:w.loc||null,units:[],date:w.date,who:pid||null,urgent:!!w.urgent,ot:!!w.ot,repeat:0,repeatWk:0,status:'todo',checks:{},hours:'',parts:[],notes:'',tasks:[],crew:w.crew,...(w.xb?{xb:w.xb}:{}),...(w.xp!=null?{xp:w.xp}:{})};
+ S.work.push(n);return n}
+const crewUnitOk=(x,u)=>!!x&&x.status!=='done'&&(x.units||[]).includes(u)&&!(x.checks&&x.checks[u]&&x.checks[u].result);
+function crewMoveUnit(from,u,to){if(!from||!to||from===to||from.crew!==to.crew||to.status==='done'||!crewUnitOk(from,u))return 0;
+ from.units=from.units.filter(x=>x!==u);if(!to.units.includes(u))to.units.push(u);if(from.checks[u]){to.checks[u]=from.checks[u];delete from.checks[u]}return 1}
+function crewMoveTask(from,i,to){const t=from&&from.tasks&&from.tasks[i];if(!t||t.done||!to||from===to||from.crew!==to.crew||from.status==='done'||to.status==='done')return 0;from.tasks.splice(i,1);(to.tasks=to.tasks||[]).push(t);return 1}
+function crewRm(x){const cs=crewOf(x),keep=cs.find(y=>y.id!==x.id&&y.status!=='done');if(!keep||crewBusy(x))return 0;
+ x.units.slice().forEach(u=>crewMoveUnit(x,u,keep));(x.tasks||[]).slice().forEach(()=>crewMoveTask(x,0,keep));jobGoneNote(x);S.work=S.work.filter(y=>y.id!==x.id);if(crewOf(keep).length<2)delete keep.crew;return keep}
+function crewCard(w){
+ const cs=crewOf(w),can=crewCan()&&cs.some(x=>x.status!=='done'),pick=lanePeople().filter(p=>!cs.some(x=>x.who===p.id));
+ const addRow=can&&w.status!=='done'&&pick.length?`<div class="row" style="flex-wrap:nowrap"><select id="crwp-${w.id}" aria-label="Person to add"><option value="">Add a person…</option>${pick.map(p=>`<option value="${p.id}">${esc(p.name)}</option>`).join('')}</select>${B('crwAdd','Add','',w.id)}</div>`:'';
+ if(!w.crew)return addRow?`<details class="card crew"><summary><h2>Send a crew</h2> <span class="meta">More than one person on this job</span></summary><div class="meta">Each person gets this job on their list and calendar. Then you or a foreman pick who does each unit and each fix.</div>${addRow}</details>`:'';
+ const nm=x=>x.who?esc(P(x.who)?.name||''):'Nobody yet',tag=u=>esc(U(u)?.tag||'Unit');
+ const opts=(sel,dis)=>`${cs.map(x=>`<option value="${x.id}"${x.id===sel?' selected':''}${x.status==='done'&&x.id!==sel?' disabled':''}>${nm(x)}</option>`).join('')}`;
+ const units=cs.flatMap(x=>(x.units||[]).map(u=>({x,u})));
+ const tasks=cs.flatMap(x=>(x.tasks||[]).map((t,i)=>({x,t,i})));
+ const uRows=units.length?`<div class="f">Who does each unit</div>${units.map(({x,u})=>{const ok=can&&crewUnitOk(x,u);return `<div class="cwrow"><span>${tag(u)}${x.checks[u]?.result?' <span class="meta">'+esc(SW[x.checks[u].result]||'')+'</span>':''}</span>${ok?`<select id="crwu-${x.id}-${u}" data-crw="u|${x.id}|${u}" aria-label="Who does ${tag(u)}">${opts(x.id)}</select>`:`<span class="meta">${nm(x)}</span>`}</div>`}).join('')}`:'';
+ const tRows=tasks.length?`<div class="f">Who does each fix</div>${tasks.map(({x,t,i})=>{const ok=can&&!t.done&&x.status!=='done';return `<div class="cwrow"><span>${t.done?'✓ ':''}${esc(t.t)}${t.u&&t.u.length?' <span class="meta">'+t.u.map(tag).join(', ')+'</span>':''}</span>${ok?`<select id="crwt-${x.id}-${i}" data-crw="t|${x.id}|${i}" aria-label="Who does this fix">${opts(x.id)}</select>`:`<span class="meta">${nm(x)}</span>`}</div>`}).join('')}`:'';
+ const allU=[...new Set(units.map(o=>o.u))];
+ const fixRow=can?`<div class="f">Add a fix for someone</div><input id="crff-${w.id}" placeholder="Like: Replace the fan motor" aria-label="What to fix"><div class="grid2">${allU.length?`<label class="f">Unit<select id="crfu-${w.id}"><option value="">Any unit</option>${allU.map(u=>`<option value="${u}">${tag(u)}</option>`).join('')}</select></label>`:''}<label class="f">Who<select id="crfw-${w.id}">${cs.filter(x=>x.status!=='done').map(x=>`<option value="${x.id}"${x.id===w.id?' selected':''}>${nm(x)}</option>`).join('')}</select></label></div>${B('crwFix','Add the fix','',w.id)}`:'';
+ return `<div class="card crew" id="crew-${w.id}"><h2>Crew · ${cs.length} people</h2>
+ ${cs.map(x=>`<div class="cwrow"><span>${x.id===w.id?'<b>'+nm(x)+'</b>':B('work',nm(x),'linkish',x.id)}<br><span class="meta">${[(x.units||[]).length?(x.units||[]).map(tag).join(', '):'No units yet',(x.tasks||[]).length?(x.tasks.filter(t=>t.done).length+' of '+x.tasks.length+' fixes done'):'',+x.hours>0?x.hours+' hr':''].filter(Boolean).join(' · ')}</span></span><span class="row" style="gap:6px">${stPill(x)}${can&&cs.length>1&&!crewBusy(x)?B('crwRm','Take off','ghost sm',x.id):''}</span></div>`).join('')}
+ ${can&&units.length&&cs.some(x=>!(x.units||[]).length)?'<div class="hint">Someone has no units yet. Pick who does each unit below.</div>':''}
+ ${uRows}${tRows}${fixRow}${addRow?'<div class="f">Add someone to the crew</div>'+addRow:''}</div>`}
 function card(w,assign,here,day){
  const l=w.loc&&L(w.loc),n=w.units.filter(id=>w.checks[id]?.result).length;
  const pw=partWait(w),mineNew=!assign&&w.who===S.me&&asgOpen(w);
- const bits=[here?'':l?esc(l.name):'To-do',pw?'Part not here yet':'',assign&&asgOpen(w)?'<b class="unseen">Change not seen yet</b>':'',w.units.length?(w.status==='todo'?w.units.length+' unit'+(w.units.length>1?'s':''):n+' of '+w.units.length+' checked'):'',day&&w.date===day?'':dayLabel(w.date,w.status==='done'),w.tasks&&w.tasks.length?w.tasks.filter(x=>x.done).length+' of '+w.tasks.length+' tasks':'',w.repeatWk?'Repeats '+everyTxt(w.repeatWk,'w'):w.repeat?'Repeats '+everyTxt(w.repeat,'m'):''].filter(Boolean).join(' · ');
+ const bits=[here?'':l?esc(l.name):'To-do',pw?'Part not here yet':'',assign&&asgOpen(w)?'<b class="unseen">Change not seen yet</b>':'',w.crew&&crewNames(w).length?'Crew with '+esc(crewNames(w).join(', ')):'',w.units.length?(w.status==='todo'?w.units.length+' unit'+(w.units.length>1?'s':''):n+' of '+w.units.length+' checked'):'',day&&w.date===day?'':dayLabel(w.date,w.status==='done'),w.tasks&&w.tasks.length?w.tasks.filter(x=>x.done).length+' of '+w.tasks.length+' tasks':'',w.repeatWk?'Repeats '+everyTxt(w.repeatWk,'w'):w.repeat?'Repeats '+everyTxt(w.repeat,'m'):''].filter(Boolean).join(' · ');
  return `<article class="wcard ${w.status}${w.status!=='done'&&w.date<today()?' late':''}${w.urgent?' urgent':''}"><button type="button" class="wmain" data-a="work" data-v="${w.id}"><span class="wtop"><span class="wtitle">${esc(w.title)}</span><span class="pills">${mineNew?pill('p-Needs',w._asg.k==='new'?'New':'Changed'):''}${stPill(w)}</span></span><span class="meta">${bits}</span></button>${assign&&w.status!=='done'?`<button type="button" class="assignbtn" data-a="assign" data-v="${w.id}">${w.who?'Move or change day':'+ Assign someone'}</button>`:''}</article>`;
 }
 /* ===== The next stop: the job in progress, or the next site to drive to, above routine work ===== */
@@ -3289,7 +3319,7 @@ function vWork(id){
  ${!lock?(w.tasks&&w.tasks.length||ui.wtShow===id?`<div class="wladd" style="padding:0"><input id="wta-${id}" placeholder="Add a task to this job" aria-label="New task">${B('wtAdd','Add','',id)}</div>`:''):''}
  ${!lock||picsOf(w).length?`<div class="f">${w.tasks&&w.tasks.length?'Other photos for this job':'Photos for this job'}</div>${picStrip('j|'+id,w,{lock,label:w.title})}`:''}
  ${!lock&&w.status==='todo'?B('start','Start job','primary',id):''}${(()=>{const g=x=>'<span class="tgs">'+x+'</span>',t=[];if(canSched()&&!done)t.push(B('assign','Assign or move'+g('Change the person or day'),'tg',id));if(!lock&&!(w.tasks&&w.tasks.length)&&ui.wtShow!==id)t.push(B('wtNew','Split into tasks'+g('A short list to check off'),'tg',id));if(priceRead()&&w.loc)t.push(B('mkquote','Make a quote'+g('Price it for the customer'),'tg','w:'+id));if(chatOn()&&!viewing())t.push(B('chatAbout','Talk about it'+g(chTalkSub('work',id,'Chat about this job')),'tg','work|'+id));const assign=canSched()&&!done?t.shift():'';const tools=t.length>1?toolsFold('work-'+id,'Job tools','<div class="toolgrid">'+t.join('')+'</div>'):t.join('');
- return assign||tools?'<div class="siteActions">'+assign+tools+'</div>':''})()}</div>`;
+ return assign||tools?'<div class="siteActions">'+assign+tools+'</div>':''})()}</div>${crewCard(w)}`;
  if(w.units.length){
   const sc=closeoutScope(w),ret=new Set(sc.move),grp={pend:sc.pending,rev:sc.pending.filter(x=>!sc.bulk.includes(x)),ret:sc.move};
   let jf=!lock&&ui.jf&&ui.jf.id===id?ui.jf.f:'';if(jf&&!(grp[jf]||[]).length)jf='';
@@ -4247,6 +4277,8 @@ const crewRow=(b,can)=>{if(!b.lines.some(l=>+l.price>0&&!l.proj&&(/^Trip charge/
  const rv=can&&ui.guysRev&&ui.guysRev.bid===b.id?ui.guysRev:null,pl=rv?guysPlan(b,rv.n).filter(x=>!x.same):[],man=pl.filter(x=>!x.auto),r=rateOf(b.loc,g.n),src=`<details class="lsec2"><summary class="meta">Where these prices come from</summary><div class="meta">Labor: ${money(r.lab)} an hour ${r.labPer==='crew'?'for the crew':'per guy'}, from ${rateSrc(b.loc,g.n,'lab')}. Truck charge: ${money(r.trk)} ${r.trkPer==='guy'?'per guy':'per crew'}, from ${rateSrc(b.loc,g.n,'trk')}. Prices you type on a line always win.</div></details>`;
  const review=rv&&man.length?`<div class="hint" role="group" aria-label="Crew change review"><b>Change to ${rv.n>3?'4 or more':rv.n} ${rv.n===1?'guy':'guys'}?</b> ${man.length===1?'This price was':'These prices were'} typed or changed by hand:${pl.map(x=>`<div class="meta">${esc((x.l.desc||'').split(':')[0])}: ${x.k==='trk'&&+x.l.qty!==+x.to.qty?x.l.qty+' × ':''}${money(x.l.price)} → ${x.k==='trk'&&+x.l.qty!==+x.to.qty?x.to.qty+' × ':''}${money(x.to.price)}${x.auto?'':' <b>(typed)</b>'}</div>`).join('')}<div class="row">${B('bGuysKeep','Keep my prices','primary',b.id)}${B('bGuysAll','Use new prices for all','',b.id)}${B('bGuysNo','Cancel','ghost',b.id)}</div></div>`:'';
  return can?`<div class="row mkrow"><span class="meta">Guys on this visit</span>${[1,2,3,4].map(n=>B('bGuys',n===4?'4+':String(n),'chip'+(g.n===n||(n===4&&g.n>4)?' on':''),b.id+'|'+n)).join('')}</div>${g.n!==g.m?`<div class="meta">${g.m} logged hours. Priced as a crew of ${g.n}.</div>`:''}${review}${src}`:(g.n>1?`<div class="meta">Crew of ${g.n}</div>`:'')};
+const crewBills=b=>{if(!canCmb(b))return [];const ids=new Set((b.jobs||[]).map(WK).filter(w=>w&&w.crew).flatMap(w=>crewOf(w).map(x=>x.id)));if(!ids.size)return [];return S.bills.filter(o=>o!==b&&o.loc===b.loc&&canCmb(o)&&billCompat(o)===billCompat(b)&&(o.jobs||[]).some(j=>ids.has(j)))};
+const crewBillRow=b=>{const os=crewBills(b);return os.length?`<div class="hint">The rest of this crew job is on ${os.length} other invoice${os.length>1?'s':''}. ${B('crwBill','Put the crew on one invoice','primary sm',b.id)}</div>`:''};
 const billCard=b=>{const ed=b=>b.status==='draft'&&acctAdmin(),dr=b=>b.status==='draft';return (b=>{const c=calc(b),rp=S.reports.find(r=>r.id===b.rep);return `<div class="card"><div class="wtop"><div><h2>${esc(L(b.loc).name)}</h2><div class="meta">${dayLabel(b.date,true)}${rp?' · '+esc(P(rp.by).name)+' · order '+esc(b.reps?b.reps.map(ordNo).join(', '):rp.no||rp.title):''}</div></div>${dr(b)?pill('p-Needs','To verify'):pill('p-done','Verified')}</div>
   <div class="meta">Billing: ${BILLN[BL(b.loc).bill||'hourly']}</div>${crewRow(b,ed(b))}${xbPick(b)}${ed(b)&&b.lines.some(isPartLine)?'<div class="meta">Each part can be charged at our cost, at the usual markup, or any price you type in We charge. The customer only sees what we charge, never our cost.</div>':''}${(b.flags||[]).map(f=>`<div class="hint" style="background:var(--warn-soft);color:var(--warn)">${esc(f)}</div>`).join('')}
   ${b.lines.map((l,i)=>`<div class="line">${ed(b)?`<input id="bl-${b.id}-${i}-d" data-bl="${b.id}|${i}|desc" value="${esc(l.desc)}" aria-label="Line description">
@@ -4258,7 +4290,7 @@ const billCard=b=>{const ed=b=>b.status==='draft'&&acctAdmin(),dr=b=>b.status===
   ${ed(b)?`<label class="f">Sales tax on parts %<input id="bt-${b.id}" type="number" inputmode="decimal" step="0.25" min="0" data-btax="${b.id}" value="${b.tax??''}" placeholder="0"></label>`:''}
   ${taxLine(b)}<div class="totals">${c.tax?`<div><span>Parts tax ${b.tax}%</span><b>${money(c.tax)}</b></div>`:''}<div><span>Our cost</span><b>${money(c.cost)}</b></div><div><span>We charge</span><b>${money(c.charge)}</b></div><div><span>Profit</span><b class="${c.margin<20&&BL(b.loc).bill!=='contract'?'lowm':''}">${money(c.profit)} · ${c.margin}%</b></div></div>${agNote(b)}
   ${(()=>{const n=billIssues(b);return B('bchk',(dr(b)?'Review everything before you verify':'See everything on this invoice')+(n?' · '+n+' to check':''),(dr(b)?'primary ':'')+'grow',b.id)})()}
-  ${qbCopyBox(b)}${cmbRow(b)}${movable(b)&&custBills(custKey(b.loc)).length>1?`<div class="row">${B('cGo','See all '+esc(L(b.loc).name)+' invoices together','ghost',custKey(b.loc))}</div>`:''}
+  ${qbCopyBox(b)}${crewBillRow(b)}${cmbRow(b)}${movable(b)&&custBills(custKey(b.loc)).length>1?`<div class="row">${B('cGo','See all '+esc(L(b.loc).name)+' invoices together','ghost',custKey(b.loc))}</div>`:''}
   <div class="row">${B('copyBill','Copy invoice','grow',b.id)}${(b.jobs||[]).length?B('copyVisit','Copy visit report','grow',b.id):''}${dr(b)?(billRet(b).length?'':B('verify','Looks right, verify','grow',b.id)):acctAdmin()?B('unverify','Reopen','grow',b.id):''}</div>${retRow(b)}</div>`})(b)};
 const pricingCard=()=>` ${sp_()?`<div class="hint">The app keeps the books: invoices, payments and spending are in Invoices and Books above. Download them there for your accountant.</div>`:''}
  ${acctAdmin()?'':'<div class="hint">You can review and verify invoices. Changing prices or amounts needs an accounting admin.</div>'}
@@ -4284,7 +4316,7 @@ function vBills(){
   ${billPurch(b)}
   ${ed(b)?`<label class="f">Sales tax on parts %<input id="bt-${b.id}" type="number" inputmode="decimal" step="0.25" min="0" data-btax="${b.id}" value="${b.tax??''}" placeholder="0"></label>`:''}
   ${taxLine(b)}<div class="totals">${c.tax?`<div><span>Parts tax ${b.tax}%</span><b>${money(c.tax)}</b></div>`:''}<div><span>Our cost</span><b>${money(c.cost)}</b></div><div><span>We charge</span><b>${money(c.charge)}</b></div><div><span>Profit</span><b class="${c.margin<20&&BL(b.loc).bill!=='contract'?'lowm':''}">${money(c.profit)} · ${c.margin}%</b></div></div>${agNote(b)}
-  ${qbCopyBox(b)}${cmbRow(b)}
+  ${qbCopyBox(b)}${crewBillRow(b)}${cmbRow(b)}
   <div class="row">${B('copyBill','Copy invoice','grow',b.id)}${(b.jobs||[]).length?B('copyVisit','Copy visit report','grow',b.id):''}${dr(b)?(billRet(b).length?'':B('verify','Looks right, verify','primary grow',b.id)):acctAdmin()?B('unverify','Reopen','grow',b.id):''}</div>${retRow(b)}</div>`}).join('')||`<div class="empty">${f==='draft'?'Nothing to verify. When a tech sends a report, the priced draft shows up here.':f==='noqb'?'Every verified invoice has its QuickBooks number.':'No verified invoices yet.'}</div>`}</div>
  
  ${acctAdmin()?'':'<div class="hint">You can review and verify invoices. Changing prices or amounts needs an accounting admin.</div>'}
@@ -5705,7 +5737,7 @@ function shNew(){
  <label class="f">Location<select id="nl" data-d="loc"><option value="">None, just a to-do</option>${S.locs.filter(l=>!l.archived).map(l=>`<option value="${l.id}"${l.id===d.loc?' selected':''}>${esc(l.name)}</option>`).join('')}</select></label>
  ${d.loc?`<div class="f">Units to work on · ${d.units.length} picked<span class="meta" style="display:block">Tap to pick. Hold a unit to see its details.</span></div>${groupT(us).map(([t,g])=>`<div class="row between"><span class="meta">${t}s</span>${B('pickAll','Pick all '+TYPES[t][0],'ghost',t)}</div><div class="tiles">${g.map(u=>`<button type="button" class="tile ${u.status}${d.units.includes(u.id)?' on':''}" data-a="pick" data-v="${u.id}" data-lp="peek" aria-pressed="${d.units.includes(u.id)}">${esc(u.tag)}<small>${SW[u.status]}</small>${tileMore(u)}</button>`).join('')}</div>`).join('')||'<div class="meta">No units at this location yet.</div>'}`:''}
  <label class="f">Day<input id="nd" type="date" data-d="date" value="${d.date}"></label>${dayChips(d.date)}
- <div class="f">Assign to</div><div class="people">${[{id:'',name:'Nobody yet',role:''},...lanePeople()].map(p=>`<button type="button" class="person${(d.who||'')===p.id?' on':''}" data-a="who" data-v="${p.id}"><b>${esc(p.name)}</b><span class="meta">${p.id?(p.it?'Admin, also works jobs':roleName(p.role))+' · '+openLoad(p.id)+' open':'Goes to Unassigned'}</span></button>`).join('')}</div>
+ <div class="f">Assign to${canSched()?'<span class="meta" style="display:block">Tap more than one person to send a crew. You or a foreman can then pick who does each unit and each fix.</span>':''}</div><div class="people">${[{id:'',name:'Nobody yet',role:''},...lanePeople()].map(p=>{const on=p.id?(d.who===p.id||(d.more||[]).includes(p.id)):!d.who;return `<button type="button" class="person${on?' on':''}" data-a="who" data-v="${p.id}" aria-pressed="${on}"><b>${esc(p.name)}</b><span class="meta">${p.id?(d.who===p.id&&(d.more||[]).length?'Lead · ':'')+(p.it?'Admin, also works jobs':roleName(p.role))+' · '+openLoad(p.id)+' open':'Goes to Unassigned'}</span></button>`}).join('')}</div>${(d.more||[]).length&&d.who?`<div class="meta">Crew of ${1+d.more.length}. ${esc(fName(P(d.who)))} starts with all the units. Split them on the job after you add it.</div>`:''}
  ${d.loc&&BL(d.loc).bill==='contract'?`<label class="f">Billing for this work<select id="nxb" data-d="xb">${Object.entries(XBN).map(([k,t])=>`<option value="${k}"${(d.xb||'')===k?' selected':''}>${t}</option>`).join('')}</select></label>${d.xb==='flat'?`<label class="f">Set price for this work<input id="nxp" type="number" inputmode="decimal" data-d="xp" value="${esc(String(d.xp??(BL(d.loc).xflat||'')))}" placeholder="0"></label>`:''}<div class="meta">${esc(L(d.loc).name)} has a service agreement. Pick extra work for anything the agreement does not cover, so it is billed on top.</div>`:''}
  <label class="check"><input id="nu" type="checkbox" data-d="urgent"${d.urgent?' checked':''}>Urgent</label>
  <details class="pmlist"${d.repeat||d.repeatWk||d.rpc||d.ot?' open':''}><summary>More options: repeat, after hours</summary>
@@ -7779,7 +7811,10 @@ if(a==='chatLeave'){if(viewing())return;if(!confirm('Leave this chat? You will s
   case 'selAll':{const ids=v.split(',');ui.wsel=ids.every(isSel)?ui.wsel.filter(x=>!ids.includes(x)):[...new Set([...ui.wsel,...ids])];break}
   case 'chAll':ui.chAll=ui.chAll===v?null:v;break;
   case 'assign':sheet={k:'assign',id:v,fresh:1};break;
-  case 'setWho':{const sw=WK(sheet.id);sw.who=v||null;asgNow(sw);sheet=null;toast(v?'Assigned to '+P(v).name:'Moved to Unassigned');break}
+  case 'crwAdd':{const cw=WK(v),pid=val('crwp-'+v);if(!cw||!crewCan()){break}if(!pid){toast('Pick a person to add.');break}const n=crewAdd(cw,pid);if(!n){toast('That person is already on this job.');break}asgNow(n);save();toast(fName(P(pid))+' added to the crew');break}
+  case 'crwRm':{const rx=WK(v);if(!rx||!crewCan())break;const nm_=rx.who?fName(P(rx.who)):'That spot';const k=crewRm(rx);if(!k){toast('Someone already started that part, so it stays.');break}save();if(cur().v==='work'&&cur().a===v){back();go('work',k.id)}toast(nm_+' taken off the crew. Their units and fixes went to '+(k.who?fName(P(k.who)):'the board')+'.');break}
+  case 'crwFix':{const fw=WK(v);if(!fw||!crewCan())break;const t=(val('crff-'+v)||'').trim();if(!t){toast('Type what to fix.');break}const to=WK(val('crfw-'+v))||fw,uu=val('crfu-'+v);if(to.status==='done'||to.crew!==fw.crew&&to!==fw){toast('That person already finished.');break}(to.tasks=to.tasks||[]).push({t,u:uu?[uu]:[],done:false});if(to.who&&to.who!==S.me)asgNow(to);save();toast('Fix added for '+(to.who?fName(P(to.who)):'the board'));break}
+  case 'setWho':{const sw=WK(sheet.id);if(v&&sw.crew&&crewOf(sw).some(x=>x!==sw&&x.who===v)){toast(fName(P(v))+' is already on this crew.');break}sw.who=v||null;asgNow(sw);sheet=null;toast(v?'Assigned to '+P(v).name:'Moved to Unassigned');break}
   case 'del':if(sheet.del){const dw=WK(v);jobGoneNote(dw);if(dw&&dw.auto)dw.units.forEach(i=>{const u=U(i);if(u)(u.autoSkip=u.autoSkip||[]).push(dw.id)});S.work=S.work.filter(w=>w.id!==v);sheet=null;if(cur().v==='work'&&cur().a===v)back();toast('Deleted');break}
    sheet.del=1;b.textContent='Tap again to delete';return;
   case 'new':{const d={title:'',loc:'',units:[],date:cur().v==='sched'?ui.day:today(),who:null,urgent:false};
@@ -7834,10 +7869,12 @@ if(a==='chatLeave'){if(viewing())return;if(!confirm('Leave this chat? You will s
   case 'dueNew':{const u=U(x);draft={title:y+' '+u.tag,loc:u.loc,units:[u.id],date:z,who:null,urgent:false};msg='';sheet={k:'new',fresh:1};break}
   case 'pick':draft.units=draft.units.includes(v)?draft.units.filter(i=>i!==v):[...draft.units,v];break;
   case 'pickAll':{const ids=S.units.filter(u=>!u.retired&&u.loc===draft.loc&&u.type===v).map(u=>u.id),all=ids.every(i=>draft.units.includes(i));draft.units=all?draft.units.filter(i=>!ids.includes(i)):[...new Set([...draft.units,...ids])];break}
-  case 'who':draft.who=v||null;break;
+  case 'who':{const mo=(draft.more||[]).filter(x=>x!==draft.who);if(!v){draft.who=null;draft.more=[];break}if(!canSched()){draft.who=v;draft.more=[];break}
+   if(draft.who===v){draft.who=mo.shift()||null;draft.more=mo}else if(mo.includes(v))draft.more=mo.filter(x=>x!==v);else if(!draft.who){draft.who=v;draft.more=mo}else draft.more=[...mo,v];break}
   case 'saveNew':if(!draft.title.trim()){msg='Type what needs doing.';break}
    S.work.push({id:uid(),title:draft.title.trim(),loc:draft.loc||null,units:draft.loc?draft.units:[],date:draft.date||today(),who:draft.who,urgent:draft.urgent,ot:!!draft.ot,repeat:+draft.repeat||0,repeatWk:+draft.repeatWk||0,status:'todo',checks:{},hours:'',parts:[],notes:'',...(draft.loc&&BL(draft.loc).bill==='contract'&&draft.xb?{xb:draft.xb,...(draft.xb==='flat'&&draft.xp!==''&&draft.xp!=null?{xp:+draft.xp||0}:{})}:{})});
-   toast('Added'+(draft.who?' for '+P(draft.who).name:' to Unassigned')+(draft.date&&draft.date!==today()?', '+dayLabel(draft.date):''));sheet=null;msg='';break;
+   {const lead=S.work[S.work.length-1],more=draft.who&&canSched()?(draft.more||[]).filter(x=>x&&x!==draft.who):[];more.forEach(pid=>crewAdd(lead,pid));draft.more=[];
+   toast('Added'+(draft.who?' for '+P(draft.who).name+(more.length?' and '+more.length+' more':''):' to Unassigned')+(draft.date&&draft.date!==today()?', '+dayLabel(draft.date):''));}sheet=null;msg='';break;
   case 'start':WK(v).status='doing';toast('Job started');break;
 
   case 'res':{const w=WK(x);msg='';ui.omsg=null;ck(w,y).result=z;if(w.status==='todo')w.status='doing';break}
@@ -7905,6 +7942,7 @@ if(a==='chatLeave'){if(viewing())return;if(!confirm('Leave this chat? You will s
    const t=S.bills.find(x=>x.id===tid);if(!t||!mvTargets(f).includes(t)){toast('That invoice can not take this job.');return}
    mvJobs(f,t,[jid]);ui.cMv=null;save();render();toast('Moved to invoice '+invNo(t)+'.');return}
   case 'cSort':{b.disabled=true;b.textContent='Sorting…';doSort(v).then(r=>{ui.cMv=null;ui.cOpen=v;if(r.n)save();render();toast(r.n?'Sorted. '+custBills(v).length+' invoices for this customer now.':'Nothing to move.')});return}
+  case 'crwBill':{const cb=S.bills.find(q=>q.id===v);if(!cb)return;const os=crewBills(cb);if(!os.length){toast('Nothing to put together.');return}os.forEach(o=>mergeBills(cb,o));toast('The crew is on one invoice now.');return}
   case 'cGo':ui.ot='cust';ui.cOpen=v;ui.cMv=null;render();setTimeout(()=>{const e=document.getElementById('cust-'+v);if(e)e.scrollIntoView({behavior:scrollMode(),block:'start'})},40);return;
   case 'cOpen':ui.ot='orders';ui.of='all';ui.oq='';{const r=S.reports.find(q=>q.id===v);if(!r)break;ui.oAll=true;ui.open=r.id;readMark(r);render();setTimeout(()=>{const e=document.getElementById('order-'+r.id);if(e)e.scrollIntoView({behavior:scrollMode(),block:'start'})},40);return}
   case 'bmerge':{const [x,y]=v.split('|');mergeBills(S.bills.find(q=>q.id===x),S.bills.find(q=>q.id===y));return}
@@ -7997,6 +8035,8 @@ document.addEventListener('change',e=>{
  if(t.dataset.edwho){ui.edWho=t.value;ui.edN=50;render();return}if(t.dataset.edt){ui.edT=t.value;ui.edN=50;render();return}
  if(viewing()){toast('View only. Tap Back to me to make changes.');render();return}
  if(t.dataset.wt||t.dataset.wset){const p_=(t.dataset.wt||t.dataset.wset).split('|'),gj=WK(p_[0]);if(goneJob(gj)){keepEdit(p_[0],t.dataset.wt?'wt:'+p_[1]:'wset:'+p_[1]+'|'+p_[2],t.dataset.wt?t.checked:t.value);goneSay(gj);render();return}}
+ if(t.dataset.crw){const[k,fid,a]=t.dataset.crw.split('|'),from=WK(fid),to=WK(t.value);if(!crewCan()){render();return}
+  const ok=k==='u'?crewMoveUnit(from,a,to):crewMoveTask(from,+a,to);if(ok){if(to.who&&to.who!==S.me)asgNow(to);save();toast((k==='u'?(U(a)?.tag||'Unit'):'Fix')+' now with '+(to.who?fName(P(to.who)):'nobody yet'))}else toast('That one is already started or done, so it stays.');render();return}
  if(t.dataset.wt){const[w,i]=t.dataset.wt.split('|'),j=WK(w),x=j.tasks[+i];x.done=t.checked;x.by=t.checked?S.me:null;if(t.checked&&j.status==='todo')j.status='doing';save();render();return}
  if(kmChange(t)||bulkChange(t)||partsChange(t))return;
  if(qbbChange(t))return;
