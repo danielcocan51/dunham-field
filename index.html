@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="20261214201500">
+<meta name="build" content="20261215030000">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <script>try{var t=localStorage.getItem("dunham-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
@@ -867,7 +867,7 @@ const isR2=x=>typeof x==='string'&&x.startsWith(R2+'/p/');
 const isPic=x=>typeof x==='string'&&(x.startsWith('data:image')||isR2(x));
 const th=x=>isR2(x)&&/\.jpg$/.test(x)&&!/_t\.jpg$/.test(x)?x.replace(/\.jpg$/,'_t.jpg'):x;
 const TABLES=['locs','units','work','reports','bills','shifts','quotes','purchases','partreq','stock'];
-let S={purchases:[],partreq:[],stock:[],quotes:[],prefs:{perJobHours:false},shifts:[],billing:{},clock:{sites:{}},partnames:[],v:2,me:null,uid:null,dn:{},people:[],locs:[],units:[],work:[],reports:[],bills:[],price:{bill:150,cost:45,markup:35,trip:95,ot:1.5,refCost:30,refPrice:85},book:[]};
+let S={acct:{},qblists:{},purchases:[],partreq:[],stock:[],quotes:[],prefs:{perJobHours:false},shifts:[],billing:{},clock:{sites:{}},partnames:[],v:2,me:null,uid:null,dn:{},people:[],locs:[],units:[],work:[],reports:[],bills:[],price:{bill:150,cost:45,markup:35,trip:95,ot:1.5,refCost:30,refPrice:85},book:[]};
 try{S.dn=JSON.parse(localStorage.getItem('dunham-field-notes'))||{}}catch(e){}
 const snap={settings:{}};TABLES.forEach(t=>snap[t]={});
 const docOf=o=>JSON.stringify(o);
@@ -880,9 +880,9 @@ async function load(){
  const mine=(ppl||[]).find(p=>p.user_id===user.id);if(!mine)return 'notlisted';
  S.people=ppl.map(mapPerson);S.me=mine.id;S.real=mine.id;try{S.mode=mine.it?(['tech','foreman','office'].includes(localStorage.getItem('dunham-mode'))?localStorage.getItem('dunham-mode'):null):null}catch(e){}S.uid=user.id;
  await Promise.all(TABLES.map(async t=>{const {data,error}=await sb.from(t).select('id,data,updated_at');if(error)throw error;S[t]=(data||[]).map(r=>({...r.data,id:r.id}));SUPD[t]={};if(t==='reports'){reportTimes.clear();(data||[]).forEach(r=>reportTimes.set(r.id,r.updated_at))}if(t==='work'){workVersion.clear();(data||[]).forEach(rememberWork)}(data||[]).forEach(r=>SUPD[t][r.id]=r.updated_at?Date.parse(r.updated_at):0);snap[t]={};S[t].forEach(o=>snap[t][o.id]=docOf(o))}));
- const {data:st}=await sb.from('settings').select('id,data').in('id',['price','book','billing','partnames','prefs','clock','audit']);
- (st||[]).forEach(r=>{if(r.id==='price')S.price=Object.assign(S.price,r.data);if(r.id==='book')S.book=Array.isArray(r.data)?r.data:[];if(r.id==='billing')S.billing=r.data||{};if(r.id==='clock')S.clock=r.data||{sites:{}};if(r.id==='partnames')S.partnames=Array.isArray(r.data)?r.data:[];if(r.id==='prefs')S.prefs=Object.assign({perJobHours:false},r.data);if(r.id==='audit')S.audit=edUnion(Array.isArray(r.data)?r.data:[],audMine)});
- snap.settings={prefs:docOf(S.prefs),price:docOf(S.price),book:docOf(S.book),billing:docOf(S.billing),partnames:docOf(S.partnames),clock:docOf(S.clock)};
+ const {data:st}=await sb.from('settings').select('id,data').in('id',['price','book','billing','partnames','prefs','clock','audit','acct','qblists']);
+ (st||[]).forEach(r=>{if(r.id==='price')S.price=Object.assign(S.price,r.data);if(r.id==='book')S.book=Array.isArray(r.data)?r.data:[];if(r.id==='billing')S.billing=r.data||{};if(r.id==='clock')S.clock=r.data||{sites:{}};if(r.id==='partnames')S.partnames=Array.isArray(r.data)?r.data:[];if(r.id==='prefs')S.prefs=Object.assign({perJobHours:false},r.data);if(r.id==='acct')S.acct=r.data||{};if(r.id==='qblists')S.qblists=r.data||{};if(r.id==='audit')S.audit=edUnion(Array.isArray(r.data)?r.data:[],audMine)});
+ snap.settings={prefs:docOf(S.prefs),price:docOf(S.price),book:docOf(S.book),billing:docOf(S.billing),partnames:docOf(S.partnames),clock:docOf(S.clock),acct:docOf(S.acct),qblists:docOf(S.qblists)};
  S.locs.forEach(l=>{l.access=l.access||'';l.contact=l.contact||'';l.site=l.site||''});
  const np=await applyPending();if(np)setTimeout(()=>{toast(np>1?np+' changes from when you were offline are being saved':'1 change from when you were offline is being saved');save()},800);
  lsInit();
@@ -911,7 +911,7 @@ function setSync(t){const el=document.getElementById('sync');if(el)el.textConten
 const SUPD={},workVersion=new Map(),reportTimes=new Map();
 function rememberWork(r){if(r.updated_at)workVersion.set(r.id,r.updated_at);else workVersion.delete(r.id)}
 /* ===== Edit history: who changed what, when, from what to what ===== */
-const ED_MAX=200,AUD_MAX=3000,ED_SETK=['price','book','billing','prefs','clock'],ED_SETN={price:'Prices and rates',book:'Parts price list',billing:'Customer billing',prefs:'Company settings',clock:'Clock rules'};
+const ED_MAX=200,AUD_MAX=3000,ED_SETK=['price','book','billing','prefs','clock','acct'],ED_SETN={acct:'Accounting setup',price:'Prices and rates',book:'Parts price list',billing:'Customer billing',prefs:'Company settings',clock:'Clock rules'};
 const ED_T={locs:'Location',units:'Unit',work:'Job',reports:'Order',bills:'Invoice',shifts:'Hours',quotes:'Quote',purchases:'Receipt',partreq:'Part request',stock:'Stock',settings:'Settings',team:'Team'};
 const ED_L={free:'Clock from anywhere',pin:'Site pin',inAt:'Clock in spot',outAt:'Clock out spot',inByp:'Bypass code used to clock in',outByp:'Bypass code used to clock out',noPin:'No site pin',noArrive:'Drive ended early',editBy:'Time fixed by',sites:'Job sites',locs:'Can add locations',partsBy:'Orders parts',priceBy:'Prices and finds parts',fpart:'Filter part',filterLast:'Filters last done',fk:'Upkeep item',took:'Taken from stock',pq:'How many',feats:'Also is or has',can_survey:'Can map sites',pics:'Photos',fuDays:'Follow up every (days)',fu:'Follow up every (days)',pays:'Payments',paidOn:'Paid on',doneBy:'Done by',lastDiag:'Last diagnosis',linesAuto:'Lines made from work picked',autoSkip:'Skipped visits',applied:'Logged',req:'Part request',cust:'Customer',plate:'Nameplate photo',priced:'Priced',proj:'Install project',rep:'Order',sell:'Sell price',shared:'Parts swap',specs:'Specs',stock:'Stock part',install:'Install project',gen:'Work picked',part:'Part',how:'How it was paid',act:'Action',owner:'Whose part',purchase:'Bought for this job',addr:'Address',loc:'Location',who:'Assigned to',by:'By',doneOn:'Done on',qty:'Qty',pn:'Part number',cat:'Category',desc:'Description',amt:'Amount',lbs:'Refrigerant lbs',ref:'Refrigerant',lv:'Level',rems:'Reminders',svc:'Work picked',qd:'Quote date',reimb:'Pay back',pay:'Paid with',checks:'Units',diag:'Diagnosis',comp:'Parts checked',sym:'Symptoms',read:'Readings',st:'Status',ot:'Overtime',min:'Low stock alert at',place:'Kept at',item:'Part',hours:'Hours',notes:'Notes',note:'Note',status:'Status',result:'Result',kind:'Work type',title:'Title',scope:'Scope',lines:'Lines',valid:'Good until',date:'Date',due:'Due',warranty:'Warranty ends',installed:'Installed',serial:'Serial',model:'Model',make:'Make',size:'Size',belt:'Belt',filters:'Filters',where:'Where',tag:'Tag',type:'Type',name:'Name',site:'Site',contact:'Contact',access:'Access',plan:'Plan',history:'History',photo:'Photo',start:'Clocked in',end:'Clocked out',breaks:'Breaks',vendor:'Store',receipt:'Receipt',parts:'Parts',units:'Units',jobs:'Jobs',total:'Total',tax:'Tax',cost:'Cost',price:'Price',urgent:'Urgent',tasks:'Checklist',done:'Done',archived:'Archived',retired:'Retired',auto:'Schedule by itself',phone:'Phone',email:'Email',role:'Role',crew:'Crew',bill:'Billing',flat:'Flat rate',billto:'Bill to',trip:'Trip charge',markup:'Markup %',refCost:'Refrigerant cost',refPrice:'Refrigerant price',sent:'Sent',paid:'Paid',text:'Order text',company:'Company',mine:'Personal',for:'For',job:'Job',unit:'Unit',every:'Every',per:'Weeks or months',what:'Reminder',n:'How often',filterEvery:'Filter every',filterPer:'Filter weeks or months',pmEvery:'Maintenance every',pmPer:'Maintenance weeks or months',since:'Customer since',x:'Map spot',y:'Map spot',acct_admin:'Accounting admin',crw:'Rates by crew size',trk:'Truck charge',labPer:'Labor per guy or crew',trkPer:'Truck charge per guy or crew',mk:'Parts markup % for this customer',smU:'Small parts under',smX:'Small parts times cost',guys:'Guys on this visit',can_price:'Can see prices',active:'Can sign in'};
 const lsnap={settings:{}};let audMine=[];S.audit=[];
@@ -1069,11 +1069,11 @@ const withTimeout=(pr,ms)=>Promise.race([pr,new Promise((_,no)=>setTimeout(()=>n
 const idb=(()=>{let dbp=null;const open=()=>dbp||(dbp=new Promise((ok,no)=>{try{const r=indexedDB.open('dunham-field',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)}catch(e){no(e)}}));
  const tx=(mode,fn)=>open().then(db=>new Promise((ok,no)=>{const t=db.transaction('kv',mode),st=t.objectStore('kv'),r=fn(st);t.oncomplete=()=>ok(r&&r.result);t.onerror=()=>no(t.error)}));
  return {get:k=>tx('readonly',st=>st.get(k)).catch(()=>undefined),set:(k,v)=>tx('readwrite',st=>st.put(v,k)).catch(()=>{}),del:k=>tx('readwrite',st=>st.delete(k)).catch(()=>{})}})();
-let cacheT;function cacheSoon(){if(S.demo||!S.uid||S.offline)return;clearTimeout(cacheT);cacheT=setTimeout(()=>{const o={at:Date.now(),me:S.me,people:S.people,settings:{price:S.price,book:S.book,billing:S.billing,partnames:S.partnames,prefs:S.prefs,clock:S.clock},snap:{}};TABLES.forEach(t=>{o[t]=S[t];o.snap[t]=snap[t]});idb.set('cache-'+S.uid,o)},2500)}
+let cacheT;function cacheSoon(){if(S.demo||!S.uid||S.offline)return;clearTimeout(cacheT);cacheT=setTimeout(()=>{const o={at:Date.now(),me:S.me,people:S.people,settings:{price:S.price,book:S.book,billing:S.billing,partnames:S.partnames,prefs:S.prefs,clock:S.clock,acct:S.acct,qblists:S.qblists},snap:{}};TABLES.forEach(t=>{o[t]=S[t];o.snap[t]=snap[t]});idb.set('cache-'+S.uid,o)},2500)}
 async function bootCached(uid){const c=await idb.get('cache-'+uid);if(!c||!c.people)return false;
  reportTimes.clear();workVersion.clear();S.people=c.people;S.me=c.me;S.real=c.me;S.uid=uid;try{const m=localStorage.getItem('dunham-mode');S.mode=P(c.me)?.it&&['tech','foreman','office'].includes(m)?m:null}catch(e){}
- TABLES.forEach(t=>{S[t]=c[t]||[];snap[t]=(c.snap||{})[t]||{}});Object.assign(S,{price:Object.assign(S.price,c.settings.price||{}),book:c.settings.book||[],billing:c.settings.billing||{},partnames:c.settings.partnames||[],clock:c.settings.clock||{sites:{}},prefs:Object.assign({perJobHours:false},c.settings.prefs||{})});
- snap.settings={prefs:docOf(S.prefs),price:docOf(S.price),book:docOf(S.book),billing:docOf(S.billing),partnames:docOf(S.partnames),clock:docOf(S.clock)};
+ TABLES.forEach(t=>{S[t]=c[t]||[];snap[t]=(c.snap||{})[t]||{}});Object.assign(S,{price:Object.assign(S.price,c.settings.price||{}),book:c.settings.book||[],billing:c.settings.billing||{},partnames:c.settings.partnames||[],clock:c.settings.clock||{sites:{}},acct:c.settings.acct||{},qblists:c.settings.qblists||{},prefs:Object.assign({perJobHours:false},c.settings.prefs||{})});
+ snap.settings={prefs:docOf(S.prefs),price:docOf(S.price),book:docOf(S.book),billing:docOf(S.billing),partnames:docOf(S.partnames),clock:docOf(S.clock),acct:docOf(S.acct),qblists:docOf(S.qblists)};
  await applyPending();lsInit();S.offline=c.at;stack=[{v:home()}];anim=true;restorePlace();render();setTimeout(hashUnit,0);setSync('No signal. Showing your saved copy from '+new Date(c.at).toLocaleString('en-US',{weekday:'short',hour:'numeric',minute:'2-digit'})+'. Changes are kept on this phone and save when you reconnect.');return true}
 let refreshing=false;
 async function refreshAll(why){if(refreshing||syncing||!S.me||S.demo||viewing())return;refreshing=true;
@@ -1155,7 +1155,7 @@ async function sync(){
     })}
    for(let k=0;k<ops.length;k+=6)await Promise.all(ops.slice(k,k+6).map(f=>f().catch(()=>{bad=true})));
   }
-  for(const k of ['price','book','billing','partnames','prefs','clock']){if(!canWriteSet(k))continue;const d=docOf(S[k]);if(snap.settings[k]!==d){const r=await sb.from('settings').upsert({id:k,data:S[k]});if(r.error)bad=true;else snap.settings[k]=d}}
+  for(const k of ['price','book','billing','partnames','prefs','clock','acct','qblists']){if(!canWriteSet(k))continue;const d=docOf(S[k]);if(snap.settings[k]!==d){const r=await sb.from('settings').upsert({id:k,data:S[k]});if(r.error)bad=true;else snap.settings[k]=d}}
   if(audMine.length&&canAudit()){const sent=audMine.slice();const r=await sb.from('settings').upsert({id:'audit',data:S.audit.slice(-AUD_MAX)});if(r.error)bad=true;else audMine=audMine.filter(e=>!sent.includes(e))}
  }catch(e){bad=true}
  if(denied.length){denied.forEach(([t,id,isNew])=>{const i=S[t].findIndex(o=>o.id===id);if(isNew){if(i>=0)S[t].splice(i,1);lsDel(t,id)}else if(snap[t][id]){const o={...JSON.parse(snap[t][id]),id};if(i>=0)S[t][i]=o;lsSet(t,o)}});toast('Some changes were not allowed for your role and were undone.');later()}
@@ -1175,7 +1175,7 @@ function merge3(base,loc,rem){const isO=x=>x&&typeof x==='object'&&!Array.isArra
   if(l===undefined)delete out[k];else out[k]=l});return out}
 function onChange(t,p){
  if(t==='people'){reloadPeople();return}
- if(t==='settings'){const r=p.new;if(r&&['price','book','billing','partnames','prefs','clock'].includes(r.id)){S[r.id]=r.id==='price'?Object.assign(S.price,r.data):r.data;snap.settings[r.id]=docOf(S[r.id]);lsnap.settings[r.id]=docOf(S[r.id])}if(r&&r.id==='audit'&&Array.isArray(r.data))S.audit=edUnion(r.data,audMine);later();return}
+ if(t==='settings'){const r=p.new;if(r&&['price','book','billing','partnames','prefs','clock','acct','qblists'].includes(r.id)){S[r.id]=r.id==='price'?Object.assign(S.price,r.data):r.data;snap.settings[r.id]=docOf(S[r.id]);lsnap.settings[r.id]=docOf(S[r.id])}if(r&&r.id==='audit'&&Array.isArray(r.data))S.audit=edUnion(r.data,audMine);later();return}
  if(p.eventType==='DELETE'){const id=p.old&&p.old.id;if(!id)return;
  if(t==='work'){IXV++;workVersion.delete(id);const local=S.work.find(x=>x.id===id);
  if(local&&docOf(local)!==snap.work[id])holdWork(local,JSON.parse(snap.work[id]||'null'),'Job removed');
@@ -4094,7 +4094,7 @@ function qbCard(){
  else if(!q.configured)body=`<div class="meta">Almost ready. The QuickBooks keys still need to be added on the server.</div>${B('qbo','Check again','','status')}`;
  else if(!q.connected)body=`<div class="meta">Link QuickBooks so the app can read customers, invoices and payments. It only reads. Nothing in QuickBooks changes.</div>${prac}${B('qbo','Connect QuickBooks','primary','start')}`;
  else body=`<div class="kv"><span>Linked${q.co?' to <b>'+esc(q.co)+'</b>':''}</span><b>${pill('p-done','Connected')}</b></div><div class="meta">Since ${esc(short((q.connected.at||'').slice(0,10)))}. It only reads. Nothing in QuickBooks changes.</div>${prac}
-  <div class="row">${B('qbr','See QuickBooks records','primary grow')}</div>
+  <div class="row">${B('qbr','See QuickBooks records','primary grow')}</div>${qbListsLine(q)}
   <div class="row">${B('qbo','Check the link','grow','company')}</div>`;
  return `<div class="card"><h2>QuickBooks</h2>${body}</div>`;
 }
@@ -4116,6 +4116,61 @@ async function qbo(act){
   if(q.connected&&!q.co)return qbo('company');
  }catch(e){q.busy='';q.err=e.message==='signin'?'Sign in again to manage QuickBooks.':(e.message||'Could not reach the QuickBooks link.')}
  render();
+}
+
+/* QuickBooks lists (K1): names copied in so picks match QuickBooks exactly. Read only. No balances are kept. */
+const QBL=[['Item','items'],['Account','accounts'],['Customer','customers'],['Vendor','vendors'],['TaxRate','taxRates'],['TaxCode','taxCodes']];
+const QBLN={items:'items',accounts:'accounts',customers:'customers',vendors:'vendors',taxCodes:'tax codes'};
+const qbL=k=>{const a=S.qblists&&S.qblists[k];return Array.isArray(a)?a:[]};
+const qbKey=s=>String(s||'').trim().toLowerCase().replace(/\s+/g,' ');
+const qbFind=(k,name)=>{const n=qbKey(name);return n?qbL(k).find(x=>qbKey(x.name)===n):undefined};
+const qbTaxRate=name=>{const t=qbFind('taxCodes',name);return t?t.rate:null};
+function qbOpts(k,cur,filt){
+ const a=qbL(k).filter(filt||(()=>true)),has=!!cur&&a.some(x=>x.name===cur);
+ return `<option value="">${a.length?'Pick one':'No QuickBooks list yet'}</option>`+(cur&&!has?`<option value="${esc(cur)}" selected>${esc(cur)} (not in QuickBooks)</option>`:'')+a.map(x=>`<option value="${esc(x.name)}"${x.name===cur?' selected':''}>${esc(x.name)}</option>`).join('');
+}
+function qbSlim(e,x){
+ const on=x.Active!==false;
+ if(e==='Item')return {id:String(x.Id),name:x.FullyQualifiedName||x.Name||'',type:x.Type||'',sku:x.Sku||'',desc:x.Description||'',price:+x.UnitPrice||0,cost:+x.PurchaseCost||0,taxable:!!x.Taxable,income:x.IncomeAccountRef?.name||'',expense:x.ExpenseAccountRef?.name||'',on};
+ if(e==='Account')return {id:String(x.Id),name:x.FullyQualifiedName||x.Name||'',type:x.AccountType||'',sub:x.AccountSubType||'',num:x.AcctNum||'',on};
+ if(e==='Customer'||e==='Vendor')return {id:String(x.Id),name:x.DisplayName||x.CompanyName||'',on};
+ if(e==='TaxRate')return {id:String(x.Id),name:x.Name||'',rate:+x.RateValue||0,on};
+ if(e==='TaxCode')return {id:String(x.Id),name:x.Name||'',taxable:x.Taxable!==false,rates:[...new Set(((x.SalesTaxRateList||{}).TaxRateDetail||[]).map(d=>String(d.TaxRateRef?.value||'')).filter(Boolean))],on};
+ return null;
+}
+function qbBuild(raw){
+ const out={};for(const [e,k] of QBL)out[k]=(raw[k]||[]).map(x=>qbSlim(e,x)).filter(x=>x&&x.name&&x.on).map(({on,...x})=>x);
+ const byId=Object.fromEntries(out.taxRates.map(r=>[r.id,r]));
+ out.taxCodes=out.taxCodes.filter(t=>t.taxable&&t.rates.length).map(t=>{const parts=t.rates.map(i=>byId[i]).filter(Boolean).map(r=>({name:r.name,rate:r.rate}));return {id:t.id,name:t.name,parts,rate:+parts.reduce((a,p)=>a+p.rate,0).toFixed(4)}});
+ delete out.taxRates;
+ for(const k of Object.keys(QBLN))out[k].sort((a,b)=>a.name.localeCompare(b.name));
+ return out;
+}
+async function qbSync(){
+ if(!sb||S.demo||viewing()||!acctAdmin())return;
+ const q=ui.qb=ui.qb||{};if(q.sync)return;
+ q.sync='Bringing in QuickBooks lists…';q.syncErr='';render();
+ try{
+  const raw={};
+  for(const [e,k] of QBL){
+   raw[k]=[];q.sync='Bringing in QuickBooks '+(QBLN[k]||'tax rates')+'…';render();
+   for(let page=0;page<50;page++){
+    const tok=(await sb.auth.getSession()).data.session?.access_token;if(!tok)throw new Error('Sign in again to bring in QuickBooks lists.');
+    const r=await fetch(SB_URL+'/functions/v1/qbo',{method:'POST',headers:{'Content-Type':'application/json',apikey:SB_KEY,Authorization:'Bearer '+tok},body:JSON.stringify({action:'list',entity:e,start:page*100+1})});
+    const j=await r.json().catch(()=>({}));
+    if(!r.ok)throw new Error(r.status===403?'Only the owner or accounting admin can bring in QuickBooks lists.':r.status===409?'QuickBooks is not linked.':j.error==='entity'?'The QuickBooks link on the server needs an update before it can read tax codes.':'QuickBooks did not answer. Try again.');
+    const rows=j.rows||[];raw[k].push(...rows);if(rows.length<100)break;
+   }
+  }
+  S.qblists={...qbBuild(raw),at:new Date().toISOString(),by:S.me};
+  q.sync='';save();toast('QuickBooks lists brought in');
+ }catch(e){q.sync='';q.syncErr=e.message||'Could not bring in QuickBooks lists.'}
+ render();
+}
+function qbListsLine(q){
+ const L_=S.qblists||{},n=k=>qbL(k).length;
+ const have=L_.at?`<div class="meta">Lists from QuickBooks: ${Object.keys(QBLN).map(k=>n(k)+' '+QBLN[k]).join(', ')}. Brought in ${esc(new Date(L_.at).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}))}.</div>`:`<div class="meta">Bring in QuickBooks' items, accounts, customers, vendors and tax codes so bills, receipts and stock use QuickBooks' exact names. It only reads.</div>`;
+ return have+(q&&q.syncErr?`<div class="err">${esc(q.syncErr)}</div>`:'')+(q&&q.sync?`<div class="meta">${esc(q.sync)}</div>`:`<div class="row">${B('qbsync',L_.at?'Bring in QuickBooks lists again':'Bring in QuickBooks lists','grow')}</div>`);
 }
 /* QuickBooks records: fetched live to view, never saved on this device. */
 const QBR=[['Invoice','Invoices'],['Customer','Customers'],['Payment','Payments'],['Estimate','Estimates'],['Bill','Bills'],['Vendor','Vendors'],['Item','Items'],['Account','Accounts']];
@@ -4527,7 +4582,7 @@ function moneyClick(a,v,btn){
  case 'bp':ui.bp=v;return 1;
  case 'bcAll':ui.bcAll=!ui.bcAll;return 1;
  case 'bkDl':booksDownload(v);return 0;
- case 'qbo':qbo(v);return 0;case 'qbr':qbrOpen();return 0;case 'qblink':if(ui.qb)ui.qb.sure=0;sheet={k:'qblink',fresh:1};return 1;
+ case 'qbo':qbo(v);return 0;case 'qbr':qbrOpen();return 0;case 'qbsync':qbSync();return 0;case 'qblink':if(ui.qb)ui.qb.sure=0;sheet={k:'qblink',fresh:1};return 1;
  case 'bizNew':ui.pu=puBlank({for:'biz',cat:'Fuel'});ui.ocr='';msg='';sheet={k:'buy',fresh:1};return 1;
  case 'inf':ui.inf=v;return 1;
  case 'instNew':newQuote({install:true});return 1;
@@ -4775,6 +4830,7 @@ function demoSeed(){
  S.people=ppl;S.locs=locs;S.units=units;S.work=work;S.book=[{name:'A42 belt',cost:12},{name:'BX48 belt',cost:17},{name:'20x20x2 pleated filter',cost:6},{name:'Run capacitor 45/5',cost:22},{name:'Contactor 2-pole 40A',cost:28},{name:'Swamp cooler pad set',cost:60},{name:'Fan motor bearing kit',cost:35}];S.partnames=S.book.map(b=>b.name);
  const reps=[R('r1','alex',D(-3),'Canyon Warehouse: RTU-2 not cooling',['d10'],true),R('r2','chris',D(-2),'Riverside Foods: Production roof fan check',['d11'],true),R('r3','jordan',D(-1),'Oak Street Medical: HP-4 noisy',['d12'],false)];
  S.reports=reps;reps.forEach(r=>{r.svc=mdY(r.date);r.no=r.svc+' '+orderLetter(reps.filter(x=>x.svc===r.svc&&reps.indexOf(x)<reps.indexOf(r)).length);r.text='Order '+r.no+'\n'+repText(r.title,r.jobs,'',r.by,r.date);r.jobs.forEach(j=>WK(j).rep=r.id)});
+ S.acct={};S.qblists=demoQbLists(locs);
  S.price={bill:150,cost:45,markup:35,trip:95,ot:1.5,refCost:30,refPrice:85,pay:{chris:30,daniel:25,david:38,alex:28,jordan:26}};Object.assign(S.billing.cwh,{fee:3200,vn:1,vper:'w'});
  S.bills=reps.map(r=>{const b=makeBill(WK(r.jobs[0]).loc,r.jobs.map(WK),r);b.date=r.date;return b});S.bills[0].status='verified';
  S.dn={};S.quotes=[];
@@ -5020,6 +5076,20 @@ function demoPreview(){
  if(location.hash!=='#demo')return '';
  const match=/(?:^|[?&])preview=(owner|tech|accounting)(?:&|$)/.exec(location.search||'');
  return match?{owner:'mark',tech:'chris',accounting:'pat'}[match[1]]:'';
+}
+
+/* Made-up QuickBooks lists for the demo. Not from any real company. */
+function demoQbLists(locs){
+ const I=(id,name,type,income,taxable,price,sku)=>({id,name,type,sku:sku||'',desc:'',price:price||0,cost:0,taxable,income,expense:type==='Service'?'':'Parts for Jobs'});
+ return {at:D(0)+'T08:00:00.000Z',by:'daniel',
+  items:[I('1','Service Labor','Service','Service Income',false,150),I('2','Trip Charge','Service','Service Income',false,95),I('3','Overtime Labor','Service','Service Income',false,225),I('4','Maintenance Plan','Service','Service Income',false,0),
+   I('10','Belt','NonInventory','Parts Sales',true,0,'BLT'),I('11','Filter','NonInventory','Parts Sales',true,0,'FLT'),I('12','Capacitor','NonInventory','Parts Sales',true,0,'CAP'),I('13','Contactor','NonInventory','Parts Sales',true,0,'CON'),I('14','Motor','NonInventory','Parts Sales',true,0,'MTR'),I('15','Refrigerant','NonInventory','Parts Sales',true,0,'REF'),I('16','Parts','NonInventory','Parts Sales',true,0)].sort((a,b)=>a.name.localeCompare(b.name)),
+  accounts:[['20','Business Checking','Bank'],['21','Shop Card','Credit Card'],['22','Supply Card','Credit Card'],['23','Fuel Card','Credit Card'],['30','Service Income','Income'],['31','Parts Sales','Income'],['40','Parts for Jobs','Cost of Goods Sold'],['41','Shop Supplies','Expense'],['42','Vehicle','Expense'],['43','Meals','Expense'],['44','Office and Software','Expense'],['45','Tools','Expense'],['46','Owner Draw','Equity']].map(([id,name,type])=>({id,name,type,sub:'',num:''})).sort((a,b)=>a.name.localeCompare(b.name)),
+  customers:locs.map((l,i)=>({id:String(100+i),name:l.name})).sort((a,b)=>a.name.localeCompare(b.name)),
+  vendors:['Sample Supply Co','Valley Motor Shop','Corner Fuel','Parts Warehouse'].map((name,i)=>({id:String(200+i),name})),
+  taxCodes:[{id:'5',name:'Sample City A',parts:[{name:'Sample State',rate:6.25},{name:'Sample County',rate:1},{name:'Sample District A',rate:1.25}],rate:8.5},
+   {id:'6',name:'Sample City B',parts:[{name:'Sample State',rate:6.25},{name:'Sample County',rate:1},{name:'Sample District B',rate:3}],rate:10.25},
+   {id:'7',name:'Sample City C',parts:[{name:'Sample State',rate:6.25},{name:'Sample County',rate:1},{name:'Sample District C',rate:0.5}],rate:7.75}]};
 }
 function startDemo(){
  const preview=demoPreview();
