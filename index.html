@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="20261215040000">
+<meta name="build" content="20261215041500">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <script>try{var t=localStorage.getItem("dunham-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
@@ -867,7 +867,7 @@ const isR2=x=>typeof x==='string'&&x.startsWith(R2+'/p/');
 const isPic=x=>typeof x==='string'&&(x.startsWith('data:image')||isR2(x));
 const th=x=>isR2(x)&&/\.jpg$/.test(x)&&!/_t\.jpg$/.test(x)?x.replace(/\.jpg$/,'_t.jpg'):x;
 const TABLES=['locs','units','work','reports','bills','shifts','quotes','purchases','partreq','stock'];
-let S={acct:{},qblists:{},purchases:[],partreq:[],stock:[],quotes:[],prefs:{perJobHours:false},shifts:[],billing:{},clock:{sites:{}},partnames:[],v:2,me:null,uid:null,dn:{},people:[],locs:[],units:[],work:[],reports:[],bills:[],price:{bill:150,cost:45,markup:35,trip:95,ot:1.5,refCost:30,refPrice:85},book:[]};
+let S={feed:[],acct:{},qblists:{},purchases:[],partreq:[],stock:[],quotes:[],prefs:{perJobHours:false},shifts:[],billing:{},clock:{sites:{}},partnames:[],v:2,me:null,uid:null,dn:{},people:[],locs:[],units:[],work:[],reports:[],bills:[],price:{bill:150,cost:45,markup:35,trip:95,ot:1.5,refCost:30,refPrice:85},book:[]};
 try{S.dn=JSON.parse(localStorage.getItem('dunham-field-notes'))||{}}catch(e){}
 const snap={settings:{}};TABLES.forEach(t=>snap[t]={});
 const docOf=o=>JSON.stringify(o);
@@ -880,8 +880,9 @@ async function load(){
  const mine=(ppl||[]).find(p=>p.user_id===user.id);if(!mine)return 'notlisted';
  S.people=ppl.map(mapPerson);S.me=mine.id;S.real=mine.id;try{S.mode=mine.it?(['tech','foreman','office'].includes(localStorage.getItem('dunham-mode'))?localStorage.getItem('dunham-mode'):null):null}catch(e){}S.uid=user.id;
  await Promise.all(TABLES.map(async t=>{const {data,error}=await sb.from(t).select('id,data,updated_at');if(error)throw error;S[t]=(data||[]).map(r=>({...r.data,id:r.id}));SUPD[t]={};if(t==='reports'){reportTimes.clear();(data||[]).forEach(r=>reportTimes.set(r.id,r.updated_at))}if(t==='work'){workVersion.clear();(data||[]).forEach(rememberWork)}(data||[]).forEach(r=>SUPD[t][r.id]=r.updated_at?Date.parse(r.updated_at):0);snap[t]={};S[t].forEach(o=>snap[t][o.id]=docOf(o))}));
- const {data:st}=await sb.from('settings').select('id,data').in('id',['price','book','billing','partnames','prefs','clock','audit','acct','qblists']);
- (st||[]).forEach(r=>{if(r.id==='price')S.price=Object.assign(S.price,r.data);if(r.id==='book')S.book=Array.isArray(r.data)?r.data:[];if(r.id==='billing')S.billing=r.data||{};if(r.id==='clock')S.clock=r.data||{sites:{}};if(r.id==='partnames')S.partnames=Array.isArray(r.data)?r.data:[];if(r.id==='prefs')S.prefs=Object.assign({perJobHours:false},r.data);if(r.id==='acct')S.acct=r.data||{};if(r.id==='qblists')S.qblists=r.data||{};if(r.id==='audit')S.audit=edUnion(Array.isArray(r.data)?r.data:[],audMine)});
+ const {data:st}=await sb.from('settings').select('id,data').in('id',['price','book','billing','partnames','prefs','clock','audit','acct','qblists','feed']);
+ feedLoadQ();S.feed=feedPrune(feedMine);
+ (st||[]).forEach(r=>{if(r.id==='feed')S.feed=feedPrune([...(Array.isArray(r.data)?r.data:[]),...feedMine]);if(r.id==='price')S.price=Object.assign(S.price,r.data);if(r.id==='book')S.book=Array.isArray(r.data)?r.data:[];if(r.id==='billing')S.billing=r.data||{};if(r.id==='clock')S.clock=r.data||{sites:{}};if(r.id==='partnames')S.partnames=Array.isArray(r.data)?r.data:[];if(r.id==='prefs')S.prefs=Object.assign({perJobHours:false},r.data);if(r.id==='acct')S.acct=r.data||{};if(r.id==='qblists')S.qblists=r.data||{};if(r.id==='audit')S.audit=edUnion(Array.isArray(r.data)?r.data:[],audMine)});
  snap.settings={prefs:docOf(S.prefs),price:docOf(S.price),book:docOf(S.book),billing:docOf(S.billing),partnames:docOf(S.partnames),clock:docOf(S.clock),acct:docOf(S.acct),qblists:docOf(S.qblists)};
  S.locs.forEach(l=>{l.access=l.access||'';l.contact=l.contact||'';l.site=l.site||''});
  const np=await applyPending();if(np)setTimeout(()=>{toast(np>1?np+' changes from when you were offline are being saved':'1 change from when you were offline is being saved');save()},800);
@@ -896,7 +897,7 @@ const PAY_NO_='Only accounting can download pay.',payNo=()=>viewing()?'Pay downl
 const permOf=(p,k)=>{const v=((p||{}).perms||{})[k];return v===true||v===false?v:null};
 const canLoc=()=>{const r=role();if(r==='admin')return true;const v=permOf(me(),'locs');return v!=null?v:r==='foreman'};
 const priceRead=()=>role()==='admin'||role()==='office'||(role()==='foreman'&&me().can_price);
-const canWriteSet=k=>k==='prefs'?role()==='admin':k==='partnames'?true:k==='book'?priceRead():acctAdmin();
+const canWriteSet=k=>k==='feed'?boss()||role()==='office':k==='prefs'?role()==='admin':k==='partnames'?true:k==='book'?priceRead():acctAdmin();
 const BL=lid=>S.billing[lid]||(S.billing[lid]={bill:'hourly',flat:0,billto:''});
 const bookCost=n=>{const b=S.book.find(q=>nk(q.name)===nk(n));return b?b.cost:null};
 const nk=n=>String(n||'').toLowerCase().replace(/[^a-z0-9\/.]+/g,'');
@@ -913,7 +914,7 @@ function rememberWork(r){if(r.updated_at)workVersion.set(r.id,r.updated_at);else
 /* ===== Edit history: who changed what, when, from what to what ===== */
 const ED_MAX=200,AUD_MAX=3000,ED_SETK=['price','book','billing','prefs','clock','acct'],ED_SETN={acct:'Accounting setup',price:'Prices and rates',book:'Parts price list',billing:'Customer billing',prefs:'Company settings',clock:'Clock rules'};
 const ED_T={locs:'Location',units:'Unit',work:'Job',reports:'Order',bills:'Invoice',shifts:'Hours',quotes:'Quote',purchases:'Receipt',partreq:'Part request',stock:'Stock',settings:'Settings',team:'Team'};
-const ED_L={free:'Clock from anywhere',pin:'Site pin',inAt:'Clock in spot',outAt:'Clock out spot',inByp:'Bypass code used to clock in',outByp:'Bypass code used to clock out',noPin:'No site pin',noArrive:'Drive ended early',editBy:'Time fixed by',sites:'Job sites',locs:'Can add locations',partsBy:'Orders parts',priceBy:'Prices and finds parts',fpart:'Filter part',filterLast:'Filters last done',fk:'Upkeep item',took:'Taken from stock',pq:'How many',feats:'Also is or has',can_survey:'Can map sites',pics:'Photos',fuDays:'Follow up every (days)',fu:'Follow up every (days)',pays:'Payments',paidOn:'Paid on',doneBy:'Done by',lastDiag:'Last diagnosis',linesAuto:'Lines made from work picked',autoSkip:'Skipped visits',applied:'Logged',req:'Part request',cust:'Customer',plate:'Nameplate photo',priced:'Priced',proj:'Install project',rep:'Order',sell:'Sell price',shared:'Parts swap',specs:'Specs',stock:'Stock part',install:'Install project',gen:'Work picked',part:'Part',how:'How it was paid',act:'Action',owner:'Whose part',purchase:'Bought for this job',addr:'Address',loc:'Location',who:'Assigned to',by:'By',doneOn:'Done on',qty:'Qty',pn:'Part number',cat:'Category',desc:'Description',amt:'Amount',lbs:'Refrigerant lbs',ref:'Refrigerant',lv:'Level',rems:'Reminders',svc:'Work picked',qd:'Quote date',reimb:'Pay back',pay:'Paid with',checks:'Units',diag:'Diagnosis',comp:'Parts checked',sym:'Symptoms',read:'Readings',st:'Status',ot:'Overtime',min:'Low stock alert at',place:'Kept at',item:'Part',hours:'Hours',notes:'Notes',note:'Note',status:'Status',result:'Result',kind:'Work type',title:'Title',scope:'Scope',lines:'Lines',valid:'Good until',date:'Date',due:'Due',warranty:'Warranty ends',installed:'Installed',serial:'Serial',model:'Model',make:'Make',size:'Size',belt:'Belt',filters:'Filters',where:'Where',tag:'Tag',type:'Type',name:'Name',site:'Site',contact:'Contact',access:'Access',plan:'Plan',history:'History',photo:'Photo',start:'Clocked in',end:'Clocked out',breaks:'Breaks',vendor:'Store',receipt:'Receipt',parts:'Parts',units:'Units',jobs:'Jobs',total:'Total',tax:'Tax',cost:'Cost',price:'Price',urgent:'Urgent',tasks:'Checklist',done:'Done',archived:'Archived',retired:'Retired',auto:'Schedule by itself',phone:'Phone',email:'Email',role:'Role',crew:'Crew',bill:'Billing',flat:'Flat rate',billto:'Bill to',trip:'Trip charge',markup:'Markup %',refCost:'Refrigerant cost',refPrice:'Refrigerant price',sent:'Sent',paid:'Paid',text:'Order text',company:'Company',mine:'Personal',for:'For',job:'Job',unit:'Unit',every:'Every',per:'Weeks or months',what:'Reminder',n:'How often',filterEvery:'Filter every',filterPer:'Filter weeks or months',pmEvery:'Maintenance every',pmPer:'Maintenance weeks or months',since:'Customer since',x:'Map spot',y:'Map spot',acct_admin:'Accounting admin',crw:'Rates by crew size',trk:'Truck charge',labPer:'Labor per guy or crew',trkPer:'Truck charge per guy or crew',mk:'Parts markup % for this customer',smU:'Small parts under',smX:'Small parts times cost',guys:'Guys on this visit',can_price:'Can see prices',active:'Can sign in'};
+const ED_L={ret:'Sent back for a fix',retLog:'Sent back history',free:'Clock from anywhere',pin:'Site pin',inAt:'Clock in spot',outAt:'Clock out spot',inByp:'Bypass code used to clock in',outByp:'Bypass code used to clock out',noPin:'No site pin',noArrive:'Drive ended early',editBy:'Time fixed by',sites:'Job sites',locs:'Can add locations',partsBy:'Orders parts',priceBy:'Prices and finds parts',fpart:'Filter part',filterLast:'Filters last done',fk:'Upkeep item',took:'Taken from stock',pq:'How many',feats:'Also is or has',can_survey:'Can map sites',pics:'Photos',fuDays:'Follow up every (days)',fu:'Follow up every (days)',pays:'Payments',paidOn:'Paid on',doneBy:'Done by',lastDiag:'Last diagnosis',linesAuto:'Lines made from work picked',autoSkip:'Skipped visits',applied:'Logged',req:'Part request',cust:'Customer',plate:'Nameplate photo',priced:'Priced',proj:'Install project',rep:'Order',sell:'Sell price',shared:'Parts swap',specs:'Specs',stock:'Stock part',install:'Install project',gen:'Work picked',part:'Part',how:'How it was paid',act:'Action',owner:'Whose part',purchase:'Bought for this job',addr:'Address',loc:'Location',who:'Assigned to',by:'By',doneOn:'Done on',qty:'Qty',pn:'Part number',cat:'Category',desc:'Description',amt:'Amount',lbs:'Refrigerant lbs',ref:'Refrigerant',lv:'Level',rems:'Reminders',svc:'Work picked',qd:'Quote date',reimb:'Pay back',pay:'Paid with',checks:'Units',diag:'Diagnosis',comp:'Parts checked',sym:'Symptoms',read:'Readings',st:'Status',ot:'Overtime',min:'Low stock alert at',place:'Kept at',item:'Part',hours:'Hours',notes:'Notes',note:'Note',status:'Status',result:'Result',kind:'Work type',title:'Title',scope:'Scope',lines:'Lines',valid:'Good until',date:'Date',due:'Due',warranty:'Warranty ends',installed:'Installed',serial:'Serial',model:'Model',make:'Make',size:'Size',belt:'Belt',filters:'Filters',where:'Where',tag:'Tag',type:'Type',name:'Name',site:'Site',contact:'Contact',access:'Access',plan:'Plan',history:'History',photo:'Photo',start:'Clocked in',end:'Clocked out',breaks:'Breaks',vendor:'Store',receipt:'Receipt',parts:'Parts',units:'Units',jobs:'Jobs',total:'Total',tax:'Tax',cost:'Cost',price:'Price',urgent:'Urgent',tasks:'Checklist',done:'Done',archived:'Archived',retired:'Retired',auto:'Schedule by itself',phone:'Phone',email:'Email',role:'Role',crew:'Crew',bill:'Billing',flat:'Flat rate',billto:'Bill to',trip:'Trip charge',markup:'Markup %',refCost:'Refrigerant cost',refPrice:'Refrigerant price',sent:'Sent',paid:'Paid',text:'Order text',company:'Company',mine:'Personal',for:'For',job:'Job',unit:'Unit',every:'Every',per:'Weeks or months',what:'Reminder',n:'How often',filterEvery:'Filter every',filterPer:'Filter weeks or months',pmEvery:'Maintenance every',pmPer:'Maintenance weeks or months',since:'Customer since',x:'Map spot',y:'Map spot',acct_admin:'Accounting admin',crw:'Rates by crew size',trk:'Truck charge',labPer:'Labor per guy or crew',trkPer:'Truck charge per guy or crew',mk:'Parts markup % for this customer',smU:'Small parts under',smX:'Small parts times cost',guys:'Guys on this visit',can_price:'Can see prices',active:'Can sign in'};
 const lsnap={settings:{}};let audMine=[];S.audit=[];
 const edIsO=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
 const canAudit=()=>{const p=ix('p',S.people,S.demo?S.me:(S.real||S.me));return !!p&&!!(p.acct_admin||p.it||p.role==='admin'||p.role==='super')};
@@ -941,7 +942,7 @@ function edSeg(s){s=String(s);if(s[0]==='\u0001')return s.slice(1);if(/^\d{4}-\d
 function edDiff(a,b,path,out){if(out.length>80||a===b)return;if(docOf(a)===docOf(b))return;
  const key=path.length?String(path[path.length-1]):'',lab=()=>path.map(edSeg).join(' › ')||'Details';
  if(a==null&&edIsO(b))a={};if(b==null&&edIsO(a))b={};if(a==null&&Array.isArray(b))a=[];if(b==null&&Array.isArray(a))b=[];
- if(edIsO(a)&&edIsO(b)){for(const k of new Set([...Object.keys(a),...Object.keys(b)]))if(k[0]!=='_'&&k!=='log'&&!(!path.length&&k==='read'&&!edIsO(b[k])&&!edIsO(a[k])))edDiff(a[k],b[k],path.concat(k),out);return}
+ if(edIsO(a)&&edIsO(b)){for(const k of new Set([...Object.keys(a),...Object.keys(b)]))if(k[0]!=='_'&&k!=='log'&&!(!path.length&&k==='readBy')&&!(!path.length&&k==='read'&&!edIsO(b[k])&&!edIsO(a[k])))edDiff(a[k],b[k],path.concat(k),out);return}
  if(Array.isArray(a)&&Array.isArray(b)){
   const allId=x=>x.every(i=>edIsO(i)&&i.id!=null),seg=i=>'\u0001'+(edItem(i)||'item');
   if(allId(a)&&allId(b)){const ma=new Map(a.map(i=>[i.id,i])),mb=new Map(b.map(i=>[i.id,i]));
@@ -1095,10 +1096,10 @@ const withTimeout=(pr,ms)=>Promise.race([pr,new Promise((_,no)=>setTimeout(()=>n
 const idb=(()=>{let dbp=null;const open=()=>dbp||(dbp=new Promise((ok,no)=>{try{const r=indexedDB.open('dunham-field',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)}catch(e){no(e)}}));
  const tx=(mode,fn)=>open().then(db=>new Promise((ok,no)=>{const t=db.transaction('kv',mode),st=t.objectStore('kv'),r=fn(st);t.oncomplete=()=>ok(r&&r.result);t.onerror=()=>no(t.error)}));
  return {get:k=>tx('readonly',st=>st.get(k)).catch(()=>undefined),set:(k,v)=>tx('readwrite',st=>st.put(v,k)).then(()=>true,()=>false),del:k=>tx('readwrite',st=>st.delete(k)).catch(()=>{})}})();
-let cacheT;function cacheSoon(){if(S.demo||!S.uid||S.offline)return;clearTimeout(cacheT);cacheT=setTimeout(()=>{const o={at:Date.now(),me:S.me,people:S.people,settings:{price:S.price,book:S.book,billing:S.billing,partnames:S.partnames,prefs:S.prefs,clock:S.clock,acct:S.acct,qblists:S.qblists},snap:{}};TABLES.forEach(t=>{o[t]=S[t];o.snap[t]=snap[t]});idb.set('cache-'+S.uid,o)},2500)}
+let cacheT;function cacheSoon(){if(S.demo||!S.uid||S.offline)return;clearTimeout(cacheT);cacheT=setTimeout(()=>{const o={at:Date.now(),me:S.me,people:S.people,settings:{price:S.price,book:S.book,billing:S.billing,partnames:S.partnames,prefs:S.prefs,clock:S.clock,acct:S.acct,qblists:S.qblists,feed:S.feed},snap:{}};TABLES.forEach(t=>{o[t]=S[t];o.snap[t]=snap[t]});idb.set('cache-'+S.uid,o)},2500)}
 async function bootCached(uid){const c=await idb.get('cache-'+uid);if(!c||!c.people)return false;
  reportTimes.clear();workVersion.clear();S.people=c.people;S.me=c.me;S.real=c.me;S.uid=uid;try{const m=localStorage.getItem('dunham-mode');S.mode=P(c.me)?.it&&['tech','foreman','office'].includes(m)?m:null}catch(e){}
- TABLES.forEach(t=>{S[t]=c[t]||[];snap[t]=(c.snap||{})[t]||{}});Object.assign(S,{price:Object.assign(S.price,c.settings.price||{}),book:c.settings.book||[],billing:c.settings.billing||{},partnames:c.settings.partnames||[],clock:c.settings.clock||{sites:{}},acct:c.settings.acct||{},qblists:c.settings.qblists||{},prefs:Object.assign({perJobHours:false},c.settings.prefs||{})});
+ TABLES.forEach(t=>{S[t]=c[t]||[];snap[t]=(c.snap||{})[t]||{}});Object.assign(S,{price:Object.assign(S.price,c.settings.price||{}),book:c.settings.book||[],billing:c.settings.billing||{},partnames:c.settings.partnames||[],clock:c.settings.clock||{sites:{}},acct:c.settings.acct||{},qblists:c.settings.qblists||{},prefs:Object.assign({perJobHours:false},c.settings.prefs||{})});feedLoadQ();S.feed=feedPrune([...(c.settings.feed||[]),...feedMine]);
  snap.settings={prefs:docOf(S.prefs),price:docOf(S.price),book:docOf(S.book),billing:docOf(S.billing),partnames:docOf(S.partnames),clock:docOf(S.clock),acct:docOf(S.acct),qblists:docOf(S.qblists)};
  await applyPending();lsInit();S.offline=c.at;stack=[{v:home()}];anim=true;restorePlace();render();setTimeout(hashUnit,0);setSync('No signal. Showing your saved copy from '+new Date(c.at).toLocaleString('en-US',{weekday:'short',hour:'numeric',minute:'2-digit'})+'. Changes are kept on this phone and save when you reconnect.');return true}
 let refreshing=false;
@@ -1210,6 +1211,7 @@ async function sync(){
    for(let k=0;k<ops.length;k+=6)await Promise.all(ops.slice(k,k+6).map(f=>f().catch(()=>{bad=true})));
   }
   for(const k of ['price','book','billing','partnames','prefs','clock','acct','qblists']){if(!canWriteSet(k))continue;const d=docOf(S[k]);if(snap.settings[k]!==d){const r=await sb.from('settings').upsert({id:k,data:S[k]});if(r.error)bad=true;else snap.settings[k]=d}}
+  if(feedMine.length&&!await feedPush())bad=true;
   if(audMine.length&&canAudit()){const sent=audMine.slice();const r=await sb.from('settings').upsert({id:'audit',data:S.audit.slice(-AUD_MAX)});if(r.error)bad=true;else audMine=audMine.filter(e=>!sent.includes(e))}
   for(const [t,id] of zeroRows)await zeroRow(t,id);
  }catch(e){bad=true}
@@ -1251,7 +1253,7 @@ function holdRow(t,o,fields,why){
 const holdCf=(t,o,cf,why)=>{if(cf&&cf.length)holdRow(t,o,Object.fromEntries(cf.map(c=>[c.path,c.mine===undefined?'(cleared)':c.mine])),why)};
 function onChange(t,p){
  if(t==='people'){reloadPeople();return}
- if(t==='settings'){const r=p.new;if(r&&['price','book','billing','partnames','prefs','clock','acct','qblists'].includes(r.id)){S[r.id]=r.id==='price'?Object.assign(S.price,r.data):r.data;snap.settings[r.id]=docOf(S[r.id]);lsnap.settings[r.id]=docOf(S[r.id])}if(r&&r.id==='audit'&&Array.isArray(r.data))S.audit=edUnion(r.data,audMine);later();return}
+ if(t==='settings'){const r=p.new;if(r&&['price','book','billing','partnames','prefs','clock','acct','qblists'].includes(r.id)){S[r.id]=r.id==='price'?Object.assign(S.price,r.data):r.data;snap.settings[r.id]=docOf(S[r.id]);lsnap.settings[r.id]=docOf(S[r.id])}if(r&&r.id==='audit'&&Array.isArray(r.data))S.audit=edUnion(r.data,audMine);if(r&&r.id==='feed'&&Array.isArray(r.data)){const was=feedGone();S.feed=feedPrune([...r.data,...feedMine]);feedPing(was)}later();return}
  if(p.eventType==='DELETE'){const id=p.old&&p.old.id;if(!id)return;
  if(t==='work'){IXV++;workVersion.delete(id);const local=S.work.find(x=>x.id===id);
  if(local&&docOf(local)!==snap.work[id])holdWork(local,JSON.parse(snap.work[id]||'null'),'Job removed');
@@ -1282,7 +1284,11 @@ const whoOrders=()=>{const o=orderBy(),pr=priceBy().filter(p=>!o.includes(p));re
 const tabsFor=()=>role()==='office'?[['reports','Orders','bill'],...(canSched()?[['board','Board','board'],['sched','Schedule','cal']]:[]),['parts','Parts','box'],['places','Locations','pin']]:role()==='admin'||role()==='foreman'?[['board','Board','board'],['sched','Schedule','cal'],['places','Locations','pin'],['parts','Parts','box'],['reports','Orders','bill']]
  :[['mine','My work','check'],['sched','Schedule','cal'],['places','Locations','pin'],['parts','Parts','box'],['day','Orders','bill']];
 const NAMES={plan:'Blueprint',parts:'Parts',walk:'Walk-through',team:'Team',edits:'Edit history',board:'Board',sched:'Schedule',places:'Locations',bills:'Invoices',mine:'My work',day:'Orders',reports:'Orders',quotes:'Quotes',quote:'Quote',work:'Job',survey:'Site survey',labels:'Labels',cut:'Cut calculator',tools:'Calculators',calc:'Calculator',duct:'Duct calculator',train:'Training',ureport:'Report',chat:'Messages',perms:'Who can do what',clock:'Time clock'};
-const unread=()=>S.reports.filter(r=>!r.read&&(role()==='admin'||role()==='office'||P(r.by).crew===S.me||r.by===S.me)).length;
+/* Read marks are per person: r.readBy={[personId]:time}. An order with the old shared r.read true still reads as read for everyone. */
+const isRead=r=>!!(r&&(r.read===true||(r.readBy&&typeof r.readBy==='object'&&r.readBy[S.me])));
+let readT=null;
+function readMark(r){if(!r||viewing()||!S.me||role()==='tech'||isRead(r))return 0;r.readBy={...(r.readBy&&typeof r.readBy==='object'?r.readBy:{}),[S.me]:new Date().toISOString()};clearTimeout(readT);readT=setTimeout(()=>{readT=null;if(!viewing())save()},300);return 1}
+const unread=()=>S.reports.filter(r=>!isRead(r)&&(role()==='admin'||role()==='office'||P(r.by).crew===S.me||r.by===S.me)).length;
 const home=()=>tabsFor()[0][0];
 let stack=[{v:'board'}],sheet=null,draft=null,msg='',anim=true,toastT;
 const ui={wsel:[],sel:[],unsel:[],xl:'',rt:'',open:null,q:'',day:today(),typeF:'All',range:'today',pv:'list',lv:'Roof',d3:false,move:false,mv:null};
@@ -1374,6 +1380,29 @@ const offKey=()=>'dunham-off|'+(S.demo?'demo|':'')+S.me;
 const offSeen=()=>{try{return JSON.parse(localStorage.getItem(offKey())||'[]')}catch(e){return []}};
 const offMine=w=>{const x=w&&w.status!=='done'&&Array.isArray(w._off)&&w._off.find(x=>x.who===S.me);return x&&w.who!==S.me&&!offSeen().includes(w.id+'|'+x.at)?x:null};
 function offAck(w){const x=offMine(w);if(!x)return 0;const k=offSeen().concat(w.id+'|'+x.at).slice(-200);try{localStorage.setItem(offKey(),JSON.stringify(k))}catch(e){}return 1}
+/* A job deleted while someone had it. The job row is gone, so the note lives in the shared settings row "feed":
+   {t:'jobGone',id,title,loc,date,who,at,by}. Kept 14 days, at most 200. Only the person it is about sees it. Got it is kept on each phone, like _off. */
+const FEED_DAYS=14,FEED_MAX=200;let feedMine=[];
+const feedK=e=>[e.t,e.id,e.who,e.at].join('|');
+function feedPrune(a){const old=Date.now()-FEED_DAYS*864e5,m=new Map();(Array.isArray(a)?a:[]).forEach(e=>{if(e&&typeof e==='object'&&e.t&&e.at&&Date.parse(e.at)>old)m.set(feedK(e),e)});return [...m.values()].sort((x,y)=>String(x.at).localeCompare(String(y.at))).slice(-FEED_MAX)}
+const feedQKey=()=>'dunham-feedq|'+(S.uid||'');
+function feedKeep(){if(S.demo)return;try{localStorage.setItem(feedQKey(),JSON.stringify(feedMine))}catch(e){}}
+function feedLoadQ(){if(S.demo)return;try{const a=JSON.parse(localStorage.getItem(feedQKey())||'[]');if(Array.isArray(a))feedMine=feedPrune([...feedMine,...a])}catch(e){}}
+function jobGoneNote(w){
+ if(!w||viewing()||!w.who||w.status==='done'||w.who===S.me)return 0;
+ const l=w.loc&&L(w.loc),e={t:'jobGone',id:w.id,title:w.title||'Job',loc:l&&l.name||'',date:w.date||'',who:w.who,at:new Date().toISOString(),by:S.me};
+ S.feed=feedPrune([...(S.feed||[]),e]);if(!S.demo){feedMine.push(e);feedKeep()}return 1}
+const feedSeenK=e=>'g:'+e.id+'|'+e.at;
+const feedGone=()=>{const seen=offSeen(),old=Date.now()-FEED_DAYS*864e5;return (S.feed||[]).filter(e=>e&&e.t==='jobGone'&&e.who===S.me&&Date.parse(e.at)>old&&!seen.includes(feedSeenK(e))&&!S.work.some(w=>w.id===e.id&&w.who===S.me))};
+function feedAck(id,at){const e=feedGone().find(x=>x.id===id&&x.at===at);if(!e)return 0;const k=offSeen().concat(feedSeenK(e)).slice(-200);try{localStorage.setItem(offKey(),JSON.stringify(k))}catch(x){}return 1}
+function feedPing(prev){if(S.demo||viewing())return;const had=new Set((prev||[]).map(feedK));feedGone().filter(e=>!had.has(feedK(e))).slice(-1).forEach(e=>toast(`${fName(P(e.by))||'Dispatch'}: deleted from your list, ${e.title}`))}
+async function feedPush(){
+ if(!feedMine.length)return true;if(!canWriteSet('feed')){feedMine=[];feedKeep();return true}
+ const sent=feedMine.slice(),g=await sb.from('settings').select('data').eq('id','feed').maybeSingle();if(g.error)return false;
+ const all=feedPrune([...(Array.isArray(g.data&&g.data.data)?g.data.data:[]),...sent]),r=await sb.from('settings').upsert({id:'feed',data:all});
+ if(r.error){if(!/row-level security|permission denied|42501/i.test((r.error.message||'')+(r.error.code||'')))return false;console.warn('feed: not allowed for this role')}
+ else S.feed=feedPrune([...all,...feedMine]);
+ feedMine=feedMine.filter(e=>!sent.includes(e));feedKeep();return true}
 /* A tech who was taken off a job keeps no access to its address or notes. Anything they type on a screen that was still open stays on their own phone for the office to look at. */
 const goneJob=w=>!!(w&&!boss()&&w.status!=='done'&&w.who!==S.me&&Array.isArray(w._off)&&w._off.some(x=>x&&x.who===S.me));
 const goneLast=w=>(w._off||[]).filter(x=>x&&x.who===S.me).slice(-1)[0]||{};
@@ -1395,10 +1424,10 @@ const asgWhat=w=>{const a=w._asg;return a.k==='new'?'New job':a.d0!==w.date?(a.u
 const asgWhen=w=>{const a=w._asg;return a.k==='move'&&a.d0&&a.d0!==w.date?`${esc(dayLabel(a.d0))} → <b>${esc(dayLabel(w.date))}</b>`:`<b>${esc(dayLabel(w.date))}</b>`};
 function asgAck(w){if(!w||viewing()||w.who!==S.me||!asgOpen(w))return 0;w._asg.ack=w._asg.at;w._asg.ackAt=new Date().toISOString();return 1}
 function asgBox(){
- const ws=S.work.filter(w=>w.who===S.me&&asgOpen(w)).sort((a,b)=>b.urgent-a.urgent||String(b._asg.at).localeCompare(String(a._asg.at))),gone=S.work.filter(offMine);
- if(!ws.length&&!gone.length)return '';
- const n=ws.length+gone.length,goneH=gone.map(w=>{const x=offMine(w),l=w.loc&&L(w.loc);return `<div class="asgi"><div class="asgm"><span class="stopk">Taken off your list</span><span class="wtitle">${esc(w.title)}</span><span class="meta">${w.who?'Now with '+esc(fName(P(w.who))||'someone else'):'Now unassigned'}${l?' · '+esc(l.name):''} · ${esc(fName(P(x.by))||'Dispatch')}, ${esc(asgT(x.at))}</span></div>${B('offAck','Got it','',w.id)}</div>`}).join('');
- return `<section class="card asg${ws.some(w=>w.urgent)?' urgent':''}" aria-label="Changes to your jobs"><h2>${n>1?'Changes to your jobs · '+n:'Change to your job'}</h2>${goneH}${ws.map(w=>{const a=w._asg,l=w.loc&&L(w.loc);
+ const ws=S.work.filter(w=>w.who===S.me&&asgOpen(w)).sort((a,b)=>b.urgent-a.urgent||String(b._asg.at).localeCompare(String(a._asg.at))),gone=S.work.filter(offMine),fg=feedGone().slice().reverse();
+ if(!ws.length&&!gone.length&&!fg.length)return '';
+ const n=ws.length+gone.length+fg.length,fgH=fg.map(e=>`<div class="asgi"><div class="asgm"><span class="stopk">Deleted from the schedule</span><span class="wtitle">${esc(e.title)}</span><span class="meta">${[e.loc&&esc(e.loc),e.date&&esc(dayLabel(e.date,true)),esc(fName(P(e.by))||'Dispatch')+', '+esc(asgT(e.at))].filter(Boolean).join(' · ')}</span></div>${B('feedAck','Got it','',e.id+'|'+e.at)}</div>`).join(''),goneH=gone.map(w=>{const x=offMine(w),l=w.loc&&L(w.loc);return `<div class="asgi"><div class="asgm"><span class="stopk">Taken off your list</span><span class="wtitle">${esc(w.title)}</span><span class="meta">${w.who?'Now with '+esc(fName(P(w.who))||'someone else'):'Now unassigned'}${l?' · '+esc(l.name):''} · ${esc(fName(P(x.by))||'Dispatch')}, ${esc(asgT(x.at))}</span></div>${B('offAck','Got it','',w.id)}</div>`}).join('');
+ return `<section class="card asg${ws.some(w=>w.urgent)?' urgent':''}" aria-label="Changes to your jobs"><h2>${n>1?'Changes to your jobs · '+n:'Change to your job'}</h2>${fgH}${goneH}${ws.map(w=>{const a=w._asg,l=w.loc&&L(w.loc);
   return `<div class="asgi"><button type="button" class="asgm" data-a="asgGo" data-v="${w.id}"><span class="stopk">${asgWhat(w)}${w.urgent?' · Urgent':''}</span><span class="wtitle">${esc(w.title)}</span><span class="meta">${asgWhen(w)}${l?' · '+esc(l.name):''} · ${esc(fName(P(a.by))||'Dispatch')}, ${esc(asgT(a.at))}</span></button>${B('asgAck','Got it',w.urgent?'primary':'',w.id)}</div>`}).join('')}</section>`;
 }
 function asgPing(p,w){
@@ -3480,7 +3509,7 @@ function vMine(){
  // Clock in stays first. Once on the clock, the shift card moves under the stop so the job and any urgent change stay on the first screen.
  const clk=clockCard(),clkTop=!clockShift(S.me),later=next.filter(w=>w!==hero&&!w.urgent),alerts=next.filter(w=>w!==hero&&w.urgent);
  return `${walkBanner()}${clkTop?clk:''}<div class="row between" style="align-items:flex-start"><div><h1>Good ${hr<12?'morning':hr<17?'afternoon':'evening'}, ${esc(me().name.split(' ')[0])}</h1><div class="meta">${new Date().toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'})} · ${now.length} job${now.length===1?'':'s'} to go${done.length?', '+done.length+' done':''}</div>${now.length+done.length?`<div class="prog" aria-label="${done.length} of ${now.length+done.length} done today"><i style="width:${Math.round(done.length/(now.length+done.length)*100)}%"></i></div>`:''}</div><span class="row" style="flex-wrap:nowrap">${B('task',I.plus+'New task','icon')}${B('walk',I.check+'Walk-through','icon')}</span></div>
- ${asgBox()}${reviewBox()}${pendBox('home')}${hero?stopCard(hero,hero===act):''}${clkTop?'':clk}
+ ${retBox()}${asgBox()}${reviewBox()}${pendBox('home')}${hero?stopCard(hero,hero===act):''}${clkTop?'':clk}
  ${rest.length||!hero?`<h2>${hero?'Also today':'Today'}</h2>`:''}${rest.map(w=>card(w,false,0,today())).join('')||(hero?'':'<div class="empty">Nothing assigned for today. Check with your foreman.</div>')}
  ${unfinishedOrders(false)}${myPartsCard()}
  ${alerts.length?'<h2>Upcoming urgent jobs</h2>'+alerts.map(w=>card(w,false)).join(''):''}
@@ -3845,19 +3874,59 @@ function vQuote(id){
 const ordTitle=r=>{const t=r.title||'',i=t.indexOf(': ');if(i>0){const pre=t.slice(0,i),core=pre.replace(/\s*\(extra work\)\s*$/i,'').replace(/\s*\(sample\)\s*$/i,'').toLowerCase().slice(0,8);if(core&&(r.locs||'').toLowerCase().includes(core))return {t:t.slice(i+2),x:/\(extra work\)/i.test(pre)}}return {t,x:false}};
 /* Orders open on the next thing to do: the oldest invoice that is stuck, or else the oldest one waiting to verify.
    Opening an order only marks it read. Verifying is still its own button. */
+/* Sent back for a fix. An accounting admin (or the owner) sends an order in review back to the tech: r.ret={by,at,why}.
+   r.retLog keeps each step: {k:'back',by,at,why} and {k:'again',by,at,note}. One send back at a time per order.
+   While it is out, the invoice cannot be verified. The tech sends it again, which clears r.ret. */
+const retOn=r=>!!(r&&r.ret&&typeof r.ret==='object'&&r.ret.at);
+const billRet=b=>b?S.reports.filter(r=>repsOf(b).includes(r.id)&&retOn(r)):[];
+const canSendBack=b=>!!b&&b.status==='draft'&&acctAdmin()&&!viewing();
+function retSend(b,why){
+ why=String(why||'').replace(/\s+/g,' ').trim().slice(0,200);
+ if(!b)return 'That invoice is not here anymore.';if(viewing())return 'View only. Tap Back to me to make changes.';
+ if(!acctAdmin())return 'Only an accounting admin can send an order back.';if(b.status!=='draft')return 'This invoice is already verified. Reopen it first.';
+ if(!why)return 'Say what needs fixing.';
+ const rs=S.reports.filter(r=>repsOf(b).includes(r.id));if(!rs.length)return 'This invoice has no order to send back.';if(rs.some(retOn))return 'This order is already sent back.';
+ const at=new Date().toISOString(),by=S.me;
+ rs.forEach(r=>{r.ret={by,at,why};r.retLog=[...(Array.isArray(r.retLog)?r.retLog:[]),{k:'back',by,at,why}].slice(-30)});return ''}
+function retAgain(r,note){
+ if(!r||!retOn(r))return 'This order is not waiting on a fix.';if(viewing())return 'View only. Tap Back to me to make changes.';if(r.by!==S.me)return 'Only the person who sent the order can send it again.';
+ note=String(note||'').replace(/\s+/g,' ').trim().slice(0,300);const at=new Date().toISOString(),by=S.me;
+ r.retLog=[...(Array.isArray(r.retLog)?r.retLog:[]),{k:'again',by,at,...(note?{note}:{})}].slice(-30);
+ if(note)r.text=(r.text||'')+'\nFixed and sent again: '+note;delete r.ret;return ''}
+const retWhen=iso=>{const d=new Date(iso);return isNaN(d)?'':d.toLocaleDateString('en-US',{month:'short',day:'numeric'})+', '+fmtT(iso)};
+function retHist(r){const h=Array.isArray(r&&r.retLog)?r.retLog:[];if(!h.length)return '';
+ return `<details class="pmlist"><summary>Sent back history · ${h.length}</summary>${h.map(e=>`<div class="edrow"><span>${e.k==='back'?'Sent back by '+esc(fName(P(e.by))||'the office')+': '+esc(e.why||''):'Fixed and sent again by '+esc(fName(P(e.by))||'the tech')+(e.note?': '+esc(e.note):'')}</span><span class="meta">${esc(retWhen(e.at))}</span></div>`).join('')}</details>`}
+/* The office side, under an invoice in review. */
+function retRow(b){
+ const out=billRet(b);
+ if(out.length){const r=out[0];return `<div class="hint warnh">Sent back to ${esc([...new Set(out.map(x=>fName(P(x.by))||'the tech'))].join(' and '))} for a fix: ${esc(r.ret.why)}. Waiting on the tech. You can verify it after they send it again.</div>`}
+ if(!canSendBack(b))return '';
+ if(ui.retAsk!==b.id)return `<div class="row">${B('retAsk','Send back for a fix','grow',b.id)}</div>`;
+ return `<div class="card retask"><label class="f">What needs fixing?<input id="retWhy" maxlength="200" autocomplete="off" placeholder="Like: Add the hours for the second visit"></label>${ui.retMsg?`<div class="err">${esc(ui.retMsg)}</div>`:''}<div class="meta">The tech sees this at the top of My work. The invoice waits until they send it again.</div><div class="row">${B('retGo','Send back','primary grow',b.id)}${B('retNo','Cancel','ghost grow',b.id)}</div></div>`}
+/* The tech side: the fix box on their own order. */
+function retFix(r){
+ if(!r||!retOn(r)||r.by!==S.me)return '';
+ return `<div class="card retfix"><h2>Sent back to you</h2><div><b>${esc(r.ret.why)}</b></div><div class="meta">${esc(fName(P(r.ret.by))||'The office')}, ${esc(retWhen(r.ret.at))}</div>
+ <div class="row">${(r.jobs||[]).filter(id=>WK(id)).map(id=>B('work',(r.jobs.length>1?'Open '+esc(WK(id).title):'Open the job'),'grow',id)).join('')}</div>
+ <label class="f">What you fixed (optional)<textarea id="retNote-${esc(r.id)}" rows="2" maxlength="300" placeholder="Like: Added the second visit hours"></textarea></label>${ui.retMsg&&ui.retFor===r.id?`<div class="err">${esc(ui.retMsg)}</div>`:''}
+ <div class="row">${B('retAgain','Send it again','primary grow',r.id)}</div></div>`}
+/* Top of My work. */
+function retBox(){
+ if(viewing())return '';const rs=S.reports.filter(r=>r.by===S.me&&retOn(r)).sort((a,b)=>String(b.ret.at).localeCompare(String(a.ret.at)));if(!rs.length)return '';
+ return `<section class="card asg urgent" aria-label="Orders sent back to you">${rs.map(r=>`<div class="asgi"><div class="asgm"><span class="stopk">Order ${esc(r.no||'')}</span><span class="wtitle">Sent back to you: ${esc(r.ret.why)}</span><span class="meta">${esc(r.locs||'')}${r.locs?' · ':''}${esc(fName(P(r.ret.by))||'The office')}, ${esc(retWhen(r.ret.at))}</span></div>${B('retOpen','Open the order','primary',r.id)}</div>`).join('')}</section>`}
 /* The office queue. Each count is the length of the list it opens, each invoice is listed once even when several orders share it, and opening anything changes nothing but who has read it. */
 function ordQ(){const one=a=>{const seen=new Set();return a.filter(b=>!seen.has(b.id)&&seen.add(b.id))},rep1=b=>S.reports.find(r=>repsOf(b).includes(r.id)),byD=(a,b)=>String(a.date).localeCompare(String(b.date));
  const why=b=>b.priced===false?'Not priced yet':(b.flags||[])[0]||(billIssues(b)?billIssues(b)+' thing'+(billIssues(b)>1?'s':'')+' to check':'');
- const ds=one(S.bills.filter(b=>b.status==='draft'&&rep1(b))).sort(byD);
- return {why,rep1,stuck:ds.filter(b=>why(b)),wait:ds.filter(b=>!why(b)),free:S.work.filter(w=>w.loc&&w.status==='done'&&!w.rep).sort((a,b)=>String(a.doneOn).localeCompare(String(b.doneOn))),ready:one(S.bills.filter(b=>b.status!=='draft'&&rep1(b)&&invState(b)==='unsent')).sort(byD),unread:S.reports.filter(r=>!r.read).length,late:lateInvs().length}}
+ const ds=one(S.bills.filter(b=>b.status==='draft'&&rep1(b)&&!billRet(b).length)).sort(byD),back=one(S.bills.filter(b=>b.status==='draft'&&billRet(b).length)).sort(byD);
+ return {why,rep1,back,stuck:ds.filter(b=>why(b)),wait:ds.filter(b=>!why(b)),free:S.work.filter(w=>w.loc&&w.status==='done'&&!w.rep).sort((a,b)=>String(a.doneOn).localeCompare(String(b.doneOn))),ready:one(S.bills.filter(b=>b.status!=='draft'&&rep1(b)&&invState(b)==='unsent')).sort(byD),unread:S.reports.filter(r=>!isRead(r)).length,late:lateInvs().length}}
 function ordNext(){const q=ordQ(),bl=b=>{const nos=S.reports.filter(r=>repsOf(b).includes(r.id)).map(r=>r.no||r.title).join(', ');return [short(b.date),L(b.loc)?.name,'order '+nos].filter(Boolean).join(' · ')};
- const secs=[['Needs a look first',q.stuck,b=>B('oJump',esc(bl(b))+`<span class="meta qwhy">${esc(q.why(b))}</span>`,'ghost',q.rep1(b).id)],
+ const secs=[['Sent back, waiting on the tech',q.back,b=>B('oJump',esc(bl(b))+`<span class="meta qwhy">${esc(billRet(b)[0].ret.why)}</span>`,'ghost',billRet(b)[0].id)],['Needs a look first',q.stuck,b=>B('oJump',esc(bl(b))+`<span class="meta qwhy">${esc(q.why(b))}</span>`,'ghost',q.rep1(b).id)],
   ['Finished without an order',q.free,w=>B('work',esc([w.doneOn&&short(w.doneOn),L(w.loc)?.name,w.title,P(w.doneBy)?.name].filter(Boolean).join(' · ')),'ghost',w.id)],
   ['Waiting to verify',q.wait,b=>B('oJump',esc(bl(b)),'ghost',q.rep1(b).id)],
   ['Verified, invoice not sent yet',q.ready,b=>B('oJump',esc(bl(b)),'ghost',q.rep1(b).id)]].filter(x=>x[1].length);
  if(!secs.length&&!q.unread&&!q.late)return '';const lim=ui.qAll?999:6;
  return `<div class="card nextcard oq"><h2>What needs you</h2>${secs.length?secs.map(([t,a,f],k)=>`<details class="pmlist"${k===0?' open':''}><summary>${t} · ${a.length}</summary>${a.slice(0,lim).map(f).join('')}${a.length>lim?B('qAll','Show all '+a.length,'ghost sm'):''}</details>`).join(''):'<div>Nothing waiting on the office.</div>'}
- <div class="row"><span class="meta">Orders nobody has opened yet: <b>${q.unread}</b></span><span class="meta">Invoices past due: <b>${q.late}</b></span></div><div class="meta">Opening an order only marks it read for everyone. It does not verify it, send it or mark it paid.</div></div>`}
+ <div class="row"><span class="meta">Orders you have not opened yet: <b>${q.unread}</b></span><span class="meta">Invoices past due: <b>${q.late}</b></span></div><div class="meta">Opening an order only marks it read for you. It does not verify it, send it or mark it paid.</div></div>`}
 function vOrders(){
  const showPrice=role()==='admin'||role()==='office';if(showPrice&&priceRead())priceBills();
  const crew=role()==='admin'||role()==='office'?null:S.people.filter(p=>p.id===S.me||p.crew===S.me).map(p=>p.id);
@@ -3879,8 +3948,8 @@ function vOrders(){
  ${showPrice?`<div class="stat"><div><b>${moneyK(tot('draft'))}</b>Waiting to verify</div><div><b>${moneyK(tot('ok'))}</b>Verified</div><div><b>${moneyK(S.bills.reduce((a,b)=>a+calc(b).profit,0))}</b>Profit, all orders</div></div>
  <div class="row">${B('of','All','chip'+(f==='all'?' on':''),'all')}${B('of','To verify '+nd,'chip'+(f==='draft'?' on':''),'draft')}${B('of','Verified','chip'+(f==='ok'?' on':''),'ok')}</div>`:''}
  <input id="oq" type="search" placeholder="Order, customer, tech or notes" value="${esc(ui.oq||'')}" aria-label="Search orders">
- ${days.map(d=>`<h2>${dayLabel(d,true)}</h2><div class="repgrid">`+rs.filter(r=>r.date===d).map(r=>{const b=billOf(r),ot=ordTitle(r);return `<div id="order-${esc(r.id)}" class="card${ui.open===r.id?' open':''}"><button type="button" class="wmain" style="padding:0" data-a="rOpen" data-v="${r.id}"><span class="wtop"><span class="wtitle">${esc(ot.t||'Order '+(r.no||''))}</span>${showPrice&&b?(b.status==='draft'?pill('p-Needs','To verify'):pill('p-done','Verified')):r.read?pill('p-done','Read'):pill('p-doing','New')}</span><span class="meta">${esc(r.locs||'No customer')} · ${esc(P(r.by)?.name||'')} · ${r.time}${showPrice&&b&&b.priced!==false?' · <b>'+money(calc(b).charge)+'</b>':''}</span><span class="meta">Order ${esc(r.no||'(number coming)')}${ot.x?' · extra work':''}</span></button>
-  ${ui.open===r.id?`${showPrice&&b?`<details class="pmlist"><summary>What the tech sent</summary><pre>${esc(r.text)}</pre></details>`:`<pre>${esc(r.text)}</pre>`}${repPhotos(r.jobs)}${showPrice?payHrsRows(r.jobs):''}${showPrice&&b?billCard(b):''}<div class="row">${B('copyRep','Copy order','grow',r.id)}</div>${edLink('reports',r.id)}${b?edLink('bills',b.id).replace('Edit history','Invoice edit history'):''}`:''}</div>`}).join('')+'</div>').join('')+(cut?B('oAll','Show all '+rs.length+' orders','ghost'):'')||`<div class="empty">${q||f!=='all'?'No orders match.':'No orders yet. When a tech submits one, it shows up here.'}</div>`}
+ ${days.map(d=>`<h2>${dayLabel(d,true)}</h2><div class="repgrid">`+rs.filter(r=>r.date===d).map(r=>{const b=billOf(r),ot=ordTitle(r);return `<div id="order-${esc(r.id)}" class="card${ui.open===r.id?' open':''}"><button type="button" class="wmain" style="padding:0" data-a="rOpen" data-v="${r.id}"><span class="wtop"><span class="wtitle">${esc(ot.t||'Order '+(r.no||''))}</span>${retOn(r)?pill('p-urgent','Sent back'):showPrice&&b?(b.status==='draft'?pill('p-Needs','To verify'):pill('p-done','Verified')):isRead(r)?pill('p-done','Read'):pill('p-doing','New')}</span><span class="meta">${esc(r.locs||'No customer')} · ${esc(P(r.by)?.name||'')} · ${r.time}${showPrice&&b&&b.priced!==false?' · <b>'+money(calc(b).charge)+'</b>':''}</span><span class="meta">Order ${esc(r.no||'(number coming)')}${ot.x?' · extra work':''}</span></button>
+  ${ui.open===r.id?`${showPrice&&b?`<details class="pmlist"><summary>What the tech sent</summary><pre>${esc(r.text)}</pre></details>`:`<pre>${esc(r.text)}</pre>`}${retFix(r)}${retOn(r)&&r.by!==S.me?`<div class="hint warnh">Sent back to ${esc(fName(P(r.by))||'the tech')}: ${esc(r.ret.why)}</div>`:''}${retHist(r)}${repPhotos(r.jobs)}${showPrice?payHrsRows(r.jobs):''}${showPrice&&b?billCard(b):''}<div class="row">${B('copyRep','Copy order','grow',r.id)}</div>${edLink('reports',r.id)}${b?edLink('bills',b.id).replace('Edit history','Invoice edit history'):''}`:''}</div>`}).join('')+'</div>').join('')+(cut?B('oAll','Show all '+rs.length+' orders','ghost'):'')||`<div class="empty">${q||f!=='all'?'No orders match.':'No orders yet. When a tech submits one, it shows up here.'}</div>`}
  ${timesheet()}
  ${showPrice?pricingCard():''}`;
 }
@@ -4002,7 +4071,7 @@ const billCard=b=>{const ed=b=>b.status==='draft'&&acctAdmin(),dr=b=>b.status===
   <div class="totals">${c.tax?`<div><span>Parts tax ${b.tax}%</span><b>${money(c.tax)}</b></div>`:''}<div><span>Our cost</span><b>${money(c.cost)}</b></div><div><span>We charge</span><b>${money(c.charge)}</b></div><div><span>Profit</span><b class="${c.margin<20&&BL(b.loc).bill!=='contract'?'lowm':''}">${money(c.profit)} · ${c.margin}%</b></div></div>${agNote(b)}
   ${(()=>{const n=billIssues(b);return B('bchk',(dr(b)?'Review everything before you verify':'See everything on this invoice')+(n?' · '+n+' to check':''),(dr(b)?'primary ':'')+'grow',b.id)})()}
   ${cmbRow(b)}
-  <div class="row">${B('copyBill','Copy invoice','grow',b.id)}${(b.jobs||[]).length?B('copyVisit','Copy visit report','grow',b.id):''}${dr(b)?B('verify','Looks right, verify','grow',b.id):acctAdmin()?B('unverify','Reopen','grow',b.id):''}</div></div>`})(b)};
+  <div class="row">${B('copyBill','Copy invoice','grow',b.id)}${(b.jobs||[]).length?B('copyVisit','Copy visit report','grow',b.id):''}${dr(b)?(billRet(b).length?'':B('verify','Looks right, verify','grow',b.id)):acctAdmin()?B('unverify','Reopen','grow',b.id):''}</div>${retRow(b)}</div>`})(b)};
 const pricingCard=()=>` ${sp_()?`<div class="hint">The app keeps the books: invoices, payments and spending are in Invoices and Books above. Download them there for your accountant.</div>`:''}
  ${acctAdmin()?'':'<div class="hint">You can review and verify invoices. Changing prices or amounts needs an accounting admin.</div>'}
  <div class="card prcard${ui.prOpen?' open':''}"><button type="button" class="dgh" data-a="prOpen"><b>Pricing used for drafts</b><span class="meta">${ui.prOpen?'Hide':'Show'}</span></button><div class="meta">Sample numbers. Changes apply to new drafts.${acctAdmin()?'':' Only an accounting admin can change these.'}</div>
@@ -4028,7 +4097,7 @@ function vBills(){
   ${ed(b)?`<label class="f">Sales tax on parts %<input id="bt-${b.id}" type="number" inputmode="decimal" step="0.25" min="0" data-btax="${b.id}" value="${b.tax??''}" placeholder="0"></label>`:''}
   <div class="totals">${c.tax?`<div><span>Parts tax ${b.tax}%</span><b>${money(c.tax)}</b></div>`:''}<div><span>Our cost</span><b>${money(c.cost)}</b></div><div><span>We charge</span><b>${money(c.charge)}</b></div><div><span>Profit</span><b class="${c.margin<20&&BL(b.loc).bill!=='contract'?'lowm':''}">${money(c.profit)} · ${c.margin}%</b></div></div>${agNote(b)}
   ${cmbRow(b)}
-  <div class="row">${B('copyBill','Copy invoice','grow',b.id)}${(b.jobs||[]).length?B('copyVisit','Copy visit report','grow',b.id):''}${dr(b)?B('verify','Looks right, verify','primary grow',b.id):acctAdmin()?B('unverify','Reopen','grow',b.id):''}</div></div>`}).join('')||`<div class="empty">${f==='draft'?'Nothing to verify. When a tech sends a report, the priced draft shows up here.':'No verified invoices yet.'}</div>`}</div>
+  <div class="row">${B('copyBill','Copy invoice','grow',b.id)}${(b.jobs||[]).length?B('copyVisit','Copy visit report','grow',b.id):''}${dr(b)?(billRet(b).length?'':B('verify','Looks right, verify','primary grow',b.id)):acctAdmin()?B('unverify','Reopen','grow',b.id):''}</div>${retRow(b)}</div>`}).join('')||`<div class="empty">${f==='draft'?'Nothing to verify. When a tech sends a report, the priced draft shows up here.':'No verified invoices yet.'}</div>`}</div>
  
  ${acctAdmin()?'':'<div class="hint">You can review and verify invoices. Changing prices or amounts needs an accounting admin.</div>'}
  <div class="card prcard${ui.prOpen?' open':''}"><button type="button" class="dgh" data-a="prOpen"><b>Pricing used for drafts</b><span class="meta">${ui.prOpen?'Hide':'Show'}</span></button><div class="meta">Sample numbers. Changes apply to new drafts.${acctAdmin()?'':' Only an accounting admin can change these.'}</div>
@@ -5184,7 +5253,7 @@ function demoQbLists(locs){
 }
 function startDemo(){
  const preview=demoPreview();
- S.demo=true;uidSeed=1;demoSeed();S.me=S.real='daniel';chDemo();let picked=false;{let r='';try{r=sessionStorage.getItem('dh_demorole')||'';sessionStorage.removeItem('dh_demorole')}catch(e){}const p=preview||(r==='admin'?'daniel':r==='tech'?'chris':r==='foreman'?'david':r==='office'?(S.people.find(x=>x.role==='office')||{}).id:'');if(p&&ix('p',S.people,p)){S.me=p;picked=true}}
+ S.demo=true;S.feed=[];feedMine=[];uidSeed=1;demoSeed();S.me=S.real='daniel';chDemo();let picked=false;{let r='';try{r=sessionStorage.getItem('dh_demorole')||'';sessionStorage.removeItem('dh_demorole')}catch(e){}const p=preview||(r==='admin'?'daniel':r==='tech'?'chris':r==='foreman'?'david':r==='office'?(S.people.find(x=>x.role==='office')||{}).id:'');if(p&&ix('p',S.people,p)){S.me=p;picked=true}}
  [['rfp',['rfp-EF3'],'Replace EF-3 belt and bearings','draft'],['rfp',['rfp-CH2'],'Replace CH-2 condenser fan motor','sent']].forEach(([loc,us,title,st])=>{const q={id:uid(),no:qNo(),qd:mdY(today()),date:today(),by:'david',loc,units:us,title,scope:'',lines:[],status:st,valid:D(30),notes:''};autoLines(q);S.quotes.push(q)});[['ivc-RTU1',150,'Replace RTU-1 (2007 Trane, compressor failed) with a new Carrier 10 ton'],['ivc-RTU4',120,'Replace RTU-4 (cracked heat exchanger) with a new Carrier 5 ton']].forEach(([u,d,title])=>{const q={id:uid(),no:qNo(),qd:mdY(D(-d)),date:D(-d),by:'david',loc:'ivc',units:[u],title,scope:'',lines:[],status:'accepted',valid:D(-d+30),notes:'Customer approved by email.'};autoLines(q);S.quotes.push(q)});S.mode=null;sheet=null;stack=[{v:home()}];anim=true;
  uidSeed=0;lsInit();S.audit=[];audMine=[];if(picked)stack=[{v:home()}];else restorePlace();try{history.replaceState(null,'',preview?location.pathname+'#demo':'#demo')}catch(e){}render();
 }
@@ -5915,7 +5984,7 @@ function shBchk(id){
   ${inLines.has(p.id)||p.for==='stock'?'':`<div class="meta" style="color:var(--warn)">Not on this invoice yet.${ed&&acctAdmin()&&!b.lines.some(l=>l.proj)?' '+B('puLines','Add as lines','sm',b.id):''}</div>`}</div>`).join('')}`:''}
  <h2>Who did what</h2>${facts.length?`<div class="srcjob">${facts.sort((a,b)=>String(a.k).localeCompare(String(b.k))).map(f=>`<div class="edrow"><span>${esc(f.t)}</span><span class="meta">${longDate(String(f.k).slice(0,10))}</span></div>`).join('')}</div>`:''}
  ${canAudit()&&edits.length?`<div class="f">Changes made after</div><div class="srcjob">${edits.slice(0,ui.bchkAll?200:8).map(e=>`<div class="edrow"><span><b>${esc(pName(e.by))}</b> ${edVerb(e)} ${esc(e.name||'')}${e.k==='edit'&&(e.ch||[]).length?': '+esc(e.ch.slice(0,3).map(x=>x[0]+(x[2]?' to '+x[2]:'')).join('; '))+(e.ch.length>3?' and '+(e.ch.length-3)+' more':''):''}</span><span class="meta">${edDay(e.at)} ${edTime(e.at)}</span></div>`).join('')}${edits.length>8&&!ui.bchkAll?B('bchkAll','Show all '+edits.length,'ghost'):''}</div>`:''}${edLink('bills',b.id)}
- <div class="row stick">${B('copyBill','Copy invoice','grow',b.id)}${(b.jobs||[]).length?B('copyVisit','Copy visit report','grow',b.id):''}${ed?B('verify','Looks right, verify','primary grow',b.id):acctAdmin()?B('unverify','Reopen','grow',b.id):''}</div>`}
+ ${retRow(b)}<div class="row stick">${B('copyBill','Copy invoice','grow',b.id)}${(b.jobs||[]).length?B('copyVisit','Copy visit report','grow',b.id):''}${ed?(billRet(b).length?'':B('verify','Looks right, verify','primary grow',b.id)):acctAdmin()?B('unverify','Reopen','grow',b.id):''}</div>`}
 /* ===== Part request detail, stock detail, unit parts ===== */
 const dgSysD=()=>{const s=dgSys(U(ui.dg.u).type);return ui.dg.extra&&ui.dg.extra.length?[...s,['Not listed',ui.dg.extra]]:s};
 const STEPS=['requested','ordered','ready','installed'];
@@ -6080,7 +6149,7 @@ function bulkSave(){const b=ui.bk,ws=ui.wsel.map(WK).filter(Boolean);if(!ws.leng
  if(b.merge){
   const issue=mergeIssue(ws);if(issue){msg=issue;b.merge=false;return}
   const first=ws[0],nw={id:uid(),title:b.title.trim()||'Work list: '+ws.length+' tasks',loc:first.loc,units:[...new Set(ws.flatMap(w=>w.units))],date:b.date||ws.map(w=>w.date).sort()[0],who:b.who==='keep'?(new Set(ws.map(w=>w.who||null)).size===1?ws[0].who||null:null):b.who||null,urgent:b.urgent?b.urgent==='1':ws.some(w=>w.urgent),ot:ws.some(w=>w.ot),status:ws.some(w=>w.status==='doing')?'doing':'todo',checks:Object.assign({},...ws.map(w=>w.checks)),hours:'',parts:ws.flatMap(w=>w.parts),notes:ws.filter(w=>w.notes).map(w=>w.title+': '+w.notes).join('\n'),...(ws.some(w=>w.onote)?{onote:ws.filter(w=>w.onote).map(w=>w.title+': '+w.onote).join('\n')}:{}),tasks:ws.flatMap(w=>w.tasks?.length?w.tasks.map(t=>({...t,u:t.u||w.units})):[{t:w.title,u:w.units,done:false}])};
-  S.work.push(nw);asgNow(nw);const gone=new Set(ws.map(w=>w.id));S.work=S.work.filter(w=>!gone.has(w.id));S.partreq.forEach(r=>{if(gone.has(r.install))r.install=nw.id;if(gone.has(r.job))r.job=nw.id});toast('One job with '+nw.tasks.length+' tasks'+(nw.who?' for '+P(nw.who).name:''))}
+  S.work.push(nw);asgNow(nw);const gone=new Set(ws.map(w=>w.id));ws.filter(w=>w.who!==nw.who).forEach(jobGoneNote);S.work=S.work.filter(w=>!gone.has(w.id));S.partreq.forEach(r=>{if(gone.has(r.install))r.install=nw.id;if(gone.has(r.job))r.job=nw.id});toast('One job with '+nw.tasks.length+' tasks'+(nw.who?' for '+P(nw.who).name:''))}
  else{const keep=b.who==='keep';ws.forEach(w=>{if(!keep)w.who=b.who||null;if(b.date)w.date=b.date;if(b.urgent)w.urgent=b.urgent==='1';asgNow(w)});toast(ws.length+' job'+(ws.length>1?'s':'')+(keep?' saved':b.who?' assigned to '+P(b.who).name:' unassigned'))}
  ui.wsel=[];ui.bk=null;sheet=null;msg='';
 }
@@ -6097,7 +6166,7 @@ function bulkClick(a,v){
  case 'bulk':if(!ui.wsel.length)return 1;ui.bk={who:'keep',date:'',urgent:'',merge:false,title:'',allOk:false};ui.bkDel=false;msg='';ui.bk.snap=bkSig();sheet={k:'bulk',fresh:1};return 1;
  case 'bkWho':ui.bk.who=v;return 1;
  case 'bulkSave':bulkSave();return 1;
- case 'bulkDel':{if(!canBulkDel()){ui.bkDel=false;toast(viewing()?'View only. Tap Back to me to make changes.':'Only an admin can delete jobs.');return 1}{const st=bkStale();if(st){msg=st;ui.bkDel=false;return 1}}if(!ui.bkDel){ui.bkDel=true;return 1}const onBill=new Set(S.bills.flatMap(q=>q.jobs||[])),all=ui.wsel.filter(i=>WK(i)),gone=new Set(all.filter(i=>WK(i).status!=='done'&&!onBill.has(i))),kept=all.length-gone.size;if(!gone.size){ui.bkDel=false;toast(all.length?'Nothing deleted. Finished jobs and jobs on an invoice stay.':'Those jobs are not here anymore.');return 1}S.work.forEach(w=>{if(gone.has(w.id)&&w.auto)(w.units||[]).forEach(i=>{const u=U(i);if(u&&!(u.autoSkip||[]).includes(w.id))(u.autoSkip=u.autoSkip||[]).push(w.id)})});S.work=S.work.filter(w=>!gone.has(w.id));toast(gone.size+' deleted'+(kept?'. '+kept+' kept because they are finished or on an invoice.':''));ui.wsel=[];ui.bkDel=false;sheet=null;return 1}
+ case 'bulkDel':{if(!canBulkDel()){ui.bkDel=false;toast(viewing()?'View only. Tap Back to me to make changes.':'Only an admin can delete jobs.');return 1}{const st=bkStale();if(st){msg=st;ui.bkDel=false;return 1}}if(!ui.bkDel){ui.bkDel=true;return 1}const onBill=new Set(S.bills.flatMap(q=>q.jobs||[])),all=ui.wsel.filter(i=>WK(i)),gone=new Set(all.filter(i=>WK(i).status!=='done'&&!onBill.has(i))),kept=all.length-gone.size;if(!gone.size){ui.bkDel=false;toast(all.length?'Nothing deleted. Finished jobs and jobs on an invoice stay.':'Those jobs are not here anymore.');return 1}S.work.forEach(w=>{if(gone.has(w.id)&&w.auto)(w.units||[]).forEach(i=>{const u=U(i);if(u&&!(u.autoSkip||[]).includes(w.id))(u.autoSkip=u.autoSkip||[]).push(w.id)})});S.work.filter(w=>gone.has(w.id)).forEach(jobGoneNote);S.work=S.work.filter(w=>!gone.has(w.id));toast(gone.size+' deleted'+(kept?'. '+kept+' kept because they are finished or on an invoice.':''));ui.wsel=[];ui.bkDel=false;sheet=null;return 1}
  case 'qtAdd':{const u=U(v),el=document.getElementById('qt-'+v),t=(el?.value||'').trim();if(!t){el?.focus();return 0}S.work.push({id:uid(),title:t+' '+u.tag,loc:u.loc,units:[u.id],date:today(),who:null,urgent:false,ot:false,status:'todo',checks:{},hours:'',parts:[],notes:''});toast('Added to '+u.tag);return 1}
  case 'wtAdd':{const w=WK(v),el=document.getElementById('wta-'+v),t=(el?.value||'').trim();if(!t){el?.focus();return 0}(w.tasks=w.tasks||[]).push({t,u:w.units.length===1?w.units.slice():[],done:false});return 1}
  case 'rhq':ui.rh=v;return 1;
@@ -6642,7 +6711,7 @@ function openFoundOrder(id){
 function sentOrder(id){
  const r=S.reports.find(o=>o.id===id),close=B('close','Close','ghost');
  if(!r||r.by!==S.me)return close+'<div class="empty">This order is no longer available.</div>';
- return `<div class="wtop"><h1>Order ${esc(r.no||'')}</h1>${close}</div><div class="meta">${esc(longDate(r.date))} · ${esc(r.title)}</div><pre>${esc(r.text)}</pre>${repPhotos(r.jobs)}${B('copyRep','Copy order','',id)}`;
+ return `<div class="wtop"><h1>Order ${esc(r.no||'')}</h1>${close}</div><div class="meta">${esc(longDate(r.date))} · ${esc(r.title)}</div>${retFix(r)}${retHist(r)}<pre>${esc(r.text)}</pre>${repPhotos(r.jobs)}${B('copyRep','Copy order','',id)}`;
 }
 function recentKey(){
  return 'dunham-recent:'+JSON.stringify([S.demo?'demo':S.uid,S.me,role(),priceRead()]);
@@ -7073,13 +7142,19 @@ if(a==='chatLeave'){if(viewing())return;if(!confirm('Leave this chat? You will s
   case 'work':sheet=null;go('work',v);break;
   case 'asgGo':{const w=WK(v);if(w&&!w.urgent&&asgAck(w))save();sheet=null;go('work',v);break}
   case 'offAck':{const w=WK(v);if(offAck(w))toast('Got it.');break}
+  case 'retAsk':{const b=S.bills.find(x=>x.id===v);if(!canSendBack(b)){toast(viewing()?'View only. Tap Back to me to make changes.':'Only an accounting admin can send an order back.');break}ui.retAsk=v;ui.retMsg='';setTimeout(()=>document.getElementById('retWhy')?.focus(),60);break}
+  case 'retNo':ui.retAsk=null;ui.retMsg='';break;
+  case 'retGo':{const b=S.bills.find(x=>x.id===v),err=retSend(b,val('retWhy'));if(err){ui.retMsg=err;ui.retAsk=v;break}ui.retAsk=null;ui.retMsg='';save();toast('Sent back to '+([...new Set(billRet(b).map(r=>fName(P(r.by))))].filter(Boolean).join(' and ')||'the tech')+'.');break}
+  case 'retOpen':openFoundOrder(v);break;
+  case 'retAgain':{const r=S.reports.find(x=>x.id===v),err=retAgain(r,val('retNote-'+v));ui.retFor=v;if(err){ui.retMsg=err;break}ui.retMsg='';ui.retFor=null;save();toast('Sent again. The office will check it.');break}
+  case 'feedAck':{if(viewing()){toast('View only. Tap Back to me to make changes.');break}const i=v.lastIndexOf('|');if(feedAck(v.slice(0,i),v.slice(i+1)))toast('Got it.');break}
   case 'keptClr':keptClear(v);toast('Cleared from this phone.');break;
    case 'asgAck':{const w=WK(v);if(asgAck(w)){save();toast(w.urgent?'Got it. Dispatch can see you saw the change.':'Got it.')}break}
   case 'selAll':{const ids=v.split(',');ui.wsel=ids.every(isSel)?ui.wsel.filter(x=>!ids.includes(x)):[...new Set([...ui.wsel,...ids])];break}
   case 'chAll':ui.chAll=ui.chAll===v?null:v;break;
   case 'assign':sheet={k:'assign',id:v,fresh:1};break;
   case 'setWho':{const sw=WK(sheet.id);sw.who=v||null;asgNow(sw);sheet=null;toast(v?'Assigned to '+P(v).name:'Moved to Unassigned');break}
-  case 'del':if(sheet.del){const dw=WK(v);if(dw&&dw.auto)dw.units.forEach(i=>{const u=U(i);if(u)(u.autoSkip=u.autoSkip||[]).push(dw.id)});S.work=S.work.filter(w=>w.id!==v);sheet=null;if(cur().v==='work'&&cur().a===v)back();toast('Deleted');break}
+  case 'del':if(sheet.del){const dw=WK(v);jobGoneNote(dw);if(dw&&dw.auto)dw.units.forEach(i=>{const u=U(i);if(u)(u.autoSkip=u.autoSkip||[]).push(dw.id)});S.work=S.work.filter(w=>w.id!==v);sheet=null;if(cur().v==='work'&&cur().a===v)back();toast('Deleted');break}
    sheet.del=1;b.textContent='Tap again to delete';return;
   case 'new':{const d={title:'',loc:'',units:[],date:cur().v==='sched'?ui.day:today(),who:null,urgent:false};
    if(v.startsWith('@'))d.loc=v.slice(1);else if(v.startsWith('u:')){const u=U(v.slice(2));d.loc=u.loc;d.units=[u.id]}else if(v.startsWith('us:')){const ids=v.slice(3).split(',').filter(x=>ix('u',S.units,x));d.loc=U(ids[0]).loc;d.units=ids}else if(/^\d{4}-/.test(v))d.date=v;
@@ -7172,7 +7247,7 @@ if(a==='chatLeave'){if(viewing())return;if(!confirm('Leave this chat? You will s
   case 'qdup':{const o=QQ(v),q=JSON.parse(JSON.stringify(o));delete q._log;Object.assign(q,{id:uid(),no:qNo(),qd:mdY(today()),date:today(),by:S.me,status:'draft',valid:D(30)});delete q.job;S.quotes.unshift(q);stack[stack.length-1]={v:'quote',a:q.id};anim=true;scrollTo(0,0);toast('Copied as quote '+q.no);break}
   case 'qprint':{const q=QQ(v),pq=document.getElementById('printq');pq.innerHTML=`<div class="qdoc"><img src="logo-light.svg" alt="Dunham HVAC" style="width:200px"><pre>${esc(quoteText(q))}</pre></div>`;document.body.classList.add('pq');setTimeout(()=>{try{window.print()}catch(e){}document.body.classList.remove('pq')},50);return}
   case 'quotes':go('quotes');break;
-  case 'verify':{const bl=S.bills.find(q=>q.id===v);if(!bl){toast('That invoice is not here anymore.');return}if(bl.status!=='draft'){toast('That invoice is already verified.');return}if(!canVerify()){toast('You do not have access to verify invoices.');return}bl.status='verified';if(sheet&&sheet.k==='bchk')sheet=null;toast('Verified');break}
+  case 'verify':{const bl=S.bills.find(q=>q.id===v);if(!bl){toast('That invoice is not here anymore.');return}if(bl.status!=='draft'){toast('That invoice is already verified.');return}if(!canVerify()){toast('You do not have access to verify invoices.');return}if(billRet(bl).length){toast('This order was sent back for a fix. Verify it after the tech sends it again.');return}bl.status='verified';if(sheet&&sheet.k==='bchk')sheet=null;toast('Verified');break}
   case 'unverify':{const bl=S.bills.find(q=>q.id===v);if(!bl){toast('That invoice is not here anymore.');return}if(bl.status==='draft'){toast('That invoice is already open.');return}if(!canReopen()){toast('Only accounting can reopen an invoice.');return}bl.status='draft';ui.bf='draft';break}
   case 'addLine':S.bills.find(q=>q.id===v).lines.push({desc:'',qty:1,cost:0,price:0});break;
   case 'rmLine':S.bills.find(q=>q.id===x).lines.splice(+y,1);break;
@@ -7200,8 +7275,8 @@ if(a==='chatLeave'){if(viewing())return;if(!confirm('Leave this chat? You will s
   case 'addExtra':{const l=val('xl'),t=val('xt');if(!l||!t){toast('Pick the customer and say what you did.');return}
    S.work.push({id:uid(),title:t,loc:l,units:[],date:today(),who:S.me,urgent:false,status:'done',doneOn:today(),doneBy:S.me,checks:{},hours:val('xh')||'',parts:[],notes:''});toast('Added and checked');break}
   case 'qAll':ui.qAll=!ui.qAll;break;
-  case 'oJump':{const r=S.reports.find(q=>q.id===v);if(!r)break;const b=S.bills.find(x=>repsOf(x).includes(r.id));if(ui.of==='ok'&&b&&b.status==='draft')ui.of='draft';if(ui.oq){const q=ui.oq.toLowerCase();if(!qmatch(q,r.no+' '+r.title+' '+r.locs+' '+(P(r.by)?.name||'')+' '+(r.text||'')))ui.oq=''}ui.oAll=true;ui.open=r.id;if(!viewing())r.read=true;setTimeout(()=>{const e=document.getElementById('order-'+r.id);if(e)e.scrollIntoView({behavior:scrollMode(),block:'start'})},40);break}
-  case 'rOpen':{ui.open=ui.open===v?null:v;const r=S.reports.find(q=>q.id===v);if(ui.open&&r&&!viewing())r.read=true;break}
+  case 'oJump':{const r=S.reports.find(q=>q.id===v);if(!r)break;const b=S.bills.find(x=>repsOf(x).includes(r.id));if(ui.of==='ok'&&b&&b.status==='draft')ui.of='draft';if(ui.oq){const q=ui.oq.toLowerCase();if(!qmatch(q,r.no+' '+r.title+' '+r.locs+' '+(P(r.by)?.name||'')+' '+(r.text||'')))ui.oq=''}ui.oAll=true;ui.open=r.id;readMark(r);setTimeout(()=>{const e=document.getElementById('order-'+r.id);if(e)e.scrollIntoView({behavior:scrollMode(),block:'start'})},40);break}
+  case 'rOpen':{ui.open=ui.open===v?null:v;const r=S.reports.find(q=>q.id===v);if(ui.open&&r)readMark(r);break}
   case 'copyRep':return copy(S.reports.find(q=>q.id===v).text,b);
   default:return;
  }
