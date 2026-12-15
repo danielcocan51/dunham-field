@@ -3908,6 +3908,34 @@ const ordTitle=r=>{const t=r.title||'',i=t.indexOf(': ');if(i>0){const pre=t.sli
    While it is out, the invoice cannot be verified. The tech sends it again, which clears r.ret. */
 const retOn=r=>!!(r&&r.ret&&typeof r.ret==='object'&&r.ret.at);
 const billRet=b=>b?S.reports.filter(r=>repsOf(b).includes(r.id)&&retOn(r)):[];
+/* Ask to change a sent order. The person who sent it asks with a reason (r.editReq={by,at,why}); the office lets them change it (a send back) or says no (editReq.ans={k:'no',by,at}).
+   On the live app the ask goes through the server function request_order_edit, because the person who sent an order cannot change it directly. */
+const reqOn=r=>!!(r&&r.editReq&&typeof r.editReq==='object'&&r.editReq.at&&!r.editReq.ans&&!retOn(r));
+const billReq=b=>b?S.reports.filter(r=>repsOf(b).includes(r.id)&&reqOn(r)):[];
+const reqWhy=r=>(fName(P(r.editReq.by)||P(r.by))||'The tech')+' asked to change it: '+r.editReq.why;
+async function reqSend(r,why){
+ why=String(why||'').replace(/\s+/g,' ').trim();
+ if(!r)return 'That order is not here anymore.';if(viewing())return 'View only. Tap Back to me to make changes.';if(r.by!==S.me)return 'Only the person who sent the order can ask to change it.';
+ if(retOn(r))return 'This order is already sent back to you. Fix it and send it again.';if(reqOn(r))return 'You already asked. The office will answer.';
+ if(!why)return 'Say what needs to change.';if(why.length>300)return 'Keep it to 300 letters or less.';
+ const at=new Date().toISOString(),by=S.me,put=d=>{Object.assign(r,{editReq:d.editReq,retLog:d.retLog})};
+ if(S.demo||!sb){put({editReq:{by,at,why},retLog:[...(Array.isArray(r.retLog)?r.retLog:[]),{k:'ask',by,at,why}].slice(-30)});save();return ''}
+ if(S.offline||!navigator.onLine)return 'No signal. Ask again when you are back online.';
+ let res;try{res=await sb.rpc('request_order_edit',{rid:r.id,why})}catch(e){res={error:e}}
+ if(res.error||!res.data){const m=String((res.error&&res.error.message)||'');return /already sent back/.test(m)?'This order was just sent back to you. Fix it and send it again.':/already asked/.test(m)?'You already asked. The office will answer.':/not your order/.test(m)?'Only the person who sent the order can ask to change it.':'Could not send the ask. Check your signal and try again.'}
+ put(res.data);try{if(snap&&snap.reports)snap.reports[r.id]=docOf(r)}catch(_){}render();return ''}
+function reqAnswer(b,ok){
+ if(!b)return 'That invoice is not here anymore.';if(viewing())return 'View only. Tap Back to me to make changes.';if(!acctAdmin())return 'Only an accounting admin can answer this.';
+ const rs=billReq(b);if(!rs.length)return 'There is nothing to answer on this order.';const at=new Date().toISOString(),by=S.me;
+ if(ok){const why='You asked to change it: '+rs[0].editReq.why;const err=retSend(b,why);if(err)return err;rs.forEach(r=>{r.editReq={...r.editReq,ans:{k:'yes',by,at}}});return ''}
+ rs.forEach(r=>{r.editReq={...r.editReq,ans:{k:'no',by,at}};r.retLog=[...(Array.isArray(r.retLog)?r.retLog:[]),{k:'no',by,at}].slice(-30)});return ''}
+/* The tech side, on their own sent order. */
+function reqBox(r){
+ if(!r||r.by!==S.me||viewing()||retOn(r))return '';const q=r.editReq&&typeof r.editReq==='object'?r.editReq:null;
+ if(reqOn(r))return `<div class="hint">You asked to change this order: <b>${esc(q.why)}</b>. Waiting on the office. You can change it once they send it back to you.</div>`;
+ const no=q&&q.ans&&q.ans.k==='no'?`<div class="meta">The office said no to your last ask on ${esc(retWhen(q.ans.at))}. Talk to them if it still needs to change.</div>`:'';
+ if(ui.reqAsk!==r.id)return no+`<div class="row">${B('reqAsk','Ask to change this order','grow',r.id)}</div>`;
+ return no+`<div class="card retask"><label class="f">What needs to change?<textarea id="reqWhy-${esc(r.id)}" rows="2" maxlength="300" placeholder="Like: I forgot the filter on RTU-3"></textarea></label>${ui.reqMsg&&ui.reqFor===r.id?`<div class="err">${esc(ui.reqMsg)}</div>`:''}<div class="meta">The office gets your ask. If they say yes, the order comes back to you to fix.</div><div class="row">${B('reqGo','Send the ask','primary grow',r.id)}${B('reqNo','Cancel','ghost grow',r.id)}</div></div>`}
 const canSendBack=b=>!!b&&b.status==='draft'&&acctAdmin()&&!viewing();
 function retSend(b,why){
  why=String(why||'').replace(/\s+/g,' ').trim().slice(0,200);
@@ -3924,11 +3952,13 @@ function retAgain(r,note){
  if(note)r.text=(r.text||'')+'\nFixed and sent again: '+note;delete r.ret;return ''}
 const retWhen=iso=>{const d=new Date(iso);return isNaN(d)?'':d.toLocaleDateString('en-US',{month:'short',day:'numeric'})+', '+fmtT(iso)};
 function retHist(r){const h=Array.isArray(r&&r.retLog)?r.retLog:[];if(!h.length)return '';
- return `<details class="pmlist"><summary>Sent back history · ${h.length}</summary>${h.map(e=>`<div class="edrow"><span>${e.k==='back'?'Sent back by '+esc(fName(P(e.by))||'the office')+': '+esc(e.why||''):'Fixed and sent again by '+esc(fName(P(e.by))||'the tech')+(e.note?': '+esc(e.note):'')}</span><span class="meta">${esc(retWhen(e.at))}</span></div>`).join('')}</details>`}
+ return `<details class="pmlist"><summary>Changes asked and sent back · ${h.length}</summary>${h.map(e=>`<div class="edrow"><span>${e.k==='ask'?'Asked to change it, '+esc(fName(P(e.by))||'the tech')+': '+esc(e.why||''):e.k==='no'?'The office said no, '+esc(fName(P(e.by))||'the office'):e.k==='back'?'Sent back by '+esc(fName(P(e.by))||'the office')+': '+esc(e.why||''):'Fixed and sent again by '+esc(fName(P(e.by))||'the tech')+(e.note?': '+esc(e.note):'')}</span><span class="meta">${esc(retWhen(e.at))}</span></div>`).join('')}</details>`}
 /* The office side, under an invoice in review. */
 function retRow(b){
  const out=billRet(b);
  if(out.length){const r=out[0];return `<div class="hint warnh">Sent back to ${esc([...new Set(out.map(x=>fName(P(x.by))||'the tech'))].join(' and '))} for a fix: ${esc(r.ret.why)}. Waiting on the tech. You can verify it after they send it again.</div>`}
+ const rq=billReq(b);
+ if(rq.length){const r=rq[0];return `<div class="hint warnh"><b>${esc(reqWhy(r))}</b><div class="meta">${esc(retWhen(r.editReq.at))}</div>${canSendBack(b)?`<div class="row">${B('reqYes','Let them change it','primary grow',b.id)}${B('reqDeny','Say no','ghost grow',b.id)}</div>`:''}</div>`}
  if(!canSendBack(b))return '';
  if(ui.retAsk!==b.id)return `<div class="row">${B('retAsk','Send back for a fix','grow',b.id)}</div>`;
  return `<div class="card retask"><label class="f">What needs fixing?<input id="retWhy" maxlength="200" autocomplete="off" placeholder="Like: Add the hours for the second visit"></label>${ui.retMsg?`<div class="err">${esc(ui.retMsg)}</div>`:''}<div class="meta">The tech sees this at the top of My work. The invoice waits until they send it again.</div><div class="row">${B('retGo','Send back','primary grow',b.id)}${B('retNo','Cancel','ghost grow',b.id)}</div></div>`}
@@ -3945,7 +3975,7 @@ function retBox(){
  return `<section class="card asg urgent" aria-label="Orders sent back to you">${rs.map(r=>`<div class="asgi"><div class="asgm"><span class="stopk">Order ${esc(r.no||'')}</span><span class="wtitle">Sent back to you: ${esc(r.ret.why)}</span><span class="meta">${esc(r.locs||'')}${r.locs?' · ':''}${esc(fName(P(r.ret.by))||'The office')}, ${esc(retWhen(r.ret.at))}</span></div>${B('retOpen','Open the order','primary',r.id)}</div>`).join('')}</section>`}
 /* The office queue. Each count is the length of the list it opens, each invoice is listed once even when several orders share it, and opening anything changes nothing but who has read it. */
 function ordQ(){const one=a=>{const seen=new Set();return a.filter(b=>!seen.has(b.id)&&seen.add(b.id))},rep1=b=>S.reports.find(r=>repsOf(b).includes(r.id)),byD=(a,b)=>String(a.date).localeCompare(String(b.date));
- const why=b=>b.priced===false?'Not priced yet':(b.flags||[])[0]||(billIssues(b)?billIssues(b)+' thing'+(billIssues(b)>1?'s':'')+' to check':'');
+ const why=b=>billReq(b).length?reqWhy(billReq(b)[0]):b.priced===false?'Not priced yet':(b.flags||[])[0]||(billIssues(b)?billIssues(b)+' thing'+(billIssues(b)>1?'s':'')+' to check':'');
  const ds=one(S.bills.filter(b=>b.status==='draft'&&rep1(b)&&!billRet(b).length)).sort(byD),back=one(S.bills.filter(b=>b.status==='draft'&&billRet(b).length)).sort(byD);
  return {why,rep1,back,stuck:ds.filter(b=>why(b)),wait:ds.filter(b=>!why(b)),free:S.work.filter(w=>w.loc&&w.status==='done'&&!w.rep).sort((a,b)=>String(a.doneOn).localeCompare(String(b.doneOn))),ready:one(S.bills.filter(b=>b.status!=='draft'&&rep1(b)&&invState(b)==='unsent')).sort(byD),unread:S.reports.filter(r=>!isRead(r)).length,late:lateInvs().length}}
 function ordNext(){const q=ordQ(),bl=b=>{const nos=S.reports.filter(r=>repsOf(b).includes(r.id)).map(r=>r.no||r.title).join(', ');return [short(b.date),L(b.loc)?.name,'order '+nos].filter(Boolean).join(' · ')};
@@ -6147,6 +6177,10 @@ function taxSync(b){
  delete b.taxCode;delete b.taxCodeId;b.tax=taxRate();return 1}
 const taxBills=()=>S.bills.reduce((n,b)=>n+taxSync(b),0);
 /* On verify the code and rate are kept on the bill, so a later change to the site never changes a verified invoice. */
+/* At verify the QuickBooks item on each line and the QuickBooks customer are kept as they are, like the tax, so a later change in setup never changes a verified invoice. Reopening the invoice lets them follow setup again. */
+function qbFreeze(b){if(!b||!b.lines)return;(b.lines||[]).forEach(l=>{if(l.qbItem)return;const it=qbItemOf(b,l);if(it.name){l.qbItem=it.name;l.qbAuto=1}});const n=qbNameOf(b.loc);if(n&&n.name)b.qbCust=n.name;else delete b.qbCust}
+const billCust=b=>b&&b.status!=='draft'&&b.qbCust?b.qbCust:qbNameOf(b&&b.loc).name;
+function qbThaw(b){if(!b||!b.lines)return;b.lines.forEach(l=>{if(l.qbAuto){delete l.qbItem;delete l.qbAuto}});delete b.qbCust}
 function taxFreeze(b){if(!b||b.kind)return;taxSync(b);const s=siteTax(b.loc);if(s.ok){b.taxCode=s.code;b.taxCodeId=s.id}else{delete b.taxCode;delete b.taxCodeId}b.taxRate=+b.tax||0}
 function billTax(b){if(b.status!=='draft')return {code:b.taxCode||'',rate:b.taxRate!=null?+b.taxRate:+b.tax||0,kept:b.taxRate!=null};
  const s=siteTax(b.loc);return {code:s.ok?s.code:'',rate:+b.tax||0,site:s,hand:!!b.taxHand}}
@@ -6188,14 +6222,14 @@ function taxLine(b){if(!sp_()||!b||b.kind)return '';const dr=b.status==='draft';
  if(!s.ok)return `<div class="hint warnh">${s.set?'Tax code '+esc(s.set)+' is not in the QuickBooks list.':'No tax code for this site yet.'} Using the usual ${tpct(taxRate())}.${acctAdmin()?' Pick one on the customer page, under Billing for this customer.':''}</div>`;
  return `<div class="meta">Tax code ${esc(s.code)}, ${tpct(s.rate)}, from this site.${b.taxHand?' The tax on this invoice was typed by hand.':''}</div>${b.taxHand&&acctAdmin()&&!viewing()?`<div class="row">${B('bTaxSite',"Use the site's tax: "+esc(tpct(s.rate)),'sm',b.id)}</div>`:''}`}
 function qbLineRow(b,l,i){if(!acctAdmin()||!qbL('items').length)return '';const it=qbItemOf(b,l),bad=!it.name||!qbFind('items',it.name),can=b.status==='draft'&&!viewing();
- if(!can)return `<div class="meta qbln"${bad?' style="color:var(--warn)"':''}>QuickBooks item: ${it.name?'<b>'+esc(it.name)+'</b>':'none set up'}</div>`;
+ if(!can)return `<div class="meta qbln"${bad?' style="color:var(--warn)"':''}>QuickBooks item: ${it.name?'<b>'+esc(it.name)+'</b>':'none set up'}${b.status!=='draft'&&it.name?'. Kept as it was when verified.':''}</div>`;
  const def=qbItemOf(b,Object.assign({},l,{qbItem:''}));
  return `<label class="f qbln">QuickBooks item<select id="bqi-${b.id}-${i}" data-bqi="${b.id}|${i}">${qbOptsD('items',l.qbItem||'',def.name?'Use setup: '+def.name:'Pick one. Nothing set up yet for '+QBKN[def.kind])}</select></label>${bad?`<div class="meta" style="color:var(--warn)">${it.name?esc(it.name)+' is not in the QuickBooks item list.':'No QuickBooks item for this line yet.'}</div>`:''}`}
 /* The QuickBooks copy: same numbers as the invoice, laid out for typing into QuickBooks. */
 function qbCopyData(b){const c=calc(b),t=billTax(b),r2=x=>Math.round((+x||0)*100)/100,rate=b.tax>0?+b.tax:0;
  const lines=b.lines.map(l=>{const it=qbItemOf(b,l),q=+l.qty||0,p=+l.price||0;return {item:it.name,desc:l.desc||'',qty:q,rate:p,amt:r2(q*p),tx:rate>0&&taxable(l)}});
  const sumR=r2(lines.reduce((a,x)=>a+x.amt,0)),txR=rate?Math.round(r2(lines.filter(x=>x.tx).reduce((a,x)=>a+x.amt,0))*rate)/100:0,total=r2(c.charge);
- return {cust:qbNameOf(b.loc).name,date:mdY(b.date),due:mdY(addD(b.date,30)),no:invNo(b),lines,code:t.code,rate,sub:r2(c.sub),tax:r2(c.tax),total,off:Math.abs(r2(sumR+txR)-total)>0.004?r2(sumR+txR):null}}
+ return {cust:billCust(b),date:mdY(b.date),due:mdY(addD(b.date,30)),no:invNo(b),lines,code:t.code,rate,sub:r2(c.sub),tax:r2(c.tax),total,off:Math.abs(r2(sumR+txR)-total)>0.004?r2(sumR+txR):null}}
 function qbTaxWords(d){return d.rate?(d.code?d.code+' ('+tpct(d.rate)+')':'None picked. This invoice uses '+tpct(d.rate)):'No sales tax on this invoice'}
 function qbCopyText(b){const d=qbCopyData(b);
  return ['QuickBooks invoice','Customer: '+(d.cust||'(pick the QuickBooks customer)'),'Invoice date: '+d.date,'Due date: '+d.due+' (net 30)','Our invoice: '+d.no,'Tax code: '+qbTaxWords(d),'',
@@ -6215,12 +6249,12 @@ function qbCopyBox(b){if(!acctAdmin()||!b||!b.lines)return '';const d=qbCopyData
 function demoQbInvoices(){const out=[];S.bills.filter(b=>b.status!=='draft'&&calc(b).charge>0.005).forEach((b,i)=>{const cust=qbNameOf(b.loc).name||(L(b.loc)?.name||''),tot=Math.round(calc(b).charge*100)/100;
   out.push({Id:String(5000+i),DocNumber:String(1001+i),TxnDate:addD(b.date,1),CustomerRef:{name:cust},TotalAmt:tot});
   if(i%3===0)out.push({Id:String(7000+i),DocNumber:String(3001+i),TxnDate:addD(b.date,2),CustomerRef:{name:cust},TotalAmt:+(tot+25).toFixed(2)})});return out}
-function qbMatchRows(b,rows){const nm=qbKey(qbNameOf(b.loc).name),tot=calc(b).charge,day=Date.parse(b.date+'T12:00:00');
+function qbMatchRows(b,rows){const nm=qbKey(billCust(b)),tot=calc(b).charge,day=Date.parse(b.date+'T12:00:00');
  return rows.filter(x=>qbKey(x.CustomerRef&&x.CustomerRef.name)===nm&&Math.abs((+x.TotalAmt||0)-tot)<0.005&&x.TxnDate&&Math.abs(Date.parse(String(x.TxnDate).slice(0,10)+'T12:00:00')-day)<=7*864e5)
   .map(x=>({no:String(x.DocNumber||''),date:String(x.TxnDate).slice(0,10),total:+x.TotalAmt||0})).filter(h=>h.no)}
 /* Looks for the invoice in QuickBooks with the same read only list the QuickBooks lists use. Never writes. */
 async function qbMatch(id){const b=S.bills.find(x=>x.id===id);if(!b||!acctAdmin()||viewing())return;const m=ui.qbm=ui.qbm||{};
- if(!qbNameOf(b.loc).name){m[id]={err:'Pick the QuickBooks customer for this site first. It is on the customer page, under Billing for this customer.'};render();return}
+ if(!billCust(b)){m[id]={err:'Pick the QuickBooks customer for this site first. It is on the customer page, under Billing for this customer.'};render();return}
  if(m[id]&&m[id].busy)return;m[id]={busy:1};render();
  try{let rows=[];
   if(S.demo)rows=demoQbInvoices();
@@ -7031,7 +7065,7 @@ function openFoundOrder(id){
 function sentOrder(id){
  const r=S.reports.find(o=>o.id===id),close=B('close','Close','ghost');
  if(!r||r.by!==S.me)return close+'<div class="empty">This order is no longer available.</div>';
- return `<div class="wtop"><h1>Order ${esc(r.no||'')}</h1>${close}</div><div class="meta">${esc(longDate(r.date))} · ${esc(r.title)}</div>${retFix(r)}${retHist(r)}<pre>${esc(r.text)}</pre>${repPhotos(r.jobs)}${B('copyRep','Copy order','',id)}`;
+ return `<div class="wtop"><h1>Order ${esc(r.no||'')}</h1>${close}</div><div class="meta">${esc(longDate(r.date))} · ${esc(r.title)}</div>${retFix(r)}${reqBox(r)}${retHist(r)}<pre>${esc(r.text)}</pre>${repPhotos(r.jobs)}${B('copyRep','Copy order','',id)}`;
 }
 function recentKey(){
  return 'dunham-recent:'+JSON.stringify([S.demo?'demo':S.uid,S.me,role(),priceRead()]);
@@ -7606,6 +7640,10 @@ if(a==='chatLeave'){if(viewing())return;if(!confirm('Leave this chat? You will s
   case 'offAck':{const w=WK(v);if(offAck(w))toast('Got it.');break}
   case 'retAsk':{const b=S.bills.find(x=>x.id===v);if(!canSendBack(b)){toast(viewing()?'View only. Tap Back to me to make changes.':'Only an accounting admin can send an order back.');break}ui.retAsk=v;ui.retMsg='';setTimeout(()=>document.getElementById('retWhy')?.focus(),60);break}
   case 'retNo':ui.retAsk=null;ui.retMsg='';break;
+  case 'reqAsk':ui.reqAsk=v;ui.reqMsg='';ui.reqFor=v;setTimeout(()=>document.getElementById('reqWhy-'+v)?.focus(),60);break;
+  case 'reqNo':ui.reqAsk=null;ui.reqMsg='';break;
+  case 'reqGo':{const r=S.reports.find(x=>x.id===v),why=val('reqWhy-'+v);b.disabled=true;reqSend(r,why).then(err=>{ui.reqFor=v;if(err){ui.reqMsg=err;render();return}ui.reqAsk=null;ui.reqMsg='';toast('Sent. The office will answer.');render()});return}
+  case 'reqYes':case 'reqDeny':{const bl=S.bills.find(x=>x.id===v),who=billReq(bl).map(r=>fName(P(r.by))).filter(Boolean)[0]||'the tech',err=reqAnswer(bl,a==='reqYes');if(err){toast(err);break}save();toast(a==='reqYes'?'Sent back to '+who+' to change it.':'Told '+who+' no.');break}
   case 'retGo':{const b=S.bills.find(x=>x.id===v),err=retSend(b,val('retWhy'));if(err){ui.retMsg=err;ui.retAsk=v;break}ui.retAsk=null;ui.retMsg='';save();toast('Sent back to '+([...new Set(billRet(b).map(r=>fName(P(r.by))))].filter(Boolean).join(' and ')||'the tech')+'.');break}
   case 'retOpen':openFoundOrder(v);break;
   case 'retAgain':{const r=S.reports.find(x=>x.id===v),err=retAgain(r,val('retNote-'+v));ui.retFor=v;if(err){ui.retMsg=err;break}ui.retMsg='';ui.retFor=null;save();toast('Sent again. The office will check it.');break}
@@ -7711,8 +7749,8 @@ if(a==='chatLeave'){if(viewing())return;if(!confirm('Leave this chat? You will s
   case 'qdup':{const o=QQ(v),q=JSON.parse(JSON.stringify(o));delete q._log;Object.assign(q,{id:uid(),no:qNo(),qd:mdY(today()),date:today(),by:S.me,status:'draft',valid:D(30)});delete q.job;S.quotes.unshift(q);stack[stack.length-1]={v:'quote',a:q.id};anim=true;scrollTo(0,0);toast('Copied as quote '+q.no);break}
   case 'qprint':{const q=QQ(v),pq=document.getElementById('printq');pq.innerHTML=`<div class="qdoc"><img src="logo-light.svg" alt="Dunham HVAC" style="width:200px"><pre>${esc(quoteText(q))}</pre></div>`;document.body.classList.add('pq');setTimeout(()=>{try{window.print()}catch(e){}document.body.classList.remove('pq')},50);return}
   case 'quotes':go('quotes');break;
-  case 'verify':{const bl=S.bills.find(q=>q.id===v);if(!bl){toast('That invoice is not here anymore.');return}if(bl.status!=='draft'){toast('That invoice is already verified.');return}if(!canVerify()){toast('You do not have access to verify invoices.');return}if(billRet(bl).length){toast('This order was sent back for a fix. Verify it after the tech sends it again.');return}taxFreeze(bl);bl.status='verified';if(sheet&&sheet.k==='bchk')sheet=null;toast('Verified');break}
-  case 'unverify':{const bl=S.bills.find(q=>q.id===v);if(!bl){toast('That invoice is not here anymore.');return}if(bl.status==='draft'){toast('That invoice is already open.');return}if(!canReopen()){toast('Only accounting can reopen an invoice.');return}bl.status='draft';ui.bf='draft';break}
+  case 'verify':{const bl=S.bills.find(q=>q.id===v);if(!bl){toast('That invoice is not here anymore.');return}if(bl.status!=='draft'){toast('That invoice is already verified.');return}if(!canVerify()){toast('You do not have access to verify invoices.');return}if(billRet(bl).length){toast('This order was sent back for a fix. Verify it after the tech sends it again.');return}taxFreeze(bl);qbFreeze(bl);bl.status='verified';if(sheet&&sheet.k==='bchk')sheet=null;toast('Verified');break}
+  case 'unverify':{const bl=S.bills.find(q=>q.id===v);if(!bl){toast('That invoice is not here anymore.');return}if(bl.status==='draft'){toast('That invoice is already open.');return}if(!canReopen()){toast('Only accounting can reopen an invoice.');return}qbThaw(bl);bl.status='draft';ui.bf='draft';break}
   case 'addLine':S.bills.find(q=>q.id===v).lines.push({desc:'',qty:1,cost:0,price:0});break;
   case 'rmLine':S.bills.find(q=>q.id===x).lines.splice(+y,1);break;
   case 'bGuys':{const[bid,n]=v.split('|'),b=S.bills.find(q=>q.id===bid);if(!b||b.status!=='draft'||!acctAdmin()||viewing())break;
