@@ -4568,7 +4568,7 @@ function vBooks(){
   <div class="row">${B('bizNew',I.plus+'Add a business expense','icon grow')}</div></div>
  ${custs.length?`<div class="card"><h2>By customer · ${PERN[k].toLowerCase()}</h2>${custs.slice(0,ui.bcAll?99:8).map(([l,x])=>`<div class="kv"><span>${esc(L(l)?.name||'Customer')}<br><span class="meta">profit ${money(x.p)}${x.o>0.005?' · owes '+money(x.o):''}</span></span><b>${money(x.s)}</b></div>`).join('')}${custs.length>8?B('bcAll',ui.bcAll?'Show less':'Show all '+custs.length,'ghost'):''}</div>`:''}
  <div class="card"><h2>For your accountant</h2><div class="meta">Spreadsheet files for ${PERN[k].toLowerCase()}. They open in Excel, Google Sheets or QuickBooks.</div>
-  <div class="row">${B('bkDl','Invoices','grow','inv')}${B('bkDl','Payments','grow','pay')}${B('bkDl','Spending','grow','pur')}</div></div>${qbCard()}${qbMapCard()}`;
+  <div class="row">${B('bkDl','Invoices','grow','inv')}${B('bkDl','Payments','grow','pay')}${B('bkDl','Spending','grow','pur')}</div></div>${qbCard()}${qbMapCard()}${qbDraftCard()}`;
 }
 /* QuickBooks Online link: read only. Keys and tokens stay on the server (edge function qbo). */
 /* Only Daniel can unlink QuickBooks. The server enforces it too. */
@@ -4580,6 +4580,25 @@ function shQbLink(){
   `<div class="meta">Linked${q.co?' to '+esc(q.co):''}. Only you can unlink it. Unlinking stops the app reading QuickBooks until it is connected again.</div>${B('qbo',q.sure?'Tap again to unlink':'Unlink QuickBooks',q.sure?'danger':'','disconnect')}`;
  return `<div class="wtop"><h1>QuickBooks link</h1>${B('close','Close','ghost')}</div>${body}`;
 }
+/* Draft invoices for QuickBooks: preview only. There is no send path here on purpose.
+   Nothing goes to QuickBooks until Daniel says go on that exact change. */
+function qbDraftOf(b){const d=qbCopyData(b),why=[];
+ if(!d.cust)why.push('No QuickBooks customer picked');else if(qbL('customers').length&&!qbFind('customers',d.cust))why.push(d.cust+' is not in the QuickBooks customer list');
+ if(!d.lines.length)why.push('No lines on it');
+ d.lines.forEach(x=>{if(!x.item)why.push('A line has no QuickBooks item: '+(x.desc||'no description'));else if(qbL('items').length&&!qbFind('items',x.item))why.push(x.item+' is not in the QuickBooks item list')});
+ if(d.rate&&!d.code)why.push('No tax code picked for this site');
+ return {b,d,why:[...new Set(why)]}}
+function qbDraftCard(){if(!acctAdmin())return '';const ds=S.bills.filter(b=>b.lines&&noQb(b)).sort((x,y)=>String(x.date).localeCompare(String(y.date))).map(qbDraftOf),ok=ds.filter(x=>!x.why.length).length,show=ds.slice(0,30);
+ return `<div class="card"><h2>Draft invoices for QuickBooks (preview)</h2>
+ <div class="meta">What the app would put in QuickBooks as draft invoices: one for each verified invoice with no QuickBooks number yet. This is a preview only. Nothing is sent, and the app has no way to send it yet.</div>
+ ${ds.length?`<div class="kv"><span>Ready to draft</span><b>${ok}</b></div><div class="kv"><span>Need a fix first</span><b>${ds.length-ok}</b></div>
+ ${show.map(({b,d,why})=>`<details class="lsec2"><summary><b>Invoice ${esc(d.no)}</b> · ${esc(d.cust||L(b.loc)?.name||'')} · ${money(d.total)} ${why.length?pill('p-todo','Fix first'):pill('p-done','Ready')}</summary>
+ ${why.length?`<div class="hint warnh">${why.map(esc).join('<br>')}</div>`:''}
+ <div class="kv"><span>Customer</span><b>${esc(d.cust||'Not picked')}</b></div><div class="kv"><span>Invoice date</span><b>${esc(d.date)}</b></div><div class="kv"><span>Due date</span><b>${esc(d.due)}</b></div><div class="kv"><span>Note in QuickBooks</span><b>From Dunham Field, invoice ${esc(d.no)}</b></div>
+ ${d.lines.map(x=>`<div class="line"><div class="row between" style="flex-wrap:nowrap"><b>${esc(x.item||'No QuickBooks item')}</b><b>${money(x.amt)}</b></div><div class="meta">${esc(x.desc)}</div><div class="meta">Qty ${x.qty} · Rate ${money(x.rate)} · Taxable ${x.tx?'yes':'no'}</div></div>`).join('')}
+ <div class="kv"><span>Tax code</span><b>${esc(qbTaxWords(d))}</b></div><div class="totals"><div><span>Subtotal</span><b>${money(d.sub)}</b></div><div><span>Tax</span><b>${money(d.tax)}</b></div><div><span>Total</span><b>${money(d.total)}</b></div></div>
+ ${d.off!=null?`<div class="meta">QuickBooks rounds each line, so its total may show ${money(d.off)}.</div>`:''}</details>`).join('')}
+ ${ds.length>show.length?`<div class="meta">And ${ds.length-show.length} more.</div>`:''}`:'<div class="meta">Nothing to draft. Every verified invoice has its QuickBooks number.</div>'}</div>`}
 function qbCard(){
  if(S.demo||viewing()||!acctAdmin()||!sb)return '';
  const q=ui.qb;if(!q){setTimeout(()=>qbo('status'),0);return `<div class="card"><h2>QuickBooks</h2><div class="meta">Checking the QuickBooks link…</div></div>`}
