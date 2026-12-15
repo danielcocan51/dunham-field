@@ -5339,7 +5339,7 @@ function pwNew(id){const p=P(id);if(!p||!canPw(p))return;
   pwBox(`<h2>${esc(p.name)}</h2><div class="meta">Shown only this once.</div><div class="kv"><span>Email</span><b style="overflow-wrap:anywhere">${esc(j.email)}</b></div><div class="kv"><span>Password</span><b style="user-select:all">${esc(j.password)}</b></div><a class="primary" style="display:block;text-align:center;text-decoration:none;padding:12px;border-radius:10px;margin:8px 0" href="mailto:${esc(encodeURIComponent(j.email).replace('%40','@'))}?subject=${encodeURIComponent('Your Dunham HVAC Field password')}&body=${encodeURIComponent(text)}">Email it to them</a><div class="row"><button type="button" class="grow" data-x="copy">Copy message</button><button type="button" class="grow" data-x="done">Done</button></div>`);
   d.querySelector('[data-x=copy]').onclick=()=>navigator.clipboard.writeText(text).then(()=>toast('Copied'),()=>toast('Could not copy.'));
   d.querySelector('[data-x=done]').onclick=()=>{d.close();d.innerHTML='';reloadPeople()}}}
-function custCard(){const cs=S.custs||[];if(!cs.length)return '';
+function custTeamCard(){const cs=S.custs||[];if(!cs.length)return '';
  return `<div class="card"><h2>Customers who can message</h2><div class="meta">They see only the chats they are added to. Add them to a chat from Messages.</div>${cs.map(p=>`<div class="crow"><button type="button" class="crowmain" data-a="person" data-v="${p.id}"><span class="avatar sm alt">${initials(p.name)}</span><span><b>${esc(p.name)}</b><span class="meta" style="display:block;overflow-wrap:anywhere">${esc(p.email||'')}${custSite(p)?' · '+esc(custSite(p)):''}</span></span></button>${pill(p.user_id?'p-done':'p-todo',p.user_id?'Signed in':'Not signed in yet')}</div><div class="row">${canPw(p)?B('pwNew','New password','sm',p.id):''}${B('rmPerson','Remove access','ghost sm danger',p.id)}</div>`).join('')}</div>`}
 function vTeam(){
  const foremen=S.people.filter(p=>p.role==='foreman');
@@ -5354,7 +5354,7 @@ function vTeam(){
  <div class="row" style="flex-wrap:nowrap"><select id="tr" aria-label="Role"><option value="tech">Tech</option><option value="foreman">Foreman</option><option value="office">Accounting</option><option value="office-admin">Accounting admin</option><option value="admin">Admin</option><option value="customer">Customer (messages only)</option></select><select id="tc" aria-label="Crew"><option value="">No crew</option>${foremen.map(f=>`<option value="${f.id}">Crew of ${esc(f.name)}</option>`).join('')}</select></div>
  <select id="tsite" aria-label="Customer site"><option value="">Customer site (only for a customer)</option>${S.locs.filter(l=>!l.archived).map(l=>`<option value="${l.id}">${esc(l.name)}</option>`).join('')}</select><div class="meta">A customer signs in only to message. They see the chats you add them to and nothing else.</div>
  ${msg?`<div class="err">${msg}</div>`:''}${B('addPerson','Add','primary')}</div>
- ${custCard()}`;
+ ${custTeamCard()}`;
 }
 const PERMS=[
  {k:'locs',t:'Add and edit locations',d:'Add new customers and sites, and change their details.',roles:['foreman','tech','office'],get:p=>{const v=permOf(p,'locs');return v!=null?v:p.role==='foreman'},db:'perms'},
