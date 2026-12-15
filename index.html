@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="20261215041500">
+<meta name="build" content="20261215043000">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <script>try{var t=localStorage.getItem("dunham-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
@@ -2190,7 +2190,7 @@ function vPlace_(id){
  ${custHist(id)}
  ${canLoc()&&!viewing()?`<details class="card lsec"><summary><h2>Customer details</h2></summary><div class="grid2"><label class="f">Name<input id="lnm" data-lf="${id}|name" value="${esc(l.name)}"></label><label class="f">Site<input id="lst" data-lf="${id}|site" value="${esc(l.site||'')}"></label></div><label class="f">Who is in charge of this customer<select id="llead" data-lf="${id}|lead"><option value="">Nobody picked</option>${S.people.filter(p=>['super','admin','foreman'].includes(p.role)).map(p=>`<option value="${p.id}"${l.lead===p.id?' selected':''}>${esc(p.name)} · ${esc(pTitle(p))}</option>`).join('')}</select></label><div class="meta">They make sure the work here gets done. They show first when a tech asks the team for help.</div>${role()==='admin'?`<div class="row between" style="align-items:center"><span class="meta">Removing hides the customer and their units. Past orders stay.</span>${B('archLoc',ui.arch===id?'Tap again to remove':'Remove customer','danger sm',id)}</div>`:''}</details>`:''}
  ${clockSiteCard(id)}${swapCard(id)}<details class="card lsec"${boss()?'':' open'}><summary><h2>Site notes</h2></summary>${boss()?`<label class="f">Address<input id="lad" data-lf="${id}|addr" value="${esc(l.addr||'')}" placeholder="Street, city" autocomplete="off"></label><label class="f">Access, keys, ladders, safety<textarea id="la" rows="2" data-lf="${id}|access">${esc(l.access)}</textarea></label><label class="check"><input type="checkbox" id="lshare" data-lshare="${id}"${l.shared?' checked':''}>Parts swap with their maintenance</label><div class="meta">Only for customers you trade parts with, like Gavina. Leave it off everywhere else: we bill every part we use there, as normal. When on, techs check their stock first, parts of theirs are not billed, and the swap card keeps score.</div><label class="f">On-site contact<input id="lc" data-lf="${id}|contact" value="${esc(l.contact)}" placeholder="Name and title"></label><div class="grid2"><label class="f">Contact phone<input id="lcp" type="tel" inputmode="tel" data-lf="${id}|cphone" value="${esc(l.cphone||'')}"></label><label class="f">Contact email<input id="lce" type="email" inputmode="email" data-lf="${id}|cemail" value="${esc(l.cemail||'')}"></label></div>`:`${l.addr?`<div>${esc(l.addr)}</div>`:''}<div>${esc(l.access)||'No notes yet.'}</div>${l.contact?`<div class="meta">Contact: ${esc(l.contact)}</div>`:''}`}<div class="meta">Techs see these notes at the top of every job here.</div></details>
- ${acctAdmin()?`<details class="card lsec"><summary><h2>Billing for this customer</h2></summary><label class="f">Bill to (name and email for invoices)<input id="lbt" data-blf="${id}|billto" value="${esc(BL(id).billto||'')}" placeholder="Accounts payable, ap@customer.com"></label><select id="lb" data-lbill="${id}" aria-label="Billing type">${Object.entries(BILLN).map(([k,t])=>`<option value="${k}"${BL(id).bill===k?' selected':''}>${t}</option>`).join('')}</select>${BL(id).bill==='flat'?`<label class="f">Set price per visit<input id="lfl" type="number" inputmode="decimal" data-blf="${id}|flat" value="${BL(id).flat||0}"></label>`:''}${BL(id).bill==='contract'?agSetup(id):''}${custRates(id)}<div class="meta">${BL(id).bill==='contract'?'Each visit shows $0 on its invoice. Bill the monthly price once a month from here.'+(BL(id).partsIn?' Parts and refrigerant are included too.':' Parts and refrigerant are still billed on the visit.'):BL(id).bill==='flat'?'One set price per visit. Parts and refrigerant are billed on top. Work with no parts, like cleaning filters or power washing, is just the set price.':'Trip charge, hours times the labor rate, then parts and refrigerant.'}</div><label class="f">Follow up on unpaid invoices after (days)<input id="lfu" type="number" min="1" inputmode="numeric" data-blf="${id}|fu" value="${esc(String(BL(id).fu||''))}" placeholder="${+PR().fuDays>0?PR().fuDays:30}, same as everyone"></label></details>`:''}
+ ${acctAdmin()?`<details class="card lsec"><summary><h2>Billing for this customer</h2></summary><label class="f">Bill to (name and email for invoices)<input id="lbt" data-blf="${id}|billto" value="${esc(BL(id).billto||'')}" placeholder="Accounts payable, ap@customer.com"></label><select id="lb" data-lbill="${id}" aria-label="Billing type">${Object.entries(BILLN).map(([k,t])=>`<option value="${k}"${BL(id).bill===k?' selected':''}>${t}</option>`).join('')}</select>${BL(id).bill==='flat'?`<label class="f">Set price per visit<input id="lfl" type="number" inputmode="decimal" data-blf="${id}|flat" value="${BL(id).flat||0}"></label>`:''}${BL(id).bill==='contract'?agSetup(id):''}${custRates(id)}<div class="meta">${BL(id).bill==='contract'?'Each visit shows $0 on its invoice. Bill the monthly price once a month from here.'+(BL(id).partsIn?' Parts and refrigerant are included too.':' Parts and refrigerant are still billed on the visit.'):BL(id).bill==='flat'?'One set price per visit. Parts and refrigerant are billed on top. Work with no parts, like cleaning filters or power washing, is just the set price.':'Trip charge, hours times the labor rate, then parts and refrigerant.'}</div><label class="f">Follow up on unpaid invoices after (days)<input id="lfu" type="number" min="1" inputmode="numeric" data-blf="${id}|fu" value="${esc(String(BL(id).fu||''))}" placeholder="${+PR().fuDays>0?PR().fuDays:30}, same as everyone"></label>${qbSiteBox(id)}</details>`:''}
  ${boss()&&S.units.some(u=>u.loc===id&&!u.retired)?addUnitsCard(id):''}`;
 }
 
@@ -4028,7 +4028,7 @@ function makeBill(loc,ws,r){
   if(xb==='flat'&&!(+(w.xp??bl.xflat)>0))flags.push('Type the set price for the extra work: '+w.title+'.')});
  const xj=new Set(ws.filter(xbOf).map(w=>w.id));
  if(mode==='contract'&&bl.partsIn&&!allProj)lines.forEach(l=>{if(!l.proj&&!l.cust&&l.price>0&&!xj.has(l.job)&&!l.xb){l.price=0;l.incl=1}});
- return {id:uid(),loc,rep:r.id,by:r.by,date:today(),title:ws.map(w=>w.title).join('; '),jobs:ws.map(w=>w.id),lines,flags,status:'draft',priced:true,tax:taxRate(),...(gn!==gm?{guys:gn}:{})};
+ return {id:uid(),loc,rep:r.id,by:r.by,date:today(),title:ws.map(w=>w.title).join('; '),jobs:ws.map(w=>w.id),lines,flags,status:'draft',priced:true,...taxNew(loc),...(gn!==gm?{guys:gn}:{})};
 }
 /* A note typed in a quick order's "Notes for the office" box, or passed on from one, is for the team only.
    It stays in the job, the order, unit history and the invoice review, but never in what the customer gets. */
@@ -4049,7 +4049,7 @@ const taxable=l=>+l.price>0&&!l.proj&&(l.part||l.bulk||!/^(Labor|Flat rate|Trip 
 /* Sales tax is collected for the state, so it is in what we charge but never in profit. Only invoices carry a tax rate, quotes do not. */
 const calc=b=>{const cost=b.lines.reduce((a,l)=>a+l.qty*l.cost,0),sub=b.lines.reduce((a,l)=>a+l.qty*l.price,0),tax=b.tax>0?Math.round(b.lines.filter(taxable).reduce((a,l)=>a+l.qty*l.price,0)*b.tax)/100:0;return {cost,sub,tax,charge:sub+tax,profit:sub-cost,margin:sub?Math.round((sub-cost)/sub*100):0}};
 const billText=b=>{const c=calc(b);return `Dunham Mechanical Services (Dunham HVAC) · (951) 312-5767 · Lic. #993612\nInvoice for ${L(b.loc).name}, ${mdY(b.date)}\nDue ${mdY(addD(b.date,30))} (net 30)\n${b.title}\n\n`+b.lines.map(l=>`${l.desc}  ${l.qty} x ${money(l.price)} = ${money(l.qty*l.price)}`).join('\n')+(c.tax?`\n\nSubtotal ${money(c.sub)}\nSales tax on parts (${b.tax}%) ${money(c.tax)}`:'')+`\n\nTotal ${money(c.charge)}\n\nPlease make your check payable to:\nDUNHAM MECHANICAL SERVICES\nOverdue accounts are subject to a service charge of 5% per month.`};
-function priceBills(){let n=0;S.bills.forEach(b=>{if(b.priced===false&&b.jobs&&b.jobs.every(WK)){const nb=makeBill(b.loc,b.jobs.map(WK),{id:b.rep,by:b.by,guys:b.guys});b.lines=nb.lines;b.flags=nb.flags;b.tax=nb.tax;b.priced=true;n++}});if(n)save()}
+function priceBills(){let n=0;S.bills.forEach(b=>{if(b.priced===false&&b.jobs&&b.jobs.every(WK)){const nb=makeBill(b.loc,b.jobs.map(WK),{id:b.rep,by:b.by,guys:b.guys});b.lines=nb.lines;b.flags=nb.flags;b.tax=nb.tax;b.priced=true;n++}});n+=taxBills();if(n)save()}
 const isPartLine=l=>+l.cost>0&&!l.proj&&(l.part||!/^(Labor|Flat rate|Trip charge)/.test(l.desc||''));
 const mkPrice=(c,loc)=>loc?partPrice(loc,c):+((+c||0)*(1+PR().markup/100)).toFixed(2);
 const mkLabel=l=>{const p=Math.round((l.price-l.cost)/l.cost*100);return Math.abs(l.price-l.cost)<0.005?'at our cost':p>0?p+'% over cost':'below our cost'};
@@ -4064,13 +4064,13 @@ const billCard=b=>{const ed=b=>b.status==='draft'&&acctAdmin(),dr=b=>b.status===
   ${b.lines.map((l,i)=>`<div class="line">${ed(b)?`<input id="bl-${b.id}-${i}-d" data-bl="${b.id}|${i}|desc" value="${esc(l.desc)}" aria-label="Line description">
    <div class="lgrid"><label class="f">Qty<input id="bl-${b.id}-${i}-q" type="number" inputmode="decimal" step="0.25" data-bl="${b.id}|${i}|qty" value="${l.qty}"></label><label class="f">Our cost<input id="bl-${b.id}-${i}-c" type="number" inputmode="decimal" data-bl="${b.id}|${i}|cost" value="${l.cost}"></label><label class="f">We charge<input id="bl-${b.id}-${i}-p" type="number" inputmode="decimal" data-bl="${b.id}|${i}|price" value="${l.price}"></label></div>
    ${lnMk(b,l,i)}<div class="row between"><span class="meta">Line total ${money(l.qty*l.price)} · cost ${money(l.qty*l.cost)}${+l.cost>0?' · '+(BL(b.loc).bill==='contract'&&!(+l.price>0)&&!l.xb?'paid by the monthly price':mkLabel(l)):''}</span>${B('rmLine','Remove','ghost',b.id+'|'+i)}</div>`
-   :`<div class="row between"><span>${esc(l.desc)}</span><span>${money(l.qty*l.price)}</span></div><div class="meta">${l.qty} × ${money(l.price)} · our cost ${money(l.qty*l.cost)}</div>`}${bkNote(l,'b',b.id,i,ed(b))}</div>`).join('')}
+   :`<div class="row between"><span>${esc(l.desc)}</span><span>${money(l.qty*l.price)}</span></div><div class="meta">${l.qty} × ${money(l.price)} · our cost ${money(l.qty*l.cost)}</div>`}${bkNote(l,'b',b.id,i,ed(b))}${qbLineRow(b,l,i)}</div>`).join('')}
   ${ed(b)?`<div class="row">${B('addLine',I.plus+'Add line','ghost icon',b.id)}${B('bkStart',I.plus+'Bulk material','ghost icon','b|'+b.id)}</div>`+bkForm('b',b.id):''}
   ${billPurch(b)}
   ${ed(b)?`<label class="f">Sales tax on parts %<input id="bt-${b.id}" type="number" inputmode="decimal" step="0.25" min="0" data-btax="${b.id}" value="${b.tax??''}" placeholder="0"></label>`:''}
-  <div class="totals">${c.tax?`<div><span>Parts tax ${b.tax}%</span><b>${money(c.tax)}</b></div>`:''}<div><span>Our cost</span><b>${money(c.cost)}</b></div><div><span>We charge</span><b>${money(c.charge)}</b></div><div><span>Profit</span><b class="${c.margin<20&&BL(b.loc).bill!=='contract'?'lowm':''}">${money(c.profit)} · ${c.margin}%</b></div></div>${agNote(b)}
+  ${taxLine(b)}<div class="totals">${c.tax?`<div><span>Parts tax ${b.tax}%</span><b>${money(c.tax)}</b></div>`:''}<div><span>Our cost</span><b>${money(c.cost)}</b></div><div><span>We charge</span><b>${money(c.charge)}</b></div><div><span>Profit</span><b class="${c.margin<20&&BL(b.loc).bill!=='contract'?'lowm':''}">${money(c.profit)} · ${c.margin}%</b></div></div>${agNote(b)}
   ${(()=>{const n=billIssues(b);return B('bchk',(dr(b)?'Review everything before you verify':'See everything on this invoice')+(n?' · '+n+' to check':''),(dr(b)?'primary ':'')+'grow',b.id)})()}
-  ${cmbRow(b)}
+  ${qbCopyBox(b)}${cmbRow(b)}
   <div class="row">${B('copyBill','Copy invoice','grow',b.id)}${(b.jobs||[]).length?B('copyVisit','Copy visit report','grow',b.id):''}${dr(b)?(billRet(b).length?'':B('verify','Looks right, verify','grow',b.id)):acctAdmin()?B('unverify','Reopen','grow',b.id):''}</div>${retRow(b)}</div>`})(b)};
 const pricingCard=()=>` ${sp_()?`<div class="hint">The app keeps the books: invoices, payments and spending are in Invoices and Books above. Download them there for your accountant.</div>`:''}
  ${acctAdmin()?'':'<div class="hint">You can review and verify invoices. Changing prices or amounts needs an accounting admin.</div>'}
@@ -4081,23 +4081,23 @@ const pricingCard=()=>` ${sp_()?`<div class="hint">The app keeps the books: invo
   <label class="f">Refrigerant cost per lb<input id="pr-rc" data-pr="refCost" type="number" inputmode="decimal" value="${PR().refCost}"></label><label class="f">Follow up on unpaid invoices after (days)<input id="pr-fu" data-pr="fuDays" type="number" inputmode="numeric" value="${+PR().fuDays>0?PR().fuDays:30}"></label></div>${crwCard()}</div>`;
 function vBills(){
  if(priceRead())priceBills();
- const f=ui.bf||'draft',bs=S.bills.filter(b=>b.status===f),nd=S.bills.filter(b=>b.status==='draft').length;
+ const f=ui.bf||'draft',bs=f==='noqb'?S.bills.filter(noQb):S.bills.filter(b=>b.status===f),nd=S.bills.filter(b=>b.status==='draft').length;
  const ed=b=>b.status==='draft'&&acctAdmin(),dr=b=>b.status==='draft';
  return `<h1>Invoices</h1><div class="meta">Drafts are built from tech reports and priced for you. Check them, fix anything, then mark them verified.</div>
  ${(()=>{const dt=S.bills.filter(b=>b.status==='draft').reduce((a,b)=>a+calc(b).charge,0),vt=S.bills.filter(b=>b.status!=='draft').reduce((a,b)=>a+calc(b).charge,0),pf=S.bills.reduce((a,b)=>a+calc(b).profit,0);return `<div class="stat"><div><b>${money(dt)}</b>Waiting to verify</div><div><b>${money(vt)}</b>Verified</div><div><b>${money(pf)}</b>Profit, all orders</div></div>`})()}
- <div class="row">${B('bf','To verify '+nd,'chip'+(f==='draft'?' on':''),'draft')}${B('bf','Verified '+(S.bills.length-nd),'chip'+(f==='verified'?' on':''),'verified')}</div>
+ <div class="row">${B('bf','To verify '+nd,'chip'+(f==='draft'?' on':''),'draft')}${B('bf','Verified '+(S.bills.length-nd),'chip'+(f==='verified'?' on':''),'verified')}${acctAdmin()?B('bf','Not in QuickBooks yet '+S.bills.filter(noQb).length,'chip'+(f==='noqb'?' on':''),'noqb'):''}</div>
  <div class="billgrid">${bs.map(b=>{const c=calc(b),rp=S.reports.find(r=>r.id===b.rep);return `<div class="card"><div class="wtop"><div><h2>${esc(L(b.loc).name)}</h2><div class="meta">${dayLabel(b.date,true)}${rp?' · '+esc(P(rp.by).name)+' · order '+esc(b.reps?b.reps.map(ordNo).join(', '):rp.no||rp.title):''}</div></div>${dr(b)?pill('p-Needs','To verify'):pill('p-done','Verified')}</div>
   <div class="meta">Billing: ${BILLN[BL(b.loc).bill||'hourly']}</div>${crewRow(b,ed(b))}${xbPick(b)}${ed(b)&&b.lines.some(isPartLine)?'<div class="meta">Each part can be charged at our cost, at the usual markup, or any price you type in We charge. The customer only sees what we charge, never our cost.</div>':''}${(b.flags||[]).map(f=>`<div class="hint" style="background:var(--warn-soft);color:var(--warn)">${esc(f)}</div>`).join('')}
   ${b.lines.map((l,i)=>`<div class="line">${ed(b)?`<input id="bl-${b.id}-${i}-d" data-bl="${b.id}|${i}|desc" value="${esc(l.desc)}" aria-label="Line description">
    <div class="lgrid"><label class="f">Qty<input id="bl-${b.id}-${i}-q" type="number" inputmode="decimal" step="0.25" data-bl="${b.id}|${i}|qty" value="${l.qty}"></label><label class="f">Our cost<input id="bl-${b.id}-${i}-c" type="number" inputmode="decimal" data-bl="${b.id}|${i}|cost" value="${l.cost}"></label><label class="f">We charge<input id="bl-${b.id}-${i}-p" type="number" inputmode="decimal" data-bl="${b.id}|${i}|price" value="${l.price}"></label></div>
    ${lnMk(b,l,i)}<div class="row between"><span class="meta">Line total ${money(l.qty*l.price)} · cost ${money(l.qty*l.cost)}${+l.cost>0?' · '+(BL(b.loc).bill==='contract'&&!(+l.price>0)&&!l.xb?'paid by the monthly price':mkLabel(l)):''}</span>${B('rmLine','Remove','ghost',b.id+'|'+i)}</div>`
-   :`<div class="row between"><span>${esc(l.desc)}</span><span>${money(l.qty*l.price)}</span></div><div class="meta">${l.qty} × ${money(l.price)} · our cost ${money(l.qty*l.cost)}</div>`}${bkNote(l,'b',b.id,i,ed(b))}</div>`).join('')}
+   :`<div class="row between"><span>${esc(l.desc)}</span><span>${money(l.qty*l.price)}</span></div><div class="meta">${l.qty} × ${money(l.price)} · our cost ${money(l.qty*l.cost)}</div>`}${bkNote(l,'b',b.id,i,ed(b))}${qbLineRow(b,l,i)}</div>`).join('')}
   ${ed(b)?`<div class="row">${B('addLine',I.plus+'Add line','ghost icon',b.id)}${B('bkStart',I.plus+'Bulk material','ghost icon','b|'+b.id)}</div>`+bkForm('b',b.id):''}
   ${billPurch(b)}
   ${ed(b)?`<label class="f">Sales tax on parts %<input id="bt-${b.id}" type="number" inputmode="decimal" step="0.25" min="0" data-btax="${b.id}" value="${b.tax??''}" placeholder="0"></label>`:''}
-  <div class="totals">${c.tax?`<div><span>Parts tax ${b.tax}%</span><b>${money(c.tax)}</b></div>`:''}<div><span>Our cost</span><b>${money(c.cost)}</b></div><div><span>We charge</span><b>${money(c.charge)}</b></div><div><span>Profit</span><b class="${c.margin<20&&BL(b.loc).bill!=='contract'?'lowm':''}">${money(c.profit)} · ${c.margin}%</b></div></div>${agNote(b)}
-  ${cmbRow(b)}
-  <div class="row">${B('copyBill','Copy invoice','grow',b.id)}${(b.jobs||[]).length?B('copyVisit','Copy visit report','grow',b.id):''}${dr(b)?(billRet(b).length?'':B('verify','Looks right, verify','primary grow',b.id)):acctAdmin()?B('unverify','Reopen','grow',b.id):''}</div>${retRow(b)}</div>`}).join('')||`<div class="empty">${f==='draft'?'Nothing to verify. When a tech sends a report, the priced draft shows up here.':'No verified invoices yet.'}</div>`}</div>
+  ${taxLine(b)}<div class="totals">${c.tax?`<div><span>Parts tax ${b.tax}%</span><b>${money(c.tax)}</b></div>`:''}<div><span>Our cost</span><b>${money(c.cost)}</b></div><div><span>We charge</span><b>${money(c.charge)}</b></div><div><span>Profit</span><b class="${c.margin<20&&BL(b.loc).bill!=='contract'?'lowm':''}">${money(c.profit)} · ${c.margin}%</b></div></div>${agNote(b)}
+  ${qbCopyBox(b)}${cmbRow(b)}
+  <div class="row">${B('copyBill','Copy invoice','grow',b.id)}${(b.jobs||[]).length?B('copyVisit','Copy visit report','grow',b.id):''}${dr(b)?(billRet(b).length?'':B('verify','Looks right, verify','primary grow',b.id)):acctAdmin()?B('unverify','Reopen','grow',b.id):''}</div>${retRow(b)}</div>`}).join('')||`<div class="empty">${f==='draft'?'Nothing to verify. When a tech sends a report, the priced draft shows up here.':f==='noqb'?'Every verified invoice has its QuickBooks number.':'No verified invoices yet.'}</div>`}</div>
  
  ${acctAdmin()?'':'<div class="hint">You can review and verify invoices. Changing prices or amounts needs an accounting admin.</div>'}
  <div class="card prcard${ui.prOpen?' open':''}"><button type="button" class="dgh" data-a="prOpen"><b>Pricing used for drafts</b><span class="meta">${ui.prOpen?'Hide':'Show'}</span></button><div class="meta">Sample numbers. Changes apply to new drafts.${acctAdmin()?'':' Only an accounting admin can change these.'}</div>
@@ -4158,7 +4158,7 @@ function vInvoices(){
  const all=invs(),cnt=k=>all.filter(b=>invState(b)===k).length;
  let f=ui.ivf;if(!f)f=cnt('late')?'late':cnt('unsent')?'unsent':'wait';
  const q=(ui.ivq||'').trim().toLowerCase();
- let bs=all.filter(b=>f==='all'?true:invState(b)===f);
+ let bs=all.filter(b=>f==='all'?true:f==='noqb'?noQb(b):invState(b)===f);
  if(q)bs=bs.filter(b=>qmatch(q,invNo(b)+' '+(L(b.loc)?.name||'')+' '+b.title));
  bs.sort((a,b)=>f==='late'?fuOn(a).localeCompare(fuOn(b)):b.date.localeCompare(a.date));
  const owed=all.reduce((a,b)=>a+(OWING.includes(invState(b))?balOf(b):0),0),m=today().slice(0,7);
@@ -4167,11 +4167,11 @@ function vInvoices(){
  return `<h1>Invoices</h1>${segRow()}
  <div class="meta">Every verified order is an invoice. Mark it sent and record payments. The app tells you when it is time to follow up.</div>
  <div class="stat glance"><div><b>${moneyK(owed)}</b>Owed to us</div><div class="${nl?'warnv':''}"><b>${nl}</b>Need a follow-up</div><div><b>${moneyK(inM)}</b>Paid this month</div></div>
- <div class="row chipscroll">${[['late','Follow up'],['unsent','Not sent'],['wait','Waiting'],['paid','Paid'],['all','All']].map(([k,t])=>B('ivf',t+(k==='late'||k==='unsent'||k==='wait'?' '+cnt(k):''),'chip'+(f===k?' on':''),k)).join('')}</div>
+ <div class="row chipscroll">${[['late','Follow up'],['unsent','Not sent'],['wait','Waiting'],['paid','Paid'],['all','All']].map(([k,t])=>B('ivf',t+(k==='late'||k==='unsent'||k==='wait'?' '+cnt(k):''),'chip'+(f===k?' on':''),k)).join('')}${acctAdmin()?B('ivf','Not in QuickBooks yet '+all.filter(noQb).length,'chip'+(f==='noqb'?' on':''),'noqb'):''}</div>
  ${all.length>6||q?`<input id="ivq" type="search" data-ivq="1" placeholder="Search by customer or invoice number" value="${esc(ui.ivq||'')}" aria-label="Search invoices">`:''}
  <div class="repgrid">${shown.map(invCard).join('')}</div>
  ${bs.length>shown.length?B('ivAll','Show all '+bs.length,'ghost'):''}
- ${bs.length?'':`<div class="empty">${q?'No invoice matches that search.':{late:'Nothing needs a follow-up right now.',unsent:'Every invoice has been sent.',wait:'No invoices are waiting on a payment.',paid:'No paid invoices yet.',all:'No invoices yet. An order becomes an invoice once it is verified.',open:'No open invoices right now. Everything is paid.'}[f]||'Nothing here right now.'}</div>`}
+ ${bs.length?'':`<div class="empty">${q?'No invoice matches that search.':{late:'Nothing needs a follow-up right now.',unsent:'Every invoice has been sent.',wait:'No invoices are waiting on a payment.',paid:'No paid invoices yet.',all:'No invoices yet. An order becomes an invoice once it is verified.',noqb:'Every verified invoice has its QuickBooks number.',open:'No open invoices right now. Everything is paid.'}[f]||'Nothing here right now.'}</div>`}
  <div class="meta">Follow-ups are due ${+PR().fuDays>0?+PR().fuDays:30} days after an invoice is sent, then again every ${+PR().fuDays>0?+PR().fuDays:30} days until it is paid. Change the days in Pricing on the Orders tab, for one customer on their page, or for one invoice below.</div>`;
 }
 function invLine(b){const s=invState(b);return s==='paid'?'Paid '+longDate((b.pays||[]).map(p=>p.date).sort().pop()):s==='unsent'?'Not sent yet · verified '+longDate(b.date):s==='late'?'Sent '+longDate(b.sent)+'. Follow-up was due '+longDate(fuOn(b)):s==='wait'?'Sent '+longDate(b.sent)+'. Follow up on '+longDate(fuOn(b)):'Nothing to charge'}
@@ -4195,7 +4195,7 @@ function invBody(b){
   <div class="row">${B('ivPayX','Cancel','grow')}${B('ivPaySave','Save payment','primary grow',b.id)}</div></div>`:''}
  ${b.sent&&OWING.includes(s)?`<div class="row">${em?B('ivRem','Email a reminder','grow'+(s==='late'?' primary':''),b.id):''}${B('ivFu','I called them','grow',b.id)}</div>`:''}
  ${hist.length?`<div class="line"><b>History</b>${hist.map(x=>`<div class="row between"><span>${longDate(x.d)} · ${esc(x.t)}</span>${x.rm?B('ivPayRm','Remove','ghost sm',b.id+'|'+x.rm):''}</div>`).join('')}</div>`:''}
- ${b.proj&&QQ(b.proj)?`<div class="row">${B('qopen','Open the install','ghost',b.proj)}</div>`:b.rep?`<div class="row">${B('jpOpen','Open the order','ghost',b.rep)}</div>`:''}${edLink('bills',b.id)}`;
+ ${qbCopyBox(b)}${b.proj&&QQ(b.proj)?`<div class="row">${B('qopen','Open the install','ghost',b.proj)}</div>`:b.rep?`<div class="row">${B('jpOpen','Open the order','ghost',b.rep)}</div>`:''}${edLink('bills',b.id)}`;
 }
 
 /* ----- Books ----- */
@@ -4232,7 +4232,7 @@ function vBooks(){
   <div class="row">${B('bizNew',I.plus+'Add a business expense','icon grow')}</div></div>
  ${custs.length?`<div class="card"><h2>By customer · ${PERN[k].toLowerCase()}</h2>${custs.slice(0,ui.bcAll?99:8).map(([l,x])=>`<div class="kv"><span>${esc(L(l)?.name||'Customer')}<br><span class="meta">profit ${money(x.p)}${x.o>0.005?' · owes '+money(x.o):''}</span></span><b>${money(x.s)}</b></div>`).join('')}${custs.length>8?B('bcAll',ui.bcAll?'Show less':'Show all '+custs.length,'ghost'):''}</div>`:''}
  <div class="card"><h2>For your accountant</h2><div class="meta">Spreadsheet files for ${PERN[k].toLowerCase()}. They open in Excel, Google Sheets or QuickBooks.</div>
-  <div class="row">${B('bkDl','Invoices','grow','inv')}${B('bkDl','Payments','grow','pay')}${B('bkDl','Spending','grow','pur')}</div></div>${qbCard()}`;
+  <div class="row">${B('bkDl','Invoices','grow','inv')}${B('bkDl','Payments','grow','pay')}${B('bkDl','Spending','grow','pur')}</div></div>${qbCard()}${qbMapCard()}`;
 }
 /* QuickBooks Online link: read only. Keys and tokens stay on the server (edge function qbo). */
 /* Only Daniel can unlink QuickBooks. The server enforces it too. */
@@ -5954,21 +5954,159 @@ function billSrc(b){
   r.warn.push('Typed in by hand. Nothing on the order backs this line.');return r})}
 function billLoose(b){const ws=(b.jobs||[]).map(WK).filter(Boolean),ps=S.purchases.filter(p=>repsOf(b).includes(p.order)||(p.job&&(b.jobs||[]).includes(p.job))),inL=new Set([...b.lines.map(l=>l.purchase),...ws.flatMap(w=>w.parts.map(p=>p.purchase))].filter(Boolean));return {ps,inL,loose:ps.filter(p=>!inL.has(p.id)&&p.for!=='stock')}}
 const billOpenJobs=b=>[...new Set(b.jobs||[])].map(WK).filter(w=>w&&!w.ghost&&w.status!=='done');
-const billIssues=b=>billSrc(b).reduce((a,r)=>a+r.warn.length,0)+billLoose(b).loose.length+billOpenJobs(b).length;
+/* ===== QuickBooks on invoices (K2 to K4): each site's tax code, the QuickBooks item on each line,
+   the QuickBooks customer name, and a copy laid out the way QuickBooks invoices are typed in.
+   Read only toward QuickBooks: nothing here creates, changes or sends anything there. ===== */
+Object.assign(ED_L,{taxCode:'Tax code',taxCodeId:'Tax code number',taxRate:'Tax rate kept',taxHand:'Tax typed by hand',qbItem:'QuickBooks item',qbName:'QuickBooks customer',qbInv:'QuickBooks invoice number'});
+const tpct=x=>String(+(+x||0).toFixed(4))+'%';
+const qbTC=(name,id)=>{const a=qbL('taxCodes');return (id!=null&&id!==''&&a.find(x=>String(x.id)===String(id)))||qbFind('taxCodes',name)||null};
+function siteTax(loc){const bl=(loc&&S.billing[loc])||{},set=bl.taxCode||'',t=set?qbTC(set,bl.taxCodeId):null;
+ return t?{ok:true,code:t.name,id:String(t.id),rate:+t.rate||0,parts:t.parts||[]}:{ok:false,code:'',id:'',rate:taxRate(),set,parts:[]}}
+const taxNew=loc=>{const s=siteTax(loc);return s.ok?{tax:s.rate,taxCode:s.code,taxCodeId:s.id}:{tax:s.rate}};
+/* Bills not yet verified follow the site's tax code. A rate typed by hand on one invoice stays until "Use the site's tax" is tapped. */
+function taxSync(b){
+ if(!b||b.status!=='draft'||b.taxHand||b.kind||viewing())return 0;
+ const s=siteTax(b.loc);
+ if(s.ok){if(b.tax===s.rate&&b.taxCode===s.code&&b.taxCodeId===s.id)return 0;b.tax=s.rate;b.taxCode=s.code;b.taxCodeId=s.id;return 1}
+ if(b.taxCode==null&&b.taxCodeId==null)return 0;
+ delete b.taxCode;delete b.taxCodeId;b.tax=taxRate();return 1}
+const taxBills=()=>S.bills.reduce((n,b)=>n+taxSync(b),0);
+/* On verify the code and rate are kept on the bill, so a later change to the site never changes a verified invoice. */
+function taxFreeze(b){if(!b||b.kind)return;taxSync(b);const s=siteTax(b.loc);if(s.ok){b.taxCode=s.code;b.taxCodeId=s.id}else{delete b.taxCode;delete b.taxCodeId}b.taxRate=+b.tax||0}
+function billTax(b){if(b.status!=='draft')return {code:b.taxCode||'',rate:b.taxRate!=null?+b.taxRate:+b.tax||0,kept:b.taxRate!=null};
+ const s=siteTax(b.loc);return {code:s.ok?s.code:'',rate:+b.tax||0,site:s,hand:!!b.taxHand}}
+function qbNameOf(loc){const bl=(loc&&S.billing[loc])||{},has=qbL('customers').length;
+ if(bl.qbName){const f=qbFind('customers',bl.qbName);return {name:f?f.name:bl.qbName,ok:!has||!!f,src:'pick'}}
+ const l=loc&&ix('l',S.locs,loc),m=l&&qbFind('customers',l.name);return m?{name:m.name,ok:true,src:'match'}:{name:'',ok:false,src:''}}
+const QBK=[['labor','Labor'],['ot','After hours labor'],['trip','Truck or trip charge'],['flat','Flat rate visit'],['extra','Extra work at a set price'],['install','Install'],['part','Parts and everything else'],['bulk','Bulk material'],['maint','Maintenance plan']];
+const QBKN=Object.fromEntries(QBK);
+const qbMap=()=>(S.acct&&S.acct.items)||{};
+function qbKind(b,l){const d=l.desc||'';
+ if(l.proj||(b&&b.kind==='deposit')||/^Install/.test(d))return 'install';
+ if((b&&b.kind==='agreement')||/^Service agreement/.test(d))return 'maint';
+ if(l.bulk)return 'bulk';
+ if(/^Trip charge/.test(d))return 'trip';
+ if(/^Extra work/.test(d))return 'extra';
+ if(/^Flat rate/.test(d))return 'flat';
+ if(/^Labor/.test(d)){const w=l.job&&WK(l.job);return (w&&w.ot)||/\(after hours\)/.test(d)?'ot':'labor'}
+ return 'part'}
+function qbItemOf(b,l){const kind=qbKind(b,l),m=qbMap();if(l.qbItem)return {name:l.qbItem,kind,src:'line'};
+ if(kind==='maint'&&b&&(m.cust||{})[b.loc])return {name:m.cust[b.loc],kind,src:'cust'};
+ return {name:m[kind]||'',kind,src:m[kind]?'setup':''}}
+function qbOptsD(k,cur,first){const a=qbL(k),has=!!cur&&a.some(x=>x.name===cur);
+ return `<option value="">${esc(first)}</option>`+(cur&&!has?`<option value="${esc(cur)}" selected>${esc(cur)} (not in QuickBooks)</option>`:'')+a.map(x=>`<option value="${esc(x.name)}"${x.name===cur?' selected':''}>${esc(x.name)}</option>`).join('')}
+/* Problems the office should fix before the invoice goes into QuickBooks. Only counted once QuickBooks lists are brought in. */
+function billQbIssues(b){const out=[];if(!b||!b.lines)return out;
+ if(sp_()&&b.status==='draft'&&!b.kind&&qbL('taxCodes').length){const s=siteTax(b.loc);
+  if(!s.ok)out.push({k:'Tax',t:(s.set?'Tax code '+s.set+' is not in the QuickBooks list. ':'No tax code for this site yet. ')+'Using the usual '+tpct(taxRate())+'.'});
+  else if(b.taxHand&&Math.abs((+b.tax||0)-s.rate)>0.00005)out.push({k:'Tax',t:'The tax typed here is '+tpct(b.tax)+', but '+s.code+' is '+tpct(s.rate)+'. QuickBooks will use '+tpct(s.rate)+'.'})}
+ if(acctAdmin()){
+  if(qbL('customers').length){const n=qbNameOf(b.loc);if(!n.ok)out.push({k:'QuickBooks',t:n.name?n.name+' is not in the QuickBooks customer list.':'No QuickBooks customer picked for '+(L(b.loc)?.name||'this customer')+'.'})}
+  if(qbL('items').length){const miss={};b.lines.forEach(l=>{const it=qbItemOf(b,l);if(!it.name)(miss[it.kind]=miss[it.kind]||[]).push(l);else if(!qbFind('items',it.name))out.push({k:'QuickBooks',t:(l.desc||'A line')+'. '+it.name+' is not in the QuickBooks item list.'})});
+   QBK.forEach(([k,t])=>{const ls=miss[k];if(ls)out.push({k:'QuickBooks',t:'No QuickBooks item set up yet for '+t+'. '+(ls.length>1?ls.length+' lines on this invoice.':'Line: '+(ls[0].desc||'no description')+'.')})})}}
+ return out}
+const noQb=b=>b.status!=='draft'&&!b.qbInv&&calc(b).charge>0.005;
+function taxLine(b){if(!sp_()||!b||b.kind)return '';const dr=b.status==='draft';
+ if(!dr)return b.taxCode?`<div class="meta">Tax code ${esc(b.taxCode)}, ${tpct(billTax(b).rate)}. Kept as it was when verified.</div>`:'';
+ if(!qbL('taxCodes').length)return acctAdmin()?`<div class="meta">Bring in QuickBooks lists in Books to use each site's own tax code. For now the usual ${tpct(taxRate())} is used.</div>`:'';
+ const s=siteTax(b.loc);
+ if(!s.ok)return `<div class="hint warnh">${s.set?'Tax code '+esc(s.set)+' is not in the QuickBooks list.':'No tax code for this site yet.'} Using the usual ${tpct(taxRate())}.${acctAdmin()?' Pick one on the customer page, under Billing for this customer.':''}</div>`;
+ return `<div class="meta">Tax code ${esc(s.code)}, ${tpct(s.rate)}, from this site.${b.taxHand?' The tax on this invoice was typed by hand.':''}</div>${b.taxHand&&acctAdmin()&&!viewing()?`<div class="row">${B('bTaxSite',"Use the site's tax: "+esc(tpct(s.rate)),'sm',b.id)}</div>`:''}`}
+function qbLineRow(b,l,i){if(!acctAdmin()||!qbL('items').length)return '';const it=qbItemOf(b,l),bad=!it.name||!qbFind('items',it.name),can=b.status==='draft'&&!viewing();
+ if(!can)return `<div class="meta qbln"${bad?' style="color:var(--warn)"':''}>QuickBooks item: ${it.name?'<b>'+esc(it.name)+'</b>':'none set up'}</div>`;
+ const def=qbItemOf(b,Object.assign({},l,{qbItem:''}));
+ return `<label class="f qbln">QuickBooks item<select id="bqi-${b.id}-${i}" data-bqi="${b.id}|${i}">${qbOptsD('items',l.qbItem||'',def.name?'Use setup: '+def.name:'Pick one. Nothing set up yet for '+QBKN[def.kind])}</select></label>${bad?`<div class="meta" style="color:var(--warn)">${it.name?esc(it.name)+' is not in the QuickBooks item list.':'No QuickBooks item for this line yet.'}</div>`:''}`}
+/* The QuickBooks copy: same numbers as the invoice, laid out for typing into QuickBooks. */
+function qbCopyData(b){const c=calc(b),t=billTax(b),r2=x=>Math.round((+x||0)*100)/100,rate=b.tax>0?+b.tax:0;
+ const lines=b.lines.map(l=>{const it=qbItemOf(b,l),q=+l.qty||0,p=+l.price||0;return {item:it.name,desc:l.desc||'',qty:q,rate:p,amt:r2(q*p),tx:rate>0&&taxable(l)}});
+ const sumR=r2(lines.reduce((a,x)=>a+x.amt,0)),txR=rate?Math.round(r2(lines.filter(x=>x.tx).reduce((a,x)=>a+x.amt,0))*rate)/100:0,total=r2(c.charge);
+ return {cust:qbNameOf(b.loc).name,date:mdY(b.date),due:mdY(addD(b.date,30)),no:invNo(b),lines,code:t.code,rate,sub:r2(c.sub),tax:r2(c.tax),total,off:Math.abs(r2(sumR+txR)-total)>0.004?r2(sumR+txR):null}}
+function qbTaxWords(d){return d.rate?(d.code?d.code+' ('+tpct(d.rate)+')':'None picked. This invoice uses '+tpct(d.rate)):'No sales tax on this invoice'}
+function qbCopyText(b){const d=qbCopyData(b);
+ return ['QuickBooks invoice','Customer: '+(d.cust||'(pick the QuickBooks customer)'),'Invoice date: '+d.date,'Due date: '+d.due+' (net 30)','Our invoice: '+d.no,'Tax code: '+qbTaxWords(d),'',
+  ...d.lines.flatMap((x,i)=>[(i+1)+'. '+(x.item||'(no QuickBooks item)'),'   '+x.desc,'   Qty '+x.qty+' · Rate '+money(x.rate)+' · Amount '+money(x.amt)+' · Taxable '+(x.tx?'Yes':'No')]),'',
+  'Subtotal '+money(d.sub),'Tax'+(d.rate?' '+tpct(d.rate):'')+' '+money(d.tax),'Total '+money(d.total)].join('\n')}
+function qbCopyBox(b){if(!acctAdmin()||!b||!b.lines)return '';const d=qbCopyData(b),m=(ui.qbm||{})[b.id],can=!viewing(),dr=b.status==='draft',warn=t=>`<span style="color:var(--warn)">${t}</span>`;
+ const hits=!m?'':m.busy?'<div class="meta">Looking in QuickBooks…</div>':m.err?`<div class="err">${esc(m.err)}</div>`:(m.demo?'<div class="meta">Sample mode: these QuickBooks invoices are made up.</div>':'')+(m.hits.length?m.hits.map((h,k)=>`<div class="kv"><span>#${esc(h.no)} · ${esc(mdY(h.date))} · ${money(h.total)}</span>${b.qbInv===h.no?pill('p-done','Saved'):can?B('qbUseInv','Use #'+esc(h.no),'sm',b.id+'|'+k):''}</div>`).join(''):`<div class="meta">No QuickBooks invoice for ${esc(d.cust)} with a total of ${money(d.total)} within 7 days of ${esc(d.date)}. ${m.n} invoices checked.</div>`);
+ return `<details class="lsec2 qbcopy"><summary><b>QuickBooks copy</b>${b.qbInv?' · QuickBooks #'+esc(b.qbInv):dr?'':' · not in QuickBooks yet'}</summary>
+ <div class="meta">Laid out the way QuickBooks asks for it, so you can type it in. The app never changes QuickBooks.</div>
+ <div class="kv"><span>Customer</span><b>${d.cust?esc(d.cust):warn('Not picked')}</b></div><div class="kv"><span>Invoice date</span><b>${esc(d.date)}</b></div><div class="kv"><span>Due date</span><b>${esc(d.due)}</b></div><div class="kv"><span>Our invoice</span><b>${esc(d.no)}</b></div>
+ ${d.lines.map(x=>`<div class="line"><div class="row between" style="flex-wrap:nowrap"><b>${x.item?esc(x.item):warn('No QuickBooks item')}</b><b>${money(x.amt)}</b></div><div class="meta">${esc(x.desc)}</div><div class="meta">Qty ${x.qty} · Rate ${money(x.rate)} · Taxable ${x.tx?'yes':'no'}</div></div>`).join('')}
+ <div class="kv"><span>Tax code</span><b>${d.rate&&!d.code?warn(esc(qbTaxWords(d))):esc(qbTaxWords(d))}</b></div>
+ <div class="totals"><div><span>Subtotal</span><b>${money(d.sub)}</b></div><div><span>Tax${d.rate?' '+tpct(d.rate):''}</span><b>${money(d.tax)}</b></div><div><span>Total</span><b>${money(d.total)}</b></div></div>
+ ${d.off!=null?`<div class="meta">QuickBooks rounds each line, so its total may show ${money(d.off)}.</div>`:''}
+ <div class="row">${B('qbCopy','Copy for QuickBooks','grow',b.id)}</div>
+ ${dr?'<div class="meta">Verify this invoice first. Then type it into QuickBooks and put its QuickBooks number here.</div>':`<label class="f">QuickBooks invoice number<input id="bqinv-${b.id}" data-bqinv="${b.id}" value="${esc(b.qbInv||'')}" placeholder="Type it once it is in QuickBooks" autocomplete="off"${can?'':' disabled'}></label>${can?`<div class="row">${B('qbFindInv','Find it in QuickBooks','grow',b.id)}</div>`:''}${hits}`}</details>`}
+function demoQbInvoices(){const out=[];S.bills.filter(b=>b.status!=='draft'&&calc(b).charge>0.005).forEach((b,i)=>{const cust=qbNameOf(b.loc).name||(L(b.loc)?.name||''),tot=Math.round(calc(b).charge*100)/100;
+  out.push({Id:String(5000+i),DocNumber:String(1001+i),TxnDate:addD(b.date,1),CustomerRef:{name:cust},TotalAmt:tot});
+  if(i%3===0)out.push({Id:String(7000+i),DocNumber:String(3001+i),TxnDate:addD(b.date,2),CustomerRef:{name:cust},TotalAmt:+(tot+25).toFixed(2)})});return out}
+function qbMatchRows(b,rows){const nm=qbKey(qbNameOf(b.loc).name),tot=calc(b).charge,day=Date.parse(b.date+'T12:00:00');
+ return rows.filter(x=>qbKey(x.CustomerRef&&x.CustomerRef.name)===nm&&Math.abs((+x.TotalAmt||0)-tot)<0.005&&x.TxnDate&&Math.abs(Date.parse(String(x.TxnDate).slice(0,10)+'T12:00:00')-day)<=7*864e5)
+  .map(x=>({no:String(x.DocNumber||''),date:String(x.TxnDate).slice(0,10),total:+x.TotalAmt||0})).filter(h=>h.no)}
+/* Looks for the invoice in QuickBooks with the same read only list the QuickBooks lists use. Never writes. */
+async function qbMatch(id){const b=S.bills.find(x=>x.id===id);if(!b||!acctAdmin()||viewing())return;const m=ui.qbm=ui.qbm||{};
+ if(!qbNameOf(b.loc).name){m[id]={err:'Pick the QuickBooks customer for this site first. It is on the customer page, under Billing for this customer.'};render();return}
+ if(m[id]&&m[id].busy)return;m[id]={busy:1};render();
+ try{let rows=[];
+  if(S.demo)rows=demoQbInvoices();
+  else{if(!sb)throw new Error('QuickBooks is not linked.');
+   for(let page=0;page<50;page++){const tok=(await sb.auth.getSession()).data.session?.access_token;if(!tok)throw new Error('Sign in again to look in QuickBooks.');
+    const r=await fetch(SB_URL+'/functions/v1/qbo',{method:'POST',headers:{'Content-Type':'application/json',apikey:SB_KEY,Authorization:'Bearer '+tok},body:JSON.stringify({action:'list',entity:'Invoice',start:page*100+1})});
+    const j=await r.json().catch(()=>({}));
+    if(!r.ok)throw new Error(r.status===403?'Only the owner or accounting admin can look in QuickBooks.':r.status===409?'QuickBooks is not linked.':'QuickBooks did not answer. Try again.');
+    const rs=j.rows||[];rows.push(...rs);if(rs.length<100)break}}
+  m[id]={hits:qbMatchRows(b,rows),n:rows.length,demo:!!S.demo}}
+ catch(e){m[id]={err:e.message||'Could not reach QuickBooks.'}}
+ render()}
+function qbSiteBox(id){if(!acctAdmin())return '';const bl=BL(id),hasC=qbL('customers').length,hasT=qbL('taxCodes').length,nm=qbNameOf(id),s=siteTax(id),l=L(id),match=l&&qbFind('customers',l.name),dis=viewing()?' disabled':'';
+ if(!hasC&&!hasT)return `<div class="f">QuickBooks</div><div class="meta">Bring in QuickBooks lists in Books to pick this customer's QuickBooks name and tax code. Until then invoices use the usual ${tpct(taxRate())} sales tax on parts.</div>`;
+ const tcs=qbL('taxCodes'),dup=n=>tcs.filter(x=>qbKey(x.name)===qbKey(n)).length>1;
+ return `<div class="f">QuickBooks</div>
+ ${hasC?`<label class="f">QuickBooks customer<select id="lqbn-${id}" data-bqn="${id}"${dis}>${qbOptsD('customers',bl.qbName||'',match?'Same name: '+match.name:'Pick one')}</select></label>${nm.ok?'':`<div class="meta" style="color:var(--warn)">${nm.name?esc(nm.name)+' is not in the QuickBooks customer list.':'No QuickBooks customer has this name.'} Pick one so invoices go to the right customer.</div>`}`:''}
+ ${hasT?`<label class="f">Tax code for this site<select id="ltc-${id}" data-btc="${id}"${dis}><option value=""${s.ok||s.set?'':' selected'}>No tax code yet (usual ${tpct(taxRate())})</option>${s.set&&!s.ok?`<option value="" selected>${esc(s.set)} (not in QuickBooks)</option>`:''}${tcs.map(t=>`<option value="${esc(String(t.id))}"${s.ok&&s.id===String(t.id)?' selected':''}>${esc(t.name)}, ${tpct(t.rate)}${dup(t.name)?' · number '+esc(String(t.id)):''}</option>`).join('')}</select></label><div class="meta">${s.ok?'Invoices for this site charge '+tpct(s.rate)+' sales tax on parts'+(s.parts.length?': '+s.parts.map(p=>esc(p.name)+' '+tpct(p.rate)).join(', '):'')+'.':'No tax code yet, so invoices use the usual '+tpct(taxRate())+'.'} Verified invoices keep the tax they had.</div>`:''}`}
+function qbMapCard(){if(!acctAdmin())return '';const m=qbMap(),cs=S.locs.filter(l=>!l.archived&&!l.ghost&&BL(l.id).bill==='contract'),dis=viewing()?' disabled':'';
+ return `<div class="card"><h2>QuickBooks items for invoice lines</h2>${qbL('items').length?`<div class="meta">Pick the QuickBooks item each kind of invoice line goes to. It shows on each line and in the QuickBooks copy. You can still change it on one line of an invoice.</div>
+ ${QBK.map(([k,t])=>`<label class="f">${esc(t)}<select id="qbk-${k}" data-qbk="${k}"${dis}>${qbOptsD('items',m[k]||'',k==='maint'?'Pick one, or one per customer below':'Pick one')}</select></label>`).join('')}
+ ${cs.length?`<div class="f">Maintenance item for each customer</div><div class="meta">QuickBooks keeps one maintenance item per customer. Leave one empty to use the maintenance item above.</div>${cs.map(l=>`<label class="f">${esc(l.name)}<select id="qbkc-${l.id}" data-qbkc="${l.id}"${dis}>${qbOptsD('items',(m.cust||{})[l.id]||'',m.maint?'Same as above: '+m.maint:'Pick one')}</select></label>`).join('')}`:''}`
+ :`<div class="meta">Bring in QuickBooks lists first. Then pick the QuickBooks item for labor, trip charge, parts and the rest.</div>`}</div>`}
+function qbbClick(a,v,btn){
+ if(!/^(qbCopy|qbFindInv|qbUseInv|bTaxSite)$/.test(a))return 0;
+ if(a==='qbCopy'){const b=S.bills.find(x=>x.id===v);if(b&&acctAdmin())copy(qbCopyText(b),btn);return 2}
+ if(viewing()){toast('View only. Tap Back to me to make changes.');return 1}
+ if(!acctAdmin())return 1;
+ const[id,k]=String(v).split('|'),b=S.bills.find(x=>x.id===id);if(!b){toast('That invoice is not here anymore.');return 1}
+ if(a==='qbFindInv'){qbMatch(id);return 2}
+ if(a==='qbUseInv'){const h=(((ui.qbm||{})[id]||{}).hits||[])[+k];if(h&&b.status!=='draft'){b.qbInv=h.no;save();toast('QuickBooks number saved')}return 1}
+ if(a==='bTaxSite'){if(b.status==='draft'){delete b.taxHand;taxSync(b);save();toast("Using the site's tax code")}return 1}
+ return 1}
+function qbbInput(t){const d=t.dataset;if(!d||!d.bqinv)return 0;const b=S.bills.find(x=>x.id===d.bqinv);
+ if(b&&acctAdmin()&&!viewing()&&b.status!=='draft'){const v=String(t.value||'').trim().slice(0,40);if(v)b.qbInv=v;else delete b.qbInv;save()}return 1}
+function qbbChange(t){const d=t.dataset;if(!d)return 0;
+ if(d.bqinv){render();return 1}
+ if(!(d.bqi||d.btc||d.bqn||d.qbk||d.qbkc))return 0;
+ if(!acctAdmin()||viewing()){render();return 1}
+ const v=t.value||'';
+ if(d.bqi){const[id,i]=d.bqi.split('|'),b=S.bills.find(x=>x.id===id),l=b&&b.lines[+i];if(l&&b.status==='draft'){if(v)l.qbItem=v;else delete l.qbItem;save()}}
+ else if(d.btc){const bl=BL(d.btc),tc=v&&qbL('taxCodes').find(x=>String(x.id)===v);if(tc){bl.taxCode=tc.name;bl.taxCodeId=String(tc.id)}else{delete bl.taxCode;delete bl.taxCodeId}const n=taxBills();save();if(n)toast(n+' invoice'+(n>1?'s':'')+' to verify now use'+(n>1?'':'s')+' this tax')}
+ else if(d.bqn){const bl=BL(d.bqn);if(v)bl.qbName=v;else delete bl.qbName;save()}
+ else{S.acct=S.acct||{};const it=Object.assign({},qbMap());if(d.qbk){if(v)it[d.qbk]=v;else delete it[d.qbk]}else{const c=Object.assign({},it.cust||{});if(v)c[d.qbkc]=v;else delete c[d.qbkc];if(Object.keys(c).length)it.cust=c;else delete it.cust}if(Object.keys(it).length)S.acct.items=it;else delete S.acct.items;save()}
+ render();return 1}
+const billIssues=b=>billSrc(b).reduce((a,r)=>a+r.warn.length,0)+billLoose(b).loose.length+billOpenJobs(b).length+billQbIssues(b).length;
 const srcLis=r=>`<ul class="srcl">${r.ok.map(t=>`<li class="ok">${esc(t)}</li>`).join('')}${r.note.map(t=>`<li class="nt">${esc(t)}</li>`).join('')}${r.warn.map(t=>`<li class="bad">${esc(t)}</li>`).join('')}</ul>`;
 const srcKind=l=>/^(Labor|Flat rate)/.test(l.desc||'')?'Labor':/^Refrigerant/.test(l.desc||'')?'Refrigerant':l.purchase?'Receipt':(l.part||isPartLine(l))?'Part':'Charge';
 function shBchk(id){
  const b=S.bills.find(x=>x.id===id);if(!b)return `<div class="empty">That invoice was removed.</div>${B('close','Close')}`;
  const c=calc(b),rp=S.reports.find(r=>r.id===b.rep),ws=(b.jobs||[]).map(WK).filter(Boolean),src=billSrc(b);
- const{ps,inL:inLines,loose}=billLoose(b),openJobs=billOpenJobs(b),nw=src.reduce((a,r)=>a+r.warn.length,0)+loose.length+openJobs.length,nf=(b.flags||[]).length;
+ const{ps,inL:inLines,loose}=billLoose(b),openJobs=billOpenJobs(b),qbi=billQbIssues(b),nw=src.reduce((a,r)=>a+r.warn.length,0)+loose.length+openJobs.length+qbi.length,nf=(b.flags||[]).length;
  const facts=[...(rp?[{k:rp.date+'~',t:pName(rp.by)+' sent order '+(rp.no||rp.title)+(rp.time?' at '+rp.time:'')}]:[]),...ws.filter(w=>w.doneOn).map(w=>({k:w.doneOn,t:pName(w.doneBy||w.who)+' finished '+w.title+(w.hours?', '+w.hours+' hr':'')})),...ps.map(p=>({k:p.date,t:pName(p.by)+' logged a receipt from '+(p.vendor||'a store')+' for '+money(purCompany(p))})),...ws.flatMap(w=>w.parts.filter(p=>p.stock).map(p=>{const st=S.stock.find(x=>x.id===p.stock),lg=st&&(st.log||[]).find(x=>x.job===w.id&&+x.d<0);return lg?{k:lg.at,t:pName(lg.by)+' took '+(p.qty||1)+' '+p.name+' out of stock at '+st.place}:null}).filter(Boolean)),...ws.flatMap(w=>[...(w.tasks||[]).flatMap(x=>(x.pics||[]).map(p=>({x:x.t,p}))),...w.units.flatMap(i=>((w.checks[i]||{}).pics||[]).map(p=>({x:U(i)?.tag||'',p}))),...(w.pics||[]).map(p=>({x:w.title,p}))]).filter(o=>o.p.by&&o.p.at).reduce((m,o)=>{const k=o.p.by+'|'+o.x;m.set(k,{k:o.p.at.slice(0,10),by:o.p.by,x:o.x,n:(m.get(k)?.n||0)+1});return m},new Map()).values()].map(f=>f.t?f:{k:f.k,t:pName(f.by)+' added '+f.n+' photo'+(f.n>1?'s':'')+' of '+f.x});
  const edits=canAudit()?allEdits().filter(e=>(e.t==='bills'&&e.id===b.id)||(e.t==='reports'&&repsOf(b).includes(e.id))||(e.t==='work'&&(b.jobs||[]).includes(e.id))||(e.t==='purchases'&&ps.some(p=>p.id===e.id))):[];
  const ed=b.status==='draft';
  return `<div class="wtop"><div><h1>Review: ${esc(L(b.loc).name)}</h1><div class="meta">${rp?'Order '+esc(rp.no||rp.title)+' · sent by '+esc(pName(rp.by))+' · ':''}${dayLabel(b.date,true)} · ${BILLN[BL(b.loc).bill||'hourly']}</div></div>${B('close','Close','ghost')}</div>
- ${nw?`<div class="card wsum"><h2>${nw} thing${nw>1?'s':''} to look at</h2><ul class="srcl">${openJobs.map(w=>`<li class="bad"><b>Unfinished job</b> · ${esc(w.title)}</li>`).join('')}${src.flatMap(r=>r.warn.map(t=>`<li class="bad"><b>${esc(srcKind(r.l))}:</b> ${esc(r.l.desc)}. ${esc(t)}</li>`)).join('')}${loose.map(p=>`<li class="bad"><b>Receipt:</b> ${esc(p.vendor||'Store')}, ${money(purCompany(p))} for the company, is not on this invoice.</li>`).join('')}</ul></div>`:''}
+ ${nw?`<div class="card wsum"><h2>${nw} thing${nw>1?'s':''} to look at</h2><ul class="srcl">${openJobs.map(w=>`<li class="bad"><b>Unfinished job</b> · ${esc(w.title)}</li>`).join('')}${src.flatMap(r=>r.warn.map(t=>`<li class="bad"><b>${esc(srcKind(r.l))}:</b> ${esc(r.l.desc)}. ${esc(t)}</li>`)).join('')}${loose.map(p=>`<li class="bad"><b>Receipt:</b> ${esc(p.vendor||'Store')}, ${money(purCompany(p))} for the company, is not on this invoice.</li>`).join('')}${qbi.map(x=>`<li class="bad"><b>${esc(x.k)}:</b> ${esc(x.t)}</li>`).join('')}</ul></div>`:''}
  <div class="hint${nw?' warnh':' okh'}">${nw?'Check the work and charges below before verifying.':'Every charge lines up with the jobs, stock and receipts.'+(nf?' Read the '+(nf>1?'notes':'note')+' below too.':'')}</div>
  ${nf?(b.flags||[]).map(f=>`<div class="hint warnh">${esc(f)}</div>`).join(''):''}
  <div class="totals"><div><span>Our cost</span><b>${money(c.cost)}</b></div><div><span>We charge</span><b>${money(c.charge)}</b></div><div><span>Profit</span><b class="${c.margin<20&&BL(b.loc).bill!=='contract'?'lowm':''}">${money(c.profit)} · ${c.margin}%</b></div></div>${agNote(b)}
+ ${taxLine(b)}${qbCopyBox(b)}
  <h2>Each charge and where it comes from</h2>
  ${src.map(r=>`<div class="srcline${r.warn.length?' bad':''}"><div class="row between" style="flex-wrap:nowrap;align-items:flex-start"><b>${esc(r.l.desc)}</b><b>${money(r.l.qty*r.l.price)}</b></div><div class="meta">${r.l.qty} × ${money(r.l.price)} · our cost ${money(r.l.qty*r.l.cost)}</div>${srcLis(r)}${r.pics.length?`<div class="pstrip">${r.pics.map((p,k)=>`<div class="pthumb"><img class="ph" src="${th(p.src)}" data-full="${p.src}" alt="${esc(p.cap||'Photo')} ${k+1}" loading="lazy"></div>`).join('')}</div>`:''}</div>`).join('')||'<div class="empty">This invoice has no lines.</div>'}
  <h2>The work, task by task</h2>
@@ -7092,6 +7230,7 @@ if(a==='chatLeave'){if(viewing())return;if(!confirm('Leave this chat? You will s
  if(UNDO.test(a)&&!viewing())ui.undoSnap=JSON.stringify({quotes:S.quotes,locs:S.locs,work:S.work,partreq:S.partreq,stock:S.stock,purchases:S.purchases,units:S.units,reports:S.reports,bills:S.bills});else if(a!=='undo')ui.undoSnap=null;
  if(a==='undo'){if(ui.undoSnap){Object.assign(S,JSON.parse(ui.undoSnap));ui.undoSnap=null;sheet=null;if(cur().v==='work'&&!WK(cur().a))back();if(cur().v==='place'&&L(cur().a)&&L(cur().a).archived)back();toast('Undone');render()}return}
  if(a==='close'&&ui.sheetBack&&sheet&&sheet.k==='unit'){sheet=ui.sheetBack;sheet.fresh=0;ui.sheetBack=null;render();return}
+ {const qr=a!=='close'?qbbClick(a,v,b):0;if(qr===2)return;if(qr){render();return}}
  if(a!=='close'&&(fsClick(a,v)||tcClick(a,v)||bkClick(a,v)||svClick(a,v)||tdClick(a,v)||moneyClick(a,v,b)||invClick(a,v)||catClick(a,v)||dayClick(a,v)||bulkClick(a,v)||parts2Click(a,v)||partsClick(a,v,b,e))){render();return}
  if(a==='addPerson'){const n=val('tn'),em=val('te').toLowerCase();if(!n||!/^\S+@\S+\.\S+$/.test(em)){msg='Add a name and a full email.';render();return}
   if(S.demo){const id=n.toLowerCase().replace(/[^a-z]+/g,'-').replace(/^-|-$/g,'')+'-'+uid().slice(0,3),np={id,name:n,email:em,phone:val('tp'),role:val('tr').replace('-admin',''),acct_admin:val('tr')==='office-admin',crew:val('tc')||null,active:true};S.people.push(np);edTeam({name:n},null,'addp');msg='';toast(n+' added. In the demo nothing is saved.');render();return}
@@ -7247,7 +7386,7 @@ if(a==='chatLeave'){if(viewing())return;if(!confirm('Leave this chat? You will s
   case 'qdup':{const o=QQ(v),q=JSON.parse(JSON.stringify(o));delete q._log;Object.assign(q,{id:uid(),no:qNo(),qd:mdY(today()),date:today(),by:S.me,status:'draft',valid:D(30)});delete q.job;S.quotes.unshift(q);stack[stack.length-1]={v:'quote',a:q.id};anim=true;scrollTo(0,0);toast('Copied as quote '+q.no);break}
   case 'qprint':{const q=QQ(v),pq=document.getElementById('printq');pq.innerHTML=`<div class="qdoc"><img src="logo-light.svg" alt="Dunham HVAC" style="width:200px"><pre>${esc(quoteText(q))}</pre></div>`;document.body.classList.add('pq');setTimeout(()=>{try{window.print()}catch(e){}document.body.classList.remove('pq')},50);return}
   case 'quotes':go('quotes');break;
-  case 'verify':{const bl=S.bills.find(q=>q.id===v);if(!bl){toast('That invoice is not here anymore.');return}if(bl.status!=='draft'){toast('That invoice is already verified.');return}if(!canVerify()){toast('You do not have access to verify invoices.');return}if(billRet(bl).length){toast('This order was sent back for a fix. Verify it after the tech sends it again.');return}bl.status='verified';if(sheet&&sheet.k==='bchk')sheet=null;toast('Verified');break}
+  case 'verify':{const bl=S.bills.find(q=>q.id===v);if(!bl){toast('That invoice is not here anymore.');return}if(bl.status!=='draft'){toast('That invoice is already verified.');return}if(!canVerify()){toast('You do not have access to verify invoices.');return}if(billRet(bl).length){toast('This order was sent back for a fix. Verify it after the tech sends it again.');return}taxFreeze(bl);bl.status='verified';if(sheet&&sheet.k==='bchk')sheet=null;toast('Verified');break}
   case 'unverify':{const bl=S.bills.find(q=>q.id===v);if(!bl){toast('That invoice is not here anymore.');return}if(bl.status==='draft'){toast('That invoice is already open.');return}if(!canReopen()){toast('Only accounting can reopen an invoice.');return}bl.status='draft';ui.bf='draft';break}
   case 'addLine':S.bills.find(q=>q.id===v).lines.push({desc:'',qty:1,cost:0,price:0});break;
   case 'rmLine':S.bills.find(q=>q.id===x).lines.splice(+y,1);break;
@@ -7313,6 +7452,7 @@ document.addEventListener('input',e=>{
  if(t.dataset.rv&&ui.rv&&t.tagName!=='SELECT'){ui.rv[t.dataset.rv]=t.value;return}
  if(t.dataset.gq){ui.gq=t.value;clearTimeout(ui.gqT);ui.gqT=setTimeout(()=>{render();const e=document.getElementById('gq');if(e){e.focus();e.setSelectionRange(e.value.length,e.value.length)}},180);return}
  if(t.dataset.cq){ui.cq=t.value;clearTimeout(ui.cqT);ui.cqT=setTimeout(()=>{render();const e=document.getElementById('cq');if(e){e.focus();e.setSelectionRange(e.value.length,e.value.length)}},200);return}
+ if(qbbInput(t))return;
  if(moneyInput(t))return;
  if(tcInput(t)||catInput(t)||partsInput(t)||bulkInput(t))return;
  if(t.dataset.d==='rpn'){draft.rpn=t.value;const n=Math.max(1,+t.value||1);if(draft.rpp==='w'){draft.repeatWk=n;draft.repeat=0}else{draft.repeat=n;draft.repeatWk=0}return}
@@ -7343,7 +7483,7 @@ document.addEventListener('input',e=>{
  else if(t.id==='qx-note'){ui.qx.note=t.value;return}
  else if(t.dataset.qf&&t.tagName!=='SELECT'&&t.type!=='date'){const[id,k]=t.dataset.qf.split('|');QQ(id)[k]=t.value}
  else if(t.dataset.ql){const[id,i,k]=t.dataset.ql.split('|');QQ(id).linesAuto=false;QQ(id).lines[i][k]=k==='desc'?t.value:+t.value||0}
- else if(t.dataset.btax){const b=S.bills.find(x=>x.id===t.dataset.btax);if(b&&b.status==='draft'&&acctAdmin())b.tax=Math.max(0,+t.value||0)}
+ else if(t.dataset.btax){const b=S.bills.find(x=>x.id===t.dataset.btax);if(b&&b.status==='draft'&&acctAdmin()){b.tax=Math.max(0,+t.value||0);b.taxHand=1}}
  else if(t.dataset.pr)S.price[t.dataset.pr]=+t.value||0;
  else if(t.dataset.bl){const[bid,i,k]=t.dataset.bl.split('|');S.bills.find(q=>q.id===bid).lines[i][k]=k==='desc'?t.value:+t.value||0}
  else if(t.id==='pn'){const c=bookCost(t.value.trim()),pp=document.getElementById('pp');if(c!=null&&pp)pp.value=c;return}
@@ -7359,6 +7499,7 @@ document.addEventListener('change',e=>{
  if(t.dataset.wt||t.dataset.wset){const p_=(t.dataset.wt||t.dataset.wset).split('|'),gj=WK(p_[0]);if(goneJob(gj)){keepEdit(p_[0],t.dataset.wt?'wt:'+p_[1]:'wset:'+p_[1]+'|'+p_[2],t.dataset.wt?t.checked:t.value);goneSay(gj);render();return}}
  if(t.dataset.wt){const[w,i]=t.dataset.wt.split('|'),j=WK(w),x=j.tasks[+i];x.done=t.checked;x.by=t.checked?S.me:null;if(t.checked&&j.status==='todo')j.status='doing';save();render();return}
  if(bulkChange(t)||partsChange(t))return;
+ if(qbbChange(t))return;
  if(moneyChange(t))return;
  if(t.dataset.d==='repeat'){const v=t.value;if(v==='c'){draft.rpc=1;draft.rpn=draft.rpn||2;draft.rpp=draft.rpp||'w'}else{draft.rpc=0;draft.repeat=v[0]==='m'?+v.slice(1):0;draft.repeatWk=v[0]==='w'?+v.slice(1):0}render();return}
  if(t.dataset.d==='loc'){draft.loc=t.value;draft.units=[];render();return}
