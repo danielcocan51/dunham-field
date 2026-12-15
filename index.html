@@ -3336,7 +3336,7 @@ function repData(sc,k){const all=sc==='all',l=all?null:L(sc),us=repUnits(sc),sit
    if(u.type==='Rooftop unit'&&!FHEAT.some(f=>hasK(u,f))&&!hasK(u,'Cooling only'))ad('Heat type: gas, electric, heat pump or cooling only');
    if(repHasF(u)&&!String(u.filters||'').trim())ad('Main filter size and how many');
    if(hasK(u,'Economizer')){const ex=(u.fx||[]).filter(x=>/econ/i.test(String(x.name||'')));if(!ex.length)ad('Economizer filter size and how many, if it has them');else if(ex.some(x=>!fxSz(x)))ad('Economizer filter size');else if(ex.some(x=>!+x.n))ad('How many economizer filters')}
-   if(!u.ref&&!/fan|swamp|heater|furnace|boiler/i.test(String(u.type||'')))ad('Refrigerant (from the nameplate)');
+   if(!u.ref&&!/exhaust fan|swamp|heater|furnace|boiler|hood|vav|humidifier|cooling tower|air compressor|^pump$/i.test(String(u.type||'')))ad('Refrigerant (from the nameplate)');
    if(!sv(u,'volts')||!sv(u,'phase'))ad('Volts and phase (from the nameplate)');
    if(!u.belt&&BELTK.includes(u.type))ad('Belt size, if it has a belt');
    const ph=phAll(u);if(!ph.length)ad('Take a photo of the whole unit and one of the nameplate');else if(!ph.some(x=>x.k==='plate')&&!u.plate)ad('Take a photo of the nameplate');
