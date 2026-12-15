@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="20261214190000">
+<meta name="build" content="20261214193000">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <script>try{var t=localStorage.getItem("dunham-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
@@ -1535,7 +1535,18 @@ function bpStrip(ed,d){
  if(ui.mapMove)return '<div class="bpstrip bpguide">Align photo · Shared across exterior levels</div>';
  return `<div class="bpstrip" role="group" aria-label="Active editing level">${OUTDOOR.map(l=>`<button type="button" style="--layer:${bpColors[l]}" data-a="fsLayer" data-v="${l}" aria-pressed="${l===ui.lv}">${l===ui.lv?'✓ ':''}${l}</button>`).join('')}</div>`
 }
-function mapHintSeen(id){try{return localStorage.getItem('df_maphint_'+id)==='1'}catch(e){return true}}
+function mapKeepBtn(l){
+ if(!l?.map?.show||mapRef(l.map)||!fsCan()||!ui.design||ui.mapMove||ui.lv==='Inside'||ui.d3||(fsOn()&&ui.fsNoImg))return '';
+ return `<div class="hint">If the roof and markers line up here, keep this alignment for all devices. No dragging needed.<div class="row">${B('fsKeepPhoto','Use this alignment','primary',l.id)}</div></div>`}
+function mapKeepPhoto(id){
+ const l=L(id),lm=l?.map,full=fsOn();
+ if(cur().a!==id||l?.ghost||!mapKeepBtn(l)||(!full&&cur().v!=='place'))return;
+ const el=document.getElementById(full?'fsmap':'bpmap'),w=full?fsInW():mapInW(el);
+ if(!el||!el.isConnected||!mapRef({refWidth:w})||(full?(!fsMapObj||!fsMapC||!el._fsMap||el.dataset.k!==id+'|'+ui.lv):(!el._m||el._lm!==lm)))return toast('Wait for the satellite photo to load.');
+ if(!confirm('Use the photo alignment on this screen for everyone at '+l.name+'? Choose Cancel if the markers look off.'))return;
+ lm.refWidth=Math.round(w*100)/100;
+ if(full)ui.fsDraw=null;
+ save();toast('Alignment selected. Check sync before opening on another device.')}
 function designBar(id){
  if(!ui.design)return B('design',I.board+'Design layout','icon');
  const l=L(id),plan=(l.plan||{})[ui.lv]||[],a=plan.find(x=>x.id===ui.selArea);
@@ -1543,7 +1554,7 @@ function designBar(id){
  <div class="meta">Draw in full screen. Tap a shape to name it. Drag its white corner to resize it.</div>
  ${bpMenu()}
  ${a?`<div class="row" style="flex-wrap:nowrap"><input id="arl" data-arl="${id}|${a.id}" value="${esc(a.label||'')}" placeholder="Name, like Production roof" aria-label="Area name">${B('rmArea','Delete area','danger',a.id)}</div>`:''}
- ${ui.lv!=='Inside'?`<div class="row">${B('mapFind',l.map?'Re-center map on address':'Show satellite map',l.map?'ghost':'')}${l.map?B('mapToggle',l.map.show?'Hide map':'Show map','ghost'):''}${l.map&&l.map.show?B('mapMove',ui.mapMove?'Done moving map':'Move and zoom map',ui.mapMove?'primary':''):''}</div>${ui.mapMove?'<div class="hint">Drag and pinch the map to line the building up. Tap Done moving map, then trace areas and place units on top.</div>':''}${l.map&&l.map.show&&!mapRef(l.map)&&!mapHintSeen(id)?`<div class="hint">The photo may sit a little differently on a phone and a computer. Line it up once more, on the device you first used, and it will match everywhere. ${B('mapHint','Got it','ghost',id)}</div>`:''}`:''}
+ ${ui.lv!=='Inside'?`<div class="row">${B('mapFind',l.map?'Re-center map on address':'Show satellite map',l.map?'ghost':'')}${l.map?B('mapToggle',l.map.show?'Hide map':'Show map','ghost'):''}${l.map&&l.map.show?B('mapMove',ui.mapMove?'Done moving map':'Move and zoom map',ui.mapMove?'primary':''):''}</div>${ui.mapMove?'<div class="hint">Drag and pinch the map to line the building up. Tap Done moving map, then trace areas and place units on top.</div>':''}${mapKeepBtn(l)}`:''}
  <div class="meta">Dashed outlines show other levels. A dotted ring with a question mark is a unit waiting for placement.</div></div>`;
 }
 /* The satellite photo and the drawing must line up the same on every screen. refWidth is the width (CSS px) of the inline plan when the photo was last lined up on purpose; zoom is stored for that width. Maps without it keep the behavior they had. */
@@ -1784,7 +1795,7 @@ function vPlan(lid){
   ${l.map&&ui.lv!=='Inside'&&l.map.show?`<label class="check"><input type="checkbox" id="fsimg"${ui.fsNoImg?'':' checked'}>Show the satellite photo on this phone</label>`:''}
   ${bpOptions()}
   ${ed?`<div class="row">${B('fsFit','Fit building')}</div><div class="f">Draw on ${ui.lv}</div>${bpMenu()}
-  ${ui.lv!=='Inside'?`<div class="f">Satellite photo, shared with everyone</div><div class="row">${l.map&&l.map.show?B('fsAlign','Align photo','',''):''}${B('mapFind',l.map?'Re-center on address':'Show satellite photo','')}${l.map?B('mapToggle',l.map.show?'Hide for everyone':'Show for everyone','ghost'):''}</div>`:''}`:''}
+  ${ui.lv!=='Inside'?`<div class="f">Satellite photo, shared with everyone</div>${mapKeepBtn(l)}<div class="row">${l.map&&l.map.show?B('fsAlign','Align photo','',''):''}${B('mapFind',l.map?'Re-center on address':'Show satellite photo','')}${l.map?B('mapToggle',l.map.show?'Hide for everyone':'Show for everyone','ghost'):''}</div>`:''}`:''}
   <div class="bplegend"><span><i style="background:${ST.Good}"></i>Good</span><span><i style="background:${ST.Needs}"></i>Needs work</span><span><i style="background:${ST.Down}"></i>Down</span><span><i style="background:${ST.Unknown}"></i>Not checked</span></div>
   <div class="meta">Pinch to zoom. Drag to look around. Tap a unit to select it${ed?', then drag it to move it':''}. Your zoom stays on this phone.</div></div>`;
  if(dr==='shapes'&&ed)drawer=`<div class="fsdrawer" id="fs-panel-shapes" role="dialog" aria-label="Draw"><div class="row between"><h2>Draw on ${ui.lv}</h2>${B('fsDraw','Close','ghost','')}</div>${bpMenu()}<div class="meta">Tap each corner for outlines and red zones. Other shapes take two corners. Red zones are visual only. Jobs and reminders stay active.</div></div>`;
@@ -1908,6 +1919,7 @@ function fsNudge(dir){const u=fsSel(),G=fsG();if(!u||!G||!fsCan()||!ui.design||!
  const hh=fsHist(),last=hh.u[hh.u.length-1];if(last&&last.t==='unit'&&last.id===u.id&&last.nudge&&Date.now()-last.at<4000&&fsSame(last.to,from)){last.to=to;last.at=Date.now();hh.r=[]}else{fsUndoAdd({t:'unit',id:u.id,from,to,nudge:1,at:Date.now()})}save()}
 function fsClick(a,v){
  if(!/^fs/.test(a))return 0;
+ if(a==='fsKeepPhoto'){mapKeepPhoto(v);return 1}
  if(a==='fsNames'){ui.bpNames=!ui.bpNames;return 1}
  if(a==='fsSolo'){ui.bpSolo=!ui.bpSolo;return 1}
  if(a==='fsLayer'){if(fsOn())bpSwitch(v);return 1}
@@ -4497,11 +4509,34 @@ function pwChange(){const d=pwBox(`<h2>Change password</h2><input id="pw1" type=
  d.querySelector('[data-x=no]').onclick=()=>d.close();
  d.querySelector('[data-x=ok]').onclick=async e=>{const a=d.querySelector('#pw1').value.trim(),b=d.querySelector('#pw2').value.trim();if(a.length<8)return say('Use at least 8 characters.');if(a!==b)return say('The two do not match.');e.target.disabled=true;
   const {error}=await sb.auth.updateUser({password:a});if(error){e.target.disabled=false;return say(/different/i.test(error.message)?'Pick one that is not your old password.':'Could not save it. Try again.')}d.close();toast('Password changed')}}
-function pwNew(id){const p=P(id);if(!p||!canPw(p))return;const d=pwBox(`<h2>New password for ${esc(p.name)}</h2><div class="meta">Their old password stops working.</div><div class="err" id="pwe" hidden></div><div class="row"><button type="button" class="primary grow" data-x="ok">Make it</button><button type="button" class="grow" data-x="no">Cancel</button></div>`);
- d.querySelector('[data-x=no]').onclick=()=>d.close();
- d.querySelector('[data-x=ok]').onclick=async e=>{const btn=e.target;btn.disabled=true;btn.textContent='Making it…';
-  let r,j={};try{const tok=(await sb.auth.getSession()).data.session.access_token;r=await fetch(SB_URL+'/functions/v1/set-password',{method:'POST',headers:{'Content-Type':'application/json',apikey:SB_KEY,Authorization:'Bearer '+tok},body:JSON.stringify({person:id})});j=await r.json()}catch(_){}
-  if(!r||!r.ok||!j.password){btn.disabled=false;btn.textContent='Make it';const er=d.querySelector('#pwe');er.textContent=j.error==='owner_only'?'Only the owner can change the owner’s password.':'Could not make a password. Try again.';er.hidden=false;return}
+function pwNew(id){const p=P(id);if(!p||!canPw(p))return;
+ const d=pwBox(`<h2>New password for ${esc(p.name)}</h2><div class="meta">Saving replaces their current password.</div>
+ <label class="check"><input type="checkbox" id="pwAuto">Generate a password for me</label>
+ <div id="pwFields"><label>Choose a password<input type="password" autocomplete="new-password" id="pwCustom" placeholder="At least 8 characters"></label>
+ <label>Confirm password<input type="password" autocomplete="new-password" id="pwRepeat"></label>
+ <div class="meta">Use a unique password. You can change it later from the menu.</div></div>
+ <div class="err" id="pwe" role="alert" hidden></div><div class="row"><button type="button" class="primary grow" data-x="ok">Set password</button><button type="button" class="grow" data-x="no">Cancel</button></div>`);
+ const get=q=>d.querySelector(q),a=get('#pwCustom'),b=get('#pwRepeat'),auto=get('#pwAuto'),ok=get('[data-x=ok]'),no=get('[data-x=no]'),er=get('#pwe'),actor=S.real;
+ const clear=()=>{a.value=b.value=''};
+ d.onclose=clear;no.onclick=()=>d.close();
+ const label=()=>auto.checked?'Generate password':'Set password';
+ auto.onchange=()=>{clear();get('#pwFields').hidden=auto.checked;ok.textContent=label();er.hidden=true};
+ const say=t=>{er.textContent=t;er.hidden=false};
+ ok.onclick=async()=>{
+  if(ok.disabled||actor!==S.real||!P(id)||!canPw(P(id)))return;
+  const gen=auto.checked,payload={person:id};
+  if(!gen){
+   if(a.value.length<8||a.value.trim()!==a.value||new TextEncoder().encode(a.value).length>72)return say('Use at least 8 characters, up to 72 bytes, without spaces at either end.');
+   if(a.value!==b.value)return say('The passwords do not match.');
+   payload.customPassword=a.value}
+  ok.disabled=no.disabled=auto.disabled=a.disabled=b.disabled=true;ok.textContent='Saving…';er.hidden=true;
+  let r,j={};try{const tok=(await sb.auth.getSession()).data.session.access_token;
+   if(!d.open||!ok.isConnected||actor!==S.real||!P(id)||!canPw(P(id)))return;
+   r=await fetch(SB_URL+'/functions/v1/set-password',{method:'POST',headers:{'Content-Type':'application/json',apikey:SB_KEY,Authorization:'Bearer '+tok},body:JSON.stringify(payload)});j=await r.json()}catch(_){}
+  if(!d.open||!ok.isConnected||actor!==S.real)return;
+  if(!r?.ok||(gen?!j?.password:j?.custom!==true)){ok.disabled=no.disabled=auto.disabled=a.disabled=b.disabled=false;ok.textContent=label();return say(j?.error==='owner_only'?'Only the owner or IT admin can reset this password.':!r?'No confirmation. Check before trying again.':'Could not set the password. Check the account and try a different password.')}
+  clear();
+  if(!gen){d.close();toast('Password set for '+p.name);reloadPeople();return}
   const text=`Hi ${fName(p)},\n\nHere is your sign-in for Dunham HVAC Field.\n\nOpen: ${location.origin}\nEmail: ${j.email}\nPassword: ${j.password}\n\nYou can change the password any time from the menu.`;
   pwBox(`<h2>${esc(p.name)}</h2><div class="meta">Shown only this once.</div><div class="kv"><span>Email</span><b style="overflow-wrap:anywhere">${esc(j.email)}</b></div><div class="kv"><span>Password</span><b style="user-select:all">${esc(j.password)}</b></div><a class="primary" style="display:block;text-align:center;text-decoration:none;padding:12px;border-radius:10px;margin:8px 0" href="mailto:${esc(encodeURIComponent(j.email).replace('%40','@'))}?subject=${encodeURIComponent('Your Dunham HVAC Field password')}&body=${encodeURIComponent(text)}">Email it to them</a><div class="row"><button type="button" class="grow" data-x="copy">Copy message</button><button type="button" class="grow" data-x="done">Done</button></div>`);
   d.querySelector('[data-x=copy]').onclick=()=>navigator.clipboard.writeText(text).then(()=>toast('Copied'),()=>toast('Could not copy.'));
@@ -6748,7 +6783,7 @@ if(a==='chatLeave'){if(viewing())return;if(!confirm('Leave this chat? You will s
   case 'retire':if(ui.ret!==v){ui.ret=v;break}U(v).retired=true;ui.ret=null;sheet=null;toast('Unit retired');break;
   case 'mapToggle':{mapRequest++;const l=L(cur().a);l.map.show=!l.map.show;ui.mapMove=false;break}
   case 'mapMove':mapRequest++;ui.mapMove=!ui.mapMove;break;
-  case 'mapHint':try{localStorage.setItem('df_maphint_'+v,'1')}catch(e){}break;
+
   case 'rmArea':{const l=L(cur().a);l.plan[ui.lv]=l.plan[ui.lv].filter(a=>a.id!==v);ui.selArea=null;break}
   case 'mk':if(ui.design)return;if(ui.move&&!ui.d3){ui.mv=ui.mv===v?null:v;break}if(ui.d3){sheet={k:'unit',id:v,fresh:1};break}{const a=ui.usel=ui.usel||[];const i=a.indexOf(v);i>=0?a.splice(i,1):a.push(v)}break;
   case 'bpdrop':{if(ui.design||!ui.move||!ui.mv)return;const sv=b,pt=sv.createSVGPoint();pt.x=e.clientX;pt.y=e.clientY;const q=pt.matrixTransform(sv.getScreenCTM().inverse()),u=U(ui.mv);
