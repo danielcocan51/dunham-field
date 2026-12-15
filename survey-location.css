@@ -1,0 +1,34 @@
+/* Survey location and indoor guides, plus a cleaner look for the site map (branch claude/k-survey-location).
+   The look only restyles colors the drawing already uses, so shapes, spots and taps are unchanged.
+   Remove this file's <link> to go back to the dark blueprint look. */
+:root{--slbg:#f6f8fb;--slgrid:#e3e9f0;--slgrid2:#d3dce6;--sltext:#5b6b7d;--slline:#3c6e9e;--slroof:#2f7fc1;--slup:#b9791a;--slout:#23936a;--slin:#5b5bd6;--sledge:#ffffff;--slframe:#d7dfe8}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--slbg:#142033;--slgrid:#1c2b42;--slgrid2:#243651;--sltext:#9bacc1;--slline:#8fb7e3;--slroof:#6fb4ef;--slup:#e6b45a;--slout:#5fd0a4;--slin:#a5a6f6;--sledge:#0d1523;--slframe:#26364d}}
+:root[data-theme="dark"]{--slbg:#142033;--slgrid:#1c2b42;--slgrid2:#243651;--sltext:#9bacc1;--slline:#8fb7e3;--slroof:#6fb4ef;--slup:#e6b45a;--slout:#5fd0a4;--slin:#a5a6f6;--sledge:#0d1523;--slframe:#26364d}
+.bpwrap,.bpwrap.hasmap,#bpmap,.bp3,.fsstage{background:var(--slbg)}
+.bpwrap,.bp3{border-color:var(--slframe)}
+svg.bp rect[fill="#0c2747"],.bp3 rect[fill="#0c2747"],svg.slprev rect[fill="#0c2747"]{fill:var(--slbg)}
+svg.bp pattern path,.bp3 pattern path,svg.slprev pattern path{stroke:var(--slgrid);stroke-opacity:1}
+svg.bp pattern[id^="G"] path,.bp3 pattern[id^="G"] path,svg.slprev pattern[id^="G"] path{stroke:var(--slgrid2)}
+svg.bp text[fill="#9cc9f0"],.bp3 text[fill="#9cc9f0"],svg.slprev text[fill="#9cc9f0"]{fill:var(--sltext)}
+svg.bp circle[stroke="#cfe8ff"],svg.bp path[fill="#cfe8ff"],.bp3 circle[stroke="#cfe8ff"],.bp3 path[fill="#cfe8ff"],svg.slprev circle[stroke="#cfe8ff"],svg.slprev path[fill="#cfe8ff"]{stroke:var(--sltext);fill:none}
+svg.bp path[fill="#cfe8ff"],.bp3 path[fill="#cfe8ff"],svg.slprev path[fill="#cfe8ff"]{fill:var(--sltext);stroke:none}
+svg .bpedge{stroke:var(--sledge);stroke-opacity:.9}
+svg .arect[stroke="#92dcff"]{stroke:var(--slroof)}svg .arect[fill="#92dcff"]{fill:var(--slroof)}
+svg .arect[stroke="#ffda8e"]{stroke:var(--slup)}svg .arect[fill="#ffda8e"]{fill:var(--slup)}
+svg .arect[stroke="#8ef1ca"]{stroke:var(--slout)}svg .arect[fill="#8ef1ca"]{fill:var(--slout)}
+svg .bprefdot circle{stroke:var(--sltext)}
+svg circle[stroke="#071b2e"]{stroke:var(--sledge)}
+.bpwrap.hasmap svg.bp rect[fill="#0c2747"]{fill:transparent}
+/* Inside level: the building's roof and outside outlines as dashed guides */
+.slguide{opacity:.85}.slguide .arect{stroke:var(--slline)!important;fill:none!important;stroke-dasharray:6 5}
+.slgbar{margin-top:6px}.slgmeta{margin:2px 0 6px}
+/* "Use my location here" on the survey form */
+.slbox{margin:6px 0 10px;padding:10px;border:1px solid var(--line);border-radius:12px;background:var(--surface);display:grid;gap:8px}
+.slbox.on{border-color:var(--blue)}
+.slbox .row{gap:8px;flex-wrap:wrap}
+.slio .chip{min-height:40px}
+svg.slprev{display:block;width:100%;height:auto;border-radius:10px;border:1px solid var(--slframe);background:var(--slbg)}
+svg.slprev.sltap{cursor:crosshair;touch-action:manipulation}
+svg.slprev .slacc{fill:var(--blue);fill-opacity:.14;stroke:var(--blue);stroke-width:1.2;stroke-opacity:.6;vector-effect:non-scaling-stroke}
+svg.slprev .sldot{fill:var(--blue);stroke:#fff;stroke-width:2.5;vector-effect:non-scaling-stroke}
+svg.slprev .slother{fill:none;stroke:var(--sltext);stroke-width:1.4;vector-effect:non-scaling-stroke}
