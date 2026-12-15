@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="20261214193000">
+<meta name="build" content="20261214200000">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <script>try{var t=localStorage.getItem("dunham-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
@@ -879,7 +879,7 @@ async function load(){
  const {data:ppl,error}=await sb.from('people').select('*').eq('active',true);if(error)throw error;
  const mine=(ppl||[]).find(p=>p.user_id===user.id);if(!mine)return 'notlisted';
  S.people=ppl.map(mapPerson);S.me=mine.id;S.real=mine.id;try{S.mode=mine.it?(['tech','foreman','office'].includes(localStorage.getItem('dunham-mode'))?localStorage.getItem('dunham-mode'):null):null}catch(e){}S.uid=user.id;
- await Promise.all(TABLES.map(async t=>{const {data,error}=await sb.from(t).select('id,data,updated_at');if(error)throw error;S[t]=(data||[]).map(r=>({...r.data,id:r.id}));SUPD[t]={};(data||[]).forEach(r=>SUPD[t][r.id]=r.updated_at?Date.parse(r.updated_at):0);snap[t]={};S[t].forEach(o=>snap[t][o.id]=docOf(o))}));
+ await Promise.all(TABLES.map(async t=>{const {data,error}=await sb.from(t).select('id,data,updated_at');if(error)throw error;S[t]=(data||[]).map(r=>({...r.data,id:r.id}));SUPD[t]={};if(t==='reports'){reportTimes.clear();(data||[]).forEach(r=>reportTimes.set(r.id,r.updated_at))}if(t==='work'){workVersion.clear();(data||[]).forEach(rememberWork)}(data||[]).forEach(r=>SUPD[t][r.id]=r.updated_at?Date.parse(r.updated_at):0);snap[t]={};S[t].forEach(o=>snap[t][o.id]=docOf(o))}));
  const {data:st}=await sb.from('settings').select('id,data').in('id',['price','book','billing','partnames','prefs','clock','audit']);
  (st||[]).forEach(r=>{if(r.id==='price')S.price=Object.assign(S.price,r.data);if(r.id==='book')S.book=Array.isArray(r.data)?r.data:[];if(r.id==='billing')S.billing=r.data||{};if(r.id==='clock')S.clock=r.data||{sites:{}};if(r.id==='partnames')S.partnames=Array.isArray(r.data)?r.data:[];if(r.id==='prefs')S.prefs=Object.assign({perJobHours:false},r.data);if(r.id==='audit')S.audit=edUnion(Array.isArray(r.data)?r.data:[],audMine)});
  snap.settings={prefs:docOf(S.prefs),price:docOf(S.price),book:docOf(S.book),billing:docOf(S.billing),partnames:docOf(S.partnames),clock:docOf(S.clock)};
@@ -908,7 +908,8 @@ const roleLabel=()=>role()==='office'&&(me().acct_admin||me().it)?'Accounting ad
 const viewing=()=>!S.demo&&S.real&&S.me!==S.real;
 const save=()=>{if(S.demo&&!viewing()){clearTimeout(saveT);saveT=setTimeout(()=>{const n=edN;track();if(edN!==n&&(cur().v==='edits'||document.querySelector('[data-a="edits"]')))later()},400);return}if(S.demo||viewing())return;try{localStorage.setItem('dunham-field-notes',JSON.stringify(S.dn))}catch(e){}clearTimeout(saveT);saveT=setTimeout(sync,500)};
 function setSync(t){const el=document.getElementById('sync');if(el)el.textContent=t}
-const SUPD={};
+const SUPD={},workVersion=new Map(),reportTimes=new Map();
+function rememberWork(r){if(r.updated_at)workVersion.set(r.id,r.updated_at);else workVersion.delete(r.id)}
 /* ===== Edit history: who changed what, when, from what to what ===== */
 const ED_MAX=200,AUD_MAX=3000,ED_SETK=['price','book','billing','prefs','clock'],ED_SETN={price:'Prices and rates',book:'Parts price list',billing:'Customer billing',prefs:'Company settings',clock:'Clock rules'};
 const ED_T={locs:'Location',units:'Unit',work:'Job',reports:'Order',bills:'Invoice',shifts:'Hours',quotes:'Quote',purchases:'Receipt',partreq:'Part request',stock:'Stock',settings:'Settings',team:'Team'};
@@ -1001,7 +1002,7 @@ function vEdits(a,inMoney){
  return h}
 
 const edUnion=(a,b)=>{const k=e=>e.at+e.by+e.k+e.t+e.id,seen=new Set(a.map(k));return a.concat(b.filter(e=>!seen.has(k(e))))};
-async function insRep(id,data,local){const q=sb.from('reports').insert({id,data});let r;try{r=typeof q.select==='function'?await q.select('data'):await q}catch(e){return {error:e}}if(!r.error&&Array.isArray(r.data)&&r.data[0]&&r.data[0].data&&r.data[0].data.no&&r.data[0].data.no!==local.no){const old=local.no;local.no=r.data[0].data.no;if(local.text)local.text=local.text.replace('Order '+old,'Order '+local.no);later()}return r}
+async function insRep(id,data,local){const q=sb.from('reports').insert({id,data});let r;try{r=typeof q.select==='function'?await q.select('id,data,updated_at'):await q}catch(e){return {error:e}}if(!r.error&&Array.isArray(r.data)&&r.data[0]?.id===id&&r.data[0].data&&r.data[0].data.no&&r.data[0].data.no!==local.no){const old=local.no;local.no=r.data[0].data.no;if(local.text)local.text=local.text.replace('Order '+old,'Order '+local.no);later()}return r}
 function pendingRows(){const out={};TABLES.forEach(t=>{const cur={};S[t].forEach(o=>cur[o.id]=o);const ch={};for(const id in cur){const d=docOf(cur[id]);if(snap[t][id]!==d)ch[id]=cur[id]}for(const id in snap[t])if(!(id in cur))ch[id]=null;if(Object.keys(ch).length)out[t]=ch});return out}
 /* What this phone still holds that the server has not taken yet, record by record. Nothing here guesses from the signal bars. */
 function pendNow(){if(S.demo||viewing()||!S.me)return null;try{return pendingRows()}catch(e){return null}}
@@ -1009,18 +1010,58 @@ const picIds=o=>o?[...(o.pics||[]),...Object.values(o.checks||{}).flatMap(c=>(c&
 function pendPics(pr){let n=0;const ws=(pr&&pr.work)||{};for(const id in ws){const w=ws[id];if(!w)continue;let old=null;try{old=snap.work[id]?JSON.parse(snap.work[id]):null}catch(e){}const have=new Set(picIds(old));n+=picIds(w).filter(x=>!have.has(x)).length}return n}
 const repPend=(r,pr)=>!!pr&&(!!(pr.reports&&r.id in pr.reports)||Object.values(pr.bills||{}).some(b=>b&&repsOf(b).includes(r.id)));
 function repSt(r,pr){if(S.demo)return ['p-todo','Sample only','Sample order. Nothing is sent.'];if(!pr)return null;
- if(!repPend(r,pr))return ['p-done','Sent '+(r.time||''),'Sent with no errors. The server does not confirm each order yet.'];
+ if(!repPend(r,pr)){
+  const at=reportTimes.get(r.id);
+  return at?['p-done','On server','Report confirmed on server. Last updated '+new Date(at).toLocaleString()+'. Office verification is separate.']:['p-todo','No confirmation','Waiting for server confirmation.']}
  if(syncing)return ['p-doing','Sending…','Sending now.'];
- return ['p-Needs','Not sent yet',(S.offline||!navigator.onLine?'No signal right now. ':'')+'It is still on this phone and sends by itself. Keep the app open.']}
+ return ['p-Needs','Pending confirmation',(S.offline||!navigator.onLine?'No signal right now. ':'')+'Keep Field open while it retries.']}
 function pendBox(where){const pr=pendNow();if(!pr)return '';
  const mine=S.reports.filter(r=>r.by===S.me&&repPend(r,pr)),pics=pendPics(pr),kid=Object.keys(keptAll()).filter(id=>WK(id)&&goneJob(WK(id))&&keptRows(WK(id),keptAll()[id]).length);
  if(!mine.length&&!pics&&!kid.length)return '';
  const send=mine.length||pics,bits=[mine.length?(mine.length>1?mine.length+' orders':'Order '+esc(mine[0].no||''))+' not sent yet':'',pics?pics+' photo'+(pics>1?'s':'')+' not sent yet':''].filter(Boolean);
  const tab=role()==='tech'?'day':'reports';
  return `<div class="hint pendh" role="status">${send?`<p><b>${bits.join(' · ')}</b>. ${syncing?'Sending now.':'It is still on this phone and sends by itself'+(S.offline||!navigator.onLine?' when you have signal':'')+'. Keep the app open.'}</p>${where==='home'&&mine.length?B('tab','See orders','',tab):''}`:''}${kid.length?`<p>You typed notes on ${kid.length>1?kid.length+' jobs that are':'a job that is'} no longer yours. They were not saved to the job.</p>${B('work','See what you typed','',kid[0])}`:''}</div>`}
-function keepPending(bad){if(!S.uid||S.demo)return Promise.resolve();try{track()}catch(e){console.warn(e)}const k='dunham-pending-'+S.uid;if(!bad){try{localStorage.removeItem(k)}catch(e){}return idb.del(k)}const pr=pendingRows();if(!Object.keys(pr).length){try{localStorage.removeItem(k)}catch(e){}return idb.del(k)}const v={at:Date.now(),rows:pr};try{localStorage.setItem(k,JSON.stringify(v));return idb.del(k)}catch(e){try{localStorage.removeItem(k)}catch(_){}return idb.set(k,v)}}
-async function applyPending(){try{const k='dunham-pending-'+S.uid;let v=null;try{const raw=localStorage.getItem(k);if(raw)v=JSON.parse(raw)}catch(e){}if(!v)v=await idb.get(k);if(!v||!v.rows)return 0;const {at,rows}=v;if(Date.now()-at>14*864e5){localStorage.removeItem(k);return 0}let n=0;
- for(const t in rows){if(!S[t])continue;for(const id in rows[t]){const v=rows[t][id];if((SUPD[t]||{})[id]>at)continue;const i=S[t].findIndex(o=>o.id===id);if(v===null){if(i>=0){S[t].splice(i,1);n++}}else{if(i>=0)S[t][i]=v;else S[t].push(v);n++}}}return n}catch(e){return 0}}
+const reviewMemory=new Map(),reviewKey=()=>S.uid&&!S.demo&&!viewing()?'df-review|'+S.uid+'|'+S.me:'';
+function reviewRows(){
+ const k=reviewKey();if(!k)return [];
+ if(reviewMemory.has(k))return reviewMemory.get(k);
+ try{const a=JSON.parse(localStorage.getItem(k)||'[]');return Array.isArray(a)?a:[]}catch(e){return []}}
+function reviewWrite(a){
+ const k=reviewKey();if(!k)return;
+ try{localStorage.setItem(k,JSON.stringify(a));reviewMemory.delete(k)}
+ catch(e){reviewMemory.set(k,a);toast('Storage full. Copy your edits from Menu before closing Field.')}}
+function holdWork(w,base,why){
+ if(!w||!reviewKey())return;
+ const fields={};for(const k of Object.keys(w))if(k!=='id'&&!k.startsWith('_')&&docOf(w[k])!==docOf(base?.[k]))fields[k]=w[k];
+ if(base&&base.onote&&!Object.hasOwn(w,'onote'))fields.onote='';
+ const a=reviewRows();if(a.some(x=>x.job===w.id&&x.why===why&&docOf(x.fields)===docOf(fields)))return;
+ a.unshift({key:uid(),job:w.id,title:w.title||'Job',at:Date.now(),why,fields});reviewWrite(a);later()}
+function reviewBox(){
+ const a=reviewRows();if(!a.length)return '';
+ return `<details class="card"><summary><b>Job edits to review (${a.length})</b></summary><p>${reviewMemory.has(reviewKey())?'Storage full. Copy these edits before closing.':'These copies stay on this device.'} Compare with the latest job before using them. Nothing here is automatically submitted.</p>${a.map(x=>{
+ const w=S.work.find(z=>z.id===x.job),f=x.fields,details=Object.entries(f).filter(([k])=>!['notes','onote','hours','title'].includes(k));
+ return `<details><summary>${esc(x.title)} · ${esc(x.why)}</summary><p class="meta">${esc(new Date(x.at).toLocaleString())}</p>${['notes','onote','hours'].map((k,i)=>k in f?`<p><b>${['Your notes','Your office note','Your hours'][i]}</b></p><p style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(String(f[k]??'')||'(cleared)')}</p>`:'').join('')}${w&&'onote' in f&&(w.who===S.me||boss()||role()==='office')?`<p><b>Current office note</b></p><p>${esc(w.onote||'(empty)')}</p>`:''}${details.length?`<details><summary>Other changes</summary><pre style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(JSON.stringify(Object.fromEntries(details),null,2))}</pre></details>`:''}${B('reviewDismiss','Mark reviewed','ghost',x.key)}</details>`}).join('')}</details>`}
+function workConflict(base,mine,remote){
+ if(!mine||!remote)return '';
+ if(remote.who!==S.me&&(base?.who===S.me||(!base&&(mine.who===S.me||goneJob(remote)))))return 'Job reassigned';
+ if(base&&remote.who!==base.who&&remote.who!==mine.who)return 'Assignment changed';
+ const mineNote=mine.onote??'',other=remote.onote??'',before=base?.onote??'';
+ if(mineNote!==other&&(!base||mineNote!==before&&other!==before))return 'Office note changed';
+ return ''}
+function keepPending(bad){if(!S.uid||S.demo||viewing())return Promise.resolve();try{track()}catch(e){console.warn(e)}const k='dunham-pending-'+S.uid;if(!bad){try{localStorage.removeItem(k)}catch(e){}return idb.del(k)}const pr=pendingRows();if(!Object.keys(pr).length){try{localStorage.removeItem(k)}catch(e){}return idb.del(k)}const workBase={};for(const id in pr.work||{})workBase[id]=snap.work[id]?JSON.parse(snap.work[id]):null;const v={at:Date.now(),rows:pr,workBase};try{localStorage.setItem(k,JSON.stringify(v));return idb.del(k)}catch(e){try{localStorage.removeItem(k)}catch(_){}return idb.set(k,v)}}
+async function applyPending(){try{const k='dunham-pending-'+S.uid;let v=null;try{const raw=localStorage.getItem(k);if(raw)v=JSON.parse(raw)}catch(e){}if(!v)v=await idb.get(k);if(!v||!v.rows||k!=='dunham-pending-'+S.uid||viewing())return 0;const {at,rows,workBase}=v,expired=Date.now()-at>14*864e5;let n=0;
+ for(const t in rows){if(!S[t])continue;for(const id in rows[t]){let v=rows[t][id];const i=S[t].findIndex(o=>o.id===id),newer=(SUPD[t]||{})[id]>at;
+ if(t==='work'){
+  const live=S[t][i],base=workBase?.[id],known=workBase&&Object.hasOwn(workBase,id);
+  if(!v&&live&&(newer||expired||workConflict(base,base||{},live)||base&&docOf(live)!==docOf(base)))continue;
+  if(v&&live&&docOf(v)===docOf(live))continue;
+  if(v){
+   const why=expired?'Older draft':!live&&base?'Job no longer available':live&&known&&!base?'Job ID already used':workConflict(base,v,live)||(newer?'Newer job on server':'');
+   if(why){holdWork(v,base,why);continue}
+   if(base&&live&&docOf(base)!==docOf(live))v=merge3(base,v,live)
+  }
+ }
+ if(newer||expired)continue;if(v===null){if(i>=0){S[t].splice(i,1);n++}}else{if(i>=0)S[t][i]=v;else S[t].push(v);n++}}}return n}catch(e){return 0}}
 addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&S.me&&!S.demo&&!viewing()){keepPending(true);clearTimeout(saveT);sync()}});
 addEventListener('online',()=>{if(S.me&&!S.demo){clearTimeout(saveT);sync()}});
 /* ===== Staying alive: offline copy, safe saving, recovery ===== */
@@ -1030,12 +1071,12 @@ const idb=(()=>{let dbp=null;const open=()=>dbp||(dbp=new Promise((ok,no)=>{try{
  return {get:k=>tx('readonly',st=>st.get(k)).catch(()=>undefined),set:(k,v)=>tx('readwrite',st=>st.put(v,k)).catch(()=>{}),del:k=>tx('readwrite',st=>st.delete(k)).catch(()=>{})}})();
 let cacheT;function cacheSoon(){if(S.demo||!S.uid||S.offline)return;clearTimeout(cacheT);cacheT=setTimeout(()=>{const o={at:Date.now(),me:S.me,people:S.people,settings:{price:S.price,book:S.book,billing:S.billing,partnames:S.partnames,prefs:S.prefs,clock:S.clock},snap:{}};TABLES.forEach(t=>{o[t]=S[t];o.snap[t]=snap[t]});idb.set('cache-'+S.uid,o)},2500)}
 async function bootCached(uid){const c=await idb.get('cache-'+uid);if(!c||!c.people)return false;
- S.people=c.people;S.me=c.me;S.real=c.me;S.uid=uid;try{const m=localStorage.getItem('dunham-mode');S.mode=P(c.me)?.it&&['tech','foreman','office'].includes(m)?m:null}catch(e){}
+ reportTimes.clear();workVersion.clear();S.people=c.people;S.me=c.me;S.real=c.me;S.uid=uid;try{const m=localStorage.getItem('dunham-mode');S.mode=P(c.me)?.it&&['tech','foreman','office'].includes(m)?m:null}catch(e){}
  TABLES.forEach(t=>{S[t]=c[t]||[];snap[t]=(c.snap||{})[t]||{}});Object.assign(S,{price:Object.assign(S.price,c.settings.price||{}),book:c.settings.book||[],billing:c.settings.billing||{},partnames:c.settings.partnames||[],clock:c.settings.clock||{sites:{}},prefs:Object.assign({perJobHours:false},c.settings.prefs||{})});
  snap.settings={prefs:docOf(S.prefs),price:docOf(S.price),book:docOf(S.book),billing:docOf(S.billing),partnames:docOf(S.partnames),clock:docOf(S.clock)};
  await applyPending();lsInit();S.offline=c.at;stack=[{v:home()}];anim=true;restorePlace();render();setTimeout(hashUnit,0);setSync('No signal. Showing your saved copy from '+new Date(c.at).toLocaleString('en-US',{weekday:'short',hour:'numeric',minute:'2-digit'})+'. Changes are kept on this phone and save when you reconnect.');return true}
 let refreshing=false;
-async function refreshAll(why){if(refreshing||!S.me||S.demo||viewing())return;refreshing=true;
+async function refreshAll(why){if(refreshing||syncing||!S.me||S.demo||viewing())return;refreshing=true;
  try{await keepPending(true);const me0=S.me,mode0=S.mode;const st=await withTimeout(load(),20000);if(st==='ok'){S.mode=mode0;const was=S.offline;S.offline=null;if(!S.me)S.me=me0;setSync('');if(was){toast('Back online. Everything is up to date.');live()}render();cacheSoon();save()}}
  catch(e){}finally{refreshing=false}}
 let hiddenAt=0;
@@ -1047,26 +1088,80 @@ function showDown(){booting=false;document.getElementById('page').innerHTML=`<di
 window.addEventListener('error',e=>{if(!S.me)return;console.error(e.error||e.message);try{toast('Something went wrong. Check the save status before leaving.')}catch(_){} });
 window.addEventListener('unhandledrejection',e=>{console.warn('rejected',e.reason)});
 
+/* Only acknowledge the revision submitted. An assignment or note can change during a request. */
+const ackTable=t=>t==='work'||t==='reports';
+const rowAck=(r,id)=>!r?.error&&Array.isArray(r?.data)&&r.data.length===1&&r.data[0]?.id===id&&r.data[0].updated_at?r.data[0]:null;
+async function writeChecked(t,id,d,base,ver,person){
+ const same=()=>person===S.uid&&!viewing()&&!S.demo;
+ if(!same()||snap[t][id]!==base)return false;
+ const {id:unused,...data}=JSON.parse(d),fresh=base===undefined;
+ let q,r;
+ if(fresh&&t==='reports')r=await insRep(id,data,S.reports.find(x=>x.id===id)||{...data});
+ else{
+  if(fresh)q=sb.from(t).insert({id,data});
+  else{
+   if(t==='work'&&!ver){await refetchRow(t,id);return false}
+   const at=new Date(Math.max(Date.now(),ver?Date.parse(ver)+1:0)).toISOString();
+   q=sb.from(t).update({data,updated_at:at}).eq('id',id);
+   if(t==='work')q=q.eq('updated_at',ver)
+  }
+  r=await q.select('id,updated_at')
+ }
+ if(!same())return false;
+ const row=rowAck(r,id);
+ if(!row){
+  if(t==='work'&&!fresh&&(!r?.error||r.error.code==='42501'))await refetchRow(t,id);
+  if(fresh&&r?.error?.code==='23505'){
+   const {data:found,error}=await sb.from(t).select('id,data,updated_at').eq('id',id).maybeSingle();
+   if(!same()||error||!found||found.id!==id||!found.updated_at)return false;
+   const canon=x=>JSON.stringify(x,(_,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.fromEntries(Object.keys(v).sort().map(k=>[k,v[k]])):v);
+   if(canon(found.data)!==canon(data))return false;
+   r={data:[found]}
+  }else return false
+ }
+ const got=row||rowAck(r,id);
+ if(!got||snap[t][id]!==base)return false;
+ if(t==='work')rememberWork(got);
+ if(t==='reports')reportTimes.set(id,got.updated_at);
+ snap[t][id]=d;
+ if(t==='reports')later();
+ return true
+}
 async function sync(){
  const denied=[];
- if(!S.me||S.demo)return;try{track()}catch(e){console.warn(e)}if(S.offline){keepPending(true);if(navigator.onLine)refreshAll('sync');return}if(syncing){again=true;return}syncing=true;let bad=false;
+ if(!S.me||S.demo||viewing())return;if(refreshing){clearTimeout(saveT);saveT=setTimeout(sync,2000);return}try{track()}catch(e){console.warn(e)}if(S.offline){keepPending(true);if(navigator.onLine)refreshAll('sync');return}if(syncing){again=true;return}syncing=true;let bad=false;
  try{
   for(const t of TABLES){
    const cur={};S[t].forEach(o=>cur[o.id]=o);
    const ops=[];
    for(const id in cur){const d=docOf(cur[id]);if(snap[t][id]===d)continue;
     const {id:_x,...data}=cur[id],isNew=!(id in snap[t]);
-    ops.push(async()=>{const r=isNew?(t==='reports'?await insRep(id,data,cur[id]):await sb.from(t).insert({id,data})):await sb.from(t).update({data,updated_at:new Date().toISOString()}).eq('id',id);
+    if(ackTable(t)){
+     const base=snap[t][id],ver=t==='work'?workVersion.get(id):null,person=S.uid;
+     ops.push(async()=>{if(!await writeChecked(t,id,d,base,ver,person))bad=true});continue}
+    ops.push(async()=>{const r=isNew?await sb.from(t).insert({id,data}):await sb.from(t).update({data,updated_at:new Date().toISOString()}).eq('id',id);
      if(r.error){if(/row-level security|permission denied|42501/i.test((r.error.message||'')+(r.error.code||''))){denied.push([t,id,isNew]);return}if(isNew&&/duplicate|23505/.test(r.error.message+r.error.code)){const r2=await sb.from(t).update({data,updated_at:new Date().toISOString()}).eq('id',id);if(!r2.error){snap[t][id]=d;return}}bad=true;console.warn(t,r.error.message)}else snap[t][id]=d})}
-   for(const id of Object.keys(snap[t]))if(!(id in cur))ops.push(async()=>{const r=await sb.from(t).delete().eq('id',id);if(r.error)bad=true;else delete snap[t][id]});
+   for(const id of Object.keys(snap[t]))if(!(id in cur)){
+    const base=snap[t][id],ver=workVersion.get(id),owner=S.uid;
+    ops.push(async()=>{
+     if(owner!==S.uid||viewing()||snap[t][id]!==base||S[t].some(x=>x.id===id))return;
+     if(t==='work'){
+      if(!ver){bad=true;await refetchRow(t,id);return}
+      const r=await sb.from(t).delete().eq('id',id).eq('updated_at',ver).select('id');
+      if(owner!==S.uid)return;
+      if(r.error||r.data?.length!==1||r.data[0].id!==id){bad=true;await refetchRow(t,id);return}
+      if(snap[t][id]===base){delete snap[t][id];workVersion.delete(id)}
+     }else{const r=await sb.from(t).delete().eq('id',id);if(r.error)bad=true;else delete snap[t][id]}
+    })}
    for(let k=0;k<ops.length;k+=6)await Promise.all(ops.slice(k,k+6).map(f=>f().catch(()=>{bad=true})));
   }
   for(const k of ['price','book','billing','partnames','prefs','clock']){if(!canWriteSet(k))continue;const d=docOf(S[k]);if(snap.settings[k]!==d){const r=await sb.from('settings').upsert({id:k,data:S[k]});if(r.error)bad=true;else snap.settings[k]=d}}
   if(audMine.length&&canAudit()){const sent=audMine.slice();const r=await sb.from('settings').upsert({id:'audit',data:S.audit.slice(-AUD_MAX)});if(r.error)bad=true;else audMine=audMine.filter(e=>!sent.includes(e))}
  }catch(e){bad=true}
  if(denied.length){denied.forEach(([t,id,isNew])=>{const i=S[t].findIndex(o=>o.id===id);if(isNew){if(i>=0)S[t].splice(i,1);lsDel(t,id)}else if(snap[t][id]){const o={...JSON.parse(snap[t][id]),id};if(i>=0)S[t][i]=o;lsSet(t,o)}});toast('Some changes were not allowed for your role and were undone.');later()}
- syncing=false;setSync(bad?'Some changes are not saved yet. They are kept on this phone and will retry when you have signal.':'');keepPending(bad);if(!bad)cacheSoon();
- if(bad){clearTimeout(saveT);saveT=setTimeout(sync,15000)}
+ syncing=false;const outstanding=Object.keys(pendingRows()).length>0;
+ setSync(bad&&outstanding?'Some changes are unconfirmed. Keep Field open while it retries.':'');keepPending(bad||outstanding);if(!bad)cacheSoon();
+ if(bad||outstanding){clearTimeout(saveT);saveT=setTimeout(sync,15000)}
  if(again){again=false;sync()}
 }
 addEventListener('online',()=>sync());
@@ -1081,11 +1176,15 @@ function merge3(base,loc,rem){const isO=x=>x&&typeof x==='object'&&!Array.isArra
 function onChange(t,p){
  if(t==='people'){reloadPeople();return}
  if(t==='settings'){const r=p.new;if(r&&['price','book','billing','partnames','prefs','clock'].includes(r.id)){S[r.id]=r.id==='price'?Object.assign(S.price,r.data):r.data;snap.settings[r.id]=docOf(S[r.id]);lsnap.settings[r.id]=docOf(S[r.id])}if(r&&r.id==='audit'&&Array.isArray(r.data))S.audit=edUnion(r.data,audMine);later();return}
- if(p.eventType==='DELETE'){const id=p.old&&p.old.id;if(!id)return;S[t]=S[t].filter(o=>o.id!==id);delete snap[t][id];lsDel(t,id)}
- else{if(!p.new||!p.new.id)return;if(!p.new.data||typeof p.new.data!=='object'||!Object.keys(p.new.data).length){refetchRow(t,p.new.id);return}const o={...p.new.data,id:p.new.id},d=docOf(o);if(snap[t][o.id]===d)return;const i=S[t].findIndex(x=>x.id===o.id);if(i>=0&&o.id in snap[t]&&docOf(S[t][i])!==snap[t][o.id]){let m=S[t][i];try{track()}catch(e){}try{m=merge3(JSON.parse(snap[t][o.id]),S[t][i],o)}catch(e){}if(t==='work')asgPing(S[t][i],m);S[t][i]=m;snap[t][o.id]=d;lsSet(t,m);save();later();return}if(t==='work')asgPing(i>=0?S[t][i]:null,o);if(i>=0)S[t][i]=o;else S[t].push(o);snap[t][o.id]=d;lsSet(t,o)}
+ if(p.eventType==='DELETE'){const id=p.old&&p.old.id;if(!id)return;
+ if(t==='work'){IXV++;workVersion.delete(id);const local=S.work.find(x=>x.id===id);
+ if(local&&docOf(local)!==snap.work[id])holdWork(local,JSON.parse(snap.work[id]||'null'),'Job removed');
+ if(local?.who===S.me&&!viewing())toast('Removed from your schedule: '+local.title)}S[t]=S[t].filter(o=>o.id!==id);delete snap[t][id];lsDel(t,id)}
+ else{if(!p.new||!p.new.id)return;if(!p.new.data||typeof p.new.data!=='object'||!Object.keys(p.new.data).length){refetchRow(t,p.new.id);return}const o={...p.new.data,id:p.new.id},d=docOf(o);if(t==='work'){IXV++;rememberWork(p.new)}if(t==='reports'&&p.new.updated_at)reportTimes.set(o.id,p.new.updated_at);if(snap[t][o.id]===d)return;const i=S[t].findIndex(x=>x.id===o.id);if(i>=0&&o.id in snap[t]&&docOf(S[t][i])!==snap[t][o.id]){let m=S[t][i];try{track()}catch(e){}const base=JSON.parse(snap[t][o.id]),why=t==='work'&&workConflict(base,m,o);
+ if(why){holdWork(m,base,why);m=o}else m=merge3(base,m,o);if(t==='work')asgPing(S[t][i],m);S[t][i]=m;snap[t][o.id]=d;lsSet(t,m);save();later();return}if(t==='work')asgPing(i>=0?S[t][i]:null,o);if(i>=0)S[t][i]=o;else S[t].push(o);snap[t][o.id]=d;lsSet(t,o)}
  later();
 }
-async function refetchRow(t,id){try{const{data,error}=await sb.from(t).select('id,data').eq('id',id).maybeSingle();if(error||!data||!data.data)return;onChange(t,{eventType:'UPDATE',new:data})}catch(e){}}
+async function refetchRow(t,id){const owner=S.uid;try{const{data,error}=await sb.from(t).select('id,data,updated_at').eq('id',id).maybeSingle();if(owner!==S.uid||error||!data||!data.data)return;onChange(t,{eventType:'UPDATE',new:data})}catch(e){}}
 let liveCh=null;function live(){if(liveCh||!sb)return;const ch=liveCh=sb.channel('dunham');[...TABLES,'settings','people'].forEach(t=>ch.on('postgres_changes',{event:'*',schema:'public',table:t},p=>onChange(t,p)));ch.subscribe()}
 
 let IXV=0;const IX={};const ix=(k,arr,id)=>{if(id==null||id==='')return undefined;let m=IX[k];if(!m||m.arr!==arr||m.v!==IXV)m=IX[k]={arr,v:IXV,map:new Map(arr.map(o=>[o.id,o]))};let o=m.map.get(id);if(!o){o=arr.find(x=>x.id===id);if(o)m.map.set(id,o)}return o};
@@ -3305,7 +3404,7 @@ function vMine(){
  // Clock in stays first. Once on the clock, the shift card moves under the stop so the job and any urgent change stay on the first screen.
  const clk=clockCard(),clkTop=!clockShift(S.me),later=next.filter(w=>w!==hero&&!w.urgent),alerts=next.filter(w=>w!==hero&&w.urgent);
  return `${walkBanner()}${clkTop?clk:''}<div class="row between" style="align-items:flex-start"><div><h1>Good ${hr<12?'morning':hr<17?'afternoon':'evening'}, ${esc(me().name.split(' ')[0])}</h1><div class="meta">${new Date().toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'})} · ${now.length} job${now.length===1?'':'s'} to go${done.length?', '+done.length+' done':''}</div>${now.length+done.length?`<div class="prog" aria-label="${done.length} of ${now.length+done.length} done today"><i style="width:${Math.round(done.length/(now.length+done.length)*100)}%"></i></div>`:''}</div><span class="row" style="flex-wrap:nowrap">${B('task',I.plus+'New task','icon')}${B('walk',I.check+'Walk-through','icon')}</span></div>
- ${asgBox()}${pendBox('home')}${hero?stopCard(hero,hero===act):''}${clkTop?'':clk}
+ ${asgBox()}${reviewBox()}${pendBox('home')}${hero?stopCard(hero,hero===act):''}${clkTop?'':clk}
  ${rest.length||!hero?`<h2>${hero?'Also today':'Today'}</h2>`:''}${rest.map(w=>card(w,false,0,today())).join('')||(hero?'':'<div class="empty">Nothing assigned for today. Check with your foreman.</div>')}
  ${unfinishedOrders(false)}${myPartsCard()}
  ${alerts.length?'<h2>Upcoming urgent jobs</h2>'+alerts.map(w=>card(w,false)).join(''):''}
@@ -3685,7 +3784,7 @@ function vOrders(){
  const nl=lateInvs().length;
  return `<div class="row between"><h1>Orders</h1>${priceRead()?B('quotes',I.clip+'Quotes','icon'):''}</div>${segRow()}${role()==='office'?clockBar():''}
  ${nl?`<div class="hint warnh">${nl} invoice${nl>1?'s need':' needs'} a follow-up. ${B('ot','See them','primary sm','inv')}</div>`:''}
- ${pendBox('orders')}${showPrice?ordNext(rs):''}${myFree?`<div class="hint">You finished ${myFree} job${myFree>1?'s':''} yourself that ${myFree>1?'are':'is'} not in an order yet. ${B('myrep','Submit my order','primary')}</div>`:boss()?B('myrep',I.plus+'Make an order','icon'):''}
+ ${reviewBox()}${pendBox('orders')}${showPrice?ordNext(rs):''}${myFree?`<div class="hint">You finished ${myFree} job${myFree>1?'s':''} yourself that ${myFree>1?'are':'is'} not in an order yet. ${B('myrep','Submit my order','primary')}</div>`:boss()?B('myrep',I.plus+'Make an order','icon'):''}
  ${showPrice?`<div class="stat"><div><b>${moneyK(tot('draft'))}</b>Waiting to verify</div><div><b>${moneyK(tot('ok'))}</b>Verified</div><div><b>${moneyK(S.bills.reduce((a,b)=>a+calc(b).profit,0))}</b>Profit, all orders</div></div>
  <div class="row">${B('of','All','chip'+(f==='all'?' on':''),'all')}${B('of','To verify '+nd,'chip'+(f==='draft'?' on':''),'draft')}${B('of','Verified','chip'+(f==='ok'?' on':''),'ok')}</div>`:''}
  <input id="oq" type="search" placeholder="Order, customer, tech or notes" value="${esc(ui.oq||'')}" aria-label="Search orders">
@@ -4577,7 +4676,7 @@ function vPerms(a){
 function shMenu(){const real=P(S.real),it=real&&real.it;let th='auto';try{const t=localStorage.getItem('dunham-theme');if(t==='light'||t==='dark')th=t}catch(_){}
  const row=(a,ic,t,sub,v='')=>`<button type="button" class="mrow" data-a="${a}" data-v="${esc(v)}"><span class="mic" aria-hidden="true">${ic}</span><span><b>${t}</b>${sub?`<br><span class="meta">${sub}</span>`:''}</span></button>`;
  return `<div class="wtop"><div><h1>Menu</h1><div class="meta">${esc(me().name)} · ${esc(pTitle(me()))}</div></div>${B('close','Close','ghost')}</div>
- <div class="mlist">${row('train','<b>?</b>','Training','How to use the app')}${row('tcHub','<b>±</b>','Calculators','Charge, belts, wire, gas and more')}${row('contacts',I.phone,'Phone list','Call or text the team')}${acctAdmin()&&clockOn()?row('clockPage','<b>⏱</b>','Time clock','Who is on, bypass codes, fix times'):''}${it?row('viewpick',I.board,S.me!==S.real?(S.demo?'Acting as ':'Viewing as ')+esc(me().name.split(' ')[0]):'Mode: '+esc(roleLabel()),'See the app the way each person does'):''}${qbOwner()?row('qblink',I.clip,'QuickBooks link','Only you can see this'):''}${role()==='admin'&&!viewing()?row('team',I.clip,'Team','People and sign-ins')+row('permsGo',I.check,'Who can do what','Pick what each person is allowed to do'):''}</div>
+ ${reviewBox()}<div class="mlist">${row('train','<b>?</b>','Training','How to use the app')}${row('tcHub','<b>±</b>','Calculators','Charge, belts, wire, gas and more')}${row('contacts',I.phone,'Phone list','Call or text the team')}${acctAdmin()&&clockOn()?row('clockPage','<b>⏱</b>','Time clock','Who is on, bypass codes, fix times'):''}${it?row('viewpick',I.board,S.me!==S.real?(S.demo?'Acting as ':'Viewing as ')+esc(me().name.split(' ')[0]):'Mode: '+esc(roleLabel()),'See the app the way each person does'):''}${qbOwner()?row('qblink',I.clip,'QuickBooks link','Only you can see this'):''}${role()==='admin'&&!viewing()?row('team',I.clip,'Team','People and sign-ins')+row('permsGo',I.check,'Who can do what','Pick what each person is allowed to do'):''}</div>
  <div class="f" style="margin-top:12px">Screen</div><div class="segsm" role="tablist">${[['auto','Auto'],['light','Light'],['dark','Dark']].map(([k,t])=>B('theme',t,th===k?'on':'',k)).join('')}</div>
  <div class="row" style="margin-top:16px">${S.demo?B('exitdemo','Exit demo','grow'):viewing()?B('backme','Back to me','grow'):B('pwChange','Change password','grow')+B('signout','Sign out','grow')}</div>`}
 function teamEdit(p){const foremen=S.people.filter(f=>f.role==='foreman'&&f.id!==p.id),self=p.id===S.me,rv=p.role==='office'&&p.acct_admin?'office-admin':p.role;
@@ -5603,19 +5702,20 @@ function billSrc(b){
   if(near(l.price,0)&&near(l.cost,0)){r.note.push('No charge.');return r}
   r.warn.push('Typed in by hand. Nothing on the order backs this line.');return r})}
 function billLoose(b){const ws=(b.jobs||[]).map(WK).filter(Boolean),ps=S.purchases.filter(p=>repsOf(b).includes(p.order)||(p.job&&(b.jobs||[]).includes(p.job))),inL=new Set([...b.lines.map(l=>l.purchase),...ws.flatMap(w=>w.parts.map(p=>p.purchase))].filter(Boolean));return {ps,inL,loose:ps.filter(p=>!inL.has(p.id)&&p.for!=='stock')}}
-const billIssues=b=>billSrc(b).reduce((a,r)=>a+r.warn.length,0)+billLoose(b).loose.length;
+const billOpenJobs=b=>[...new Set(b.jobs||[])].map(WK).filter(w=>w&&!w.ghost&&w.status!=='done');
+const billIssues=b=>billSrc(b).reduce((a,r)=>a+r.warn.length,0)+billLoose(b).loose.length+billOpenJobs(b).length;
 const srcLis=r=>`<ul class="srcl">${r.ok.map(t=>`<li class="ok">${esc(t)}</li>`).join('')}${r.note.map(t=>`<li class="nt">${esc(t)}</li>`).join('')}${r.warn.map(t=>`<li class="bad">${esc(t)}</li>`).join('')}</ul>`;
 const srcKind=l=>/^(Labor|Flat rate)/.test(l.desc||'')?'Labor':/^Refrigerant/.test(l.desc||'')?'Refrigerant':l.purchase?'Receipt':(l.part||isPartLine(l))?'Part':'Charge';
 function shBchk(id){
  const b=S.bills.find(x=>x.id===id);if(!b)return `<div class="empty">That invoice was removed.</div>${B('close','Close')}`;
  const c=calc(b),rp=S.reports.find(r=>r.id===b.rep),ws=(b.jobs||[]).map(WK).filter(Boolean),src=billSrc(b);
- const{ps,inL:inLines,loose}=billLoose(b),nw=src.reduce((a,r)=>a+r.warn.length,0)+loose.length,nf=(b.flags||[]).length;
+ const{ps,inL:inLines,loose}=billLoose(b),openJobs=billOpenJobs(b),nw=src.reduce((a,r)=>a+r.warn.length,0)+loose.length+openJobs.length,nf=(b.flags||[]).length;
  const facts=[...(rp?[{k:rp.date+'~',t:pName(rp.by)+' sent order '+(rp.no||rp.title)+(rp.time?' at '+rp.time:'')}]:[]),...ws.filter(w=>w.doneOn).map(w=>({k:w.doneOn,t:pName(w.doneBy||w.who)+' finished '+w.title+(w.hours?', '+w.hours+' hr':'')})),...ps.map(p=>({k:p.date,t:pName(p.by)+' logged a receipt from '+(p.vendor||'a store')+' for '+money(purCompany(p))})),...ws.flatMap(w=>w.parts.filter(p=>p.stock).map(p=>{const st=S.stock.find(x=>x.id===p.stock),lg=st&&(st.log||[]).find(x=>x.job===w.id&&+x.d<0);return lg?{k:lg.at,t:pName(lg.by)+' took '+(p.qty||1)+' '+p.name+' out of stock at '+st.place}:null}).filter(Boolean)),...ws.flatMap(w=>[...(w.tasks||[]).flatMap(x=>(x.pics||[]).map(p=>({x:x.t,p}))),...w.units.flatMap(i=>((w.checks[i]||{}).pics||[]).map(p=>({x:U(i)?.tag||'',p}))),...(w.pics||[]).map(p=>({x:w.title,p}))]).filter(o=>o.p.by&&o.p.at).reduce((m,o)=>{const k=o.p.by+'|'+o.x;m.set(k,{k:o.p.at.slice(0,10),by:o.p.by,x:o.x,n:(m.get(k)?.n||0)+1});return m},new Map()).values()].map(f=>f.t?f:{k:f.k,t:pName(f.by)+' added '+f.n+' photo'+(f.n>1?'s':'')+' of '+f.x});
  const edits=canAudit()?allEdits().filter(e=>(e.t==='bills'&&e.id===b.id)||(e.t==='reports'&&repsOf(b).includes(e.id))||(e.t==='work'&&(b.jobs||[]).includes(e.id))||(e.t==='purchases'&&ps.some(p=>p.id===e.id))):[];
  const ed=b.status==='draft';
  return `<div class="wtop"><div><h1>Review: ${esc(L(b.loc).name)}</h1><div class="meta">${rp?'Order '+esc(rp.no||rp.title)+' · sent by '+esc(pName(rp.by))+' · ':''}${dayLabel(b.date,true)} · ${BILLN[BL(b.loc).bill||'hourly']}</div></div>${B('close','Close','ghost')}</div>
- ${nw?`<div class="card wsum"><h2>${nw} thing${nw>1?'s':''} to look at</h2><ul class="srcl">${src.flatMap(r=>r.warn.map(t=>`<li class="bad"><b>${esc(srcKind(r.l))}:</b> ${esc(r.l.desc)}. ${esc(t)}</li>`)).join('')}${loose.map(p=>`<li class="bad"><b>Receipt:</b> ${esc(p.vendor||'Store')}, ${money(purCompany(p))} for the company, is not on this invoice.</li>`).join('')}</ul></div>`:''}
- <div class="hint${nw?' warnh':' okh'}">${nw?`${nw>1?'They are':'It is'} also marked in orange below, next to the charge.`:'Every charge lines up with the jobs, stock and receipts.'+(nf?' Read the '+(nf>1?'notes':'note')+' below too.':'')}</div>
+ ${nw?`<div class="card wsum"><h2>${nw} thing${nw>1?'s':''} to look at</h2><ul class="srcl">${openJobs.map(w=>`<li class="bad"><b>Unfinished job</b> · ${esc(w.title)}</li>`).join('')}${src.flatMap(r=>r.warn.map(t=>`<li class="bad"><b>${esc(srcKind(r.l))}:</b> ${esc(r.l.desc)}. ${esc(t)}</li>`)).join('')}${loose.map(p=>`<li class="bad"><b>Receipt:</b> ${esc(p.vendor||'Store')}, ${money(purCompany(p))} for the company, is not on this invoice.</li>`).join('')}</ul></div>`:''}
+ <div class="hint${nw?' warnh':' okh'}">${nw?'Check the work and charges below before verifying.':'Every charge lines up with the jobs, stock and receipts.'+(nf?' Read the '+(nf>1?'notes':'note')+' below too.':'')}</div>
  ${nf?(b.flags||[]).map(f=>`<div class="hint warnh">${esc(f)}</div>`).join(''):''}
  <div class="totals"><div><span>Our cost</span><b>${money(c.cost)}</b></div><div><span>We charge</span><b>${money(c.charge)}</b></div><div><span>Profit</span><b class="${c.margin<20&&BL(b.loc).bill!=='contract'?'lowm':''}">${money(c.profit)} · ${c.margin}%</b></div></div>${agNote(b)}
  <h2>Each charge and where it comes from</h2>
@@ -6782,6 +6882,7 @@ if(a==='chatLeave'){if(viewing())return;if(!confirm('Leave this chat? You will s
   case 'archLoc':if(role()!=='admin')break;if(ui.arch!==v){ui.arch=v;break}L(v).archived=true;ui.arch=null;back();toast('Customer removed');break;
   case 'retire':if(ui.ret!==v){ui.ret=v;break}U(v).retired=true;ui.ret=null;sheet=null;toast('Unit retired');break;
   case 'mapToggle':{mapRequest++;const l=L(cur().a);l.map.show=!l.map.show;ui.mapMove=false;break}
+  case 'reviewDismiss':if(reviewKey()&&confirm('Remove this review copy from this device? The job will stay unchanged.'))reviewWrite(reviewRows().filter(x=>x.key!==v));break;
   case 'mapMove':mapRequest++;ui.mapMove=!ui.mapMove;break;
 
   case 'rmArea':{const l=L(cur().a);l.plan[ui.lv]=l.plan[ui.lv].filter(a=>a.id!==v);ui.selArea=null;break}
