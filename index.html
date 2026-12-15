@@ -3840,7 +3840,7 @@ const payWho=w=>w.doneBy||w.who;
 const rateFor=w=>payOf(payWho(w))??(+PR().cost||0);
 const hasPH=w=>w.ph!=null&&w.ph!=='';
 const payH=w=>+(hasPH(w)?w.ph:w.hours)||0;
-function hrsInput(w,id){return `<label class="f">Hours to pay<input id="${id}" type="number" inputmode="decimal" step="0.25" min="0" max="24" data-ph="${w.id}" value="${hasPH(w)?w.ph:w.hours||''}"></label><div class="meta">${+w.hours>0?'Sent '+hrW(+w.hours):'No hours sent'}${hasPH(w)?' · changed to '+hrW(+w.ph)+(w.phBy&&P(w.phBy)?' by '+esc(P(w.phBy).name):''):''}</div>`}
+function hrsInput(w,id){return `<label class="f">Hours to pay<input id="${id}" type="number" inputmode="decimal" step="0.25" min="0" max="24" data-ph="${w.id}" value="${hasPH(w)?w.ph:w.hours||''}"></label><div class="meta">${+w.hours>0?'Sent '+hrW(+w.hours):'No hours sent'}${hasPH(w)?(+w.ph!==(+w.hours||0)?' · changed to ':' · set to ')+hrW(+w.ph)+(w.phBy&&P(w.phBy)?' by '+esc(P(w.phBy).name):'')+'. These hours are paid for this job':''}</div>`}
 function payHrsRows(ids){const js=(ids||[]).map(WK).filter(Boolean);if(!acctAdmin()||viewing()||!js.length)return '';
  return `<div class="f">Hours for payroll</div>${js.map(w=>`<div class="phr"><div>${esc(w.title)} <span class="meta">· ${esc(pName(payWho(w)))}${w.ot?' · after hours':''}</span></div>${hrsInput(w,'ph-o-'+w.id)}</div>`).join('')}<div class="meta">This changes their pay only. The invoice keeps its own hours.</div>`}
 const anyPay=()=>Object.values(PR().pay||{}).some(x=>+x>0);
@@ -3980,7 +3980,7 @@ const perChips=(a,k)=>`<div class="row">${Object.entries(PERN).map(([x,t])=>B(a,
 const kv=(a,b,cls)=>`<div class="kv${cls?' '+cls:''}"><span>${a}</span><b>${b}</b></div>`;
 const pct=n=>Math.round(n*100)+'%';
 
-function moneySegs(){const s=[['orders','Orders'],['units','Unit lists']];if(sp_())s.push(['inv','Invoices'],['books','Books']);if(priceRead())s.push(['inst','Installs']);if(sp_())s.push(['jobs','Job profit']);if(acctAdmin())s.push(['pay','Payroll']);if(role()==='admin')s.push(['team','Team']);if(canAudit())s.push(['edits','Edit history']);return s}
+function moneySegs(){const s=[['orders','Orders'],['units','Unit lists']];if(sp_())s.push(['inv','Invoices'],['books','Books']);if(priceRead())s.push(['inst','Installs']);if(sp_())s.push(['jobs','Job profit']);if(acctAdmin())s.push(['pay','Payroll'],['rcpt','Receipts']);if(role()==='admin')s.push(['team','Team']);if(canAudit())s.push(['edits','Edit history']);return s}
 const curSeg=()=>{const s=moneySegs().map(x=>x[0]);return s.includes(ui.ot)?ui.ot:'orders'};
 function segRow(){
  const all=moneySegs();if(all.length<2)return '';
@@ -3990,7 +3990,7 @@ function segRow(){
  const row=items=>`<div class="row segrow seggrid${items.length===3?' trio':''}">${items.map(([x,t])=>B('ot',t+(x==='inv'&&nl?' · '+nl:''),'chip'+(k===x?' on':''),x)).join('')}</div>`;
  return `<div class="moneyNav" role="group" aria-label="Order tools">${row(primary)}${more.length?toolsFold('orders-'+k,'More tools',row(more),String(more.length)):''}</div>`
 }
-function vReports(){const k=curSeg();if(k==='orders')return vOrders();return {units:()=>vReport(ui.repSc&&(ui.repSc==='all'||!L(ui.repSc).ghost)?ui.repSc:'all',1),inv:vInvoices,books:vBooks,inst:vInst,jobs:vJobProfit,pay:vPayroll,team:vPerf,edits:()=>vEdits(null,1)}[k]()}
+function vReports(){const k=curSeg();if(k==='orders')return vOrders();return {units:()=>vReport(ui.repSc&&(ui.repSc==='all'||!L(ui.repSc).ghost)?ui.repSc:'all',1),inv:vInvoices,books:vBooks,inst:vInst,jobs:vJobProfit,pay:vPayroll,rcpt:vKmRcpt,team:vPerf,edits:()=>vEdits(null,1)}[k]()}
 
 /* ----- Invoices ----- */
 function vInvoices(){
@@ -4387,10 +4387,23 @@ function payRows(k){const dn=w=>w.status==='done'&&inPer(w.doneOn||w.date,k);
   shs=clockOn()?(S.shifts||[]).filter(x=>x.who===p.id&&inPer(x.date,k)):[],clk=clockOn()?shs.reduce((a,x)=>a+workedMs(x),0)/36e5:null,useClk=clk!=null&&clk>0,
    /* On a clocked day the clock is paid. A finished job on a day with no clock-in is paid from its own hours, so a missed clock-in never drops a day. */
    sd=new Set(shs.flatMap(x=>{const e=new Date(x.end||Date.now());return [x.date,new Date(e-e.getTimezoneOffset()*6e4).toISOString().slice(0,10)]})),xjs=useClk?js.filter(w=>!sd.has(w.doneOn||w.date)):[],xh=xjs.reduce((a,w)=>a+payH(w),0),xot=xjs.filter(w=>w.ot).reduce((a,w)=>a+payH(w),0),xset=new Set(xjs.map(w=>w.id)),
-   /* A change to Hours to pay on a clocked day is added to, or taken from, the clocked pay */
-   fix=useClk?js.filter(w=>!xset.has(w.id)&&hasPH(w)):[],fh=fix.reduce((a,w)=>a+payH(w)-(+w.hours||0),0),fpay=rate?fix.reduce((a,w)=>a+(payH(w)-(+w.hours||0))*rate*(w.ot?PR().ot:1),0):0,
-   pay=rate?(useClk?fpay+clk*rate+(xh-xot)*rate+xot*rate*PR().ot:(hrs-otH)*rate+otH*rate*PR().ot):0;
-   return {p,n:js.length,hrs,otH,rate,clk,useClk,xh,xot,xset,fh,fpay,pay}})}
+   /* PA-01: Hours to pay typed on a job are the hours paid for that job, whatever the clock says. The rest of that day's clock pays the other jobs. */
+   dy=useClk?payDays(shs,js.filter(w=>!xset.has(w.id))):[],cReg=dy.reduce((a,d)=>a+d.reg,0),cOt=dy.reduce((a,d)=>a+d.ot,0),
+   regP=useClk?cReg+xh-xot:hrs-otH,otP=useClk?cOt+xot:otH,fh=useClk?cReg+cOt-clk:0,
+   pay=rate?regP*rate+otP*rate*PR().ot:0,fpay=rate&&useClk?pay-clk*rate-(xh-xot)*rate-xot*rate*PR().ot:0,
+   jday={};dy.forEach(d=>d.js.forEach(w=>jday[w.id]=d.clk));
+   const noHjs=js.filter(w=>!(payH(w)>0)&&!hasPH(w)&&jday[w.id]==null),
+   chg=js.filter(hasPH).map(w=>{const sent=+w.hours||0,ph=payH(w),c=jday[w.id];return {w,sent,ph,clk:c,yes:Math.abs(ph-sent)>1e-9||(c!=null&&Math.abs(ph-c)>1e-9)}}).filter(x=>x.yes);
+   return {p,n:js.length,hrs,otH,rate,clk,useClk,xh,xot,xset,fh,fpay,pay,regP,otP,dy,jday,noHjs,chg}})}
+/* Clocked days for one person: each day's clock is shared by its jobs by their sent hours. A job with Hours to pay typed is paid exactly that, and its share of the clock is dropped. */
+function payDays(shs,cjs){const day={},endOf=x=>{const e=new Date(x.end||Date.now());return new Date(e-e.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
+ shs.forEach(x=>{const d=day[x.date]=day[x.date]||{date:x.date,clk:0,js:[]};d.clk+=workedMs(x)/36e5});
+ cjs.forEach(w=>{const k=w.doneOn||w.date;let d=day[k];if(!d){const x=shs.find(x=>endOf(x)===k);d=x&&day[x.date]}if(d)d.js.push(w)});
+ return Object.values(day).map(d=>{const ph=d.js.filter(hasPH),rest=d.js.filter(w=>!hasPH(w)),wt=w=>+w.hours||0,all=d.js.reduce((a,w)=>a+wt(w),0);
+  const share=!ph.length?d.clk:!rest.length?0:all>0?d.clk*rest.reduce((a,w)=>a+wt(w),0)/all:d.clk*rest.length/d.js.length;
+  const reg=share+ph.filter(w=>!w.ot).reduce((a,w)=>a+payH(w),0),ot=ph.filter(w=>w.ot).reduce((a,w)=>a+payH(w),0);return {...d,share,reg,ot,paid:reg+ot}})}
+/* Hours paid to one person on one day, shown when Hours to pay is typed */
+const payDayTot=(pid,d)=>{const r=payRows([d,addD(d,1)]).find(x=>x.p.id===pid);return r?r.regP+r.otP:0};
 function payCard(k){const rs=payRows(k),tot=rs.reduce((a,r)=>a+r.pay,0),miss=rs.filter(r=>!r.rate&&r.hrs>0);
  return `<details class="card lsec"${miss.length||ui.payOpen?' open':''}><summary><h2>Hourly pay for each person</h2></summary><div class="row chipscroll">${Object.entries(PAYN).map(([x,t])=>B('payp',t,'chip'+(k===x?' on':''),x)).join('')}</div>
  <div class="meta">Type each person's hourly pay. It becomes their labor cost on every job, so job profit is real. Only accounting admins see pay.</div>
@@ -4399,14 +4412,20 @@ function payCard(k){const rs=payRows(k),tot=rs.reduce((a,r)=>a+r.pay,0),miss=rs.
  <div class="meta">${clockOn()?'Pay uses clocked hours. If someone did not clock in, it uses their hours on jobs.':'Pay uses the hours on each job. After-hours jobs are paid at '+PR().ot+' times.'}</div>
  ${miss.length?`<div class="hint warnh">Set pay for ${miss.map(r=>esc(r.p.name)).join(', ')}. Until then their jobs use ${money(PR().cost)} an hour as the cost.</div>`:''}
  <div class="row">${B('payDl','Download for payroll','grow')}</div></details>`}
-function payDownload(k){if(!canPayDl())return;invDownload('team-pay-'+PAYN[k].toLowerCase().replace(/\s+/g,'-')+'.csv',[['Name','Jobs','Hours on jobs','After-hours hours','Clocked hours','Pay an hour','Pay'],...payRows(k).map(r=>[r.p.name,r.n,r.hrs.toFixed(2),r.otH.toFixed(2),r.clk==null?'':r.clk.toFixed(2),r.rate?r.rate.toFixed(2):'',r.pay.toFixed(2)])])}
+function payDownload(k){if(!canPayDl())return;invDownload('team-pay-'+PAYN[k].toLowerCase().replace(/\s+/g,'-')+'.csv',[['Name','Jobs','Hours on jobs','After-hours hours','Clocked hours','Pay an hour','Pay','Pay changed','No hours'],...payRows(k).map(r=>[r.p.name,r.n,r.hrs.toFixed(2),r.otH.toFixed(2),r.clk==null?'':r.clk.toFixed(2),r.rate?r.rate.toFixed(2):'',r.pay.toFixed(2),payChgTxt(r),payNoHTxt(r)])])}
 /* ----- Payroll by week ----- */
 const PLW=a=>(S.price.payroll||{})[a]||{};
 const PADJ=a=>(S.price.payadj||{})[a]||{};
 const PMETH={dd:'Direct deposit',check:'Check',cash:'Cash',app:'Zelle or Venmo'};
 const ADJK={bonus:['Bonus',1],exp:['Pay back an expense',1],adv:['Take out an advance',-1]};
 const jobPay=(w,r)=>r.rate?payH(w)*r.rate*(w.ot?PR().ot:1):0;
-function payWeek(a){const rg=[a,addD(a,7)],pl=PLW(a),aj=PADJ(a);return payRows(rg).map(r=>{const adj=aj[r.p.id]||[],adjT=adj.reduce((q,x)=>q+(+x.amt||0),0),js=S.work.filter(w=>w.status==='done'&&payWho(w)===r.p.id&&inPer(w.doneOn||w.date,rg)).sort((x,y)=>(x.doneOn||x.date)<(y.doneOn||y.date)?-1:1);return {...r,o:perfOf(r.p.id,rg),paid:pl[r.p.id]||null,adj,adjT,tot:r.pay+adjT,js,noH:js.filter(w=>!(payH(w)>0)&&!hasPH(w)).length}})}
+/* R1b: say in the payroll files when the office changed the hours, with both numbers, and when a finished job has no hours */
+const pH2=n=>String(+(+n||0).toFixed(2));
+const payChg1=c=>pH2(c.ph)+' h to pay, '+pH2(c.sent)+' h sent'+(c.clk!=null?', '+pH2(c.clk)+' h clocked that day':'');
+const payChgJob=(r,w)=>{const c=(r.chg||[]).find(x=>x.w===w);return c?'Yes: '+payChg1(c):''};
+const payChgTxt=r=>(r.chg||[]).length?'Yes: '+r.chg.map(c=>c.w.title+' on '+(c.w.doneOn||c.w.date)+', '+payChg1(c)).join('; '):'No';
+const payNoHTxt=r=>(r.noHjs||[]).length?'Yes: '+r.noHjs.map(w=>w.title+' on '+(w.doneOn||w.date)).join('; '):'No';
+function payWeek(a){const rg=[a,addD(a,7)],pl=PLW(a),aj=PADJ(a);return payRows(rg).map(r=>{const adj=aj[r.p.id]||[],adjT=adj.reduce((q,x)=>q+(+x.amt||0),0),js=S.work.filter(w=>w.status==='done'&&payWho(w)===r.p.id&&inPer(w.doneOn||w.date,rg)).sort((x,y)=>(x.doneOn||x.date)<(y.doneOn||y.date)?-1:1);return {...r,o:perfOf(r.p.id,rg),paid:pl[r.p.id]||null,adj,adjT,tot:r.pay+adjT,js,noH:r.noHjs.length}})}
 function payBrk(r){if(!r.rate)return '';if(r.useClk){const s=['Clocked '+hrW(r.clk)+' × '+money(r.rate)],reg=r.xh-r.xot;if(reg>0)s.push(hrW(reg)+' on days with no clock-in × '+money(r.rate));if(r.xot>0)s.push(hrW(r.xot)+' after hours, no clock-in × '+money(r.rate*PR().ot));if(r.fh)s.push(hrW(Math.abs(r.fh))+(r.fh>0?' added':' taken off')+' by the office');return s.join(' + ')}const reg=r.hrs-r.otH,s=[];if(reg>0)s.push(hrW(reg)+' × '+money(r.rate));if(r.otH>0)s.push(hrW(r.otH)+' after hours × '+money(r.rate*PR().ot));return s.join(' + ')}
 function payYear(t0){const y0=today().slice(0,4)+'-01-01';return payRows([y0,addD(t0,7)]).map(r=>{let adjT=0,pd=0;Object.entries(S.price.payadj||{}).forEach(([w,o])=>{if(w>=y0)(o[r.p.id]||[]).forEach(x=>adjT+=+x.amt||0)});Object.entries(S.price.payroll||{}).forEach(([w,o])=>{if(w>=y0&&o[r.p.id])pd+=+o[r.p.id].amt||0});return {...r,tot:r.pay+adjT,adjT,pd}}).filter(r=>r.tot>0||r.pd>0)}
 function vPayroll(){
@@ -4443,6 +4462,7 @@ function vPayroll(){
  <div class="card"><b>How you pay your team</b><div class="meta">This is saved with each payment you mark.</div><div class="row">${Object.entries(PMETH).map(([k,t])=>B('pMeth',t,'chip'+(how===k?' on':''),k)).join('')}</div></div>
  ${rs.map(card).join('')||'<div class="empty">No one on the team yet.</div>'}
  <div class="row">${unp.length>1?B('pAll','Mark everyone paid','primary grow',a):''}${B('pDl',cur?'Download this week':'Download that week','grow',a)}</div>
+ ${kmAdpCard(a)}
  <div class="card"><h2>Past weeks</h2>${hist.map(h=>`<button type="button" class="kv linkrow${h.w===a?' on':''}" data-a="pwk" data-v="${h.w}"><span>${h.w===t0?'This week':wkLabel(h.w)}</span><b>${money(h.o)}${h.l>0.005?' <span class="meta">· '+money(h.l)+' to pay</span>':h.o>0?' <span class="meta">· all paid</span>':''}</b></button>`).join('')}</div>
  <div class="card"><h2>This year so far</h2><div class="meta">Pay earned and pay marked paid since January 1. Handy at tax time.</div>
   ${yr.map(r=>`<div class="kv"><span><b>${esc(r.p.name)}</b><br><span class="meta">${hrW(r.hrs)} on ${r.n} job${r.n===1?'':'s'}</span></span><b>${money(r.tot)}<br><span class="meta">${money(r.pd)} paid</span></b></div>`).join('')||'<div class="meta">No pay yet this year.</div>'}
@@ -4450,9 +4470,111 @@ function vPayroll(){
   ${yr.length?`<div class="row">${B('pYDl','Download the year','grow')}</div>`:''}</div>
  <div class="meta">${clockOn()?'Pay uses clocked hours. If someone did not clock in, it uses their hours on jobs.':'Pay uses the hours on each finished job. After-hours jobs are paid at '+PR().ot+' times.'}${role()==='admin'?' Performance for the month or year is on the Team tab.':''}</div>`;
 }
-function payWeekDl(a){if(!canPayDl())return;const rs=payWeek(a);invDownload('payroll-week-of-'+a+'.csv',[['Week','Name','Jobs','Hours on jobs','After-hours hours','Clocked hours','Pay an hour','Pay for jobs','Bonus or expense','Total pay','Paid','Paid on','Paid by','Hours a job','Billed','Profit an hour','Done on the planned day'],...rs.map(r=>[wkLabel(a),r.p.name,r.n,r.hrs.toFixed(2),r.otH.toFixed(2),r.clk==null?'':r.clk.toFixed(2),r.rate?r.rate.toFixed(2):'',r.pay.toFixed(2),r.adjT.toFixed(2),r.tot.toFixed(2),r.paid?(+r.paid.amt).toFixed(2):'',r.paid?r.paid.on:'',r.paid&&PMETH[r.paid.how]?PMETH[r.paid.how]:'',r.o.n?r.o.hpj.toFixed(2):'',r.o.n?r.o.ch.toFixed(2):'',r.o.n?r.o.pph.toFixed(2):'',r.o.n?Math.round(r.o.otr*100)+'%':''])])}
-function payStubDl(a,pid){if(!canPayDl())return;const r=payWeek(a).find(x=>x.p.id===pid);if(!r)return;invDownload('pay-stub-'+r.p.name.toLowerCase().replace(/[^a-z0-9]+/g,'-')+'-'+a+'.csv',[['Pay stub','Dunham HVAC'],['Name',r.p.name],['Week',wkLabel(a)+', '+a.slice(0,4)],['Pay an hour',r.rate?r.rate.toFixed(2):''],[],['Date','Customer','Job','Hours','After hours','Pay'],...r.js.map(w=>[w.doneOn||w.date,L(w.loc)?.name||'',w.title,payH(w).toFixed(2),w.ot?'Yes':'',r.useClk&&!r.xset.has(w.id)?'':jobPay(w,r).toFixed(2)]),...(r.useClk?[['Clocked hours','','',r.clk.toFixed(2),'',(r.clk*(r.rate||0)).toFixed(2)]]:[]),...(r.useClk&&r.fh?[['Changed by the office','','',r.fh.toFixed(2),'',r.fpay.toFixed(2)]]:[]),[],...r.adj.map(x=>[(ADJK[x.kind]||['Change'])[0],x.why||'','','','',(+x.amt).toFixed(2)]),['Total pay','','','','',r.tot.toFixed(2)],...(r.paid?[['Paid',mdY(r.paid.on),PMETH[r.paid.how]||'','','',(+r.paid.amt).toFixed(2)]]:[])])}
+function payWeekDl(a){if(!canPayDl())return;const rs=payWeek(a);invDownload('payroll-week-of-'+a+'.csv',[['Week','Name','Jobs','Hours on jobs','After-hours hours','Clocked hours','Pay an hour','Pay for jobs','Bonus or expense','Total pay','Paid','Paid on','Paid by','Hours a job','Billed','Profit an hour','Done on the planned day','Pay changed','No hours'],...rs.map(r=>[wkLabel(a),r.p.name,r.n,r.hrs.toFixed(2),r.otH.toFixed(2),r.clk==null?'':r.clk.toFixed(2),r.rate?r.rate.toFixed(2):'',r.pay.toFixed(2),r.adjT.toFixed(2),r.tot.toFixed(2),r.paid?(+r.paid.amt).toFixed(2):'',r.paid?r.paid.on:'',r.paid&&PMETH[r.paid.how]?PMETH[r.paid.how]:'',r.o.n?r.o.hpj.toFixed(2):'',r.o.n?r.o.ch.toFixed(2):'',r.o.n?r.o.pph.toFixed(2):'',r.o.n?Math.round(r.o.otr*100)+'%':'',payChgTxt(r),payNoHTxt(r)])])}
+function payStubDl(a,pid){if(!canPayDl())return;const r=payWeek(a).find(x=>x.p.id===pid);if(!r)return;invDownload('pay-stub-'+r.p.name.toLowerCase().replace(/[^a-z0-9]+/g,'-')+'-'+a+'.csv',[['Pay stub','Dunham HVAC'],['Name',r.p.name],['Week',wkLabel(a)+', '+a.slice(0,4)],['Pay an hour',r.rate?r.rate.toFixed(2):''],[],['Date','Customer','Job','Hours','After hours','Pay','Pay changed','No hours'],...r.js.map(w=>[w.doneOn||w.date,L(w.loc)?.name||'',w.title,payH(w).toFixed(2),w.ot?'Yes':'',r.useClk&&!r.xset.has(w.id)?'Paid by the clock':r.noHjs.includes(w)?'No hours, no pay':jobPay(w,r).toFixed(2),payChgJob(r,w),r.noHjs.includes(w)?'Yes: no hours and no clock-in':'']),...(r.useClk?[['Clocked hours','','',r.clk.toFixed(2),'',(r.clk*(r.rate||0)).toFixed(2)]]:[]),...(r.useClk&&Math.abs(r.fh)>1e-9?[['Hours to pay typed by the office','','',r.fh.toFixed(2),'',r.fpay.toFixed(2)]]:[]),[],...r.adj.map(x=>[(ADJK[x.kind]||['Change'])[0],x.why||'','','','',(+x.amt).toFixed(2)]),['Total pay','','','','',r.tot.toFixed(2)],...(r.paid?[['Paid',mdY(r.paid.on),PMETH[r.paid.how]||'','','',(+r.paid.amt).toFixed(2)]]:[])])}
 function payYearDl(){if(!canPayDl())return;const t0=wkStart(today());invDownload('payroll-'+today().slice(0,4)+'-so-far.csv',[['Name','Jobs','Hours on jobs','Pay an hour','Pay for jobs','Bonus or expense','Total pay','Marked paid'],...payYear(t0).map(r=>[r.p.name,r.n,r.hrs.toFixed(2),r.rate?r.rate.toFixed(2):'',r.pay.toFixed(2),r.adjT.toFixed(2),r.tot.toFixed(2),r.pd.toFixed(2)])])}
+/* ----- K5 and K7: receipts that match the QuickBooks bank feed, and hours for ADP. QuickBooks stays read only: these only make files. ----- */
+const KM_PAYRE=/Bank|Credit Card/,KM_CATRE=/Expense|Cost of Goods Sold/;
+/* Saved in the audited accounting setup as S.acct.bookkeeping = {usualAccounts:{partsForJobs,stockBuys,shopSupplies,fuel,tools}, payType:{person:'w2'|'1099'}, w9:{person:true|false}} */
+const KM_MAP=[['partsForJobs','Parts for jobs'],['stockBuys','Stock'],['shopSupplies','Shop supplies'],['fuel','Fuel'],['tools','Tools']];
+const kmR=()=>(S.acct&&S.acct.bookkeeping)||{};
+const kmW=()=>{S.acct=S.acct||{};return S.acct.bookkeeping||(S.acct.bookkeeping={})};
+const canKm=()=>acctAdmin()&&!viewing();
+const KM_NO=()=>viewing()?'This is off while you view as someone else. Tap Back to me first.':'Only an accounting admin can do this.';
+const kmC=n=>Math.round((+n||0)*100);
+/* Where the money came from: a QuickBooks bank or card account, or 'me' (paid myself, pay me back). The old pay field 'me' still counts as pay me back. */
+const kmFrom=p=>p.payFrom||(p.pay==='me'?'me':'');
+const kmFromOk=p=>{const f=kmFrom(p);if(!f)return false;if(f==='me')return true;if(!qbL('accounts').length)return true;const x=qbFind('accounts',f);return !!x&&KM_PAYRE.test(x.type)};
+const kmFromName=p=>{const f=kmFrom(p);return f==='me'?'Paid myself (pay me back)':f};
+const kmCatOk=n=>{if(!n)return false;if(!qbL('accounts').length)return true;const x=qbFind('accounts',n);return !!x&&KM_CATRE.test(x.type)};
+const kmSugKey=p=>p.for==='job'?'partsForJobs':p.for==='stock'?'stockBuys':p.for==='shop'?(!p.cat||/tool/i.test(p.cat)?'tools':'shopSupplies'):p.for==='biz'?(/fuel/i.test(p.cat||'')?'fuel':/tool/i.test(p.cat||'')?'tools':''):'';
+const kmSug=p=>{const k=kmSugKey(p),v=k&&(kmR().usualAccounts||{})[k];return v&&kmCatOk(v)?v:''};
+const kmCat=p=>kmCatOk(p.cat)?((qbFind('accounts',p.cat)||{}).name||p.cat):kmSug(p);
+const kmMiss=p=>[!kmFromOk(p)&&'where the money came from',!kmCat(p)&&'the QuickBooks account'].filter(Boolean);
+const kmVend=p=>{const x=qbFind('vendors',p.vendor);return x?x.name:String(p.vendor||'').trim()};
+const kmJob=p=>{const cn=n=>(qbFind('customers',n)||{}).name||n||'',j=p.job&&WK(p.job),rp=!j&&p.order&&S.reports.find(r=>r.id===p.order);
+ if(j){const c=cn(L(j.loc)?.name);return (c?c+': ':'')+j.title}if(rp)return cn(rp.locs)+(rp.no?' (order '+rp.no+')':'');return p.loc&&L(p.loc)?cn(L(p.loc).name):''};
+const kmMemo=p=>{const co=(p.lines||[]).filter(l=>!l.mine).map(l=>(l.qty>1?l.qty+' x ':'')+l.desc).join('; '),mine=purMine(p),tot=(p.lines||[]).reduce((a,l)=>a+(+l.amt||0),0)+(+p.tax||0);
+ return [co,mine>0?'Receipt total '+tot.toFixed(2)+', personal items '+mine.toFixed(2)+' left out':'',P(p.by)?'Reported by '+P(p.by).name:''].filter(Boolean).join(' · ')};
+const kmRange=()=>{const t=today(),f=ui.kmFrom||t.slice(0,8)+'01',e=ui.kmTo||t;return f<=e?[f,e]:[e,f]};
+const KM_BANKH=['Date','Vendor','Amount','Paid from','QuickBooks account','Job or customer','Memo','Receipt photo'];
+function kmBankRows(rg){return S.purchases.filter(p=>!!p.date&&p.date>=rg[0]&&p.date<=rg[1]).sort((a,b)=>a.date.localeCompare(b.date)||String(a.id).localeCompare(String(b.id)))
+ .map(p=>({p,row:[p.date,kmVend(p),purCompany(p).toFixed(2),kmFromName(p),kmCat(p),kmJob(p),kmMemo(p),p.receipt?'Yes':'No']}))}
+function kmBankDl(){if(!canKm())return;const rg=kmRange(),rs=kmBankRows(rg),c=rs.reduce((a,r)=>a+kmC(r.row[2]),0);
+ invDownload('bank-feed-list-'+rg[0]+'-to-'+rg[1]+'.csv',[KM_BANKH,...rs.map(r=>r.row),['Total','',(c/100).toFixed(2),'','','',rs.length+' receipt'+(rs.length===1?'':'s'),'']])}
+/* Pay me back: receipts paid with someone's own money and not paid back yet, by person */
+function kmBack(){const by={};S.purchases.filter(p=>kmFrom(p)==='me'&&p.reimb!=='paid').forEach(p=>{(by[p.by]=by[p.by]||{pid:p.by,ps:[]}).ps.push(p)});
+ return Object.values(by).map(g=>{g.ps.sort((a,b)=>String(a.date).localeCompare(String(b.date)));g.c=g.ps.reduce((a,p)=>a+kmC(purCompany(p)),0);g.tot=g.c/100;g.name=P(g.pid)?.name||'Someone';return g}).sort((a,b)=>a.name.localeCompare(b.name))}
+function kmBackDl(){if(!canKm())return;const gs=kmBack(),all=gs.reduce((a,g)=>a+g.c,0),rows=[['Person','Date','Vendor','Amount','QuickBooks account','Job or customer','Receipt photo']];
+ gs.forEach(g=>{g.ps.forEach(p=>rows.push([g.name,p.date,kmVend(p),purCompany(p).toFixed(2),kmCat(p),kmJob(p),p.receipt?'Yes':'No']));rows.push(['Total for '+g.name,'','',g.tot.toFixed(2),'','',''])});
+ rows.push(['Total to pay back','','',(all/100).toFixed(2),'','','']);invDownload('pay-me-back-'+today()+'.csv',rows)}
+function kmSetFrom(p,v){if(!v){delete p.payFrom;return}p.payFrom=v;if(v==='me'){p.pay='me';if(p.reimb!=='paid')p.reimb='owed';return}const x=qbFind('accounts',v);p.pay=x&&/Bank/.test(x.type)?'acct':'card';if(p.reimb==='owed')delete p.reimb}
+/* On a receipt, for the people who review receipts. Techs never see this. */
+function kmPurBox(p){if(!priceRead())return '';const f=kmFrom(p),c=kmCat(p),sug=!kmCatOk(p.cat)&&c,v=qbFind('vendors',p.vendor),miss=p.status!=='reviewed'?kmMiss(p):[];
+ return `<datalist id="kmvend">${[...new Set([...qbL('vendors').map(x=>x.name),...vendorNames([])])].map(x=>`<option value="${esc(x)}">`).join('')}</datalist>
+ <div class="grid2"><label class="f">Store or vendor<input id="kmv-${p.id}" data-kmv="${p.id}" value="${esc(p.vendor||'')}" list="kmvend"></label>
+ <label class="f">Paid from<select id="kmf-${p.id}" data-kmf="${p.id}">${qbOpts('accounts',f==='me'?'':f,x=>KM_PAYRE.test(x.type))}<option value="me"${f==='me'?' selected':''}>Paid myself (pay me back)</option></select></label>
+ <label class="f">QuickBooks account<select id="kmc-${p.id}" data-kmc="${p.id}">${qbOpts('accounts',c,x=>KM_CATRE.test(x.type))}</select></label></div>
+ <div class="meta">${p.vendor&&qbL('vendors').length?(v?'Store matches the QuickBooks vendor '+esc(v.name)+'.':'Store is not a QuickBooks vendor yet. That is fine.'):''}${sug?' The account comes from your usual accounts.':''}</div>
+ ${miss.length?`<div class="hint warnh">Before it can be marked reviewed, pick ${andJoin(miss)}.</div>`:''}`}
+function kmChange(t){const d=t.dataset||{};
+ if(d.kmv||d.kmf||d.kmc){const p=S.purchases.find(q=>q.id===(d.kmv||d.kmf||d.kmc));if(!p||!priceRead())return 1;
+  if(d.kmv){const x=qbFind('vendors',t.value);p.vendor=x?x.name:String(t.value||'').trim()}else if(d.kmc){if(t.value)p.cat=t.value;else delete p.cat}else kmSetFrom(p,t.value);
+  save();render();return 1}
+ if(d.kmmap){if(!canKm()||!KM_MAP.some(x=>x[0]===d.kmmap))return 1;const w=kmW(),m=w.usualAccounts||(w.usualAccounts={});if(t.value)m[d.kmmap]=t.value;else delete m[d.kmmap];save();render();return 1}
+ if(d.kmd){ui[d.kmd==='from'?'kmFrom':'kmTo']=t.value||'';render();return 1}
+ return 0}
+/* Pay type on Team: payroll people go to ADP, contractors get their own hours list */
+const KM_PT={w2:'Payroll (W-2)','1099':'Contractor (1099)'};
+const kmPT=pid=>(kmR().payType||{})[pid]||'';
+const kmW9=pid=>kmPT(pid)==='1099'&&!!(kmR().w9||{})[pid];
+const kmPTPill=p=>acctAdmin()?pill(kmPT(p.id)==='1099'?'p-doing':'p-todo',KM_PT[kmPT(p.id)]||'Pay type not set'):'';
+function kmTeamPay(p){if(!acctAdmin())return '';const t=kmPT(p.id);
+ return `<div class="row">${Object.entries(KM_PT).map(([k,n])=>B('kmPT',n,'chip'+(t===k?' on':''),p.id+'|'+k)).join('')}${t==='1099'?B('kmW9','W-9 on file: '+(kmW9(p.id)?'yes':'no'),'chip'+(kmW9(p.id)?' on':''),p.id):''}</div>${t?'':'<div class="meta">Pay type not picked. Until then the ADP file counts them as payroll.</div>'}`}
+const kmPer=(a,n)=>[addD(a,-7*((n||1)-1)),addD(a,7)];
+const kmAdpRows=(rg,con)=>payRows(rg).filter(r=>(kmPT(r.p.id)==='1099')===!!con&&(r.regP+r.otP>0||r.n>0));
+function kmNotes(r,rg,con){const n=[];if(!con&&!kmPT(r.p.id))n.push('Pay type not picked in the app');
+ if(r.chg.length)n.push('Hours to pay changed on '+r.chg.length+' job'+(r.chg.length>1?'s':'')+': '+r.chg.map(c=>c.w.title+', '+payChg1(c)).join('; '));
+ if(r.noHjs.length)n.push(r.noHjs.length+' finished job'+(r.noHjs.length>1?'s have':' has')+' no hours');
+ let ad=0;Object.entries(S.price.payadj||{}).forEach(([w,o])=>{if(w>=rg[0]&&w<rg[1])ad+=(o[r.p.id]||[]).length});if(ad)n.push('Has a bonus or expense in the app payroll');return n.join('. ')}
+function kmAdpDl(a,n){if(!canKm())return;const rg=kmPer(a,n),end=addD(rg[1],-1),rs=kmAdpRows(rg,false);
+ invDownload('hours-for-adp-'+rg[0]+'-to-'+end+'.csv',[['Name','Pay period start','Pay period end','Regular hours','Overtime hours','Total hours','Notes'],...rs.map(r=>[r.p.name,rg[0],end,r.regP.toFixed(2),r.otP.toFixed(2),(r.regP+r.otP).toFixed(2),kmNotes(r,rg)])])}
+function kmConDl(a,n){if(!canKm())return;const rg=kmPer(a,n),end=addD(rg[1],-1),rs=kmAdpRows(rg,true);
+ invDownload('contractor-hours-'+rg[0]+'-to-'+end+'.csv',[['Name','Pay period start','Pay period end','Hours','After-hours hours','Total hours','Jobs','W-9 on file','Notes'],...rs.map(r=>[r.p.name,rg[0],end,r.regP.toFixed(2),r.otP.toFixed(2),(r.regP+r.otP).toFixed(2),r.n,kmW9(r.p.id)?'Yes':'No',kmNotes(r,rg,true)])])}
+function kmAdpCard(a){if(!acctAdmin())return '';const n=ui.kmN===2?2:1,rg=kmPer(a,n),pr=kmAdpRows(rg,false),cr=kmAdpRows(rg,true),un=S.people.filter(p=>['tech','foreman'].includes(p.role)&&!kmPT(p.id));
+ return `<div class="card"><h2>Hours for ADP</h2><div class="meta">ADP runs payroll. This file has each person's hours, no pay rates. Contractors (1099) go in their own list.</div>
+ <div class="row">${B('kmN','One week','chip'+(n===1?' on':''),'1')}${B('kmN','Two weeks','chip'+(n===2?' on':''),'2')}</div>
+ <div class="meta">${mdY(rg[0])} to ${mdY(addD(rg[1],-1))}: ${pr.length} on payroll, ${cr.length} contractor${cr.length===1?'':'s'}.</div>
+ ${un.length?`<div class="hint warnh">Pick a pay type on Team for ${un.map(p=>esc(p.name)).join(', ')}. Until then they go in the ADP file.</div>`:''}
+ <div class="meta">Overtime here means after-hours jobs, paid at ${PR().ot} times. ADP still uses its own overtime rules.</div>
+ <div class="row">${B('kmAdp','Download hours for ADP','grow',a)}${B('kmCon','Download contractor hours','grow',a)}</div></div>`}
+function kmClick(a,v){const[x,y]=v.split('|');
+ if(a==='puRev'){const p=S.purchases.find(q=>q.id===v);if(!p)return 1;if(!priceRead()){toast('Only the office can review receipts.');return 1}const m=kmMiss(p);if(m.length){ui.puOpen=p.id;toast('Pick '+andJoin(m)+' first.');return 1}
+  p.cat=kmCat(p);if(!p.payFrom)p.payFrom=kmFrom(p);p.status='reviewed';save();toast('Reviewed');return 1}
+ if(a==='puPaid'){const p=S.purchases.find(q=>q.id===v);if(p&&!viewing())p.paidBy=S.me;return 0}
+ if(a==='kmN'){ui.kmN=+v===2?2:1;return 1}
+ if(/^km(PT|W9|Paid|Adp|Con|Bank|Back)$/.test(a)&&!canKm()){toast(KM_NO());return 1}
+ if(a==='kmPaid'){const p=S.purchases.find(q=>q.id===v);if(!p||kmFrom(p)!=='me'||p.reimb==='paid')return 1;p.reimb='paid';p.paidOn=today();p.paidBy=S.me;save();toast('Marked paid back');return 1}
+ if(a==='kmPT'){if(!P(x)||!KM_PT[y])return 1;const w=kmW();(w.payType||(w.payType={}))[x]=y;if(y==='1099'){const n=w.w9||(w.w9={});if(n[x]==null)n[x]=false}else if(w.w9){delete w.w9[x]}save();return 1}
+ if(a==='kmW9'){if(kmPT(v)!=='1099')return 1;const w=kmW(),n=w.w9||(w.w9={});n[v]=!n[v];save();return 1}
+ if(a==='kmAdp'){kmAdpDl(v,ui.kmN);return 1}if(a==='kmCon'){kmConDl(v,ui.kmN);return 1}if(a==='kmBank'){kmBankDl();return 1}if(a==='kmBack'){kmBackDl();return 1}
+ return 0}
+function vKmRcpt(){if(!acctAdmin())return `<h1>Receipts</h1><div class="empty">Only an accounting admin can see this.</div>`;
+ const rg=kmRange(),rs=kmBankRows(rg),tot=rs.reduce((a,r)=>a+kmC(r.row[2]),0)/100,noF=rs.filter(r=>!kmFromOk(r.p)).length,noC=rs.filter(r=>!kmCat(r.p)).length,nr=rs.filter(r=>r.p.status!=='reviewed').length,gs=kmBack(),owe=gs.reduce((a,g)=>a+g.c,0)/100,m=kmR().usualAccounts||{};
+ const pd=S.purchases.filter(p=>kmFrom(p)==='me'&&p.reimb==='paid'&&p.paidOn).sort((a,b)=>b.paidOn.localeCompare(a.paidOn)).slice(0,5);
+ return `<h1>Receipts</h1>${segRow()}
+ <div class="meta">Receipts the team reported, ready to match the QuickBooks bank feed. The app only makes files. It does not change QuickBooks.</div>
+ <div class="card"><h2>Bank feed list</h2><div class="grid2"><label class="f">From<input id="kmd-from" type="date" data-kmd="from" value="${rg[0]}"></label><label class="f">To<input id="kmd-to" type="date" data-kmd="to" value="${rg[1]}"></label></div>
+  ${kv('Receipts',rs.length)}${kv('Company amount',money(tot),'tot')}
+  ${noF||noC||nr?`<div class="hint warnh">${[noF&&noF+' with no paid from',noC&&noC+' with no QuickBooks account',nr&&nr+' not reviewed yet'].filter(Boolean).join(', ')}. Fix them on each receipt in Parts, Purchases.</div>`:rs.length?'<div class="hint">Every receipt here has paid from and an account.</div>':''}
+  <div class="meta">One line for each receipt: date, vendor, company amount, paid from, QuickBooks account, job or customer, memo and if there is a receipt photo. Personal items are left out of the amount.</div>
+  <div class="row">${B('kmBank','Download bank feed list','primary grow')}</div></div>
+ <div class="card"><h2>Pay me back · ${money(owe)}</h2><div class="meta">Receipts people paid with their own money and are not paid back yet.</div>
+  ${gs.map(g=>kv('<b>'+esc(g.name)+'</b>',money(g.tot))+g.ps.map(p=>`<div class="row between"><span class="meta">${short(p.date)} · ${esc(kmVend(p)||'Store')} · ${money(purCompany(p))}</span>${B('kmPaid','Paid back','sm',p.id)}</div>`).join('')).join('')||'<div class="meta">No one is owed money right now.</div>'}
+  ${gs.length?`<div class="row">${B('kmBack','Download pay me back list','grow')}</div>`:''}
+  ${pd.length?'<div class="f">Paid back lately</div>'+pd.map(p=>`<div class="meta">${esc(P(p.by)?.name||'')} · ${esc(kmVend(p))} · ${money(purCompany(p))} · paid back ${short(p.paidOn)}${p.paidBy&&P(p.paidBy)?' by '+esc(P(p.paidBy).name):''}</div>`).join(''):''}</div>
+ <div class="card"><h2>Usual QuickBooks accounts</h2><div class="meta">New receipts start with these accounts. You can change any receipt.</div>
+  ${KM_MAP.map(([k,t])=>`<label class="f">${t}<select id="kmm-${k}" data-kmmap="${k}">${qbOpts('accounts',m[k]||'',x=>KM_CATRE.test(x.type))}</select></label>`).join('')}</div>`}
 function vPerf(){
  if(priceRead())priceBills();
  const k=ui.pfp||'y',ppl=S.people.filter(p=>p.role==='tech'||p.role==='foreman'),rows=ppl.map(p=>({p,o:perfOf(p.id,k)})).filter(r=>r.o.n||ui.pfZero);
@@ -4699,7 +4821,7 @@ function vTeam(){
  const foremen=S.people.filter(p=>p.role==='foreman');
  return `<h1>Team</h1><div class="meta">People who can sign in. Each one signs in with the email listed here.</div>
  <button type="button" class="card mrow" data-a="permsGo"><span class="mic" aria-hidden="true">${I.check}</span><span><b>Who can do what</b><br><span class="meta">Pick what each person is allowed to do, like adding locations.</span></span></button>
- ${S.people.map(p=>ui.tedit===p.id?teamEdit(p):`<div class="card"><div class="wtop"><div><h2><button type="button" class="linkish clink" data-a="person" data-v="${p.id}">${esc(p.name)}</button></h2><div class="meta" style="overflow-wrap:anywhere">${esc(p.email)}${(t=>t?'<br>'+t:'')([p.phone?'<span style="white-space:nowrap">'+esc(p.phone)+'</span>':'',p.crew&&P(p.crew)?'crew of '+esc(P(p.crew).name):'',acctAdmin()&&payOf(p.id)?money(payOf(p.id))+' an hour':''].filter(Boolean).join(' · '))}</div></div><span class="pills">${pill(p.user_id?'p-done':'p-todo',p.user_id?'Signed in':'Not signed in yet')}${pill('p-todo',pTitle(p))}</span></div>${canPw(p)?`<div class="row">${B('pwNew','New password','grow',p.id)}</div>`:''}${p.role==='foreman'?`<label class="check"><input id="cp-${p.id}" type="checkbox" data-perm="${p.id}|can_price"${p.can_price?' checked':''}>Can see and set prices, quotes and install budgets</label>`:''}${p.role==='office'?`<label class="check"><input id="aa-${p.id}" type="checkbox" data-perm="${p.id}|acct_admin"${p.acct_admin?' checked':''}>Accounting admin: can change prices and invoice amounts</label>`:''}<div class="row">${p.role!=='super'?B('tEdit','Edit','ghost sm',p.id):''}${p.role!=='super'&&p.id!==S.me?B('rmPerson','Remove access','ghost sm',p.id):''}</div></div>`).join('')}
+ ${S.people.map(p=>ui.tedit===p.id?teamEdit(p):`<div class="card"><div class="wtop"><div><h2><button type="button" class="linkish clink" data-a="person" data-v="${p.id}">${esc(p.name)}</button></h2><div class="meta" style="overflow-wrap:anywhere">${esc(p.email)}${(t=>t?'<br>'+t:'')([p.phone?'<span style="white-space:nowrap">'+esc(p.phone)+'</span>':'',p.crew&&P(p.crew)?'crew of '+esc(P(p.crew).name):'',acctAdmin()&&payOf(p.id)?money(payOf(p.id))+' an hour':''].filter(Boolean).join(' · '))}</div></div><span class="pills">${pill(p.user_id?'p-done':'p-todo',p.user_id?'Signed in':'Not signed in yet')}${pill('p-todo',pTitle(p))}${kmPTPill(p)}</span></div>${kmTeamPay(p)}${canPw(p)?`<div class="row">${B('pwNew','New password','grow',p.id)}</div>`:''}${p.role==='foreman'?`<label class="check"><input id="cp-${p.id}" type="checkbox" data-perm="${p.id}|can_price"${p.can_price?' checked':''}>Can see and set prices, quotes and install budgets</label>`:''}${p.role==='office'?`<label class="check"><input id="aa-${p.id}" type="checkbox" data-perm="${p.id}|acct_admin"${p.acct_admin?' checked':''}>Accounting admin: can change prices and invoice amounts</label>`:''}<div class="row">${p.role!=='super'?B('tEdit','Edit','ghost sm',p.id):''}${p.role!=='super'&&p.id!==S.me?B('rmPerson','Remove access','ghost sm',p.id):''}</div></div>`).join('')}
  <div class="card"><h2>Part requests</h2><div class="meta">Who gets reminded to order parts techs ask for, and who handles pricing and finding parts.</div>
  <div class="f">Orders parts</div><div class="row">${S.people.map(p=>B('pplPref',esc(fName(p)),'chip'+(orderBy().includes(p)?' on':''),'partsBy|'+p.id)).join('')}</div>
  <div class="f">Pricing and finding parts</div><div class="row">${S.people.map(p=>B('pplPref',esc(fName(p)),'chip'+(priceBy().includes(p)?' on':''),'priceBy|'+p.id)).join('')}</div></div>
@@ -5603,7 +5725,8 @@ function purCard(p){
   <div class="totals"><div><span>Company</span><b>${money(co)}</b></div>${mine?`<div><span>Personal</span><b>${money(mine)}</b></div>`:''}<div><span>Paid with</span><b>${p.pay==='me'?'Own money':p.pay==='card'?'Company card':'Not said'}</b></div></div>
   ${p.pay==='me'?`<div class="meta">${p.reimb==='paid'?'Paid back.':'Owed back to '+esc(P(p.by)?.name||'')+': '+money(co)}</div>`:''}
   ${priceRead()?`<div class="grid2"><label class="f">Tie to an order<select data-pua="${p.id}|order"><option value="">No order</option>${S.reports.slice().sort((a,b)=>b.date.localeCompare(a.date)).slice(0,60).map(r=>`<option value="${r.id}"${p.order===r.id?' selected':''}>${esc(r.no||r.title)} · ${esc(r.locs||'')}</option>`).join('')}</select></label>
-   <label class="f">What it was for<select data-pua="${p.id}|for">${Object.entries(PFOR).map(([k,t])=>`<option value="${k}"${p.for===k?' selected':''}>${t}</option>`).join('')}</select></label>${p.for==='biz'||p.for==='shop'?`<label class="f">What kind<select data-pua="${p.id}|cat">${PCAT.map(c=>`<option${catOfPur(p)===c?' selected':''}>${c}</option>`).join('')}</select></label>`:''}</div>
+   <label class="f">What it was for<select data-pua="${p.id}|for">${Object.entries(PFOR).map(([k,t])=>`<option value="${k}"${p.for===k?' selected':''}>${t}</option>`).join('')}</select></label>${(p.for==='biz'||p.for==='shop')&&!qbL('accounts').length?`<label class="f">What kind<select data-pua="${p.id}|cat">${PCAT.map(c=>`<option${catOfPur(p)===c?' selected':''}>${c}</option>`).join('')}</select></label>`:''}</div>
+   ${kmPurBox(p)}
    <div class="row">${p.status!=='reviewed'?B('puRev','Mark reviewed','primary',p.id):B('puUnrev','Reopen','',p.id)}${p.pay==='me'&&p.reimb!=='paid'?B('puPaid','Mark paid back','',p.id):''}${acctAdmin()?B('puDel',ui.puDel===p.id?'Tap again to delete':'Delete','danger',p.id):''}</div>`:''}`:''}
  </div>`;
 }
@@ -6931,7 +7054,7 @@ if(a==='chatLeave'){if(viewing())return;if(!confirm('Leave this chat? You will s
  if(UNDO.test(a)&&!viewing())ui.undoSnap=JSON.stringify({quotes:S.quotes,locs:S.locs,work:S.work,partreq:S.partreq,stock:S.stock,purchases:S.purchases,units:S.units,reports:S.reports,bills:S.bills});else if(a!=='undo')ui.undoSnap=null;
  if(a==='undo'){if(ui.undoSnap){Object.assign(S,JSON.parse(ui.undoSnap));ui.undoSnap=null;sheet=null;if(cur().v==='work'&&!WK(cur().a))back();if(cur().v==='place'&&L(cur().a)&&L(cur().a).archived)back();toast('Undone');render()}return}
  if(a==='close'&&ui.sheetBack&&sheet&&sheet.k==='unit'){sheet=ui.sheetBack;sheet.fresh=0;ui.sheetBack=null;render();return}
- if(a!=='close'&&(fsClick(a,v)||tcClick(a,v)||bkClick(a,v)||svClick(a,v)||tdClick(a,v)||moneyClick(a,v,b)||invClick(a,v)||catClick(a,v)||dayClick(a,v)||bulkClick(a,v)||parts2Click(a,v)||partsClick(a,v,b,e))){render();return}
+ if(a!=='close'&&(kmClick(a,v)||fsClick(a,v)||tcClick(a,v)||bkClick(a,v)||svClick(a,v)||tdClick(a,v)||moneyClick(a,v,b)||invClick(a,v)||catClick(a,v)||dayClick(a,v)||bulkClick(a,v)||parts2Click(a,v)||partsClick(a,v,b,e))){render();return}
  if(a==='addPerson'){const n=val('tn'),em=val('te').toLowerCase();if(!n||!/^\S+@\S+\.\S+$/.test(em)){msg='Add a name and a full email.';render();return}
   if(S.demo){const id=n.toLowerCase().replace(/[^a-z]+/g,'-').replace(/^-|-$/g,'')+'-'+uid().slice(0,3),np={id,name:n,email:em,phone:val('tp'),role:val('tr').replace('-admin',''),acct_admin:val('tr')==='office-admin',crew:val('tc')||null,active:true};S.people.push(np);edTeam({name:n},null,'addp');msg='';toast(n+' added. In the demo nothing is saved.');render();return}
   sb.from('people').insert({id:n.toLowerCase().replace(/[^a-z]+/g,'-').replace(/^-|-$/g,'')+'-'+uid().slice(0,3),name:n,email:em,phone:val('tp'),role:val('tr').replace('-admin',''),acct_admin:val('tr')==='office-admin',crew:val('tc')||null}).then(({error})=>{msg=error?(error.code==='23505'?'That email is already on the team.':'Could not add: '+error.message):'';if(!error){toast(n+' added. They can sign in now.');edTeam({name:n},null,'addp')}reloadPeople().then(render)});return}
@@ -7191,7 +7314,7 @@ document.addEventListener('change',e=>{
  if(viewing()){toast('View only. Tap Back to me to make changes.');render();return}
  if(t.dataset.wt||t.dataset.wset){const p_=(t.dataset.wt||t.dataset.wset).split('|'),gj=WK(p_[0]);if(goneJob(gj)){keepEdit(p_[0],t.dataset.wt?'wt:'+p_[1]:'wset:'+p_[1]+'|'+p_[2],t.dataset.wt?t.checked:t.value);goneSay(gj);render();return}}
  if(t.dataset.wt){const[w,i]=t.dataset.wt.split('|'),j=WK(w),x=j.tasks[+i];x.done=t.checked;x.by=t.checked?S.me:null;if(t.checked&&j.status==='todo')j.status='doing';save();render();return}
- if(bulkChange(t)||partsChange(t))return;
+ if(kmChange(t)||bulkChange(t)||partsChange(t))return;
  if(moneyChange(t))return;
  if(t.dataset.d==='repeat'){const v=t.value;if(v==='c'){draft.rpc=1;draft.rpn=draft.rpn||2;draft.rpp=draft.rpp||'w'}else{draft.rpc=0;draft.repeat=v[0]==='m'?+v.slice(1):0;draft.repeatWk=v[0]==='w'?+v.slice(1):0}render();return}
  if(t.dataset.d==='loc'){draft.loc=t.value;draft.units=[];render();return}
@@ -7229,7 +7352,7 @@ document.addEventListener('change',e=>{
  if(t.dataset.bxb||t.dataset.bxp){const[bid,w]=(t.dataset.bxb||t.dataset.bxp).split('|'),b=S.bills.find(x=>x.id===bid),j=WK(w);if(b&&j&&b.status==='draft'){if(t.dataset.bxb){j.xb=t.value||undefined;if(j.xb==='flat'&&j.xp==null&&+BL(b.loc).xflat>0)j.xp=+BL(b.loc).xflat}rebill(b);save();toast(t.dataset.bxb?(t.value?'Billed as extra work':'Covered by the agreement'):'Set price saved')}render();return}
  if(t.dataset.crwp||t.dataset.bcrwp){if(acctAdmin()){const p=(t.dataset.crwp||t.dataset.bcrwp).split('|'),own=t.dataset.bcrwp?BL(p.shift()):S.price,c=own.crw=own.crw||{};if(t.value)c[p[0]]=t.value;else delete c[p[0]];if(!Object.keys(c).length)delete own.crw;save()}render();return}
  if(t.dataset.blchk){const[l,k]=t.dataset.blchk.split('|');BL(l)[k]=t.checked;save();render();return}
- if(t.dataset.ph){const j=WK(t.dataset.ph);if(j&&acctAdmin()&&!viewing()){const v=t.value.trim(),h=Math.round(+v*4)/4;if(v!==''&&!(h>=0&&h<=24))toast('Type hours from 0 to 24, like 8 or 7.5');else{if(v===''||h===(+j.hours||0)){delete j.ph;delete j.phBy}else{j.ph=h;j.phBy=S.me}save();toast('Pay uses '+hrW(payH(j))+' for '+j.title)}}render();return}
+ if(t.dataset.ph){const j=WK(t.dataset.ph);if(j&&acctAdmin()&&!viewing()){const v=t.value.trim(),h=Math.round(+v*4)/4;if(v!==''&&!(h>=0&&h<=24))toast('Type hours from 0 to 24, like 8 or 7.5');else{if(v===''){delete j.ph;delete j.phBy}else{j.ph=h;j.phBy=S.me}save();const dd=j.doneOn||j.date,who=payWho(j);toast('Pay uses '+hrW(payH(j))+' for '+j.title+(dd&&P(who)?'. '+fName(P(who))+"'s day total: "+hrW(payDayTot(who,dd)):''))}}render();return}
  if(t.dataset.pjh){const j=WK(t.dataset.pjh),h=Math.round((+t.value||0)*4)/4;if(j&&h>0&&h<=24){j.hours=String(h);save();toast(hrW(h)+' added to '+j.title)}else if(t.value)toast('Type the hours, like 2 or 1.5');render();return}
  if(t.dataset.payrate||(t.dataset.blf&&/\|(fee|vn|mk|smU|smX)$/.test(t.dataset.blf))||t.dataset.crw||t.dataset.bcrw){render();return}
  if(t.dataset.aw){const[w,k]=t.dataset.aw.split('|'),j=WK(w);if(k==='urgent')j.urgent=t.checked;else if(t.value)j.date=t.value;asgNow(j);render();return}
