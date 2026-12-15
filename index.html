@@ -1687,6 +1687,8 @@ function sitePick(t){
  save();return true
 }
 document.addEventListener('change',e=>{const t=e.target;if(!t.dataset?.sitepick)return;e.stopPropagation();if(!sitePick(t))toast('Building assignment changed or unavailable. Check again.');render()},true);
+/* Fit an area's name inside its box: shrink the letters (not below 60%), then cut with … if it is still too long. Monospace letters are about 0.6 of the font size wide. */
+function areaFit(t,w,fs,ls){t=String(t||'');const n=t.length;if(!n)return [t,fs];const av=Math.max(w*.92,1),adv=f=>.6*f+ls;let f=Math.min(fs,Math.max(fs*.6,(av/n-ls)/.6));if(n*adv(f)>av){const m=Math.max(3,Math.floor(av/adv(f))-1);if(m<n)t=t.slice(0,m).replace(/[\s·]+$/,'')+'…'}return [t,+f.toFixed(3)]}
 function areaTitle(lid,a){return [a.outsideScope?'Outside scope':'',siteName(L(lid),a.buildingId),areaPart(a),a.label].filter(Boolean).join(' · ')}
 /* Part of a building for a drawn area, like Upper roof or East wing. Free text with suggestions,
    so areas group as building > part > area in the Areas list. */
@@ -1782,8 +1784,8 @@ function drawing(lv,k,lid,clear,fz){
  if(lid&&(k==='s'||k==='f'))d+=bpReferences(lid,lv,fz);if(lid&&lv==='Inside'&&k!=='p'&&window.SVLOC)d+=SVLOC.guides(lid,k);
  const plan=lid&&L(lid)&&L(lid).plan&&L(lid).plan[lv];
  if(plan&&plan.length){d+=plan.map(a=>{const sel=ui.design&&fsCan()&&ui.selArea===a.id;
-  if(fz){const hs=24/fz,hh=48/fz,cx=(a.x+a.w)*4,cy=(a.y+a.h)*2.6;return `<g class="area" data-area="${a.id}">${bpShape(a,lv,sel,false)}<text class="atx" data-ty="${a.y*2.6}" x="${a.x*4+a.w*2}" y="${a.y*2.6+15/fz}" fill="#9cc9f0" font-size="${11/fz}" font-family="ui-monospace,Menlo,monospace" letter-spacing="${1/fz}" text-anchor="middle">${esc(areaTitle(lid,a).toUpperCase())}</text>${sel?`<line class="hdtie" x1="${cx}" y1="${cy}" x2="${cx}" y2="${cy}" pointer-events="none" stroke="#fff" stroke-width="1.2" vector-effect="non-scaling-stroke"/><rect data-handle="${a.id}" class="hdhit" x="${cx-hh/2}" y="${cy-hh/2}" width="${hh}" height="${hh}" fill="#fff" fill-opacity="0"/><rect data-handle="${a.id}" class="hd" x="${cx-hs/2}" y="${cy-hs/2}" width="${hs}" height="${hs}" rx="${hs/5}" fill="#ffffff" stroke="#3f70a8" stroke-width="2" vector-effect="non-scaling-stroke"/>`:''}</g>`}
-  return `<g class="area" data-area="${a.id}">${bpShape(a,lv,sel,false)}${T(a.x*4+a.w*2,a.y*2.6+12,esc(areaTitle(lid,a).toUpperCase()),7)}${sel?`<rect data-handle="${a.id}" x="${(a.x+a.w)*4-9}" y="${(a.y+a.h)*2.6-9}" width="14" height="14" rx="3" fill="#ffffff"/>`:''}</g>`}).join('')}
+  if(fz){const hs=24/fz,hh=48/fz,cx=(a.x+a.w)*4,cy=(a.y+a.h)*2.6;return `<g class="area" data-area="${a.id}">${bpShape(a,lv,sel,false)}${(([at,af])=>`<text class="atx" data-ty="${a.y*2.6}" data-w="${a.w*4}" data-full="${esc(areaTitle(lid,a).toUpperCase())}" x="${a.x*4+a.w*2}" y="${a.y*2.6+15/fz}" fill="#9cc9f0" font-size="${af}" font-family="ui-monospace,Menlo,monospace" letter-spacing="${1/fz}" text-anchor="middle">${esc(at)}</text>`)(areaFit(areaTitle(lid,a).toUpperCase(),a.w*4,11/fz,1/fz))}${sel?`<line class="hdtie" x1="${cx}" y1="${cy}" x2="${cx}" y2="${cy}" pointer-events="none" stroke="#fff" stroke-width="1.2" vector-effect="non-scaling-stroke"/><rect data-handle="${a.id}" class="hdhit" x="${cx-hh/2}" y="${cy-hh/2}" width="${hh}" height="${hh}" fill="#fff" fill-opacity="0"/><rect data-handle="${a.id}" class="hd" x="${cx-hs/2}" y="${cy-hs/2}" width="${hs}" height="${hs}" rx="${hs/5}" fill="#ffffff" stroke="#3f70a8" stroke-width="2" vector-effect="non-scaling-stroke"/>`:''}</g>`}
+  return `<g class="area" data-area="${a.id}">${bpShape(a,lv,sel,false)}${(([at,af])=>T(a.x*4+a.w*2,a.y*2.6+12,esc(at),af))(areaFit(areaTitle(lid,a).toUpperCase(),a.w*4,7,1.2))}${sel?`<rect data-handle="${a.id}" x="${(a.x+a.w)*4-9}" y="${(a.y+a.h)*2.6-9}" width="14" height="14" rx="3" fill="#ffffff"/>`:''}</g>`}).join('')}
  d+=`<g transform="translate(378 26)"><circle r="10" ${L1} stroke-opacity=".6"/><path d="M0 -8L4 4L0 1L-4 4Z" fill="#cfe8ff"/>${T(0,-13,'N',6)}</g>`;
  return d;
 }
@@ -2081,7 +2083,7 @@ function fsApply(){const G=fsG(),svg=document.getElementById('fssvg');if(!G||!sv
  svg.querySelectorAll('.bpcorner').forEach(p=>p.setAttribute('r',4/k));
  svg.querySelectorAll('[data-fsu],.bprefdot').forEach(g=>{if(g.dataset.drag)return;g.setAttribute('transform',`translate(${g.dataset.x} ${g.dataset.y}) scale(${ms})`)});
  svg.querySelectorAll('.mlab').forEach(g=>fsLabAt(g,ms));
- svg.querySelectorAll('.atx').forEach(t=>{t.setAttribute('font-size',11/k);t.setAttribute('letter-spacing',1/k);t.setAttribute('y',+t.dataset.ty+15/k)});
+ svg.querySelectorAll('.atx').forEach(t=>{const [ft,ff]=areaFit(t.dataset.full||t.textContent,+t.dataset.w||1e9,11/k,1/k);t.setAttribute('font-size',ff);t.textContent=ft;t.setAttribute('letter-spacing',1/k);t.setAttribute('y',+t.dataset.ty+15/k)});
  svg.querySelectorAll('[data-handle]').forEach(h=>{const a=fsAreaOf(cur().a,ui.lv,h.dataset.handle);if(!a)return;const sz=(h.classList.contains('hdhit')?48:18)/k,cx=(a.x+a.w)*4,cy=(a.y+a.h)*2.6;
  const small=a.h*1.3*k<26&&a.w*2*k<26,dy=small?Math.max(0,28/k-a.h*1.3):0,dx=small?Math.max(0,28/k-a.w*2):0;
  h.setAttribute('transform',`translate(${dx} ${dy})`);
