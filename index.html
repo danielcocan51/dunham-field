@@ -1100,12 +1100,27 @@ function keepPending(bad){if(!S.uid||S.demo||viewing())return Promise.resolve();
  const clear=()=>{pendMem=null;storeOk();try{localStorage.removeItem(k)}catch(e){}return idb.del(k)};
  if(!bad)return clear();const pr=pendingRows();if(!Object.keys(pr).length)return clear();
  const workBase={},base={};for(const t in pr){base[t]={};for(const id in pr[t]){const b=snap[t][id]?JSON.parse(snap[t][id]):null;base[t][id]=b;if(t==='work')workBase[id]=b}}
- const json=JSON.stringify({at:Date.now(),uid:S.uid,rows:pr,workBase,base}),v=JSON.parse(json);pendMem=v;let why='blocked';
+ const json=JSON.stringify({at:Date.now(),uid:S.uid,rows:pr,workBase,base}),v=JSON.parse(json);pendMem=v;let why='blocked',previous=null;try{previous=localStorage.getItem(k)}catch(e){}
  try{localStorage.setItem(k,json);storeOk();return idb.del(k)}
- catch(e){if(/quota|full|space/i.test((e&&(e.name+' '+e.message))||''))why='full';try{localStorage.removeItem(k)}catch(_){}}
- return idb.set(k,v).then(ok=>{if(ok)storeOk();else storeSay(why);return ok})}
-async function applyPending(){try{const k='dunham-pending-'+S.uid;let v=null;try{const raw=localStorage.getItem(k);if(raw)v=JSON.parse(raw)}catch(e){}if(!v)v=await idb.get(k);if(!v&&pendMem&&pendMem.uid===S.uid)v=pendMem;if(!v||!v.rows||k!=='dunham-pending-'+S.uid||viewing())return 0;const {at,rows,workBase}=v,bases=v.base||{},expired=Date.now()-at>14*864e5;let n=0;
+ catch(e){if(/quota|full|space/i.test((e&&(e.name+' '+e.message))||''))why='full'}
+ return idb.set(k,v).then(ok=>{
+  if(pendMem!==v||v.uid!==S.uid)return ok;
+  if(ok){try{if(localStorage.getItem(k)===previous)localStorage.removeItem(k)}catch(_){}storeOk()}else storeSay(why);
+  return ok
+ })}
+async function applyPending(){try{const k='dunham-pending-'+S.uid;let v=null;try{const raw=localStorage.getItem(k);if(raw)v=JSON.parse(raw)}catch(e){}const fallback=await idb.get(k);if(fallback?.rows&&(!v||fallback.at>v.at))v=fallback;if(pendMem&&pendMem.uid===S.uid&&(!v||pendMem.at>=v.at))v=pendMem;if(S.demo||!v||!v.rows||(v.uid&&v.uid!==S.uid)||k!=='dunham-pending-'+S.uid||viewing())return 0;const {at,rows,workBase}=v,bases=v.base||{},expired=Date.now()-at>14*864e5;let n=0;
  for(const t in rows){if(!S[t])continue;for(const id in rows[t]){let v=rows[t][id];const i=S[t].findIndex(o=>o.id===id),newer=(SUPD[t]||{})[id]>at;
+ // Do not replay a stale offline removal or turn a removed record into a fresh insert.
+ if(t!=='work'&&Object.hasOwn(bases[t]||{},id)){
+  const base=bases[t][id],live=S[t][i];
+  if(!v&&live&&(expired||newer||!base||canonDoc(base)!==canonDoc(live))){
+   holdRow(t,live,{action:'Remove record'},'Removal needs review');continue
+  }
+  if(v&&((base&&!live)||(!base&&live))){
+   if(!live||canonDoc(v)!==canonDoc(live))holdRow(t,v,{draft:v},live?'Record ID already used':'Record no longer available');
+   continue
+  }
+ }
  if(t==='work'){
   const live=S[t][i],base=workBase?.[id],known=workBase&&Object.hasOwn(workBase,id);
   if(!v&&live&&(newer||expired||workConflict(base,base||{},live)||base&&docOf(live)!==docOf(base)))continue;
@@ -1121,8 +1136,10 @@ async function applyPending(){try{const k='dunham-pending-'+S.uid;let v=null;try
   if(docOf(v)===docOf(live))continue;
   if(expired){holdRow(t,v,Object.fromEntries(Object.keys(v).filter(f=>f!=='id'&&docOf(v[f])!==docOf((base||live)[f])).map(f=>[f,v[f]])),'Change from more than 14 days ago');continue}
   if(known&&base&&docOf(base)!==docOf(live)){
-   /* Server saved after this change: the server copy wins a clash and this phone's value is kept for review. Server copy from before this change: this phone's value wins, the rest of the server copy stays. */
-   if(newer){const cf=[],v0=v;v=merge3(base,v,live,cf);holdCf(t,v0,cf,'Changed on two phones')}else v=merge3(base,live,v)}
+   // Device time cannot prove that a concurrent server edit was seen.
+   const cf=[],v0=v,cached=!newer&&snap[t]?.[id]===docOf(base);
+   v=cached?merge3(base,live,v,cf):merge3(base,v,live,cf);
+   holdCf(t,cached?live:v0,cf,'Changed on two phones')}
   else if(!known&&newer){holdRow(t,v,Object.fromEntries(Object.keys(v).filter(f=>f!=='id'&&docOf(v[f])!==docOf(live[f])).map(f=>[f,v[f]])),'Newer copy on server');continue}
   S[t][i]=v;n++;continue
  }
@@ -1195,7 +1212,7 @@ async function writeChecked(t,id,d,base,ver,person){
 }
 /* Orders and bills made from a set of jobs get an id from those jobs (see ordKey), so the same order sent from two phones lands on one row. */
 const stableRow=(t,id)=>t==='reports'&&String(id).startsWith('ord-')||t==='bills'&&String(id).startsWith('bil-');
-const noRows=r=>Array.isArray(r?.data)&&r.data.length===0;
+const noRows=(r,id)=>!Array.isArray(r?.data)||r.data.length!==1||r.data[0]?.id!==id;
 async function fetchRow(t,id){try{const q=sb.from(t).select('id,data,updated_at').eq('id',id);if(typeof q.maybeSingle!=='function')return undefined;const {data,error}=await q.maybeSingle();if(error)return undefined;return data&&data.id===id?data:null}catch(e){return undefined}}
 const canonDoc=x=>JSON.stringify(x,(_,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.fromEntries(Object.keys(v).sort().map(k=>[k,v[k]])):v);
 /* The other phone already sent this order or bill: take the server copy and keep anything different from this phone for review. */
@@ -1228,12 +1245,20 @@ async function sync(){
     if(ackTable(t)){
      const base=snap[t][id],ver=t==='work'?workVersion.get(id):null,person=S.uid;
      ops.push(async()=>{const fk=t+'|'+id,cd=canonDoc(data);inflight.set(fk,cd);try{if(!await writeChecked(t,id,d,base,ver,person))bad=true}finally{if(inflight.get(fk)===cd)inflight.delete(fk)}});continue}
-    ops.push(async()=>{const fk=t+'|'+id,cd=canonDoc(data);inflight.set(fk,cd);try{
+    ops.push(async()=>{const fk=t+'|'+id,cd=canonDoc(data),owner=S.uid,prior=snap[t][id];inflight.set(fk,cd);try{
      /* Ask for the id back on an update: an update that matched no row on the server is not a save. */
      const upd=async()=>{const q=sb.from(t).update({data,updated_at:new Date().toISOString()}).eq('id',id);return typeof q.select==='function'?await q.select('id'):await q};
      const r=isNew?await sb.from(t).insert({id,data}):await upd();
-     if(r.error){if(/row-level security|permission denied|42501/i.test((r.error.message||'')+(r.error.code||''))){denied.push([t,id,isNew]);return}if(isNew&&/duplicate|23505/.test(r.error.message+r.error.code)){if(stableRow(t,id)){if(await adoptRow(t,id,d))return;bad=true;return}const r2=await upd();if(!r2.error&&!noRows(r2)){snap[t][id]=d;return}if(!r2.error){bad=true;zeroRows.push([t,id]);return}}bad=true;console.warn(t,r.error.message)}
-     else if(!isNew&&noRows(r)){bad=true;zeroRows.push([t,id])}
+     if(owner!==S.uid||viewing()||snap[t][id]!==prior)return;
+     if(r.error){if(/row-level security|permission denied|42501/i.test((r.error.message||'')+(r.error.code||''))){denied.push([t,id,isNew]);return}if(isNew&&/duplicate|23505/.test(r.error.message+r.error.code)){if(stableRow(t,id)){if(await adoptRow(t,id,d))return;bad=true;return}// A lost response can produce a duplicate insert. Never turn it into an unconditional update.
+      const found=await fetchRow(t,id);
+      if(owner!==S.uid||viewing()||snap[t][id]!==prior)return;
+      if(found&&canonDoc(found.data)===cd){snap[t][id]=d;return}
+      if(found&&found.data&&docOf(S[t].find(x=>x.id===id))===d){
+       holdRow(t,cur[id],{draft:JSON.parse(d)},'Record ID already used');
+       const remote={...found.data,id};IXV++;S[t][S[t].findIndex(x=>x.id===id)]=remote;snap[t][id]=docOf(remote);lsSet(t,remote);later();return
+      }}bad=true;console.warn(t,r.error.message)}
+     else if(!isNew&&noRows(r,id)){bad=true;zeroRows.push([t,id])}
      else snap[t][id]=d}finally{if(inflight.get(fk)===cd)inflight.delete(fk)}})}
    for(const id of Object.keys(snap[t]))if(!(id in cur)){
     const base=snap[t][id],ver=workVersion.get(id),owner=S.uid;
@@ -1245,7 +1270,12 @@ async function sync(){
       if(owner!==S.uid)return;
       if(r.error||r.data?.length!==1||r.data[0].id!==id){bad=true;await refetchRow(t,id);return}
       if(snap[t][id]===base){delete snap[t][id];workVersion.delete(id)}
-     }else{const r=await sb.from(t).delete().eq('id',id);if(r.error)bad=true;else delete snap[t][id]}
+      }else{
+      const r=await sb.from(t).delete().eq('id',id).select('id');
+      if(owner!==S.uid||viewing()||snap[t][id]!==base)return;
+      if(r.error||noRows(r,id)){bad=true;return}
+      delete snap[t][id]
+     }
     })}
    for(let k=0;k<ops.length;k+=6)await Promise.all(ops.slice(k,k+6).map(f=>f().catch(()=>{bad=true})));
   }
@@ -1265,10 +1295,31 @@ let laterT;function later(){clearTimeout(laterT);laterT=setTimeout(()=>{if(fsGes
 /* Two phones changed the same record at once: keep both sets of changes. Lists like photos keep what each side added and drop what each side removed.
    Items with an id (building areas, photos) merge item by item. A spot (x, y, level, size, shape) moves as one group and a number pair like a moved tag is one value, so a spot is never half from each phone.
    When both phones changed the same field to different values, the server copy stays and this phone's value goes into cf (path, mine, theirs) so the caller can keep it for review. A field one side cleared keeps the other side's text. */
+// Survey findings are append-only. An older phone may omit the whole list.
+// Keep the server ID and use the survey's existing variant ID on divergent retries.
+function mergeReported(base,local,remote){
+ const holder={reported:[]},counts=new Map();
+ for(const rows of [remote,base,local]){
+  if(!Array.isArray(rows))continue;
+  const seen=new Map();
+  for(const row of rows){
+   if(row?.id){
+    if(holder.reported.some(x=>x?.id&&(x.of||x.id)===(row.of||row.id)&&repSame(x,row)))continue;
+    repAdd(holder,{...row});continue
+   }
+   const key=canonDoc(row),n=(seen.get(key)||0)+1;seen.set(key,n);
+   if(n>(counts.get(key)||0)){counts.set(key,n);holder.reported.push(row)}
+  }
+ }
+ return holder.reported.sort((a,b)=>String(b?.at||'').localeCompare(String(a?.at||'')))
+}
 const MG_SPOT=['x','y','lv','w','h','vertices'];
 function merge3(base,loc,rem,cf,path){const isO=x=>x&&typeof x==='object'&&!Array.isArray(x),J=x=>JSON.stringify(x),out={...rem},blank=x=>x===undefined||x===null||x==='';
  cf=cf||[];path=path||'';base=base||{};
  const keys=new Set([...Object.keys(loc),...Object.keys(rem)]);
+ if([base,loc,rem].some(o=>Array.isArray(o.reported))){
+  out.reported=mergeReported(base.reported,loc.reported,rem.reported);keys.delete('reported')
+ }
  if(['x','y','vertices'].some(k=>keys.has(k)||k in base)){
   const pick=o=>Object.fromEntries(MG_SPOT.filter(k=>o&&o[k]!==undefined).map(k=>[k,o[k]])),gb=pick(base),gl=pick(loc),gr=pick(rem);
   if(J(gl)!==J(gb)&&J(gr)!==J(gl)){
@@ -1306,6 +1357,10 @@ function onChange(t,p){
  if(t==='people'){reloadPeople();return}
  if(t==='settings'){const r=p.new;if(r&&['price','book','billing','partnames','prefs','clock','acct','qblists','emails','plateai'].includes(r.id)){S[r.id]=r.id==='price'?Object.assign(S.price,r.data):r.data;snap.settings[r.id]=docOf(S[r.id]);lsnap.settings[r.id]=docOf(S[r.id])}if(r&&r.id==='audit'&&Array.isArray(r.data))S.audit=edUnion(r.data,audMine);if(r&&r.id==='feed'&&Array.isArray(r.data)){const was=feedGone();S.feed=feedPrune([...r.data,...feedMine]);feedPing(was)}later();return}
  if(p.eventType==='DELETE'){const id=p.old&&p.old.id;if(!id)return;
+ if(t!=='work'){
+  const local=S[t].find(x=>x.id===id);
+  if(local&&docOf(local)!==snap[t][id])holdRow(t,local,{draft:local},'Record removed while editing')
+ }
  if(t==='work'){IXV++;workVersion.delete(id);const local=S.work.find(x=>x.id===id);
  if(local&&docOf(local)!==snap.work[id])holdWork(local,JSON.parse(snap.work[id]||'null'),'Job removed');
  if(local?.who===S.me&&!viewing())toast('Removed from your schedule: '+local.title)}S[t]=S[t].filter(o=>o.id!==id);delete snap[t][id];lsDel(t,id)}
