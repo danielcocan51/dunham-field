@@ -191,6 +191,9 @@ html.fslock body.fsmode{position:fixed;inset:0;width:100%}
 .fscard,.fsdrawer{position:absolute;left:max(8px,env(safe-area-inset-left));right:max(8px,env(safe-area-inset-right));bottom:calc(78px + env(safe-area-inset-bottom));z-index:6;margin:0 auto;max-width:520px;background:var(--surface);color:var(--ink);border:1px solid var(--line2);border-radius:18px;padding:10px 12px;box-shadow:0 10px 30px rgba(0,0,0,.35);display:flex;flex-direction:column;gap:8px;-webkit-user-select:text;user-select:text}
 .fsdrawer{max-height:min(60%,460px);overflow:auto;overscroll-behavior:contain;touch-action:pan-y}
 .fscard button,.fsdrawer button{min-height:48px}.fscard .fsx{min-width:48px;font-size:24px;line-height:1;padding:0}
+.fscard .fsmin{min-height:40px;padding:0 10px;font-size:14px;font-weight:600;color:var(--blue)}
+.fscard.fsmini{padding:6px 8px 6px 12px;gap:0}.fscard.fsmini button{min-height:44px}.fscard.fsmini .fsmint{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fsdragging .fsed .fscard,.fsdragging .fsed .fstool{opacity:0;pointer-events:none;transition:opacity .12s}
 .fsnudge{display:flex;gap:4px;flex:none;margin-left:auto}.fsnudge button{width:48px;padding:0;font-size:20px}
 .fspick{display:flex;flex-wrap:wrap;gap:6px}.fspick .chip{min-height:48px;display:inline-flex;align-items:center;gap:6px}
 .fsdot{display:inline-block;width:12px;height:12px;border-radius:4px;flex:none;border:1px solid rgba(0,0,0,.25)}
@@ -2124,7 +2127,7 @@ function blueprint(id){
 const FS_KEY='dunham-fsv-v1',FS_MAX=8;
 let fsMapObj=null,fsRaf=0,fsSaveT=0,fsMapC=null,fsGest=null,fsMapProg=0,fsAlignAt=0;const fsPtrs=new Map();
 /* Discard any finger gesture in progress. A drag goes back to where it started and nothing is saved. */
-function fsAbort(m,quiet){const d=fsGest;fsGest=null;fsPtrs.clear();fsG.busy=0;if(d&&d.k==='obj'){fsDragUndo(d,true);if(m)toast(m);if(!quiet)render()}}
+function fsAbort(m,quiet){const d=fsGest;fsGest=null;fsDragCls(0);fsPtrs.clear();fsG.busy=0;if(d&&d.k==='obj'){fsDragUndo(d,true);if(m)toast(m);if(!quiet)render()}}
 function fsTimers(){clearTimeout(ui.fsMT);clearTimeout(ui.fsWT);ui.fsMT=ui.fsWT=0}
 const fsCan=()=>boss()&&!viewing();
 const fsOn=()=>cur().v==='plan';
@@ -2264,6 +2267,10 @@ function fsFilters(all){
  if(rows.length)opts.push(...rows.map(([id,n])=>['building:'+id,n,count(u=>l.buildingUnits?.[u.id]===id)]),['building:','No building',count(u=>!l.buildingUnits?.[u.id])]);
  return `<div class="fsfilters"><select id="fsfilter" aria-label="Filter units">${opts.map(([k,t,n])=>`<option value="${esc(k)}"${(ui.fsFilter||'all')===k?' selected':''}>${esc(t)} · ${n}</option>`).join('')}</select>${B('fsResetList','Clear','ghost')}</div>`
 }
+function fsMiniOn(){if(ui.fsMini==null){try{ui.fsMini=localStorage.getItem('dunham-fsmini')==='1'}catch(e){ui.fsMini=false}}return !!ui.fsMini}
+function fsDragCls(on){try{document.documentElement.classList.toggle('fsdragging',!!on)}catch(e){}}
+const fsMiniBtn=()=>`<button type="button" class="ghost fsmin" data-a="fsMini" data-v="1" aria-label="Make this panel small so you can move things on the map">Minimize</button>`;
+function fsMiniCard(t,sub){return `<div class="fscard fsmini" id="fsmini"><div class="row between" style="flex-wrap:nowrap"><span class="fsmint"><b>${t}</b> <span class="meta">${sub}</span></span><span class="row" style="flex-wrap:nowrap;gap:6px;margin:0">${B('fsMini','Show more','ghost','0')}<button type="button" class="ghost fsx" data-a="fsClear" aria-label="Clear selection">×</button></span></div></div>`}
 function vPlan(lid){
  const l=L(lid);if(!l||l.ghost){fsAbort('',true);fsTimers();ui.mapMove=false;return `<div class="fsed" id="fsed"><div class="fstop">${B('fsGone','Back to Locations','primary fsdone')}</div><div class="fsgone" role="alert"><b>This location is no longer available.</b><div>It was removed or you no longer have access. Nothing more was changed here.</div></div></div>`}
  if(!LV.includes(ui.lv))ui.lv='Roof';const can=fsCan(),ed=can&&!!ui.design,all=fsUnits(lid),here=all.filter(u=>lvOf(u)===ui.lv),v=fsView(),sel=fsSel();
@@ -2283,13 +2290,15 @@ function vPlan(lid){
  else if(fa)card=`<div class="fscard" id="fsaddcard"><div class="row between" style="flex-wrap:nowrap"><b>Tap where it goes on the ${esc(ui.lv.toLowerCase())}</b>${'<button type="button" class="ghost fsx" data-a="fsAddCancel" aria-label="Cancel adding a unit">×</button>'}</div><div class="row" style="flex-wrap:nowrap"><input id="fsAddTag" value="${esc(fa.tag)}" aria-label="Unit number" autocomplete="off" autocorrect="off" spellcheck="false" style="max-width:9em"><span class="meta">${esc(fa.type)}</span></div><div class="row">${B('fsAddStart','Change kind','ghost grow')}${B('fsAddCancel','Cancel','ghost grow')}</div></div>`;
  else if(ui.mapMove&&ed)card=`<div class="fscard"><b>Aligning the satellite photo for everyone</b><div class="meta">Drag and pinch the photo until the building lines up under the drawing. Units and areas do not move.</div><div class="row">${B('fsAlign','Done aligning','primary grow')}</div></div>`;
  else if(pick&&pick.length>1)card=`<div class="fscard"><b>${pick.length} units here. Which one?</b><div class="fspick">${pick.map(u=>B('fsPick',`<span class="fsdot" style="background:${ST[u.status]||ST.Unknown}"></span>${esc(u.tag)}`,'chip',u.id)).join('')}</div>${B('fsClear','Cancel','ghost')}</div>`;
- else if(sel)card=`<div class="fscard"><div class="row between" style="flex-wrap:nowrap"><span><b>${esc(sel.tag)}</b> <span class="meta">${esc(sel.type)} · ${SW[sel.status]||SW.Unknown}${sel.x==null?' · not placed yet':''}</span></span>${'<button type="button" class="ghost fsx" data-a="fsClear" aria-label="Clear selection">×</button>'}</div>
+ else if(sel&&ed&&fsMiniOn()&&ui.fsLabel!==sel.id&&ui.udel!==sel.id)card=fsMiniCard(esc(sel.tag),esc(sel.type)+(sel.x==null?' · not placed yet':' · drag to move'));
+ else if(sel)card=`<div class="fscard"><div class="row between" style="flex-wrap:nowrap"><span><b>${esc(sel.tag)}</b> <span class="meta">${esc(sel.type)} · ${SW[sel.status]||SW.Unknown}${sel.x==null?' · not placed yet':''}</span></span><span class="row" style="flex-wrap:nowrap;gap:6px;margin:0">${ed?fsMiniBtn():''}${'<button type="button" class="ghost fsx" data-a="fsClear" aria-label="Clear selection">×</button>'}</span></div>
   <div class="row">${B('fsOpenU','Open profile','grow',sel.id)}${ed?`<span class="fsnudge" role="group" aria-label="Nudge ${esc(sel.tag)}">${[['l','←','left'],['u','↑','up'],['d','↓','down'],['r','→','right']].map(([d,t,n])=>`<button type="button" data-a="fsNudge" data-v="${d}" aria-label="Nudge ${n}">${t}</button>`).join('')}</span>`:''}</div>
   ${canSv()&&!viewing()||ed&&ui.fsJust===sel.id?`<div class="row">${canSv()&&!viewing()?B('fsSurvey','Fill in details','grow'+(ui.fsJust===sel.id?' primary':''),sel.id):''}${ed&&ui.fsJust===sel.id?B('fsAddMore','Add another','grow',sel.type):''}</div>`:''}
   ${ed&&canDelUnit(sel)?`<div class="row">${B('unitDel',ui.udel===sel.id?'Tap again to delete for good':'Delete (added by mistake)','danger grow',sel.id)}</div>`:''}
   ${ed&&sel.x!=null?`<div class="row">${B('fsLabel',ui.fsLabel===sel.id?'Stop moving tag':'Move tag','grow'+(ui.fsLabel===sel.id?' on':''),sel.id)}${tagOff(sel)?B('fsLabelReset','Reset tag','ghost grow',sel.id):''}</div>`:''}
   ${ed?`<div class="meta">${ui.fsLabel===sel.id?'Tap where you want the tag. The unit stays where it is.':'Drag to move. Use two fingers to zoom.'}</div>`:''}</div>`;
- else if(area)card=`<div class="fscard"><div class="row between" style="flex-wrap:nowrap"><b>Area</b>${'<button type="button" class="ghost fsx" data-a="fsClear" aria-label="Clear selection">×</button>'}</div><div class="row" style="flex-wrap:nowrap"><input id="arl" data-arl="${lid}|${area.id}" data-was="${esc(area.label||'')}" value="${esc(area.label||'')}" placeholder="Name, like Production roof" aria-label="Area name" autocomplete="off">${B('fsAreaDel',ui.fsDel===area.id?'Tap again':'Delete','danger',area.id)}</div>${areaBuildingRow(l,lid,area)}<div class="meta">Drag it to move. Drag the white corner to resize.</div></div>`;
+ else if(area&&fsMiniOn()&&ui.fsDel!==area.id&&document.activeElement?.id!=='arl')card=fsMiniCard(esc(area.label||'Area'),'drag to move, white corner to resize');
+ else if(area)card=`<div class="fscard"><div class="row between" style="flex-wrap:nowrap"><b>Area</b><span class="row" style="flex-wrap:nowrap;gap:6px;margin:0">${fsMiniBtn()}${'<button type="button" class="ghost fsx" data-a="fsClear" aria-label="Clear selection">×</button>'}</span></div><div class="row" style="flex-wrap:nowrap"><input id="arl" data-arl="${lid}|${area.id}" data-was="${esc(area.label||'')}" value="${esc(area.label||'')}" placeholder="Name, like Production roof" aria-label="Area name" autocomplete="off">${B('fsAreaDel',ui.fsDel===area.id?'Tap again':'Delete','danger',area.id)}</div>${areaBuildingRow(l,lid,area)}<div class="meta">Drag it to move. Drag the white corner to resize.</div></div>`;
  let drawer='';
  if(dr==='units')drawer=`<div class="fsdrawer" id="fs-panel-units" role="dialog" aria-label="Find a unit"><div class="row between" style="flex-wrap:nowrap"><h2>Units · ${all.length}</h2>${B('fsDraw','Close','ghost','')}</div>${can?`<div class="row">${B('fsAddStart',I.plus+' Add a unit on the map','grow')}</div>`:''}<input id="fsq" value="${esc(ui.fsQ||'')}" placeholder="Tag, model, serial or location" aria-label="Search units by tag, model, serial or location" autocorrect="off" spellcheck="false" autocomplete="off" enterkeyhint="search">${fsFilters(all)}<div class="fslist" id="fslist">${fsList()}</div></div>`;
  if(dr==='more')drawer=`<div class="fsdrawer" id="fs-panel-more" role="dialog" aria-label="More"><div class="row between" style="flex-wrap:nowrap"><h2>${ed?'Layout tools':'View'}</h2>${B('fsDraw','Close','ghost','')}</div>
@@ -2377,7 +2386,7 @@ function fsTap(d,x,y){
   const g=fsGest;
   if(P.size===1){const sel=fsView().sel,hits=fsHits(e.clientX,e.clientY),hd=e.target.closest('[data-handle]'),ar=e.target.closest('[data-area]');
    fsGest={k:'tap',x0:e.clientX,y0:e.clientY,t0:Date.now(),mk:sel&&hits.includes(sel)?sel:null,hd:hd&&hd.dataset.handle,ar:ar&&ar.dataset.area,v0:{...fsView()}}}
-  else if(P.size===2){if(g&&g.k==='obj'){fsDragUndo(g);toast('Move canceled. Two fingers zoom and pan.')}
+  else if(P.size===2){if(g&&g.k==='obj'){fsDragCls(0);fsDragUndo(g);toast('Move canceled. Two fingers zoom and pan.')}
    const[a,b]=[...P.values()];fsG.busy=1;fsGest={k:'pinch',d0:Math.max(10,Math.hypot(a.x-b.x,a.y-b.y)),m0:{x:(a.x+b.x)/2,y:(a.y+b.y)/2},v0:{...fsView()}}}
   else fsGest={k:'none'};
   e.preventDefault()},{passive:false});
@@ -2387,14 +2396,14 @@ function fsTap(d,x,y){
   if(g.k==='pinch'&&P.size>=2){const[a,b]=[...P.values()],d=Math.hypot(a.x-b.x,a.y-b.y),m={x:(a.x+b.x)/2,y:(a.y+b.y)/2},v=fsView(),v0=g.v0;
    const s=Math.max(1,Math.min(FS_MAX,v0.s*d/g.d0)),[dx,dy]=fsToD(G,v0,g.m0.x,g.m0.y),k=G.k0*s;v.s=s;v.cx=dx-(m.x-G.ax)/k;v.cy=dy-(m.y-G.ay)/k;fsFrame();return}
   if(g.k==='tap'){if(Math.hypot(e.clientX-g.x0,e.clientY-g.y0)<8)return;
-   const own=!ui.bpDraft&&!ui.fsAdd&&ui.design&&fsCan()&&(g.mk||g.hd||(g.ar&&g.ar===ui.selArea));g=fsGest=(own&&fsDragStart(g))||{k:'pan',x0:g.x0,y0:g.y0,v0:g.v0};if(g.k==='pan')fsG.busy=1}
+   const own=!ui.bpDraft&&!ui.fsAdd&&ui.design&&fsCan()&&(g.mk||g.hd||(g.ar&&g.ar===ui.selArea));g=fsGest=(own&&fsDragStart(g))||{k:'pan',x0:g.x0,y0:g.y0,v0:g.v0};if(g.k==='pan')fsG.busy=1;if(g.k==='obj')fsDragCls(1)}
   if(g.k==='pan'){const v=fsView(),k=G.k0*g.v0.s;v.s=g.v0.s;v.cx=g.v0.cx-(e.clientX-g.x0)/k;v.cy=g.v0.cy-(e.clientY-g.y0)/k;fsFrame();return}
   if(g.k==='obj')fsDragMove(g,e.clientX,e.clientY)},{passive:true});
  const end=(e,cancel)=>{
   if(!P.has(e.pointerId))return;P.delete(e.pointerId);const d=fsGest;
   if(!d||!fsOn()){if(!P.size)fsGest=null;return}
   if(d.k==='pinch'){if(P.size===1){const[p]=[...P.values()];fsGest={k:'pan',x0:p.x,y0:p.y,v0:{...fsView()}}}else if(!P.size){fsGest=null;fsG.busy=0;fsSettle()}return}
-  if(P.size)return;fsGest=null;fsG.busy=0;
+  if(P.size)return;fsGest=null;fsG.busy=0;fsDragCls(0);
   if(d.k==='pan'){fsSettle();return}
   if(d.k==='obj'){if(cancel){fsDragUndo(d);toast('Move canceled')}else fsDragEnd(d);return}
   if(d.k==='tap'&&!cancel)fsTap(d,e.clientX,e.clientY)};
@@ -2455,6 +2464,7 @@ function fsClick(a,v){
  if(a==='fsRetry'){const k=document.getElementById('fssave')?.dataset.st;if(k==='bad'&&!S.demo&&!viewing()){clearTimeout(saveT);sync();toast('Trying again…')}else toast(fsSaveTxt()[2]);return 1}
  if(a==='fsDraw'){mapRequest++;fsTimers();fsAbort('',true);fsAlignAt=0;ui.fsDraw=ui.fsDraw===v||!v?null:v;ui.fsPick=null;if(ui.fsDraw==='units')setTimeout(()=>{const q=document.getElementById('fsq');if(q&&matchMedia('(pointer:fine)').matches)q.focus()},30);return 1}
  if(a==='fsFit'){ui.fsDraw=null;fsFit();fsKeep();return 1}
+ if(a==='fsMini'){ui.fsMini=v==='1';try{localStorage.setItem('dunham-fsmini',ui.fsMini?'1':'0')}catch(e){}return 1}
  if(a==='fsClear'){ui.fsJust=null;fsView().sel=null;ui.selArea=null;ui.fsPick=null;ui.fsDel=null;fsKeep();return 1}
  if(a==='fsPick'){const u=U(v);if(!u||u.ghost||u.retired||u.loc!==cur().a)return 1;const searching=ui.fsDraw==='units';bpSwitch(lvOf(u));const vw=fsView();vw.sel=u.id;ui.selArea=null;ui.fsPick=null;if(searching){const at=spots(fsUnits(cur().a).filter(x=>lvOf(x)===ui.lv),ui.lv)(u);vw.cx=at[0]*4;vw.cy=at[1]*2.6;vw.s=Math.max(vw.s,3);ui.fsDraw=null}fsKeep();return 1}
  if(a==='fsAddStart'){if(!fsCan()||!fsOn())return 1;if(!ui.design){ui.design=true;ui.mapMove=false}fsAddBegin(null);return 1}
