@@ -308,6 +308,14 @@ nav.tabs{position:fixed;bottom:0;left:0;right:0;z-index:6;background:color-mix(i
 .hbox .hchips{flex-wrap:wrap;gap:6px}.hrow2{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.hrow2 .hnum{width:110px;flex:0 0 110px}
 .htime{display:flex;flex-direction:column;gap:8px}.htime .grid2 input{width:100%;min-width:0}.hbks{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.hbks .meta{margin-right:4px}.htime[hidden]{display:none}.task.done span{text-decoration:line-through;color:var(--muted)}
 .nextbox{display:grid;gap:8px;background:var(--bg);border-radius:12px;padding:10px 12px}
+.plist{display:grid;gap:6px;margin-bottom:4px}
+.phave{display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:1px solid var(--line2);background:var(--surface);border-radius:12px;padding:8px 12px;min-height:48px;color:var(--ink);font-size:16px}
+.phave.on{border-color:var(--blue);box-shadow:inset 0 0 0 1px var(--blue)}
+.phave .phn{flex:1;min-width:0;display:grid;gap:2px}.phave .phn b{font-weight:600;overflow-wrap:anywhere}
+.phave small{display:block;font-size:13px;color:var(--muted);font-weight:400}
+.phave .phq{flex:none;text-align:right;font-weight:700;font-size:18px;line-height:1.1}.phave .phq small{max-width:110px;overflow-wrap:anywhere}
+.phave .phx{flex:none;background:var(--blue);color:var(--surface);border-radius:999px;padding:2px 8px;font-size:14px;font-weight:700}
+.pnew{display:grid;gap:6px;margin-top:10px}
 .pgrid{display:flex;flex-wrap:wrap;gap:6px}.pgrid.belts .pchip{min-width:64px;text-align:center}
 .pchip{border:1px solid var(--line2);background:var(--surface);border-radius:10px;padding:8px 10px;min-height:40px;font-size:16px;font-weight:600;color:var(--ink)}.pchip.on{background:var(--blue);border-color:var(--blue);color:var(--surface)}
 .chip.sm{min-height:34px;font-size:15px;padding:4px 10px}
@@ -678,6 +686,7 @@ details.toolsFold>summary{display:flex;min-height:48px;padding:8px 12px;gap:8px;
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="parts-catalog.js"></script>
 <script>
 const KEY='dunham-board-v2';
 const D=n=>{const d=new Date();d.setDate(d.getDate()+n);return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
@@ -947,7 +956,7 @@ const tripAuto=lid=>BL(lid).trip!=='ask';
 const bookCost=n=>{const b=S.book.find(q=>nk(q.name)===nk(n));return b?b.cost:null};
 const nk=n=>String(n||'').toLowerCase().replace(/[^a-z0-9\/.]+/g,'');
 const qmatch=(q,t)=>{const ws=String(q||'').trim().split(/\s+/).map(nk).filter(Boolean),x=nk(t);return ws.every(w=>x.includes(w))};
-const canonPart=n=>{n=String(n||'').trim().replace(/\s+/g,' ');const k=nk(n);if(!k)return n;const hit=[...S.stock.map(x=>x.name),...S.partnames,...S.book.map(b=>b.name),...CAT_ALL.map(x=>x.n)].find(x=>nk(x)===k);return hit||n};
+const canonPart=n=>{n=String(n||'').trim().replace(/\s+/g,' ');const k=nk(n);if(!k)return n;const st=S.stock.map(x=>x.name),bk=S.book.map(b=>b.name),ct=CAT_ALL.map(x=>x.n),hit=st.concat(S.partnames,bk,ct).find(x=>nk(x)===k);if(hit)return hit;const ck=PDB.core(n);if(!ck||/^[0-9.]+$/.test(ck))return n;const sm=PDB.same(n,[st,bk,ct,S.partnames]);if(sm)return sm;if(/[a-z]/.test(ck)&&/\d/.test(ck)&&ck.length>=4){const ends=[...new Set(st.filter(x=>{const c=PDB.core(x);return c.length>ck.length&&c.endsWith(ck)}))];if(ends.length===1)return ends[0]}return n};
 const vendorNames=base=>{const seen=new Map();[...base,...S.purchases.map(p=>p.vendor),...S.partreq.map(r=>r.vendor)].forEach(v=>{v=String(v||'').trim();if(v&&!seen.has(nk(v)))seen.set(nk(v),v)});return [...seen.values()]};
 const notePart=n=>{if(!S.partnames.some(x=>nk(x)===nk(n)))S.partnames.push(n)};
 const roleLabel=()=>role()==='office'&&(me().acct_admin||me().it)?'Accounting admin':roleName(role());
@@ -7470,6 +7479,7 @@ function shStd(id){
   <div class="f">Move some</div><div class="row" style="flex-wrap:nowrap"><select id="stpl" aria-label="Move to">${places().filter(x=>x!==s.place).map(x=>`<option${x===myTruck()?' selected':''}>${esc(x)}</option>`).join('')}</select><input id="stmq" type="number" min="1" max="${s.qty}" value="${Math.min(1,s.qty)||1}" style="width:64px;flex:none" aria-label="How many">${B('stMoveGo','Move','',s.id)}</div>
   <div class="f">Fix the count</div><div class="row" style="flex-wrap:nowrap"><input id="adjq" type="number" min="0" value="${s.qty}" style="width:70px;flex:none" aria-label="Real amount"><select id="adjw" aria-label="Reason"><option value="">Why?</option>${[...(/^At /.test(s.place)?['Their maintenance used it (no charge, swap)','Their maintenance used it (bill them)']:[]),'Counted','Damaged','Lost','Returned to supplier','Found more','Used, not logged'].map(x=>`<option>${x}</option>`).join('')}</select>${B('stAdj','Save','',s.id)}</div>
   ${B('stReq','Request more','ghost sm',s.id)}</div>
+ ${same.some(q=>q.fresh)?(f=>`<div class="hint row between" style="flex-wrap:nowrap"><span>A tech added this from a job${f.by&&fName(P(f.by))?' ('+esc(fName(P(f.by)))+')':''}${f.at?' on '+esc(longDate(f.at)):''}. Check the name, part number and cost.</span>${boss()||role()==='office'?B('stFreshOk','Looks right','sm',s.id):''}</div>`)(same.find(q=>q.fresh).fresh):''}
  ${reqs.length?`<div class="hint">${reqs.length} open request${reqs.length>1?'s':''} for this: ${reqs.map(r=>esc(reqFor(r))).join(', ')}.</div>`:''}
  ${stQbBlock(s)}
  <h2>Details for ${esc(s.place.replace(/^At /,''))}</h2><div class="grid2"><label class="f">Reorder when down to<input id="ste-min" type="number" min="0" data-ste="${s.id}|min" value="${s.min||0}"></label><label class="f">Order up to<input id="ste-max" type="number" min="0" data-ste="${s.id}|max" value="${s.max??''}" placeholder="${(+s.min||0)*2}"></label>
@@ -7660,21 +7670,15 @@ S.work.push(j);return {how:nx,j}}
 const r_text=(r,c,w,id)=>{const j=r.j;if(r.how==='none')return 'noted in history';if(r.how==='join')return 'added to '+r.ex.title;return j.who&&j.who!==S.me?'sent to '+P(j.who).name.split(' ')[0]:j.who===S.me?'on your schedule '+dayLabel(j.date).toLowerCase():r.how==='part'?'install job waiting on the part':r.how==='quote'?'quote job on the board':'on the board'};
 
 /* ===== Parts catalog: pick instead of typing ===== */
-const rng=(a,b,s=1)=>{const o=[];for(let i=a;i<=b;i+=s)o.push(i);return o};
-const CATALOG=[
- ['Belts',[['A (half inch)',rng(20,112).map(n=>'A'+n+' belt')],['AX cogged',rng(20,112).map(n=>'AX'+n+' belt')],['B (5/8 inch)',rng(24,144).map(n=>'B'+n+' belt')],['BX cogged',rng(24,144).map(n=>'BX'+n+' belt')],['4L',rng(230,1000,10).map(n=>'4L'+n+' belt')],['5L',rng(300,1000,10).map(n=>'5L'+n+' belt')],['3L',rng(200,500,10).map(n=>'3L'+n+' belt')]]],
- ['Filters',[['1 inch pleated',['12x12','12x20','12x24','14x20','14x24','14x25','15x20','16x16','16x20','16x24','16x25','18x18','18x20','18x24','18x25','20x20','20x24','20x25','24x24','25x25'].map(s=>s+'x1 pleated filter')],['2 inch pleated',['12x24','16x20','16x24','16x25','18x24','20x20','20x24','20x25','24x24','25x25'].map(s=>s+'x2 pleated filter')],['4 inch pleated',['16x20','16x25','20x20','20x24','20x25','24x24'].map(s=>s+'x4 pleated filter')],['Bag and other',['24x24x22 bag filter','12x24x22 bag filter','Filter media roll','Washable filter','Grease baffle filter 20x20','Grease baffle filter 20x16','Charcoal filter']]]],
- ['Capacitors',[['Dual run (µF/µF 440V)',['20/5','25/5','30/5','35/5','40/5','45/5','50/5','55/5','60/5','70/5','80/5','40/7.5','45/7.5','50/7.5','55/7.5','60/7.5','70/7.5','80/7.5','35/3','40/3','45/3','50/3'].map(s=>s+' dual run capacitor')],['Single run (µF 440V)',['2','3','4','5','6','7.5','10','12.5','15','20','25','30','35','40','45','50','55','60','70','80'].map(s=>s+' µF run capacitor')],['Start',['88-106 µF start capacitor','108-130 µF start capacitor','124-149 µF start capacitor','145-174 µF start capacitor','189-227 µF start capacitor','243-292 µF start capacitor','Hard start kit']]]],
- ['Contactors and relays',[['Contactors',['1 pole 30A contactor 24V','1 pole 40A contactor 24V','2 pole 30A contactor 24V','2 pole 40A contactor 24V','3 pole 40A contactor 24V','3 pole 50A contactor 24V','3 pole 60A contactor 24V','3 pole 75A contactor 24V','2 pole 40A contactor 120V coil','3 pole 40A contactor 120V coil']],['Relays',['Fan relay 24V SPDT','RIB relay 24V','Time delay relay','Potential start relay','PTC start relay','Sequencer','Defrost timer','Phase monitor','Lockout relay']]]],
- ['Motors',[['Condenser fan',['1/6 HP condenser fan motor 1075 RPM','1/4 HP condenser fan motor 1075 RPM','1/3 HP condenser fan motor 1075 RPM','1/2 HP condenser fan motor 1075 RPM','3/4 HP condenser fan motor 1075 RPM','1 HP condenser fan motor 1140 RPM','1/3 HP condenser fan motor 825 RPM','1/2 HP condenser fan motor 825 RPM']],['Blower direct drive',['1/3 HP blower motor','1/2 HP blower motor','3/4 HP blower motor','1 HP blower motor','ECM X13 1/2 HP','ECM X13 3/4 HP','ECM X13 1 HP','ECM module']],['Belt drive 1725 RPM',['1/2 HP belt drive motor 56 frame','3/4 HP belt drive motor 56 frame','1 HP belt drive motor 56 frame','1.5 HP belt drive motor 56 frame','2 HP belt drive motor 145T','3 HP belt drive motor 182T','5 HP belt drive motor 184T']],['Small motors',['9W evaporator fan motor','16W evaporator fan motor','ECM evaporator fan motor','Inducer motor','Draft motor','Condensate pump motor','Swamp cooler pump 115V']]]],
- ['Bearings and pulleys',[['Bearings',['3/4 pillow block bearing','1 inch pillow block bearing','1-3/16 pillow block bearing','1-7/16 pillow block bearing','1 inch flange bearing','Swamp cooler bearing 3/4','Swamp cooler bearing 1 inch']],['Pulleys',['1VL34 adjustable pulley','1VL40 adjustable pulley','1VL44 adjustable pulley','2VL40 adjustable pulley','AK series pulley','BK series pulley','Blower pulley','Pulley bushing']],['Fan blades',['18 inch fan blade','20 inch fan blade','22 inch fan blade','24 inch fan blade','26 inch fan blade','Blower wheel']]]],
- ['Gas heat',[['Ignition',['Hot surface igniter','Silicon nitride igniter','Spark igniter','Flame sensor','Thermocouple','Pilot assembly','Ignition control module']],['Controls',['Gas valve 24V','Pressure switch','Limit switch','Rollout switch','Inducer assembly','Furnace control board','Flame rod']]]],
- ['Controls and electrical',[['Controls',['Thermostat, non-programmable','Thermostat, programmable','Thermostat, Wi-Fi','Thermostat wire 18/8','Transformer 40VA','Transformer 50VA','Transformer 75VA','Universal control board','Defrost board','Economizer controller','Temp sensor or thermistor','Float switch safety']],['Electrical',['3A fuse','5A fuse','30A cartridge fuse','60A cartridge fuse','Breaker 15A','Breaker 20A','Breaker 30A','Breaker 40A','Breaker 60A','60A disconnect non-fused','60A disconnect fused','Whip 3/4 x 6 ft','Wire nuts','Terminal lugs']]]],
- ['Refrigerant and refrigeration',[['Refrigerant',['R-410A','R-454B','R-32','R-22','R-134a','R-404A','R-448A','R-407C','R-290']],['Sealed system',['Filter drier 3/8','Filter drier 1/4','Suction drier','TXV','Schrader cores','Access fitting','Sight glass','Liquid line solenoid','Service valve','Pressure switch high','Pressure switch low','Crankcase heater','Compressor']],['Refrigeration',['Door gasket','Door closer','Defrost heater','Defrost termination thermostat','Drain line heater','Door heater wire','Box thermometer','Strip curtain','Evaporator coil','Condenser coil']]]],
- ['Water, drain and swamp',[['Condensate',['Condensate pump 115V','Condensate pump 230V','Float switch','Drain pan tablets','P-trap 3/4','3/4 PVC fittings','Secondary drain pan']],['Swamp cooler',['Aspen pad set','Rigid media pad 12 inch','Swamp cooler pump 115V','Float valve','Distribution spider','Water line kit','Bleed-off kit','2 speed motor 1/2 HP','2 speed motor 3/4 HP','Pan coating']],['Water and steam',['Relief valve','Low water cutoff','Sight glass gasket','Steam trap','Expansion tank','Circulator pump','Water feed valve','Backflow preventer']]]],
- ['Supplies',[['Shop supplies',['Coil cleaner','Evaporator coil cleaner','Zip ties','Foil tape','Duct mastic','Refrigerant oil','Nitrogen','Brazing rod 15%','Pipe insulation','PVC cement','Wire','Screws','Leak detector solution','Ice machine cleaner','Ice machine sanitizer']]]]
-];
-const CAT_ALL=CATALOG.flatMap(([c,gs])=>gs.flatMap(([g,its])=>its.map(n=>({n,c,g}))));
+/* The catalog list, part numbers and forgiving search live in parts-catalog.js. If that file did not load, fall back to plain matching. */
+const PDB=window.DHP||{CATALOG:[],CAT_ALL:[],alsoOf:()=>[],sameSize:()=>'',pnOf:()=>'',core:n=>nk(n),score:(q,n,x)=>qmatch(q,n+' '+(x||''))?1:-1,find:(q,ns,o={})=>[...new Set(ns)].filter(n=>qmatch(q,n)).slice(0,o.limit||40),same:(q,ls)=>{const k=nk(q);for(const l of ls){const h=l.find(n=>nk(n)===k);if(h)return h}return null}};
+const CATALOG=PDB.CATALOG;
+const CAT_ALL=PDB.CAT_ALL;
+/* Every part name we know: what is in stock first, then the price book, the catalog, then names people typed before. */
+const stockNames=()=>[...new Map(S.stock.filter(x=>!x.bulk).map(x=>[nk(x.name),x.name])).values()];
+const partPool=()=>[...new Map([...stockNames(),...S.book.map(b=>b.name),...CAT_ALL.map(x=>x.n),...S.partnames].filter(Boolean).map(n=>[nk(n),n])).values()];
+const haveQty=n=>{const k=nk(n);return S.stock.reduce((a,x)=>a+(!x.bulk&&nk(x.name)===k?(+x.qty||0):0),0)};
+const partFind=(q,lim)=>PDB.find(q,partPool(),{limit:lim||40,have:haveQty,extra:n=>{const s=S.stock.find(x=>nk(x.name)===nk(n));return s&&s.pn||''}});
 const partNames=()=>[...new Set([...S.partnames,...S.book.map(b=>b.name),...CAT_ALL.filter(x=>x.c!=='Belts').map(x=>x.n)])].sort();
 function unitQuick(u){if(!u)return [];const s=u.specs||{},o=[];
  if(u.belt)o.push(/belt/i.test(u.belt)?u.belt:u.belt+' belt');if(u.filters)o.push('Filter '+u.filters+(isMetal(u)?' washable metal':''));fxList(u).forEach(x=>o.push('Filter '+(x.name?String(x.name).trim()+' ':'')+fxSz(x)+(x.n?' ('+x.n+')':'')+(x.kind==='metal'?' washable metal':'')));if(s.cap)o.push(s.cap+(String(s.cap).includes('/')?' dual run capacitor':' µF run capacitor'));if(s.cap2)o.push(s.cap2+' µF run capacitor');
@@ -7683,28 +7687,48 @@ function unitQuick(u){if(!u)return [];const s=u.specs||{},o=[];
  (u.history||[]).forEach(h=>{const w=WK(h.job);if(w)w.parts.filter(p=>!p.unit||p.unit===u.id).forEach(p=>o.push(p.name))});
  return [...new Set(o)].slice(0,12)}
 function catOpen(target){ui.cat={t:target,q:'',c:ui.cat?.c||null,g:null,added:{}};ui.catBack=sheet;sheet={k:'cat',fresh:1}}
-function shCat(){const c=ui.cat,t=c.t,u=t.unit&&U(t.unit),q=c.q.trim().toLowerCase();
- const quick=unitQuick(u),hits=q?[...new Set([...CAT_ALL.map(x=>x.n),...partNames()])].filter(n=>qmatch(q,n)).slice(0,60):[];
+/* Pick sheet. What we have comes first (your truck, then the shop, then other places), then the catalog. Search forgives typos and other ways of writing a part, like 240 for 4L240 or 45+5 for 45/5. Anything not listed can be added, and it goes on the inventory list. */
+const plcName=pl=>pl===myTruck()?'Your truck':/^Truck: /.test(pl)?pl.replace(/^Truck: /,'')+'\'s truck':/^At /.test(pl)?'Site: '+pl.replace(/^At /,''):pl;
+const plcRank=pl=>pl===myTruck()?0:pl==='Shop'?1:/^Truck: /.test(pl)?2:3;
+function catHave(names){const ks=names?new Set(names.map(nk)):null;return S.stock.filter(x=>!x.bulk&&x.qty>0&&(!ks||ks.has(nk(x.name)))).sort((a,b)=>plcRank(a.place)-plcRank(b.place)||(ks?0:a.name.localeCompare(b.name)))}
+function shCat(){const c=ui.cat,t=c.t,u=t.unit&&U(t.unit),q=c.q.trim(),job=t.kind==='job';
+ const quick=unitQuick(u),hits=q?partFind(q,60):[],hk=new Set(hits.map(nk));
  const cat=CATALOG.find(x=>x[0]===c.c),grp=cat&&(cat[1].find(x=>x[0]===c.g)||cat[1][0]);
- const chip=n=>`<button type="button" class="pchip${c.added[n]?' on':''}" data-a="catPick" data-v="${esc(n)}">${esc(n.replace(/ belt$/,'').replace(/ pleated filter$/,''))}${c.added[n]?' ×'+c.added[n]:''}</button>`;
- return `<div class="wtop"><div><h1>Pick a part</h1><div class="meta">${t.label?esc(t.label):''}${t.many?' · tap more than one, then Done':''}</div></div>${B('catDone',t.many?'Done':'Close','ghost')}</div>${t.kind==='job'?`<div class="segsm">${B('catOwn','Ours',ui.partCust?'':'on','')}${B('catOwn','Customer\'s',ui.partCust?'on':'','c')}</div>`:''}
- <input id="catq" type="search" placeholder="Search, like 45/5 or 20x25 or A42" value="${esc(c.q)}" data-catq="1" aria-label="Search parts">
- ${q?`<div class="pgrid">${hits.map(chip).join('')||'<div class="meta">Nothing found. '+B('catPick','Use "'+esc(c.q)+'"','primary',c.q)+'</div>'}</div>`:`
- ${quick.length?`<h2>For ${esc(u.tag)}</h2><div class="pgrid">${quick.map(chip).join('')}</div>`:''}
- <h2>Browse</h2><div class="row">${CATALOG.map(([n])=>B('catC',n,'chip'+(c.c===n?' on':''),n)).join('')}</div>
- ${cat?`${cat[1].length>1?`<div class="row">${cat[1].map(([g])=>B('catG',g,'chip sm'+(grp[0]===g?' on':''),g)).join('')}</div>`:''}<div class="pgrid${c.c==='Belts'?' belts':''}">${grp[1].map(chip).join('')}</div>`:''}`}`}
-function catApply(n){const t=ui.cat.t;ui.cat.added[n]=(ui.cat.added[n]||0)+1;notePart(n);
- if(t.kind==='job'){const w=WK(t.id),cu=!!ui.partCust,ex=w.parts.find(p=>p.name===n&&!p.purchase&&!p.fk&&(p.owner==='cust')===cu&&(!p.stock||p.took===(+p.qty||1)&&(S.stock.find(q=>q.id===p.stock)?.qty||0)>0));if(ex){const i=w.parts.indexOf(ex),sid=ex.stock;ex.qty=(ex.qty||1)+1;if(sid){const s=S.stock.find(q=>q.id===sid);if(s&&s.qty>0){s.qty--;invLog(s,{d:-1,job:w.id,kind:'use'});ex.took=(+ex.took||0)+1}}}else{w.parts.push(cu?{name:n,qty:1,unit:t.unit||undefined,owner:'cust',cost:0}:{name:n,qty:1,unit:t.unit||undefined});pfAuto(w,w.parts.length-1)}}
+ const short=n=>n.replace(/ belt$/,'').replace(/ pleated filter$/,'');
+ const chip=n=>{const ss=PDB.sameSize(n);return `<button type="button" class="pchip${c.added[n]?' on':''}" data-a="catPick" data-v="${esc(n)}"${ss?` title="Same size as ${esc(ss)}"`:''}>${esc(short(n))}${c.added[n]?' ×'+c.added[n]:''}</button>`};
+ const srow=s=>{const ss=PDB.sameSize(s.name),k='s:'+s.id;return `<button type="button" class="phave${c.added[k]?' on':''}" data-a="catPickS" data-v="${s.id}"><span class="phn"><b>${esc(s.name)}</b>${s.pn||ss?`<small>${esc([s.pn,ss&&'same as '+ss].filter(Boolean).join(' · '))}</small>`:''}</span><span class="phq">${s.qty}<small>${esc(plcName(s.place))}</small></span>${c.added[k]?`<span class="phx">×${c.added[k]}</span>`:''}</button>`};
+ let body='';
+ if(q){const have=catHave(hits).sort((a,b)=>hits.findIndex(n=>nk(n)===nk(a.name))-hits.findIndex(n=>nk(n)===nk(b.name))||plcRank(a.place)-plcRank(b.place)).slice(0,24),hn=new Set(have.map(s=>nk(s.name))),rest=hits.filter(n=>!hn.has(nk(n)));
+  const known=PDB.same(q,[partPool()]),typed=canonPart(q),bare=/^[0-9.\/x+ -]+$/i.test(q);
+  body=`${have.length?`<h2>We have it</h2><div class="plist">${have.map(srow).join('')}</div>`:''}
+  ${rest.length?`<h2>${have.length?'Not in stock':'Parts list'}</h2><div class="pgrid">${rest.slice(0,40).map(chip).join('')}</div>`:''}
+  ${!have.length&&!rest.length?'<div class="meta">Nothing matches.</div>':''}
+  ${known?'':bare?(hits.length?'':'<div class="meta">Type the part name too, like 240 belt, to add it as a new part.</div>'):`<div class="pnew"><div class="meta">${hits.length?'Not the one?':'Not listed yet?'}${job&&!ui.partCust?' A new part goes on the inventory list so the office can add its cost and part number.':''}</div>${B('catNew',I.plus+'Add "'+esc(typed)+'" as a new part','primary icon',typed)}</div>`}`}
+ else{const mine=catHave().filter(s=>s.place===myTruck()),shop=catHave().filter(s=>s.place==='Shop'),more=Math.max(0,shop.length-12);
+  body=`${quick.length?`<h2>For ${esc(u.tag)}</h2><div class="pgrid">${quick.map(chip).join('')}</div>`:''}
+  ${mine.length?`<h2>On your truck</h2><div class="plist">${mine.map(srow).join('')}</div>`:''}
+  ${shop.length?`<h2>In the shop</h2><div class="plist">${shop.slice(0,12).map(srow).join('')}</div>${more?`<div class="meta">Search to find the other ${more}.</div>`:''}`:''}
+  <h2>Browse the catalog</h2><div class="row">${CATALOG.map(([n])=>B('catC',n,'chip'+(c.c===n?' on':''),n)).join('')}</div>
+  ${cat?`${cat[1].length>1?`<div class="row">${cat[1].map(([g])=>B('catG',g,'chip sm'+(grp[0]===g?' on':''),g)).join('')}</div>`:''}<div class="pgrid${c.c==='Belts'?' belts':''}">${grp[1].map(chip).join('')}</div>`:''}`}
+ return `<div class="wtop"><div><h1>Pick a part</h1><div class="meta">${t.label?esc(t.label):''}${t.many?' · tap more than one, then Done':''}</div></div>${B('catDone',t.many?'Done':'Close','ghost')}</div>${job?`<div class="segsm">${B('catOwn','Ours',ui.partCust?'':'on','')}${B('catOwn','Customer\'s',ui.partCust?'on':'','c')}</div>`:''}
+ <input id="catq" type="search" placeholder="Search, like 240, 45/5, 20x25 or A42" value="${esc(c.q)}" data-catq="1" aria-label="Search parts">
+ ${body}`}
+/* A part used on a job that is not on the inventory list yet: add it (none on hand, kept at the shop) so the office can check it. */
+function invEnsure(n,jid){if(!n||S.stock.some(x=>invKey(x.name)===invKey(n)))return null;const s={id:uid(),name:n,qty:0,place:'Shop',min:0,cost:null,cat:catOf(n),fresh:{by:S.me,at:today(),job:jid||null}},pn=PDB.pnOf(n);if(pn)s.pn=pn;S.stock.push(s);invLog(s,{d:0,kind:'new',job:jid||undefined,why:'Added from a job'});return s}
+function catApply(n,sid){const t=ui.cat.t,ak=sid?'s:'+sid:n;ui.cat.added[ak]=(ui.cat.added[ak]||0)+1;notePart(n);let nw=null;
+ if(t.kind==='job'){const w=WK(t.id),cu=!!ui.partCust,ex=w.parts.find(p=>p.name===n&&!p.purchase&&!p.fk&&(p.owner==='cust')===cu&&(!p.stock||p.took===(+p.qty||1)&&(S.stock.find(q=>q.id===p.stock)?.qty||0)>0));if(ex){const i=w.parts.indexOf(ex),sid=ex.stock;ex.qty=(ex.qty||1)+1;if(sid){const s=S.stock.find(q=>q.id===sid);if(s&&s.qty>0){s.qty--;invLog(s,{d:-1,job:w.id,kind:'use'});ex.took=(+ex.took||0)+1}}}else{w.parts.push(cu?{name:n,qty:1,unit:t.unit||undefined,owner:'cust',cost:0}:{name:n,qty:1,unit:t.unit||undefined});if(sid&&!cu&&S.stock.some(q=>q.id===sid&&q.qty>0))pfSet(w,w.parts.length-1,sid);else pfAuto(w,w.parts.length-1)}if(!cu)nw=invEnsure(n,w.id)}
  else if(t.kind==='qx'){const ex=ui.qx.parts.find(p=>p.name===n);if(ex)ex.qty=(ex.qty||1)+1;else ui.qx.parts.push({name:n,qty:1})}
  else{if(t.kind==='diag'){const x=ui.dg.comp[t.key];if(x)x.part=n}else if(t.kind==='req')ui.pr.item=n;else if(t.kind==='stock')ui.st.name=n;else if(t.kind==='pur'){ui.pu.lines.push({desc:n,qty:1,amt:'',mine:false})}else if(t.kind==='rv'){ui.rv.name=n}
   sheet=ui.catBack;ui.catBack=null;if(sheet)sheet.fresh=0;return}
- if(!t.many){sheet=ui.catBack;ui.catBack=null;if(sheet)sheet.fresh=0}toast('Added '+n)}
+ if(!t.many){sheet=ui.catBack;ui.catBack=null;if(sheet)sheet.fresh=0}toast(nw?'Added '+n+'. It is new, so it is on the inventory list now.':'Added '+n)}
 function catClick(a,v){switch(a){
  case 'catOpen':{const[k,id,un]=v.split('|');const T={job:{kind:'job',id,unit:un||(WK(id)?.units.length===1?WK(id).units[0]:''),many:true,label:'Adds to '+(WK(id)?.title||'the job')},qx:{kind:'qx',many:true,label:'Adds to this order',unit:Object.keys(ui.qx?.units||{})[0]},diag:{kind:'diag',key:id,unit:ui.dg?.u,label:'For the diagnosis'},req:{kind:'req',unit:ui.pr?.unit,label:'For the request'},stock:{kind:'stock',label:'For inventory'},rv:{kind:'rv',label:'Receiving into stock'},pur:{kind:'pur',label:'Adds a line'}}[k];
   if(k==='diag'){const[si,ci]=[id,un],[sn,list]=dgSysD()[+si];T.key=sn+'::'+list[+ci]}catOpen(T);return 1}
  case 'catC':ui.cat.c=ui.cat.c===v?null:v;ui.cat.g=null;return 1;
  case 'catG':ui.cat.g=v;return 1;
  case 'catPick':catApply(v);return 1;
+ case 'catPickS':{const s=S.stock.find(q=>q.id===v);if(s)catApply(s.name,s.id);return 1}
+ case 'catNew':{const n=canonPart(v);if(n)catApply(n);if(ui.cat&&sheet&&sheet.k==='cat'){ui.cat.q='';}return 1}
  case 'catOwn':ui.partCust=v==='c';return 1;
  case 'catDone':sheet=ui.catBack;ui.catBack=null;if(sheet)sheet.fresh=0;return 1;
  }return 0}
@@ -8265,13 +8289,14 @@ function vInv(){
  let h=`<div class="row">${modes.map(([k,t])=>B('imode',t,'chip sm'+(mode===k?' on':''),k)).join('')}</div>
  <div class="row" style="flex-wrap:nowrap"><input id="iq" type="search" data-iq="1" list="invn" autocomplete="off" value="${esc(ui.iq||'')}" placeholder="Find a part" aria-label="Find in inventory" class="grow"><datalist id="invn">${[...new Map(S.stock.map(x=>[nk(x.name),x.name])).values()].map(n=>`<option value="${esc(n)}">`).join('')}</datalist>${B('stNew',I.plus+'Add','icon',)}${B('invRecv','Receive','primary')}</div>`;
  if(stQbSee()){const nq=stNotInQb().length;if(nq)h+=`<div class="hint row between" style="flex-wrap:nowrap"><span><b>${nq}</b> item${nq===1?' is':'s are'} not in QuickBooks${qbL('items').length?'':'. Bring in QuickBooks lists first.'}</span>${stQbEd()&&qbL('items').length?B('stMatch','Match by name','sm'):''}</div>`}
- const fq=nk(q),fil=it=>!fq||invKey(it.name).includes(fq)||invKey(it.pn).includes(fq);
+ {const nf=S.stock.filter(s=>s.fresh);if(nf.length&&(boss()||role()==='office'))h+=`<div class="hint"><b>${nf.length}</b> part${nf.length===1?' was':'s were'} added from jobs: ${nf.slice(0,4).map(s=>esc(s.name)).join(', ')}${nf.length>4?' and more':''}. Open each one to check the name, part number and cost. They are marked New.</div>`}
+ const fq=nk(q),isc=it=>!fq?0:invKey(it.name).includes(fq)||invKey(it.pn).includes(fq)?99:PDB.score(q,it.name,it.pn||''),fil=it=>!fq||isc(it)>=0;
  const row=(it,place)=>{const rows=place?it.rows.filter(s=>s.place===place):it.rows,qty=rows.reduce((a,s)=>a+s.qty,0),lowR=rows.some(s=>s.min&&s.qty<=s.min);
   return `<div class="invrow${lowR?' low':''}"><button type="button" class="invmain" data-a="stOpenD" data-v="${rows[0].id}"><b>${esc(it.name)}</b><span class="meta">${stQbSee()&&!it.rows.some(stQb)?'<b>Not in QuickBooks</b> · ':''}${esc(it.cat)}${it.pn?' · '+esc(it.pn):''}${place?'':' · '+(rows.length===1?esc(plP(rows[0].place.replace(/^At /,''))):rows.map(s=>s.qty+' '+esc(atP(s.place.replace(/^At /,'')))).join(', '))}${priceRead()&&it.cost!=null?' · '+money(it.cost)+' ea':''}</span></button>
-  ${place?`<span class="qtyctl">${B('stQ','−','',rows[0].id+'|-1')}<b>${qty}</b>${B('stQ','+','',rows[0].id+'|1')}</span>`:`<b class="invq">${qty}</b>`}${lowR?pill('p-Needs','Low'):''}</div>`};
+  ${place?`<span class="qtyctl">${B('stQ','−','',rows[0].id+'|-1')}<b>${qty}</b>${B('stQ','+','',rows[0].id+'|1')}</span>`:`<b class="invq">${qty}</b>`}${lowR?pill('p-Needs','Low'):''}${rows.some(s=>s.fresh)?pill('p-todo','New'):''}</div>`};
  if(mode==='truck'){const tp=myTruck(),its=items.filter(it=>it.rows.some(s=>s.place===tp)).filter(fil);
   h+=`<h2>${esc(plP(tp))} · ${(n=>n+(n===1?' item':' items'))(its.reduce((a,it)=>a+it.rows.filter(s=>s.place===tp).reduce((b,s)=>b+s.qty,0),0))}</h2><div class="meta">What you carry. Use something on a job, or tap + and − after a count.</div>${its.map(it=>row(it,tp)).join('')||`<div class="empty">Nothing listed on your truck. Tap Receive or Add and pick ${esc(tp)}.</div>`}`}
- if(mode==='item'){const its=items.filter(fil);h+=`<div class="meta">${its.length} item${its.length===1?'':'s'} · ${its.reduce((a,it)=>a+it.qty,0)} on hand${(()=>{const n=new Set(its.flatMap(it=>it.rows.map(r=>r.place))).size;return n?' across '+n+' place'+(n===1?'':'s'):''})()}</div>${its.map(it=>row(it)).join('')||(fq?'<div class="empty">Nothing matches. Tap Add to put it in.</div>':'<div class="empty">Nothing in inventory yet. Tap Receive to log what you have.</div>')}`}
+ if(mode==='item'){const its=items.filter(fil);if(fq)its.sort((a,b)=>isc(b)-isc(a));h+=`<div class="meta">${its.length} item${its.length===1?'':'s'} · ${its.reduce((a,it)=>a+it.qty,0)} on hand${(()=>{const n=new Set(its.flatMap(it=>it.rows.map(r=>r.place))).size;return n?' across '+n+' place'+(n===1?'':'s'):''})()}</div>${its.map(it=>row(it)).join('')||(fq?'<div class="empty">Nothing matches. Tap Add to put it in.</div>':'<div class="empty">Nothing in inventory yet. Tap Receive to log what you have.</div>')}`}
  if(mode==='place'){const ps=[...new Set(S.stock.map(s=>s.place))].sort();h+=ps.map(p=>{const its=items.filter(it=>it.rows.some(s=>s.place===p)).filter(fil);return its.length?`<div class="invgroup"><div class="wtop"><h2>${esc(plP(p))}</h2><span class="meta">${its.length} item${its.length===1?'':'s'}${priceRead()?' · '+money(S.stock.filter(s=>s.place===p).reduce((a,s)=>a+(+s.cost||0)*s.qty,0)):''}</span></div>${its.map(it=>row(it,p)).join('')}</div>`:''}).join('')||'<div class="empty">Nothing in inventory yet.</div>'}
  if(mode==='reorder')h+=stReorderView();
  if(mode==='usage')h+=stUsageView();
@@ -8527,11 +8552,12 @@ function partsClick(a,v,b,e){
  case 'stMoveGo':{const s=S.stock.find(q=>q.id===v),to=val('stpl'),n=Math.min(s.qty,Math.max(1,parseInt(val('stmq'))||1));const t=S.stock.find(q=>q.place===to&&nk(q.name)===nk(s.name));
   if(!s||!to||to===s.place){toast(!s?'That part is not here anymore.':'Pick a different place.');return 1}
   if(t){t.qty+=n;invLog(t,{d:n,from:s.place,kind:'move'})}else{const nt={id:uid(),name:s.name,qty:n,place:to,min:0,cost:s.cost};['pn','vendor','qbItem','qbName','sell','taxable','cat','unit'].forEach(k=>{if(s[k]!=null&&s[k]!=='')nt[k]=s[k]});invLog(nt,{d:n,from:s.place,kind:'move'});S.stock.push(nt)}s.qty-=n;invLog(s,{d:-n,to,kind:'move'});if(!s.qty&&!s.min&&!(s.log||[]).some(e=>e.kind==='use'||e.job))S.stock=S.stock.filter(q=>q!==s);ui.stOpen=null;toast('Moved to '+to);return 1}
+ case 'stFreshOk':{const s=S.stock.find(q=>q.id===v);if(s)S.stock.filter(q=>nk(q.name)===nk(s.name)).forEach(q=>delete q.fresh);toast('Marked as checked');return 1}
  case 'stReq':{const s=S.stock.find(q=>q.id===v);S.partreq.push({id:uid(),item:s.name,qty:stNeed(s),loc:null,unit:null,job:null,by:S.me,date:today(),status:'requested',note:'Restock '+s.place,log:[{s:'requested',by:S.me,at:new Date().toISOString()}]});toast('Request sent');return 1}
  }
  return 0;
 }
-const PARTS_MUT=/^(picRm|swSave|catOwn|invRecvSave|invReqAll|invCountSave|stAdj|uselSet|uselTask|walkRest|addMany|oAllGood|dgUnit|phRm|catPick|odone|nx|wtAdd|wtDid|bulkSave|bulkDel|qtAdd|ucAdd|ucRm|pqNote|pqDel|stDel|pqInstall|dgSave|prSave|pqSt|pqReadyGo|pqStock|puSave|puRev|puUnrev|puPaid|puDel|puLines|stSave|stQ|stUseGo|stMoveGo|stReq)$/;
+const PARTS_MUT=/^(picRm|swSave|catOwn|invRecvSave|invReqAll|invCountSave|stAdj|uselSet|uselTask|walkRest|addMany|oAllGood|dgUnit|phRm|catPick|catPickS|catNew|stFreshOk|odone|nx|wtAdd|wtDid|bulkSave|bulkDel|qtAdd|ucAdd|ucRm|pqNote|pqDel|stDel|pqInstall|dgSave|prSave|pqSt|pqReadyGo|pqStock|puSave|puRev|puUnrev|puPaid|puDel|puLines|stSave|stQ|stUseGo|stMoveGo|stReq)$/;
 function partsInput(t){
  if(t.dataset.trq){ui.trq=t.value;const p=t.selectionStart;render();const e=document.getElementById('trq');if(e){e.focus();try{e.setSelectionRange(p,p)}catch(_){}}return 1}
  if(t.dataset.bm&&ui.bm){ui.bm.f[t.dataset.bm]=t.value;if(t.dataset.bm==='id')return 0;const o=document.getElementById('bkout');if(o)o.innerHTML=bkOut();return 1}
@@ -8852,7 +8878,7 @@ if(a==='chatLeave'){if(viewing())return;if(!confirm('Leave this chat? You will s
   case 'more':ck(WK(x),y).open=1;break;
   case 'allGood':confirmRemaining(WK(v));break;
   case 'addPart':{const n=canonPart(val('pn'));if(!n)break;const part={name:n,qty:Math.max(1,parseInt(val('pq'))||1)};notePart(n);if(ui.partCust){part.owner='cust';part.cost=0;WK(v).parts.push(part);break}
-   if(priceRead()&&val('pp')!==''){part.cost=Math.max(0,+val('pp')||0);if(bookCost(n)==null)S.book.push({name:n,cost:part.cost})}WK(v).parts.push(part);pfAuto(WK(v),WK(v).parts.length-1);break}
+   if(priceRead()&&val('pp')!==''){part.cost=Math.max(0,+val('pp')||0);if(bookCost(n)==null)S.book.push({name:n,cost:part.cost})}WK(v).parts.push(part);pfAuto(WK(v),WK(v).parts.length-1);if(invEnsure(n,v))toast(n+' is new, so it is on the inventory list now.');break}
   case 'rmPart':{const w_=WK(x),p_=w_.parts[+y];if(p_&&p_.fk){const[uu,kk]=p_.fk.split('|'),c_=w_.checks[uu],it_=upItems(U(uu)).find(i=>i.k===kk);if(c_&&it_){c_.done=(c_.done||[]).filter(d=>nk(d)!==nk(it_.done));upSync(w_,uu);toast('Part removed and put back in stock');break}}let back='';if(p_&&p_.stock&&!p_.fk){const s_=S.stock.find(q=>q.id===p_.stock),k_=+(p_.took??0)||0;if(s_&&k_>0){s_.qty+=k_;invLog(s_,{d:k_,job:w_.id,kind:'return',why:'Removed from the job'});back=s_.place||''}}
  if(p_&&p_.bulk&&p_.bulk.taken&&!p_.fk){const x_=S.stock.find(q=>q.id===p_.bulk.id);if(x_){x_.left=+((+x_.left||0)+(+p_.bulk.take||0)).toFixed(3);invLog(x_,{d:+(+p_.bulk.take||0).toFixed(3),job:w_.id,why:'Removed from the job'});back=back||x_.place||''}const sp_=p_.bulk.spareId&&S.stock.find(q=>q.id===p_.bulk.spareId);if(sp_&&p_.bulk.spare>0){sp_.qty=Math.max(0,sp_.qty-p_.bulk.spare);invLog(sp_,{d:-p_.bulk.spare,why:'Spare taken back',job:w_.id})}}
  w_.parts.splice(+y,1);toast(back?'Part removed and put back in stock ('+back+')':'Part removed');break}
@@ -9112,15 +9138,15 @@ const sugEl=document.createElement('div');sugEl.className='sugbox';sugEl.hidden=
 let sugId=null,sugItems=[];
 function sugPrep(){document.querySelectorAll('input[list]').forEach(t=>{t.dataset.sug=t.getAttribute('list');t.removeAttribute('list');t.setAttribute('autocomplete','off')})}
 function sugOpts(t){const dl=document.getElementById(t.dataset.sug||'');return dl?[...dl.options].map(o=>o.value).filter(Boolean):[]}
-function sugRank(q,opts){const k=nk(q);if(!k)return [];const ws=String(q).toLowerCase().split(/\s+/).map(nk).filter(Boolean),seen=new Set(),out=[];
+function sugRank(q,opts,parts){const k=nk(q);if(!k)return [];if(parts){if(opts.some(o=>nk(o)===k))return [];return PDB.find(q,opts,{limit:6,have:haveQty,extra:n=>{const s=S.stock.find(x=>nk(x.name)===nk(n));return s&&s.pn||''}})}const ws=String(q).toLowerCase().split(/\s+/).map(nk).filter(Boolean),seen=new Set(),out=[];
  for(const o of opts){const ok=nk(o);if(!ok||seen.has(ok))continue;seen.add(ok);if(ok===k)return [];if(!ws.every(w=>ok.includes(w)))continue;const sc=ok.startsWith(k)?0:o.toLowerCase().split(/[\s\-\/,]+/).some(p=>nk(p).startsWith(ws[0]))?1:2;out.push([sc,o.length,o])}
  out.sort((a,b)=>a[0]-b[0]||a[1]-b[1]);const good=out.filter(x=>x[0]<2);return (good.length?good:out).slice(0,6).map(x=>x[2])}
 function sugHide(){sugEl.hidden=true;sugEl.innerHTML='';sugId=null;sugItems=[]}
 function sugPlace(t){const r=t.getBoundingClientRect(),vv=window.visualViewport,vh=vv?vv.height+vv.offsetTop:innerHeight,w=Math.max(r.width,240),left=Math.min(r.left,innerWidth-w-8);
  sugEl.style.left=Math.max(8,left)+'px';sugEl.style.width=w+'px';const below=vh-r.bottom-8;
  if(below>=150||below>r.top){sugEl.style.top=(r.bottom+4)+'px';sugEl.style.bottom='';sugEl.style.maxHeight=Math.max(120,Math.min(244,below))+'px'}else{sugEl.style.top='';sugEl.style.bottom=(innerHeight-r.top+4)+'px';sugEl.style.maxHeight=Math.min(244,r.top-8)+'px'}}
-function sugShow(t){if(!t||!t.dataset||!t.dataset.sug||t.disabled||document.activeElement!==t){sugHide();return}const items=sugRank(t.value,sugOpts(t));if(!items.length){sugHide();return}
- sugId=t.id;sugItems=items;const parts=t.dataset.sug==='pb'||t.dataset.sug==='invn';
+function sugShow(t){if(!t||!t.dataset||!t.dataset.sug||t.disabled||document.activeElement!==t){sugHide();return}const parts=t.dataset.sug==='pb'||t.dataset.sug==='invn',items=sugRank(t.value,t.dataset.sug==='pb'?partPool():sugOpts(t),parts);if(!items.length){sugHide();return}
+ sugId=t.id;sugItems=items;
  sugEl.innerHTML=items.map((o,i)=>{const have=parts?S.stock.filter(x=>nk(x.name)===nk(o)).reduce((a,x)=>a+(+x.qty||0),0):0;return `<button type="button" role="option" data-sugi="${i}"><span>${esc(o)}</span>${have?`<span class="meta">${have} in stock</span>`:''}</button>`}).join('');
  sugEl.hidden=false;sugPlace(t)}
 function sugFill(t,v){t.value=v;t.dispatchEvent(new Event('input',{bubbles:true}));t.dispatchEvent(new Event('change',{bubbles:true}))}
