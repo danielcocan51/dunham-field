@@ -473,6 +473,8 @@ body.kb nav.tabs,body.kb .selbar,body.kb .ptr{display:none!important}
 .upd{position:fixed;left:50%;transform:translateX(-50%);top:calc(70px + env(safe-area-inset-top));z-index:90;display:flex;gap:12px;align-items:center;background:var(--bar);color:#fff;padding:8px 8px 8px 16px;border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.3);font-weight:600;font-size:16px;white-space:nowrap}
 .selbar.lsel{width:max-content;max-width:calc(100% - 20px);padding:6px 6px 6px 16px}.selbar.lsel b{flex:1}
 input[type=file]{color:transparent;max-width:100%}
+.phcam{display:flex;align-items:center;gap:6px;margin:6px 0 0;background:none;border:0;color:var(--blue);font:600 15px var(--f);padding:8px 0;min-height:44px;text-align:left;cursor:pointer}.phcam svg{width:18px;height:18px}
+.incam{position:fixed;inset:0;z-index:10000;background:#000;display:flex;flex-direction:column}.incam video{flex:1;min-height:0;width:100%;object-fit:contain;background:#000}.incambar{display:flex;gap:10px;padding:12px 16px calc(12px + env(safe-area-inset-bottom))}.incambar button{flex:1;min-height:52px;font-size:17px}
 input[type=file]::file-selector-button{min-height:44px}
 .stat b{overflow-wrap:normal;white-space:nowrap;font-size:clamp(15px,4.4vw,26px)}
 @media (min-width:720px){.stat b{font-size:24px}}
@@ -1184,7 +1186,7 @@ async function refreshAll(why){if(refreshing||syncing||!S.me||S.demo||viewing())
 let hiddenAt=0;
 addEventListener('online',()=>{if(S.offline)refreshAll('online')});
 addEventListener('pagehide',()=>{if(S.me&&!S.demo&&!viewing())keepPending(true)});
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')hiddenAt=Date.now();else if(S.me&&!S.demo&&(S.offline||Date.now()-hiddenAt>5*60e3)&&hiddenAt)refreshAll('back')});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')hiddenAt=Date.now();else if(S.me&&!S.demo&&!picking()&&(S.offline||Date.now()-hiddenAt>5*60e3)&&hiddenAt)refreshAll('back')});
 setInterval(()=>{if(S.offline&&navigator.onLine)refreshAll('retry')},30000);
 function showDown(){booting=false;document.getElementById('page').innerHTML=`<div class="card" style="margin-top:30px;text-align:center"><h1>No connection</h1><div class="meta">Field could not reach the server${navigator.onLine?'':' because this phone is offline'}. Reconnect to check your latest changes.</div><button type="button" class="primary" onclick="location.reload()">Try again</button><button type="button" class="ghost" onclick="location.hash='demo';location.reload()">Open the demo instead</button></div>`}
 window.addEventListener('error',e=>{if(!S.me)return;console.error(e.error||e.message);try{toast('Something went wrong. Check the save status before leaving.')}catch(_){} });
@@ -1446,7 +1448,7 @@ function lockPaint(){const l=lockCheck();if(!l&&!lkPainted)return;const bar=docu
  if(ev==='keydown')return;
  if(ev==='click'){const b=e.target.closest('[data-a]');if(b&&LK_OK.has(b.dataset.a))return;if(!b&&!e.target.closest('input,select,textarea,label'))return}
  e.stopImmediatePropagation();e.preventDefault();if(Date.now()-hereSaid>1500){hereSaid=Date.now();toast(lockText(l))}},true));
-document.addEventListener('visibilitychange',()=>{hereTrack();if(document.visibilityState==='visible')render()});
+document.addEventListener('visibilitychange',()=>{hereTrack();if(document.visibilityState==='visible'&&!picking())render()});
 setInterval(()=>{if(S.me&&!S.demo&&Date.now()-hereAct>LK_IDLE&&(hereMine.k||hereMine.m))hereTrack()},60000);
 
 const andJoin=a=>a.length<2?a.join(''):a.slice(0,-1).join(', ')+' and '+a[a.length-1];
@@ -3028,7 +3030,7 @@ function phList(o,act,ctx,only){const a=phAll(o).filter(m=>only==null||m.pl===on
 function phBox(o,act,ctx,pl,input,wait){const n=phAll(o).filter(m=>m.pl===pl).length;
  return `<div class="phbox"><div class="row between"><b>${pl?'Nameplate and ID photos':'Photos of the unit'}</b><span class="meta">${n?n+' photo'+(n>1?'s':''):'None yet'}</span></div>
  ${phList(o,act,ctx,pl)}${wait?`<div class="meta"><span class="spin"></span> Adding ${wait} photo${wait>1?'s':''}…</div>`:''}
- <label class="phadd">${I.plus}${n?(pl?'Add more nameplate and ID photos':'Add more unit photos'):(pl?'Add nameplate and ID photos':'Add unit photos')}${input}</label></div>`}
+ <label class="phadd">${I.plus}${n?(pl?'Add more nameplate and ID photos':'Add more unit photos'):(pl?'Add nameplate and ID photos':'Add unit photos')}${input}</label>${camBtn((input.match(/id="([^"]+)"/)||[])[1])}</div>`}
 function uPhotoEd(u,id){const w=(ui.uph||{})[id]||{};return `<h2>Photos</h2>${phBox(u,'u',id+'|',false,`<input id="uphoto" type="file" accept="image/*" multiple data-umore="${id}|pic">`,w.pic)}${phBox(u,'u',id+'|',true,`<input id="uplate" type="file" accept="image/*" multiple data-umore="${id}|plate">`,w.plate)}
  <div class="meta">Add as many as you want in each spot, all at once or one at a time.</div>`}
 function fxRows(list,ctx){return `${list.map((s,i)=>`<div class="fxrow"><div class="row between"><b>Filter type ${i+2}</b>${B('fxRm','Remove','ghost sm',ctx+'|'+i)}</div>
@@ -6731,10 +6733,42 @@ function morphKids(from,to){
 }
 const TPL=document.createElement('template');
 function patch(el,html){TPL.innerHTML=html;morphKids(el,TPL.content);TPL.innerHTML=''}
+/* ===== Photo picker: on some Android phones the camera app sends the page to the back. While a photo is being picked,
+   don't redraw, refresh or update, keep the place in case the phone closes the app, and still take the photo if the
+   button was redrawn meanwhile. ===== */
+let pickT=0;const PICK_KEY='dunham-pick-v1';
+function picking(){return !!pickT&&Date.now()-pickT<180000}
+function pickDone(){pickT=0;try{localStorage.removeItem(PICK_KEY)}catch(e){}}
+function pickWatch(el){if(!el||el._pw)return;el._pw=1;
+ el.addEventListener('cancel',()=>{el._pw=0;pickDone()},{once:true});
+ el.addEventListener('change',()=>{el._pw=0;setTimeout(pickDone,0);if(el.isConnected)return;try{el.style.display='none';document.body.appendChild(el);el.dispatchEvent(new Event('change',{bubbles:true}))}catch(e){}finally{el.remove()}},{once:true})}
+document.addEventListener('click',e=>{const el=e.target&&e.target.closest&&e.target.closest('input[type=file]');if(!el)return;pickT=Date.now();pickWatch(el);
+ try{savePlace();const q=sessionStorage.getItem(PLACE_KEY);if(q)localStorage.setItem(PICK_KEY,JSON.stringify({at:Date.now(),p:JSON.parse(q)}))}catch(e){}},true);
+{const back=()=>{if(!picking())return;const t0=pickT;setTimeout(()=>{if(pickT===t0)pickDone()},8000)};
+ document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')back()});addEventListener('focus',back)}
+function pickLost(){let q=null;try{q=JSON.parse(localStorage.getItem(PICK_KEY)||'null');localStorage.removeItem(PICK_KEY)}catch(e){}return q&&q.at&&Date.now()-q.at<15*60e3&&q.p?q:null}
+/* Take a photo inside the app, so the page never goes to the back. */
+const camOk=()=>!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia)&&typeof DataTransfer==='function'&&(/Android/i.test(navigator.userAgent||'')||!!ui.pickLost);
+const camBtn=id=>id&&camOk()?`<button type="button" class="phcam" data-incam="${esc(id)}">${I.plus}Take the photo inside the app</button>`:'';
+let camS=null;
+async function inCam(id){if(camS||!document.getElementById(id))return;
+ const o=document.createElement('div');o.className='incam';o.setAttribute('role','dialog');o.setAttribute('aria-label','Camera');
+ o.innerHTML='<video playsinline muted autoplay></video><div class="incambar"><button type="button" class="incamx">Cancel</button><button type="button" class="primary incamgo" disabled>Take photo</button></div>';
+ document.body.appendChild(o);const v=o.querySelector('video');let st=null;
+ const close=()=>{camS=null;try{st&&st.getTracks().forEach(t=>t.stop())}catch(e){}o.remove()};camS={close};
+ o.querySelector('.incamx').onclick=close;
+ try{st=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1440}},audio:false});
+  if(camS===null||!o.isConnected){st.getTracks().forEach(t=>t.stop());return}v.srcObject=st;try{await v.play()}catch(e){}o.querySelector('.incamgo').disabled=false}
+ catch(e){close();toast('The camera did not open. Allow the camera for this site in the browser settings, then try again.');return}
+ o.querySelector('.incamgo').onclick=()=>{const W=v.videoWidth,H=v.videoHeight;if(!W||!H)return;const c=document.createElement('canvas');c.width=W;c.height=H;c.getContext('2d').drawImage(v,0,0,W,H);
+  c.toBlob(b=>{close();const el=document.getElementById(id);if(!b||!el){toast('Could not take the photo. Try again.');return}
+   try{const f=new File([b],'photo-'+Date.now()+'.jpg',{type:'image/jpeg'}),dt=new DataTransfer();dt.items.add(f);el.files=dt.files}catch(e){toast('This browser cannot add the photo this way. Use the regular photo button.');return}
+   el.dispatchEvent(new Event('change',{bubbles:true}))},'image/jpeg',.92)}}
+document.addEventListener('click',e=>{const b=e.target&&e.target.closest&&e.target.closest('[data-incam]');if(!b)return;e.preventDefault();e.stopPropagation();inCam(b.dataset.incam)});
 /* ===== Stay up to date: check for a new version when the app comes back to the front ===== */
 (()=>{if(location.protocol!=='https:')return;const mine=document.querySelector('meta[name=build]')?.content;let last=0,shown=false;
  const busyNow=()=>sheet||document.querySelector('.peek')||/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName||'');
- const check=async()=>{if(Date.now()-last<60000)return;last=Date.now();try{const t=await (await fetch('index.html?b='+Date.now(),{cache:'no-store'})).text();const m=t.match(/<meta name="build" content="([^"]+)"/);if(!m||m[1]===mine)return;
+ const check=async()=>{if(picking()||Date.now()-last<60000)return;last=Date.now();try{const t=await (await fetch('index.html?b='+Date.now(),{cache:'no-store'})).text();const m=t.match(/<meta name="build" content="([^"]+)"/);if(!m||m[1]===mine)return;
    if(!S.me&&!busyNow()){location.reload();return}
    if(!shown){shown=true;const d=document.createElement('div');d.className='upd';d.innerHTML='<span>A newer version is ready.</span><button type="button" class="primary sm">Update</button>';d.querySelector('button').onclick=()=>location.reload();document.body.appendChild(d)}}catch(_){}};
  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')check()});addEventListener('focus',check);setInterval(check,10*60000);setTimeout(check,4000)})();
@@ -6768,6 +6802,7 @@ function savePlace(){if(!S.me)return;try{const sh=sheet&&PLACE_SHEETS.includes(s
  sessionStorage.setItem(PLACE_KEY,JSON.stringify({demo:!!S.demo,real:S.real,me:ui.toMe?S.real:S.me,mode:S.mode||null,stack:stack.map(x=>({v:x.v,a:typeof x.a==='string'?x.a:undefined,y:x.y||0})),y:scrollY,sheet:sh,sy:se?se.scrollTop:0,
   ui:{utab:ui.utab,ps:ui.ps,typeF:ui.typeF,pv:ui.pv,lv:ui.lv,range:ui.range,ot:ui.ot}}))}catch(e){}}
 function restorePlace(){let p;try{p=JSON.parse(sessionStorage.getItem(PLACE_KEY)||'null')}catch(e){}
+ const lost=pickLost();if(lost){if(!p)p=lost.p;ui.pickLost=Date.now();setTimeout(()=>toast('The phone closed the app while the camera was open, so that photo did not save. Tap Take the photo inside the app to try again.'),900)}
  if(!p||p.demo!==!!S.demo||p.real!==S.real||!Array.isArray(p.stack))return false;
  const has=(arr,id)=>!!id&&(arr||[]).some(o=>o.id===id);
  if(p.me&&p.me!==S.me&&has(S.people,p.me))S.me=p.me;
@@ -7209,7 +7244,7 @@ function purCard(p){
  const co=purCompany(p),mine=purMine(p),fl=purFlags(p),j=p.job&&WK(p.job),rp=p.order&&S.reports.find(r=>r.id===p.order),open=ui.puOpen===p.id;
  return `<div class="card${open?' open':''}"><button type="button" class="wmain" style="padding:0" data-a="puOpen" data-v="${p.id}"><span class="wtop"><span class="wtitle">${esc(p.vendor||'Purchase')} · ${money(co)}</span><span class="pills">${fl.slice(0,2).map(x=>pill(x==='Reimburse'?'p-doing':'p-Needs',x)).join('')||pill('p-done','Done')}</span></span>
  <span class="meta">${esc(P(p.by)?.name||'')} · ${longDate(p.date)} · ${p.for==='job'?(j?esc(L(j.loc)?.name||'')+': '+esc(j.title):rp?'Order '+esc(rp.no):'Job not picked'):p.for==='stock'?'Inventory'+(p.place?' '+esc(atP(p.place)):''):(PFOR[p.for]||'')+(p.cat&&(p.for==='biz'||p.for==='shop')?': '+esc(p.cat):'')}${mine?' · '+money(mine)+' personal, not paid back':''}</span></button>
- ${open?`${p.receipt?`<img class="ph" src="${th(p.receipt)}" data-full="${p.receipt}" alt="Receipt">`:`<label class="f">Add the receipt photo<input id="rc-${p.id}" type="file" accept="image/*" data-rcpt="${p.id}"></label>`}
+ ${open?`${p.receipt?`<img class="ph" src="${th(p.receipt)}" data-full="${p.receipt}" alt="Receipt">`:`<label class="f">Add the receipt photo<input id="rc-${p.id}" type="file" accept="image/*" data-rcpt="${p.id}"></label>${camBtn('rc-'+p.id)}`}
   ${(p.lines||[]).map(l=>`<div class="row between"><span${l.mine?' style="text-decoration:line-through;opacity:.6"':''}>${l.qty>1?l.qty+' × ':''}${esc(l.desc)}</span><span>${money(l.amt)}${l.mine?' · personal':''}</span></div>`).join('')}
   ${+p.tax?`<div class="row between meta"><span>Tax</span><span>${money(p.tax)}</span></div>`:''}
   <div class="totals"><div><span>Company</span><b>${money(co)}</b></div>${mine?`<div><span>Personal</span><b>${money(mine)}</b></div>`:''}<div><span>Paid with</span><b>${p.pay==='me'?'Own money':p.pay==='card'?'Company card':'Not said'}</b></div></div>
@@ -7227,7 +7262,7 @@ function shBuy(){
  return `<div class="wtop"><h1>Report a purchase</h1>${B('close','Close','ghost')}</div>
  <div class="meta">Take a picture of the receipt. The app reads the items so you only check what was for work. Personal stuff stays off and is not paid back.</div>
  ${p.receipt?`<div class="phwrap"><img class="ph" src="${th(p.receipt)}" data-full="${p.receipt}" alt="Receipt">${B('puRcRm','Remove','ghost sm')}</div>`:''}
- <label class="f">${p.receipt?'Retake':'Receipt photo'}<input id="purc" type="file" accept="image/*" data-purc="1"></label>
+ <label class="f">${p.receipt?'Retake':'Receipt photo'}<input id="purc" type="file" accept="image/*" data-purc="1"></label>${camBtn('purc')}
  ${ui.ocr?`<div class="hint">${esc(ui.ocr)}</div>`:''}
  <div class="grid2"><label class="f">Store<input id="puv" data-pu="vendor" value="${esc(p.vendor)}" placeholder="Like Home Depot" list="vendors"></label><label class="f">Date<input id="pud" type="date" data-pu="date" value="${p.date}"></label></div>
  <datalist id="vendors">${vendorNames(['Home Depot',"Lowe's",'Johnstone Supply','Ferguson','Grainger','Winsupply','Carrier Enterprise','Trane Supply','RSD','Amazon','Gas station']).map(v=>`<option value="${esc(v)}">`).join('')}</datalist>
@@ -8268,9 +8303,17 @@ async function photoMove(){if(pmRun||S.demo||!sb||navigator.onLine===false||!acc
    const [a]=await Promise.all([r2Put(key+'.jpg',full.type==='image/jpeg'?full:new Blob([full],{type:'image/jpeg'}),tok),small?r2Put(key+'_t.jpg',small,tok):Promise.resolve(false)]);if(!a)break;
    if(o[k]===v){o[k]=R2+'/'+key+'.jpg';n++;if(n%5===0)save()}}
   if(n){save();later()}}finally{pmRun=false}}
+async function imgDims(file){try{const b=new DataView(await file.slice(0,524288).arrayBuffer());if(b.byteLength<4||b.getUint16(0)!==0xFFD8)return null;let o=2,rot=1,w=0,h=0;
+ while(o+4<=b.byteLength){if(b.getUint8(o)!==0xFF)return null;const m=b.getUint8(o+1),L=b.getUint16(o+2);
+  if(m===0xE1&&o+10<=b.byteLength&&b.getUint32(o+4)===0x45786966){const t=o+10;if(t+8<=b.byteLength){const le=b.getUint16(t)===0x4949,g16=x=>b.getUint16(x,le),g32=x=>b.getUint32(x,le),ifd=t+g32(t+4);if(ifd+2<=b.byteLength){const n=g16(ifd);for(let i=0;i<n;i++){const e=ifd+2+i*12;if(e+10>b.byteLength)break;if(g16(e)===0x0112){rot=g16(e+8);break}}}}}
+  if(m>=0xC0&&m<=0xCF&&m!==0xC4&&m!==0xC8&&m!==0xCC){if(o+9>b.byteLength)return null;h=b.getUint16(o+5);w=b.getUint16(o+7);break}
+  o+=2+L}
+ if(!w||!h)return null;return rot>=5&&rot<=8?{w:h,h:w}:{w,h}}catch(e){return null}}
+async function imgEach(fs,max,limit){const out=[];for(const f of fs)out.push(await imgSmart(f,max,limit));return out}
 async function imgSmart(file,max=1100,limit=220000){
  if(!file)throw new Error('none');if(file.type&&!/^image\//.test(file.type)&&!/\.(heic|heif)$/i.test(file.name))throw new Error('notimg');
- let bmp=null;try{bmp=await createImageBitmap(file,{imageOrientation:'from-image'})}catch(e){}
+ let bmp=null;try{const d=file.size>2e6?await imgDims(file):null;if(d&&Math.max(d.w,d.h)>4096){const k=4096/Math.max(d.w,d.h);bmp=await createImageBitmap(file,{imageOrientation:'from-image',resizeWidth:Math.round(d.w*k),resizeHeight:Math.round(d.h*k),resizeQuality:'high'});if(Math.abs(bmp.width/bmp.height-d.w/d.h)>.02){if(bmp.close)bmp.close();bmp=null}}}catch(e){bmp=null}
+ if(!bmp)try{bmp=await createImageBitmap(file,{imageOrientation:'from-image'})}catch(e){}
  const src=bmp||await new Promise((ok,no)=>{const im=new Image(),u=URL.createObjectURL(file);im.onload=()=>{ok(im)};im.onerror=()=>no(new Error('decode'));im.src=u});
  const W=src.width,H=src.height;const up=await r2Up(src,W,H);if(up){if(bmp&&bmp.close)bmp.close();return up}
  let m=max,q=.72,out='';
@@ -8769,8 +8812,8 @@ function partsChange(t){
  if(t.dataset.svf&&ui.sv){const q=fPart(ui.sv.filters)||{L:'',W:'',T:''};let n=fN(ui.sv.filters);if(t.dataset.svf==='N')n=t.value.trim();else q[t.dataset.svf]=t.value.trim();ui.sv.filters=fMain(q,n);return 1}
  if(t.dataset.sv&&ui.sv){ui.sv[t.dataset.sv]=t.value;if(t.dataset.sv==='rs'||t.dataset.sv==='rsOn')svRsSync(ui.sv);if(t.dataset.sv==='tag'||t.dataset.sv==='lt'){const w=document.getElementById('sv-labwarn');if(w)w.innerHTML=svLabWarn(ui.sv)}if(t.dataset.sv==='tag'){if(ui.sv.guess&&ui.sv.lab==='has'){const h=document.getElementById('sv-taghint');if(h)h.textContent='Use the same number that is on the unit.'}ui.sv.auto=false;ui.sv.guess=false;if(ui.sv.lab==='none'&&t.value.trim()&&!/^[A-Z]+-\d+$/i.test(t.value.trim()))ui.sv.lab='has'}return 1}
  if(t.dataset.svt&&ui.sv){if(t.value){ui.sv.type=t.value;if(ui.sv.auto)ui.sv.tag=svNum(ui.sv.loc,t.value,ui.sv.edit)}render();return 1}
- if(t.dataset.svph&&t.files[0]&&ui.sv){const k=t.dataset.svph,d=ui.sv;{const fs=[...t.files].slice(0,20),pl=k==='plate'||k==='xplate',pk=pl?'plate':'pic';d._ph=d._ph||{};d._ph[pk]=(d._ph[pk]||0)+fs.length;t.value='';render();const done=()=>{d._ph[pk]=Math.max(0,(d._ph[pk]||0)-fs.length)};Promise.all(fs.map(f=>imgSmart(f,pl?1400:1000,pl?260000:150000))).then(xs=>{if(pl)blurCheck(xs.slice());const mk=pl?'plate':'photo';if(!d[mk]&&(k==='photo'||k==='plate'))d[mk]=xs.shift();d.more=(d.more||[]).concat(xs.map(x=>({src:x,k:pl?'plate':'pic',cap:''})));done();if(d.edit&&ui.sv!==d){const u=U(d.edit);if(!u.ghost){(u.more=u.more||[]);d.more.forEach(m=>{if(!u.more.some(x=>x.src===m.src)&&u.photo!==m.src&&u.plate!==m.src)u.more.push(m)});save()}}render();const n=fs.length;toast(n+(pl?' nameplate photo':' unit photo')+(n>1?'s':'')+' added. Tap again for more.');if(d._saveNext&&ui.sv===d&&!(d._ph.pic||d._ph.plate)){d._saveNext=0;svSaveNow()}}).catch(e=>{done();render();photoErr(e)});return 1}}
- if(t.dataset.umore&&t.files[0]){const[x,k]=t.dataset.umore.split('|'),u=U(x);if(u.ghost)return 1;if(viewing()){toast('View only. Tap Back to me to make changes.');return 1}const pl=k==='plate',fs=[...t.files].slice(0,20),pk=pl?'plate':'pic';ui.uph=ui.uph||{};const w=ui.uph[x]=ui.uph[x]||{};w[pk]=(w[pk]||0)+fs.length;t.value='';render();const done=()=>{w[pk]=Math.max(0,(w[pk]||0)-fs.length)};Promise.all(fs.map(f=>imgSmart(f,pl?1400:1000,pl?260000:150000))).then(xs=>{if(pl)blurCheck(xs.slice());const mk=pl?'plate':'photo';if(!u[mk])u[mk]=xs.shift();u.more=(u.more||[]).concat(xs.map(src=>({src,k:pl?'plate':'pic',cap:''})));done();save();render();const n=fs.length;toast(n+(pl?' nameplate photo':' unit photo')+(n>1?'s':'')+' added. Tap again for more.')}).catch(e=>{done();render();photoErr(e)});return 1}
+ if(t.dataset.svph&&t.files[0]&&ui.sv){const k=t.dataset.svph,d=ui.sv;{const fs=[...t.files].slice(0,20),pl=k==='plate'||k==='xplate',pk=pl?'plate':'pic';d._ph=d._ph||{};d._ph[pk]=(d._ph[pk]||0)+fs.length;t.value='';render();const done=()=>{d._ph[pk]=Math.max(0,(d._ph[pk]||0)-fs.length)};imgEach(fs,pl?1400:1000,pl?260000:150000).then(xs=>{if(pl)blurCheck(xs.slice());const mk=pl?'plate':'photo';if(!d[mk]&&(k==='photo'||k==='plate'))d[mk]=xs.shift();d.more=(d.more||[]).concat(xs.map(x=>({src:x,k:pl?'plate':'pic',cap:''})));done();if(d.edit&&ui.sv!==d){const u=U(d.edit);if(!u.ghost){(u.more=u.more||[]);d.more.forEach(m=>{if(!u.more.some(x=>x.src===m.src)&&u.photo!==m.src&&u.plate!==m.src)u.more.push(m)});save()}}render();const n=fs.length;toast(n+(pl?' nameplate photo':' unit photo')+(n>1?'s':'')+' added. Tap again for more.');if(d._saveNext&&ui.sv===d&&!(d._ph.pic||d._ph.plate)){d._saveNext=0;svSaveNow()}}).catch(e=>{done();render();photoErr(e)});return 1}}
+ if(t.dataset.umore&&t.files[0]){const[x,k]=t.dataset.umore.split('|'),u=U(x);if(u.ghost)return 1;if(viewing()){toast('View only. Tap Back to me to make changes.');return 1}const pl=k==='plate',fs=[...t.files].slice(0,20),pk=pl?'plate':'pic';ui.uph=ui.uph||{};const w=ui.uph[x]=ui.uph[x]||{};w[pk]=(w[pk]||0)+fs.length;t.value='';render();const done=()=>{w[pk]=Math.max(0,(w[pk]||0)-fs.length)};imgEach(fs,pl?1400:1000,pl?260000:150000).then(xs=>{if(pl)blurCheck(xs.slice());const mk=pl?'plate':'photo';if(!u[mk])u[mk]=xs.shift();u.more=(u.more||[]).concat(xs.map(src=>({src,k:pl?'plate':'pic',cap:''})));done();save();render();const n=fs.length;toast(n+(pl?' nameplate photo':' unit photo')+(n>1?'s':'')+' added. Tap again for more.')}).catch(e=>{done();render();photoErr(e)});return 1}
  if(t.dataset.uphoto&&t.files[0]){const u=U(t.dataset.uphoto);busy('Adding photo…');imgSmart(t.files[0],1000,150000).then(d=>{u.photo=d;save();render();toast('Unit photo saved')}).catch(photoErr);return 1}
  if(t.dataset.dgp&&ui.dg){partsInput(t);rend(t);return 1}
  if(t.dataset.pu&&ui.pu){ui.pu[t.dataset.pu]=t.value;rend(t);return 1}
