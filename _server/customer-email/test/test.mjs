@@ -33,12 +33,17 @@ ok(L.allowed(L.cfgOf({on:true,k:{done:true},locs:{s1:true}}),'done','s1')==='','
 ok(L.allowed(L.cfgOf({on:true,k:{done:true},locs:{}}),'done','s1')!=='','customer off blocks');
 ok(L.allowed(L.cfgOf({on:false,k:{done:true},locs:{s1:true}}),'done','s1')!=='','company off blocks');
 // In-memory server
-function mem(){const log=[];let n=0;const st={work:[],locs:{s1:{id:'s1',name:'Gavina',contact:'Pat Lee',cemail:'pat@gav.com'}},billing:{s1:{billto:'AP <ap@gav.com>'}},bills:{b1:{id:'b1',loc:'s1'}},quotes:{q1:{id:'q1',loc:'s1'}},units:[{id:'u1',tag:'A/C-#1'},{id:'u2',tag:'A/C-#2'}],people:[{id:'chris',name:'Chris Ramos'},{id:'david',name:'David Muro'}]};
+function mem(){const log=[];let n=0;const st={work:[],locs:{s1:{id:'s1',name:'Gavina',contact:'Pat Lee',cemail:'pat@gav.com'}},billing:{s1:{billto:'AP <ap@gav.com>'}},bills:{b1:{id:'b1',loc:'s1',status:'verified'}},quotes:{q1:{id:'q1',loc:'s1'}},units:[{id:'u1',loc:'s1',tag:'A/C-#1'},{id:'u2',loc:'s1',tag:'A/C-#2'}],people:[{id:'chris',name:'Chris Ramos'},{id:'david',name:'David Muro'}]};
  const db={log,st,async queued(){return log.filter(r=>r.status==='queued'&&['done','visit'].includes(r.kind))},async worksForRef(ref){return st.work.filter(w=>w.id===ref||w.crew===ref)},async worksOn(d){return st.work.filter(w=>w.date===d)},
   async loc(id){return st.locs[id]||null},async bill(id){return st.bills[id]||null},async quote(id){return st.quotes[id]||null},async units(ids){return st.units.filter(u=>ids.includes(u.id))},async people(){return st.people},async billing(id){return st.billing[id]||{}},
   async sentSince(){return log.filter(r=>r.status==='sent').length},async countRef(k,p){return log.filter(r=>r.kind===k&&r.ref.startsWith(p)).length},
   async enqueue(r){if(log.some(x=>x.kind===r.kind&&x.ref===r.ref))return null;const row={id:++n,status:'queued',tries:0,created_at:new Date().toISOString(),...r};log.push(row);return row},
-  async update(id,p){Object.assign(log.find(r=>r.id===id),p)}};return db}
+  async claim(id,tries,to,subject){
+   const r=log.find(r=>r.id===id&&r.status==='queued'&&r.tries===tries);
+   if(!r)return false;
+   Object.assign(r,{status:'sending',to_addr:to,subject});return true
+  },
+  async update(id,p,expected='queued'){const r=log.find(r=>r.id===id&&r.status===expected);if(!r)throw Error('changed');Object.assign(r,p)}};return db}
 const sent=[];const send=async m=>{sent.push(m);return 'id'+sent.length};
 const ON=L.cfgOf({on:true,k:{done:true,visit:true,invoice:true,reminder:true,quote:true},locs:{s1:true}});
 { // Work finished, crew of two
@@ -63,9 +68,9 @@ const ON=L.cfgOf({on:true,k:{done:true,visit:true,invoice:true,reminder:true,quo
  await db.enqueue({kind:'done',ref:'c1',loc:'s1'});const before=sent.length;
  await L.runQueue({db,send,T,cfg:{...ON,max:3}});ok(sent.length===before&&db.log[3].status==='queued'&&/limit/.test(db.log[3].why),'daily limit holds it');
 }
-{ // Email service error: retried, then failed after 5 tries
+{ // Unknown delivery stays held for manual reconciliation
  const db=mem();db.st.work=JSON.parse(JSON.stringify(works));await db.enqueue({kind:'done',ref:'c1',loc:'s1'});const bad=async()=>{throw new Error('boom')};
- for(let i=0;i<6;i++)await L.runQueue({db,send:bad,T,cfg:ON});ok(db.log[0].status==='failed'&&db.log[0].tries===5,'gives up after 5 failed tries');
+ for(let i=0;i<6;i++)await L.runQueue({db,send:bad,T,cfg:ON});ok(db.log[0].status==='failed'&&db.log[0].tries===1,'no blind resend after an uncertain response');
 }
 { // Visit reminders: only from 3 PM Los Angeles time, for tomorrow, once
  const db=mem();const now=new Date('2026-12-15T23:30:00Z');// 3:30 PM in LA
@@ -87,4 +92,22 @@ const ON=L.cfgOf({on:true,k:{done:true,visit:true,invoice:true,reminder:true,quo
  r=await L.sendManual({db,send,T,cfg:ON,kind:'quote',id:'nope',facts:{}});ok(r.error==='not_found','unknown quote');
 }
 ok(L.laDay(new Date('2026-12-16T07:30:00Z'))==='2026-12-15','Los Angeles day');
+{
+ const db=mem(); db.st.work=structuredClone(works);
+ await db.enqueue({kind:'done',ref:'c1',loc:'s1'});
+ const before=sent.length;
+ await Promise.all([1,2].map(()=>L.runQueue({db,send,T,cfg:ON})));
+ ok(sent.length===before+1 && db.log[0].status==='sent','only one worker can reserve the same email');
+ ok(!('body' in db.log[0]),'no message text in log')
+}
+for(const change of [d=>d.work[1].loc='s2',d=>d.units[0].loc='s2',d=>d.work[0].splitFrom='old']){
+ const db=mem(); db.st.work=structuredClone(works);change(db.st);
+ await db.enqueue({kind:'done',ref:'c1',loc:'s1'});const before=sent.length;
+ await L.runQueue({db,send,T,cfg:ON});ok(sent.length===before&&db.log[0].status==='skipped','review incompatible job or unit');
+}
+{
+ const db=mem();db.st.bills.b1.status='draft';const before=sent.length;
+ const r=await L.sendManual({db,send,T,cfg:ON,kind:'invoice',id:'b1',facts:{}});
+ ok(sent.length===before&&r.error==='unverified','draft billing blocked')
+}
 console.log(`customer emails: ${pass} passed, ${fail} failed`);process.exit(fail?1:0);

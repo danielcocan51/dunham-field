@@ -30,7 +30,7 @@ const cors = () => ({
 });
 const j = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...cors(), "Content-Type": "application/json", "Cache-Control": "no-store" } });
-const ready = () => !!(KEY && FROM);
+const ready = () => !!(KEY && FROM && CRON);
 
 const row = (r: any) => (r ? { ...(r.data || {}), id: r.id } : null);
 const db = {
@@ -57,18 +57,31 @@ const db = {
   async people() { const { data } = await admin.from("people").select("id,name,role").eq("active", true).neq("role", "customer"); return data || []; },
   async billing(locId: string) { const { data } = await admin.from("settings").select("data").eq("id", "billing").maybeSingle(); return (data?.data || {})[locId] || {}; },
   async sentSince(iso: string) {
-    const { count } = await admin.from("email_log").select("id", { count: "exact", head: true }).eq("status", "sent").gte("sent_at", iso);
+    const { count, error } = await admin.from("email_log").select("id", { count: "exact", head: true }).eq("status", "sent").gte("sent_at", iso);
+    if (error || count === null) throw new Error("Cannot check delivery limit");
     return count || 0;
   },
   async countRef(kind: string, prefix: string) {
-    const { count } = await admin.from("email_log").select("id", { count: "exact", head: true }).eq("kind", kind).like("ref", prefix.replace(/[%_]/g, "") + "%");
+    const { count, error } = await admin.from("email_log").select("id", { count: "exact", head: true }).eq("kind", kind).like("ref", prefix.replace(/[\\%_]/g, "\\$&") + "%");
+    if (error || count === null) throw new Error("Cannot check delivery limit");
     return count || 0;
   },
   async enqueue(r: Record<string, unknown>) {
     const { data, error } = await admin.from("email_log").insert(r).select("*").maybeSingle();
     return error ? null : data;
   },
-  async update(id: number, patch: Record<string, unknown>) { await admin.from("email_log").update(patch).eq("id", id); },
+  async claim(id: number, tries: number, to: string, subject: string) {
+    const { data, error } = await admin.from("email_log")
+      .update({ status: "sending", to_addr: to, subject, why: "Delivery awaiting confirmation" })
+      .eq("id", id).eq("status", "queued").eq("tries", tries).select("id");
+    if (error) throw new Error("Mail queue unavailable");
+    return data?.length === 1;
+  },
+  async update(id: number, patch: Record<string, unknown>, expected = "queued") {
+    const { data, error } = await admin.from("email_log").update(patch).eq("id", id)
+      .eq("status", expected).select("id");
+    if (error || data?.length !== 1) throw new Error("Mail log changed");
+  },
 };
 async function cfg() { const { data } = await admin.from("settings").select("data").eq("id", "emails").maybeSingle(); return cfgOf(data?.data); }
 
@@ -81,7 +94,8 @@ async function send(m: { to: string; replyTo: string; bcc: string; subject: stri
   });
   const d = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error("Email service said " + r.status + (d?.message ? ": " + d.message : ""));
-  return d?.id || "";
+  if (!d?.id) throw new Error("Missing delivery receipt");
+  return d.id;
 }
 
 Deno.serve(async (req) => {
@@ -105,7 +119,7 @@ Deno.serve(async (req) => {
   const { data: role } = await user.rpc("my_role");
   const { data: acct } = await user.rpc("my_acct_admin");
   const { data: pid } = await user.rpc("my_pid");
-  if (!role || role === "customer") return j({ error: "not_allowed" }, 403);
+  if (!pid || !role || role === "customer") return j({ error: "not_allowed" }, 403);
 
   if (body.action === "status") {
     if (!acct && !["super", "admin", "office", "foreman"].includes(role)) return j({ error: "not_allowed" }, 403);
@@ -113,14 +127,14 @@ Deno.serve(async (req) => {
   }
   if (body.action === "send") {
     const kind = String(body.kind || "");
-    const office = acct || role === "super" || role === "admin" || role === "office" || (kind === "quote" && role === "foreman");
+    const office = role === "super" || role === "admin" || role === "office";
     if (!office) return j({ error: "not_allowed" }, 403);
     if (!ready()) return j({ error: "not_ready" }, 503);
     const r = await sendManual({ db, send, T, cfg: await cfg(), kind, id: String(body.id || ""), facts: body.facts, by: String(pid || "") });
     return j(r, r.error ? (r.error === "not_found" ? 404 : 400) : 200);
   }
   if (body.action === "test") {
-    if (!acct) return j({ error: "not_allowed" }, 403);
+    if (!acct || !["super","admin","office"].includes(role)) return j({ error: "not_allowed" }, 403);
     if (!ready()) return j({ error: "not_ready" }, 503);
     const kind = KINDS.includes(body.kind) ? body.kind : "done";
     const { data: me } = await admin.from("people").select("email").eq("id", String(pid || "")).maybeSingle();
@@ -128,6 +142,7 @@ Deno.serve(async (req) => {
     const c = await cfg();
     const m = T.render(kind, T.sample[kind]);
     const row = await db.enqueue({ kind: "test", ref: "test:" + Date.now(), by_pid: String(pid || "") });
+    if (!row) return j({ error: "log_unavailable" }, 503);
     try {
       await send({ to: me.email, replyTo: c.replyTo, bcc: "", subject: "[Test] " + m.subject, text: m.text, html: m.html });
       if (row) await db.update(row.id, { status: "sent", to_addr: me.email, subject: m.subject, sent_at: new Date().toISOString() });
