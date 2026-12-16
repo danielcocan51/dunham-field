@@ -48,6 +48,7 @@ export type PushRow = {
   realm: string;
   state: "pending" | "done" | "failed";
   request_id: string;
+  payload_hash: string | null;
   attempt: number;
   qbo_type: string | null;
   qbo_id: string | null;
@@ -71,7 +72,7 @@ export type Io = {
   getPush: (bill: string) => Promise<PushRow | null>;
   claimPush: (row: PushRow) => Promise<"ok" | "taken">;   // insert; "taken" when a row already exists
   updatePush: (bill: string, attempt: number, patch: Partial<PushRow>) => Promise<boolean>; // only if attempt still matches
-  deletePush: (bill: string) => Promise<void>;
+  deletePush: (bill: string, expected: PushRow) => Promise<void>;
 };
 
 export type Out = { status: number; body: Record<string, unknown> };
@@ -184,7 +185,7 @@ export function plainFault(status: number, f?: { code?: unknown; Message?: unkno
   const code = String(f?.code ?? "");
   const detail = String(f?.Detail || f?.Message || "").slice(0, 200);
   if (status === 401 || status === 403 || code === "100" || code === "3200" || code === "3100") return "The QuickBooks link needs to be connected again. Ask Daniel to connect it from the Books tab.";
-  if (status === 429 || code === "3001" || code === "003001") return "QuickBooks is busy. Wait a minute, then try again. It will not make a second copy.";
+  if (status === 429 || code === "3001" || code === "003001") return "QuickBooks is busy. Wait a minute, then try again. Use the original details.";
   if (status >= 500) return "QuickBooks is having trouble right now. Try again later. It will not make a second copy.";
   if (code === "610" || code === "2500" || code === "2020" || /invalid reference|object not found/i.test(detail)) return "Something on it is not in QuickBooks anymore: the customer, an item or the tax code. Bring in QuickBooks lists again, then check the invoice.";
   if (code === "6210" || /closed period|closing date/i.test(detail)) return "The invoice date is in a period that is closed in QuickBooks. Ask the office to check the closing date in QuickBooks.";
@@ -231,10 +232,15 @@ export async function draft(d: DraftIn, io: Io): Promise<Out> {
   const as: DraftAs = io.as === "estimate" ? "estimate" : "invoice";
 
   // One QuickBooks record per app invoice. Claim it before calling QuickBooks.
+  const payload = build(d, as);
+  const bytes = new TextEncoder().encode(JSON.stringify([as, payload]));
+  const hash = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)), b => b.toString(16).padStart(2, "0")).join("");
+  let retrying = false;
+  const unknown = (): Out => ({ status: 502, body: { error: "unknown", why: ["The result is unconfirmed. Check QuickBooks before changing this draft."] } });
   let attempt = 1;
   let requestId = io.newId();
   const fresh: PushRow = {
-    bill_id: d.bill, env: io.env, realm: io.realm, state: "pending", request_id: requestId, attempt,
+    bill_id: d.bill, env: io.env, realm: io.realm, state: "pending", request_id: requestId, payload_hash: hash, attempt,
     qbo_type: as, qbo_id: null, doc_no: null, total: null, pid: io.pid, at: new Date(io.now()).toISOString(), note: null,
   };
   if (await io.claimPush(fresh) === "taken") {
@@ -242,18 +248,23 @@ export async function draft(d: DraftIn, io: Io): Promise<Out> {
     if (!row) return { status: 409, body: { error: "busy" } };
     if (row.state === "done") return done(row, true);
     if (row.state === "pending" && io.now() - Date.parse(row.at) < STALE_MS) return { status: 409, body: { error: "busy" } };
+    retrying = row.state === "pending";
+    if (retrying && (row.qbo_type !== as || row.payload_hash !== hash)) {
+      return { status: 409, body: { error: "pending_changed", why: ["The previous request is still unconfirmed. Review the original type and amounts first."] } };
+    }
     // A stale pending row may already have made the record: send the same request id, so QuickBooks
     // hands back the first answer instead of making a second record. A failed row gets a new one.
     attempt = row.attempt + 1;
     requestId = row.state === "pending" ? row.request_id : io.newId();
     const ok = await io.updatePush(d.bill, row.attempt, {
-      state: "pending", attempt, request_id: requestId, qbo_type: as, pid: io.pid, at: new Date(io.now()).toISOString(), note: null,
+      state: "pending", attempt, request_id: requestId, payload_hash: hash, qbo_type: as, pid: io.pid, at: new Date(io.now()).toISOString(), note: null,
     });
     if (!ok) return { status: 409, body: { error: "busy" } };
   }
 
   const fail = async (status: number, body: Record<string, unknown>, note: string) => {
-    await io.updatePush(d.bill, attempt, { state: "failed", note: note.slice(0, 300) });
+    if (retrying) return unknown();
+    if (!await io.updatePush(d.bill, attempt, { state: "failed", note: note.slice(0, 300) })) return unknown();
     return { status, body };
   };
 
@@ -262,18 +273,20 @@ export async function draft(d: DraftIn, io: Io): Promise<Out> {
   if (bad.length) return await fail(400, { error: "check", why: bad }, bad.join(" | "));
 
   let r: { status: number; body: any };
-  try { r = await io.post(as, requestId, build(d, as)); } catch (e) {
+  try { r = await io.post(as, requestId, payload); } catch (e) {
     // Unknown outcome: leave the row pending so a retry reuses the same request id.
-    return { status: 502, body: { error: "unknown", why: ["QuickBooks did not answer. Wait two minutes, then try again. It will not make a second copy."] } };
+    return unknown();
   }
   const rec = r.body && (as === "invoice" ? r.body.Invoice : r.body.Estimate);
   if (r.status !== 200 || !rec || !rec.Id) {
     const f = r.body && r.body.Fault && r.body.Fault.Error && r.body.Fault.Error[0];
+    if (r.status !== 400 || !f?.code) return unknown();
     const msg = f ? String(f.code || "") + " " + String(f.Detail || f.Message || "") : "status " + r.status;
     return await fail(502, { error: "qbo", why: [plainFault(r.status, f)] }, msg);
   }
   const total = +rec.TotalAmt;
-  await io.updatePush(d.bill, attempt, { state: "done", qbo_id: String(rec.Id), doc_no: rec.DocNumber ? String(rec.DocNumber) : null, total, note: null });
+  if (rec.TotalAmt == null || !Number.isFinite(total)) return unknown();
+  if (!await io.updatePush(d.bill, attempt, { state: "done", qbo_id: String(rec.Id), doc_no: rec.DocNumber ? String(rec.DocNumber) : null, total, note: null })) return unknown();
   const body: Record<string, unknown> = {
     ok: true, already: false, as, id: String(rec.Id), no: rec.DocNumber ? String(rec.DocNumber) : null, total, env: io.env,
     at: new Date(io.now()).toISOString(),
@@ -293,10 +306,12 @@ export async function forget(bill: string, io: Io): Promise<Out> {
     // (same request id, no second copy); forgetting now could lead to a second copy.
     return { status: 409, body: { error: "busy", why: ["The last try did not finish. Tap Put in QuickBooks again first. It will not make a second copy."] } };
   }
+  if (row.state === "done" && !row.qbo_id) return { status: 409, body: { error: "unknown" } };
   if (row.qbo_id) {
     const r = await io.read((row.qbo_type === "estimate" ? "estimate/" : "invoice/") + row.qbo_id);
     const rec = r.body && (r.body.Invoice || r.body.Estimate);
     const voided = rec && /voided/i.test(String(rec.PrivateNote || "")) && Math.abs(+rec.TotalAmt || 0) < 0.005;
+    if (r.status === 200 && (!rec || String(rec.Id) !== String(row.qbo_id))) return { status: 502, body: { error: "unknown" } };
     if (r.status === 200 && rec && !voided) {
       return { status: 409, body: { error: "still_there", no: row.doc_no, why: ["It is still in QuickBooks as #" + (row.doc_no || row.qbo_id) + ". Delete or void it there first."] } };
     }
@@ -304,6 +319,6 @@ export async function forget(bill: string, io: Io): Promise<Out> {
     const gone = r.status === 404 || (r.status === 400 && code === "610");
     if (r.status !== 200 && !gone) return { status: 502, body: { error: "qbo", why: [plainFault(r.status, r.body?.Fault?.Error?.[0])] } };
   }
-  await io.deletePush(bill);
+  await io.deletePush(bill, row);
   return { status: 200, body: { ok: true, gone: true } };
 }

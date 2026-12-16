@@ -21,7 +21,9 @@ create table if not exists public.qbo_push (
 );
 
 alter table public.qbo_push enable row level security;
-revoke all on table public.qbo_push from anon, authenticated;
+alter table public.qbo_push add column if not exists payload_hash text;
+revoke all on table public.qbo_push from public, anon, authenticated;
+grant select, insert, update, delete on public.qbo_push to service_role;
 
 -- Undo:
 -- drop table if exists public.qbo_push;

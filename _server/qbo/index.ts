@@ -95,11 +95,12 @@ async function freshToken(c: ReturnType<typeof cfg>, pid: string) {
       : row.refresh_expires,
     updated_at: new Date().toISOString(),
   };
-  await admin.from("qbo_conn").update({
+  const saved = await admin.from("qbo_conn").update({
     ...upd,
     access_token: await seal(SRV, upd.access_token),
     refresh_token: await seal(SRV, upd.refresh_token),
-  }).eq("id", 1);
+  }).eq("id", 1).eq("updated_at", row.updated_at).select("id");
+  if (saved.error || saved.data?.length !== 1) throw new Error("connection_changed");
   return { ...row, ...upd };
 }
 
@@ -157,7 +158,11 @@ async function drafter(c: ReturnType<typeof cfg>, pid: string, realm: string, wa
       if (!WRITE_PATHS.has(path)) throw new Error("write_path"); // never "send", never anything else
       return call("POST", path, body, requestId);
     },
-    getPush: async (bill) => (await sel().eq("bill_id", bill).maybeSingle()).data as PushRow | null,
+    getPush: async (bill) => {
+      const { data, error } = await sel().eq("bill_id", bill).maybeSingle();
+      if (error) throw new Error("push_read");
+      return data as PushRow | null;
+    },
     claimPush: async (row) => {
       const { error } = await admin.from("qbo_push").insert(row);
       if (!error) return "ok";
@@ -169,8 +174,10 @@ async function drafter(c: ReturnType<typeof cfg>, pid: string, realm: string, wa
         .eq("bill_id", bill).eq("attempt", attempt).select("bill_id");
       return !!(data && data.length);
     },
-    deletePush: async (bill) => {
-      await admin.from("qbo_push").delete().eq("env", c.env).eq("realm", rk).eq("bill_id", bill);
+    deletePush: async (bill, expected) => {
+      const { data, error } = await admin.from("qbo_push").delete().eq("env", c.env).eq("realm", rk).eq("bill_id", bill)
+        .eq("state", expected.state).eq("attempt", expected.attempt).eq("request_id", expected.request_id).select("bill_id");
+      if (error || data?.length !== 1) throw new Error("push_changed");
     },
   };
 }
