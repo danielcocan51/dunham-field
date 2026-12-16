@@ -2045,6 +2045,8 @@ function designBar(id){
 }
 /* The satellite photo and the drawing must line up the same on every screen. refWidth is the width (CSS px) of the inline plan when the photo was last lined up on purpose; zoom is stored for that width. Maps without it keep the behavior they had. */
 function mapRef(lm){const r=+(lm&&lm.refWidth);return Number.isFinite(r)&&r>=200&&r<=2400?r:0}
+/* A map saved without refWidth was drawn at a different photo scale on each screen width, so two phones could see the same drawing at different spots on the photo. The first time someone places or moves something on top of the photo, pin the scale to the screen they did it on. */
+function mapPin(l){try{const lm=l&&l.map;if(!lm||!lm.show||mapRef(lm)||l.ghost||ui.lv==='Inside'||(typeof viewing==='function'&&viewing())||(fsOn()&&ui.fsNoImg))return false;const w=fsInW();if(!mapRef({refWidth:w}))return false;lm.refWidth=Math.round(w*100)/100;return true}catch(e){return false}}
 function mapInZ(lm,w){const r=mapRef(lm),z=+lm.zoom||19;return r&&w>0?z+Math.log2(w/r):z}
 function mapInW(el){const sv=el&&el.parentNode&&el.parentNode.querySelector('svg.bp'),w=sv&&sv.getBoundingClientRect?sv.getBoundingClientRect().width:0;return w>0?w:(el&&el.clientWidth)||0}
 let mapInRT=0;
@@ -2075,7 +2077,7 @@ async function findMap(lid){
   const coord=(v,max)=>(typeof v==='number'||(typeof v==='string'&&v.trim()!==''))&&Number.isFinite(+v)&&Math.abs(+v)<=max;
   if(!Array.isArray(j)||!coord(j[0]?.lat,90)||!coord(j[0]?.lon,180)){toast('Could not find that address. Check it in Site notes.');return}
   if(full){fsTimers();fsAbort('',true);fsAlignAt=0;ui.fsDraw=null;ui.fsNoImg=false;document.getElementById('fsmap')?.remove()}
-  l.map={lat:+j[0].lat,lng:+j[0].lon,zoom:19,show:true};ui.mapMove=true;save();render();toast('Map found. Move and zoom it to line up the building.')}
+  l.map={lat:+j[0].lat,lng:+j[0].lon,zoom:19,show:true};{const w=fsInW();if(mapRef({refWidth:w}))l.map.refWidth=Math.round(w*100)/100}ui.mapMove=true;save();render();toast('Map found. Move and zoom it to line up the building.')}
  catch(e){if(active())toast('Could not reach the map service. Check your signal.')}
 }
 function svgPt(svg,e){const pt=svg.createSVGPoint();pt.x=e.clientX;pt.y=e.clientY;return pt.matrixTransform(svg.getScreenCTM().inverse())}
@@ -2177,7 +2179,7 @@ function fsSaveTxt(){if(S.demo)return ['Sample only','demo','Sample data. Nothin
 function fsSaveUpd(){const b=document.getElementById('fssave'),el=b&&b.firstElementChild;if(!el)return;const[t,k,d]=fsSaveTxt();if(el.textContent!==t){el.textContent=t;b.title=d;b.setAttribute('aria-label','Save state: '+d)}el.className='fsst '+k;b.dataset.st=k}
 /* Undo history belongs to one editor session, one person, one role, one site and one level. Opening the editor starts a fresh session. */
 function fsHist(){const k=[ui.fsSess||0,S.me,role(),cur().a,ui.lv].join('|'),h=ui.fsH||(ui.fsH={});return h[k]||(h[k]={u:[],r:[]})}
-function fsUndoAdd(e){const h=fsHist();Object.assign(e,{sess:ui.fsSess||0,by:S.me,lid:cur().a,lv:ui.lv});h.u.push(e);if(h.u.length>60)h.u.shift();h.r=[]}
+function fsUndoAdd(e){mapPin(L(cur().a));const h=fsHist();Object.assign(e,{sess:ui.fsSess||0,by:S.me,lid:cur().a,lv:ui.lv});h.u.push(e);if(h.u.length>60)h.u.shift();h.r=[]}
 const fsAreaOf=(lid,lv,id)=>(((L(lid).plan||{})[lv])||[]).find(a=>a.id===id);
 const fsAreaSnap=a=>a?{id:a.id,x:a.x,y:a.y,w:a.w,h:a.h,label:a.label||'',dash:!!a.dash,buildingId:a.buildingId||'',part:areaPart(a),...(a.outsideScope?{outsideScope:true}:{}),...(a.hatch?{hatch:true}:{}),...(a.vertices?{vertices:a.vertices.map(p=>p.slice())}:{})}:null;
 const fsSame=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
@@ -8955,7 +8957,7 @@ if(a==='chatLeave'){if(viewing())return;if(!confirm('Leave this chat? You will s
   case 'rmArea':{const l=L(cur().a);l.plan[ui.lv]=l.plan[ui.lv].filter(a=>a.id!==v);ui.selArea=null;break}
   case 'mk':if(ui.design)return;if(ui.move&&!ui.d3){ui.mv=ui.mv===v?null:v;break}if(ui.d3){sheet={k:'unit',id:v,fresh:1};break}{const a=ui.usel=ui.usel||[];const i=a.indexOf(v);i>=0?a.splice(i,1):a.push(v)}break;
   case 'bpdrop':{if(ui.design||!ui.move||!ui.mv)return;const sv=b,pt=sv.createSVGPoint();pt.x=e.clientX;pt.y=e.clientY;const q=pt.matrixTransform(sv.getScreenCTM().inverse()),u=U(ui.mv);
-   u.x=Math.max(4,Math.min(96,q.x/4));u.y=Math.max(4,Math.min(96,q.y/2.6));u.lv=ui.lv;toast(u.tag+' placed');ui.mv=null;break}
+   u.x=Math.max(4,Math.min(96,q.x/4));u.y=Math.max(4,Math.min(96,q.y/2.6));u.lv=ui.lv;mapPin(L(cur().a));toast(u.tag+' placed');ui.mv=null;break}
   case 'unit':ui.utab='over';ui.uopen={};ui.uedit=false;ui.uhf='All';sheet={k:'unit',id:v,fresh:1};break;
   case 'work':sheet=null;go('work',v);break;
   case 'asgGo':{const w=WK(v);if(w&&!w.urgent&&asgAck(w))save();sheet=null;go('work',v);break}
