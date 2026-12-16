@@ -300,5 +300,25 @@ eq(check(agreement()), [], "agreement with $0 and credit lines passes");
   ok(!down[0].ok && /did not answer/.test(down[0].why[0]), "practice run when QuickBooks is down");
 }
 
+{
+  const qb = fakeQbo(); const { io, rows, tick } = fakeIo(qb);
+  qb.set({ failNext: "lost" }); await draft(hourly(), io); tick(180000);
+  eq((await draft(hourly(), { ...io, as: "estimate" })).status, 409, "cannot change type while pending");
+  const changed = hourly(); changed.lines[0].desc = "Changed scope";
+  eq((await draft(changed, io)).status, 409, "cannot change payload while pending");
+  eq(qb.posts.length, 1, "changed retries never post");
+  await draft(hourly(), { ...io, read: async () => { throw new Error("offline"); } });
+  eq(rows["b-1001"].state, "pending", "retry lookup failure preserves request");
+}
+{
+  const { io, rows } = fakeIo(fakeQbo());
+  await draft(hourly(), { ...io, post: async () => ({status:503, body:{}}) });
+  eq(rows["b-1001"].state, "pending", "gateway failure remains unconfirmed");
+}
+{
+  const { io } = fakeIo(fakeQbo());
+  const r = await draft(hourly(), { ...io, updatePush: async () => false });
+  eq(r.body.error, "unknown", "absent completion acknowledgment is not success");
+}
 console.log(`draft-test: ${pass} pass, ${fail} fail`);
 process.exit(fail ? 1 : 0);
