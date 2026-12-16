@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="20261216230000">
+<meta name="build" content="20261217000000">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <script>try{var t=localStorage.getItem("dunham-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
@@ -1273,7 +1273,9 @@ async function sync(){
       }else{
       const r=await sb.from(t).delete().eq('id',id).select('id');
       if(owner!==S.uid||viewing()||snap[t][id]!==base)return;
-      if(r.error||noRows(r,id)){bad=true;return}
+      if(r.error){bad=true;return}
+      // Zero rows deleted: if the row is already gone (an earlier reply was lost, or someone else removed it), we are done.
+      if(noRows(r,id)){if(!Array.isArray(r.data)||r.data.length){bad=true;return}const f=await fetchRow(t,id);if(owner!==S.uid||viewing()||snap[t][id]!==base)return;if(f!==null){bad=true;return}}
       delete snap[t][id]
      }
     })}
@@ -3436,25 +3438,35 @@ function vLabels(loc){
  ${list.some(u=>u.labeled===false)?'<div class="meta">After you tape them on, tap Labels are on so the app stops asking.</div>':''}`:'<div class="empty">No units here yet.</div>'}`;
 }
 // Keep the prepared document alive if print() returns before the preview closes.
-let printActive=false;
+// A second tap within a few seconds is ignored; a later one means afterprint was missed, so start over.
+let printActive=false,printAt=0,printDone=null;
 function printPrepared(markup){
  const pq=document.getElementById('printq');
- if(!pq||printActive)return;
- printActive=true;
- let timer;
+ if(!pq)return;
+ if(printActive){if(Date.now()-printAt<3000)return;if(printDone)printDone()}
+ printActive=true;printAt=Date.now();
+ let timer,wait;
  const finish=()=>{
-  clearTimeout(timer);
+  clearTimeout(timer);clearTimeout(wait);
   window.removeEventListener('afterprint',finish);
   document.body.classList.remove('pq');
   pq.textContent='';
-  printActive=false
+  printActive=false;printDone=null
  };
+ printDone=finish;
+ const open=()=>{try{window.print()}catch(e){finish();toast('Could not open print preview. Try again.')}};
  try{
   pq.innerHTML=markup;
   document.body.classList.add('pq');
   window.addEventListener('afterprint',finish);
   timer=setTimeout(finish,120000);
-  window.print()
+  // Give the logo and other pictures a moment to load so they appear on paper.
+  const imgs=[...(pq.querySelectorAll?pq.querySelectorAll('img'):[])].filter(i=>!i.complete);
+  if(!imgs.length){open();return}
+  let left=imgs.length,done=false;
+  const go=()=>{if(done||!printActive)return;done=true;clearTimeout(wait);open()};
+  imgs.forEach(i=>{const one=()=>{if(--left<=0)go()};i.addEventListener('load',one,{once:true});i.addEventListener('error',one,{once:true})});
+  wait=setTimeout(go,1500)
  }catch(e){finish();toast('Could not open print preview. Try again.')}
 }
 function svClick(a,v){switch(a){
