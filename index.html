@@ -3380,6 +3380,28 @@ function vLabels(loc){
  <div class="row">${B('lbPrint','Print '+list.length+' label'+(list.length>1?'s':''),'primary grow')}${list.some(u=>u.labeled===false)&&boss()?B('lbMark','Labels are on','',list.filter(u=>u.labeled===false).map(u=>u.id).join(',')):''}</div>
  ${list.some(u=>u.labeled===false)?'<div class="meta">After you tape them on, tap Labels are on so the app stops asking.</div>':''}`:'<div class="empty">No units here yet.</div>'}`;
 }
+// Keep the prepared document alive if print() returns before the preview closes.
+let printActive=false;
+function printPrepared(markup){
+ const pq=document.getElementById('printq');
+ if(!pq||printActive)return;
+ printActive=true;
+ let timer;
+ const finish=()=>{
+  clearTimeout(timer);
+  window.removeEventListener('afterprint',finish);
+  document.body.classList.remove('pq');
+  pq.textContent='';
+  printActive=false
+ };
+ try{
+  pq.innerHTML=markup;
+  document.body.classList.add('pq');
+  window.addEventListener('afterprint',finish);
+  timer=setTimeout(finish,120000);
+  window.print()
+ }catch(e){finish();toast('Could not open print preview. Try again.')}
+}
 function svClick(a,v){switch(a){
  case 'svStart':svStart(v);go('survey',v);return 1;
  case 'svSet':{if(!ui.sv)return 1;const i=v.indexOf('|'),k=v.slice(0,i),x=v.slice(i+1),d=ui.sv;d[k]=x;d.guess=false;if(k==='reach'&&x==='no')d.status='Unknown';if(k==='status'&&x!=='Unknown')d.reach='yes';if(k==='type'&&d.auto)d.tag=svNum(d.loc,x,d.edit);if(k==='lab'){if(x==='has'&&d.auto){d.tag='';d.auto=false}else if(x==='none'&&!d.tag){d.tag=svNum(d.loc,d.type,d.edit);d.auto=true}}ui.svWarn=0;return 1}
@@ -3445,7 +3467,7 @@ function svClick(a,v){switch(a){
  case 'ccPick':{const[x,y,n]=v.split('|');Object.assign(ui.cc,{a:x,b:y,n});setTimeout(()=>{const e=document.getElementById('ccout');if(e)e.scrollIntoView({behavior:scrollMode(),block:'start'})},30);return 1}
  case 'lbAll':ui.lbAll=v==='1';ui.lbOne=0;return 1;
  case 'lbSz':ui.lbSz=v==='big'?'big':'std';return 1;
- case 'lbPrint':{const g=document.getElementById('lbls'),pq=document.getElementById('printq');if(!g||!pq)return 1;pq.innerHTML='<div class="'+esc(g.className)+'">'+g.innerHTML+'</div>';document.body.classList.add('pq');let t=0;const off=()=>{clearTimeout(t);removeEventListener('afterprint',off);document.body.classList.remove('pq')};addEventListener('afterprint',off);t=setTimeout(off,120000);setTimeout(()=>{try{window.print()}catch(e){off()}},50);return 0}
+ case 'lbPrint':{const g=document.getElementById('lbls');if(!g)return 1;printPrepared('<div class="'+esc(g.className)+'">'+g.innerHTML+'</div>');return 0}
  case 'lbMark':{if(viewing()){toast('View only. Tap Back to me to make changes.');return 1}const ids=v.split(',').filter(Boolean);ids.forEach(i=>{const u=U(i);if(!u.ghost)u.labeled=true});save();toast(ids.length+' unit'+(ids.length>1?'s':'')+' marked as labeled');return 1}
  case 'uFix':ui.utab='specs';ui.uedit=true;return 1;
  case 'uPhotos':ui.utab='specs';ui.uedit=true;setTimeout(()=>{const e=document.getElementById('uphoto');if(e)e.scrollIntoView({behavior:scrollMode(),block:'center'})},60);return 1;
@@ -7353,7 +7375,7 @@ function parts2Click(a,v){
  case 'chkGo':sheet=null;ui.typeF='nochk';ui.move=false;ui.mv=null;ui.design=false;ui.mapMove=false;ui.pv='list';go('place',v);return 1;
  case 'rep':go('ureport',v);return 1;
  case 'repK':ui.repK=v;return 1;
- case 'repPrint':{const g=document.getElementById('repdoc'),pq=document.getElementById('printq');if(!g||!pq)return 1;pq.innerHTML=g.outerHTML;document.body.classList.add('pq');setTimeout(()=>{try{window.print()}catch(e){}document.body.classList.remove('pq')},50);return 0}
+ case 'repPrint':{const g=document.getElementById('repdoc');if(!g)return 1;printPrepared(g.outerHTML);return 0}
  case 'repCsv':{const r=repData(v,ui.repK||'status');invDownload(r.file+'.csv',[r.cols,...r.rows,...(r.extra.length?[[],...r.extra]:[])]);toast('Spreadsheet downloaded');return 0}
  case 'repCopy':{const r=repData(v,ui.repK||'status'),t=[r.title,r.sub,'',r.cols.join('\t'),...r.rows.map(x=>x.join('\t')),...(r.extra.length?['',...r.extra.map(x=>x.join('\t'))]:[])].join('\n');const b=document.querySelector('[data-a=repCopy]');copy(t,b||document.createElement('b'));return 0}
  case 'uhf':ui.uhf=v;return 1;
@@ -8732,7 +8754,7 @@ if(a==='chatLeave'){if(viewing())return;if(!confirm('Leave this chat? You will s
   case 'qcopy':return copy(quoteText(QQ(v)),b);
   case 'qdel':if(ui.qdel!==v){ui.qdel=v;break}S.quotes=S.quotes.filter(q=>q.id!==v);ui.qdel=null;if(cur().v==='quote')back();toast('Quote deleted');break;
   case 'qdup':{const o=QQ(v),q=JSON.parse(JSON.stringify(o));delete q._log;Object.assign(q,{id:uid(),no:qNo(),qd:mdY(today()),date:today(),by:S.me,status:'draft',valid:D(30)});delete q.job;S.quotes.unshift(q);stack[stack.length-1]={v:'quote',a:q.id};anim=true;scrollTo(0,0);toast('Copied as quote '+q.no);break}
-  case 'qprint':{const q=QQ(v),pq=document.getElementById('printq');pq.innerHTML=`<div class="qdoc"><img src="logo-light.svg" alt="Dunham HVAC" style="width:200px"><pre>${esc(quoteText(q))}</pre></div>`;document.body.classList.add('pq');setTimeout(()=>{try{window.print()}catch(e){}document.body.classList.remove('pq')},50);return}
+  case 'qprint':{const q=QQ(v);if(q)printPrepared(`<div class="qdoc"><img src="logo-light.svg" alt="Dunham HVAC" style="width:200px"><pre>${esc(quoteText(q))}</pre></div>`);return}
   case 'quotes':go('quotes');break;
   case 'verify':{const bl=S.bills.find(q=>q.id===v);if(!bl){toast('That invoice is not here anymore.');return}if(bl.status!=='draft'){toast('That invoice is already verified.');return}if(!canVerify()){toast('You do not have access to verify invoices.');return}if(billRet(bl).length){toast('This order was sent back for a fix. Verify it after the tech sends it again.');return}taxFreeze(bl);qbFreeze(bl);bl.status='verified';if(sheet&&sheet.k==='bchk')sheet=null;toast('Verified');break}
   case 'unverify':{const bl=S.bills.find(q=>q.id===v);if(!bl){toast('That invoice is not here anymore.');return}if(bl.status==='draft'){toast('That invoice is already open.');return}if(!canReopen()){toast('Only accounting can reopen an invoice.');return}if(qbMade(bl)){toast('This invoice is in QuickBooks as #'+(bl.qbDraft.no||bl.qbDraft.id)+'. Delete or void it in QuickBooks, then tap Unlink on its QuickBooks copy, before you reopen it.');return}if(bl.qbDraft&&bl.qbDraft.demo)delete bl.qbDraft;qbThaw(bl);bl.status='draft';ui.bf='draft';break}
