@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="20261217080000">
+<meta name="build" content="20261217120000">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <script>try{var t=localStorage.getItem("dunham-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
@@ -1401,7 +1401,7 @@ function onChange(t,p){
  later();
 }
 async function refetchRow(t,id){const owner=S.uid;try{const{data,error}=await sb.from(t).select('id,data,updated_at').eq('id',id).maybeSingle();if(owner!==S.uid||error||!data||!data.data)return;onChange(t,{eventType:'UPDATE',new:data})}catch(e){}}
-let liveCh=null;function live(){if(liveCh||!sb)return;const ch=liveCh=sb.channel('dunham');[...TABLES,'settings','people'].forEach(t=>ch.on('postgres_changes',{event:'*',schema:'public',table:t},p=>onChange(t,p)));ch.subscribe();hereLive()}
+let liveCh=null;function live(){if(liveCh||!sb)return;const ch=liveCh=sb.channel('dunham');[...TABLES,'settings','people'].forEach(t=>ch.on('postgres_changes',{event:'*',schema:'public',table:t},p=>onChange(t,p)));ch.subscribe();hereLive();locSync()}
 
 let IXV=0;const IX={};const ix=(k,arr,id)=>{if(id==null||id==='')return undefined;let m=IX[k];if(!m||m.arr!==arr||m.v!==IXV)m=IX[k]={arr,v:IXV,map:new Map(arr.map(o=>[o.id,o]))};let o=m.map.get(id);if(!o){o=arr.find(x=>x.id===id);if(o)m.map.set(id,o)}return o};
 const GH={};const ghost=(k,id,o)=>GH[k+id]||(GH[k+id]={id,ghost:1,...o});
@@ -1747,7 +1747,7 @@ function vBoard(){
  if(ui.bmode==='list')return `${role()==='foreman'||(role()==='admin'&&worksJobs(me()))?clockCard():''}<div class="row between"><h1>Board</h1><span class="row">${B('new',I.plus+'New work','primary icon')}</span></div>${tog}${vList()}`;
  return `${walkBanner()}${role()==='foreman'||(role()==='admin'&&worksJobs(me()))?clockCard():''}<div class="row between"><h1>Board</h1>${B('new',I.plus+'New work','primary icon')}</div><div class="row between">${tog}<span class="row" style="gap:6px">${boss()?B('walk','Walk-through','chip'):''}${acctAdmin()&&clockOn()?B('clockPage','Time clock','chip'):''}${role()==='admin'?B('team','Team','chip'):''}</span></div>
  ${boss()?setupCard():''}<div class="stat glance${od?' four':''}">${un?`<button type="button" class="warnv" data-a="laneGo" data-v="none" aria-label="${un} need a person. Show them"><b>${un}</b>Need a person</button>`:`<div><b>0</b>Need a person</div>`}${urg?`<button type="button" class="badv" data-a="bList" data-v="urg" aria-label="${urg} urgent. Show them"><b>${urg}</b>Urgent</button>`:`<div><b>0</b>Urgent</div>`}${od?`<button type="button" class="warnv" data-a="bList" data-v="over" aria-label="${od} overdue. Show them"><b>${od}</b>Overdue</button>`:''}${dn?`<button type="button" class="goodv" data-a="bList" data-v="done" aria-label="${dn} done today. Show them"><b>${dn}</b>Done today</button>`:`<div><b>0</b>Done today</div>`}</div>
- ${boardFollowUps()}
+ ${boardFollowUps()}${teamNowCard()}
  <h2 class="sechead">Dispatch</h2>
  <div class="row">${[['today','Today'],['week','Next 7 days'],['all','Everything']].map(([k,t])=>B('range',t,'chip'+(ui.range===k?' on':''),k)).join('')}</div>
  <div class="lanejump"><span class="meta">Jump to:</span>${lanes.map(l=>B('laneGo',esc(l.name.replace(/ \(sample\)$/,'').split(' ')[0])+' <span class="ljn">'+vis.filter(w=>(w.who||null)===l.id&&w.status!=='done').length+'</span>','chip',l.id||'none')).join('')}</div>
@@ -1976,7 +1976,7 @@ function fsMarks(us,lv,k,selId){
   return `<g class="mk fsmk${sel?' sel':''}" data-fsu="${u.id}" data-x="${x*4}" data-y="${y*2.6}" transform="translate(${x*4} ${y*2.6}) scale(${ms})" aria-label="${esc(u.tag)}, ${SW[u.status]||'Unknown'}">${bpMarker(u,x,y,sel,true,ms)}</g>`}).join('')
 }
 function bpOptions(){
- return `<div class="row">${B('fsNames',ui.bpNames?'Hide tags':'Show tags','chip'+(ui.bpNames?' on':''))}${OUTDOOR.includes(ui.lv)?B('fsSolo',ui.bpSolo?'Show all levels':'Isolate '+ui.lv,'chip'+(ui.bpSolo?' on':'')):''}${fsOn()&&OUTDOOR.includes(ui.lv)&&'geolocation' in navigator?B('fsMe',ui.fsMe?'Hide where I am':'Show where I am','chip'+(ui.fsMe?' on':'')):''}</div>`
+ return `<div class="row">${B('fsNames',ui.bpNames?'Hide tags':'Show tags','chip'+(ui.bpNames?' on':''))}${OUTDOOR.includes(ui.lv)?B('fsSolo',ui.bpSolo?'Show all levels':'Isolate '+ui.lv,'chip'+(ui.bpSolo?' on':'')):''}${fsOn()&&OUTDOOR.includes(ui.lv)&&locSee()?B('fsTeam',ui.fsTeamOff?'Show people':'Hide people','chip'+(ui.fsTeamOff?'':' on')):''}${fsOn()&&OUTDOOR.includes(ui.lv)&&!locShare()&&'geolocation' in navigator?B('fsMe',ui.fsMe?'Hide where I am':'Show where I am','chip'+(ui.fsMe?' on':'')):''}</div>`
 }
 const bpTools={outline:'Trace outline',box:'Rectangle',hatch:'Access hatch',dash:'Dashed zone',exclude:'Red zone · outside scope'};
 function bpMenu(){return `<div class="bpchoices">${Object.entries(bpTools).map(([kind,title])=>B('fsTrace',title,kind==='outline'?'primary':'',kind)).join('')}</div>`}
@@ -2141,7 +2141,54 @@ let fsMeW=null,fsMeAt=null;
 function fsLL2D(lm,lat,lng){const C=window.L&&window.L.CRS&&window.L.CRS.EPSG3857;if(!C||!lm)return null;const z=lm.zoom||19,kin=(mapRef(lm)||fsInW())/400,c=C.latLngToPoint(window.L.latLng(lm.lat,lm.lng),z),p=C.latLngToPoint(window.L.latLng(lat,lng),z);return [200+(p.x-c.x)/kin,130+(p.y-c.y)/kin]}
 function fsMeOff(){if(fsMeW!=null&&navigator.geolocation){try{navigator.geolocation.clearWatch(fsMeW)}catch(e){}}fsMeW=null;fsMeAt=null}
 function fsMeOn(){if(!navigator.geolocation){toast('This phone can\u2019t share its location with the app.');ui.fsMe=false;return}if(fsMeW!=null)return;fsMeW=navigator.geolocation.watchPosition(p=>{fsMeAt={lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy,at:Date.now()};if(!fsOn()||!ui.fsMe)return;const g=document.querySelector('#fssvg .fsme'),l=L(cur().a),d=l&&l.map&&fsLL2D(l.map,fsMeAt.lat,fsMeAt.lng);if(g&&d){g.dataset.x=d[0];g.dataset.y=d[1];fsApply&&fsApply()}else render()},e=>{fsMeOff();ui.fsMe=false;toast(e&&e.code===1?'Location is blocked for this site on this phone. Allow it in the browser settings to see where you are.':'Couldn\u2019t find where you are right now.');render()},{enableHighAccuracy:true,maximumAge:5000,timeout:20000})}
-function fsMeDot(lm,k){if(!ui.fsMe||!fsMeAt||!lm||!OUTDOOR.includes(ui.lv))return '';const d=fsLL2D(lm,fsMeAt.lat,fsMeAt.lng);if(!d||d[0]<-400||d[0]>800||d[1]<-300||d[1]>560)return '';const ms=24/(20*k);return `<g class="fsme" data-x="${d[0]}" data-y="${d[1]}" transform="translate(${d[0]} ${d[1]}) scale(${ms})" pointer-events="none"><circle r="9" fill="#2b7bff" fill-opacity=".25"/><circle r="5" fill="#2b7bff" stroke="#fff" stroke-width="2"/></g>`}
+function fsMeDot(lm,k){const at=fsMeAt||(locShare()?locMine:null);if(!(ui.fsMe||locShare())||!at||!lm||!OUTDOOR.includes(ui.lv))return '';const d=fsLL2D(lm,at.lat,at.lng);if(!d||d[0]<-400||d[0]>800||d[1]<-300||d[1]>560)return '';const ms=24/(20*k);return `<g class="fsme mine" data-x="${d[0]}" data-y="${d[1]}" transform="translate(${d[0]} ${d[1]}) scale(${ms})" pointer-events="none"><circle r="9" fill="#2b7bff" fill-opacity=".25"/><circle r="5" fill="#2b7bff" stroke="#fff" stroke-width="2"/></g>`}
+/* Where the team is. While the app is open, each worker's phone shares its latest spot with the team. Customers never share or see it.
+   One row per person holds only the latest spot. It is taken off when the app is closed or put away, so no history is kept.
+   It needs the live_loc table from _server/db/live_loc.sql. Until that is in the database, sharing stays quiet and nothing shows. */
+const LOC_FRESH=5*60*1000,LOC_EVERY=45*1000,LOC_OK='dunham-loc-ok';
+let locW=null,locMine=null,locSent={at:0,lat:0,lng:0},locCh=null,locT=0,locMissing=0,locLoaded=0,locPaintT=0;const teamLoc={};
+const locOn=()=>!!S.me&&!S.demo&&!!sb&&!viewing()&&!!role()&&role()!=='customer'&&S.prefs.liveLoc!==false&&!locMissing;
+const locOk=()=>{try{return localStorage.getItem(LOC_OK)==='1'}catch(e){return false}};
+const locShare=()=>locOn()&&locOk()&&'geolocation' in navigator;
+/* The demo shows two sample workers at the sample plant so the map and board can be tried. */
+const locSee=()=>locOn()||(S.demo&&S.prefs.liveLoc!==false);
+function locDemo(){if(!S.demo||locLoaded)return;locLoaded=1;const l=S.locs.find(x=>x.map&&Number.isFinite(+x.map.lat)),ws=S.people.filter(p=>p.id!==S.me&&p.role!=='customer'&&worksJobs(p)).slice(0,2);if(!l)return;ws.forEach((p,i)=>{teamLoc[p.id]={lat:+l.map.lat+(i?-.00025:.0003),lng:+l.map.lng+(i?.0004:-.0002),acc:8,at:Date.now()-(i?120000:20000)}})}
+const locNoTable=e=>!!e&&(e.code==='42P01'||e.code==='PGRST205'||/live_loc/i.test(String(e.message||''))&&/exist|schema cache/i.test(String(e.message||'')));
+function locDist(a,b){if(!a||!b||!Number.isFinite(+a.lat)||!Number.isFinite(+b.lat))return 1e9;const R=6371000,r=Math.PI/180,dl=(b.lat-a.lat)*r,dn=(b.lng-a.lng)*r,x=Math.sin(dl/2)**2+Math.cos(a.lat*r)*Math.cos(b.lat*r)*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(x))}
+function locFresh(){locDemo();const now=Date.now();return Object.entries(teamLoc).filter(([pid,v])=>pid!==S.me&&v&&now-v.at<LOC_FRESH&&P(pid)).map(([pid,v])=>({pid,...v}))}
+function locPaint(){clearTimeout(locPaintT);locPaintT=setTimeout(()=>{if(fsGest||picking())return;if(fsOn()&&OUTDOOR.includes(ui.lv)||cur().v==='board')render()},400)}
+function locSet(r){if(!r||!r.person_id)return;const at=Date.parse(r.at)||Date.now();teamLoc[r.person_id]={lat:+r.lat,lng:+r.lng,acc:+r.acc||0,at}}
+async function locLoad(){if(!locOn()||locLoaded)return;locLoaded=1;try{const since=new Date(Date.now()-LOC_FRESH*2).toISOString(),{data,error}=await sb.from('live_loc').select('person_id,lat,lng,acc,at').gte('at',since);
+  if(error){if(locNoTable(error)){locMissing=1;locStop()}else{locLoaded=0;console.warn(error)}return}
+  (data||[]).forEach(locSet);locPaint();
+  if(!locCh){locCh=sb.channel('dunham-loc');locCh.on('postgres_changes',{event:'*',schema:'public',table:'live_loc'},p=>{if(p.eventType==='DELETE'){const id=p.old&&p.old.person_id;if(id&&id!==S.me)delete teamLoc[id]}else locSet(p.new);locPaint()}).subscribe()}
+ }catch(e){locLoaded=0;console.warn(e)}}
+async function locSend(force){if(!locShare()||!locMine)return;const now=Date.now(),mv=locDist(locMine,locSent);if(!force&&now-locSent.at<LOC_EVERY&&(mv<30||now-locSent.at<10000))return;
+ locSent={at:now,lat:locMine.lat,lng:locMine.lng};
+ try{const {error}=await sb.from('live_loc').upsert({person_id:S.me,lat:locMine.lat,lng:locMine.lng,acc:Math.round(locMine.acc||0),at:new Date().toISOString()});if(error){if(locNoTable(error)){locMissing=1;locStop()}else console.warn(error)}}catch(e){console.warn(e)}}
+function locStart(){if(!locOn())return;locLoad();if(!locShare()||locW!=null||document.visibilityState==='hidden')return;
+ try{locW=navigator.geolocation.watchPosition(p=>{locMine={lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy,at:Date.now()};fsMeAt=fsMeAt&&fsMeW!=null?fsMeAt:locMine;locSend();
+   if(fsOn()&&OUTDOOR.includes(ui.lv)){const g=document.querySelector('#fssvg .fsme.mine'),l=L(cur().a),d=l&&l.map&&fsLL2D(l.map,locMine.lat,locMine.lng);if(g&&d){g.dataset.x=d[0];g.dataset.y=d[1];fsApply&&fsApply()}else locPaint()}},
+  e=>{if(locW!=null)try{navigator.geolocation.clearWatch(locW)}catch(_){}locW=null;if(e&&e.code===1&&!ui.locSaid){ui.locSaid=1;toast('Location is blocked for this app on this phone, so the team can\u2019t see where you are. Allow it in the browser settings.')}},{enableHighAccuracy:true,maximumAge:15000,timeout:30000})}catch(e){locW=null}
+ clearInterval(locT);locT=setInterval(()=>locSend(),20000)}
+function locStop(drop){if(locW!=null&&navigator.geolocation)try{navigator.geolocation.clearWatch(locW)}catch(e){}locW=null;clearInterval(locT);locT=0;
+ if(drop&&sb&&S.me&&!S.demo&&!locMissing&&locSent.at){locSent={at:0,lat:0,lng:0};try{sb.from('live_loc').delete().eq('person_id',S.me).then(()=>{},()=>{})}catch(e){}}}
+function locSync(){if(locShare())locStart();else{locStop(true);if(locOn())locLoad()}}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')locStop(true);else locSync()});
+addEventListener('pagehide',()=>locStop(true));
+/* The one-time notice. Sharing starts only after the person has read it and tapped OK, which is also when the phone asks for location. */
+function locBar(){if(!locOn()||locOk()||!('geolocation' in navigator)||cur().v==='plan')return '';
+ return `<div class="card locbar"><h2>The team can see where you are</h2><div class="meta">While Dunham HVAC Field is open on this phone, everyone on the team can see your spot on the map. It stops when you close the app or put the phone away. Only your latest spot is kept, never a history, and customers can\u2019t see it.</div>${B('locOk','OK','primary')}</div>`}
+/* People shown on a site's satellite map: the latest spot of each worker who is live, with their initials. */
+function fsTeamDots(lm,k){if(ui.fsTeamOff||!lm||!OUTDOOR.includes(ui.lv)||!locSee())return '';const ms=24/(20*k);
+ return locFresh().map(v=>{const d=fsLL2D(lm,v.lat,v.lng);if(!d||d[0]<-400||d[0]>800||d[1]<-300||d[1]>560)return '';const p=P(v.pid),ini=esc(initials(p.name||'?'));
+  return `<g class="fsme fsteam" data-x="${d[0]}" data-y="${d[1]}" transform="translate(${d[0]} ${d[1]}) scale(${ms})" pointer-events="none" aria-label="${esc(p.name)}"><circle r="10" fill="#0a8f6a" fill-opacity=".22"/><circle r="6" fill="#0a8f6a" stroke="#fff" stroke-width="2"/><text y="-11" text-anchor="middle" font-size="9" font-weight="700" fill="#fff" stroke="#0a8f6a" stroke-width="2.5" paint-order="stroke">${ini}</text></g>`}).join('')}
+/* Board card: who is live now and which customer site they are at or nearest to. */
+function locNear(v){let best=null;S.locs.forEach(l=>{if(l.archived||l.ghost)return;const p=sitePinNow(l.id);if(!p)return;const d=locDist(v,p);if(!best||d<best.d)best={l,d}});return best}
+function teamNowCard(){if(!locSee())return '';const xs=locFresh();if(!xs.length&&!locShare())return '';
+ const rows=xs.sort((a,b)=>String(P(a.pid).name).localeCompare(String(P(b.pid).name))).map(v=>{const n=locNear(v),mi=n?n.d/1609.34:0,ago=Math.max(0,Math.round((Date.now()-v.at)/60000)),where=!n?'Location shared':n.d<250?'At '+esc(n.l.name):(mi<10?mi.toFixed(1):Math.round(mi))+' mi from '+esc(n.l.name);
+  return `<div class="row between"><span><b>${esc(P(v.pid).name)}</b><br><span class="meta">${where} · ${ago?ago+' min ago':'just now'}</span></span>${n&&n.d<250?B('place','Open','sm',n.l.id):''}</div>`});
+ return `<div class="card"><h2>Where everyone is</h2>${rows.length?rows.join(''):'<div class="meta">Nobody else has the app open right now.</div>'}<div class="meta">Shows people who have the app open. It updates about once a minute.</div></div>`}
 /* Discard any finger gesture in progress. A drag goes back to where it started and nothing is saved. */
 function fsAbort(m,quiet){const d=fsGest;fsGest=null;fsDragCls(0);fsPtrs.clear();fsG.busy=0;if(d&&d.k==='obj'){fsDragUndo(d,true);if(m)toast(m);if(!quiet)render()}}
 function fsTimers(){clearTimeout(ui.fsMT);clearTimeout(ui.fsWT);ui.fsMT=ui.fsWT=0}
@@ -2334,7 +2381,7 @@ function vPlan(lid){
  if(can)tools.push(tb('fsEdit',I.pen,ed?'Editing':'Edit',ed?'on':'','',ed?'Stop editing':'Edit the layout'));
  tools.push(tb('fsDraw',I.layers,'More',dr==='more'?'on':'','more','More options'));
  return `<div class="fsed${drawer?' hasdrawer':''}${ed?' editing':''}${ui.mapMove&&ed?' aligning':''}" id="fsed">
- <div class="fsstage" id="fsstage" ${drawer?'inert':''}>${sm?`<div id="fsmap" data-k="${esc(lid+'|'+ui.lv)}"></div>`:''}<svg class="bp fsbp${ed?' designing':''}" id="fssvg" viewBox="0 0 400 260" preserveAspectRatio="none" role="img" aria-label="${esc(l.name)} ${ui.lv.toLowerCase()} blueprint">${drawing(ui.lv,'s',lid,sm,k)}${fsMarks(here,ui.lv,k,sel&&sel.id)}${bpPreview(draft,k)}${sm&&l.map?fsMeDot(l.map,k):''}</svg>${sm?'<div class="fsattr">Imagery © Esri, Maxar, Earthstar Geographics</div>':''}</div>
+ <div class="fsstage" id="fsstage" ${drawer?'inert':''}>${sm?`<div id="fsmap" data-k="${esc(lid+'|'+ui.lv)}"></div>`:''}<svg class="bp fsbp${ed?' designing':''}" id="fssvg" viewBox="0 0 400 260" preserveAspectRatio="none" role="img" aria-label="${esc(l.name)} ${ui.lv.toLowerCase()} blueprint">${drawing(ui.lv,'s',lid,sm,k)}${fsMarks(here,ui.lv,k,sel&&sel.id)}${bpPreview(draft,k)}${sm&&l.map?fsTeamDots(l.map,k)+fsMeDot(l.map,k):''}</svg>${sm?'<div class="fsattr">Imagery © Esri, Maxar, Earthstar Geographics</div>':''}</div>
  <div class="fstop">${draft?B('fsCancel','Cancel','primary fsdone'):B('fsDone','Done','primary fsdone')}<select ${draft?'disabled ':''}id="fslv"  aria-label="Level">${LV.map(x=>`<option value="${x}"${x===ui.lv?' selected':''}>${x} · ${all.filter(u=>lvOf(u)===x).length}</option>`).join('')}</select><span class="fsname">${esc(l.name)}</span>${(()=>{const all=mapMates(lid),ms=all.filter(p=>p!==S.me).map(p=>fName(P(p))||'Someone');if(!ms.length&&!all.includes(S.me))return '';const full=ms.length?andJoin(ms)+(ms.length>1?' are':' is')+' mapping this site too. Changes from each phone are kept.':'This map is open on your other phone too.';return `<span class="fsmates" role="status" aria-label="${esc(full)}" title="${esc(full)}"><i></i>${esc(ms.length?(ms.length>1?ms[0]+' +'+(ms.length-1):ms[0]+' here'):'Other phone')}</span>`})()}<button type="button" id="fssave" class="fssave" data-a="fsRetry" role="status" aria-live="polite"><span class="fsst"></span></button></div>
  ${bpStrip(ed,draft)}${draft?'':drawer||card}<div class="fstool${draft?' bpfinish':''}" role="toolbar" aria-label="Blueprint tools">${draft?B('fsCorner','Undo point')+B('fsFinish','Finish','primary'):tools.join('')}</div></div>`;
 }
@@ -2466,6 +2513,7 @@ function fsClick(a,v){
  if(!/^fs/.test(a))return 0;
  if(a==='fsKeepPhoto'){mapKeepPhoto(v);return 1}
  if(a==='fsNames'){ui.bpNames=!ui.bpNames;return 1}
+ if(a==='fsTeam'){ui.fsTeamOff=!ui.fsTeamOff;render();return 1}
  if(a==='fsMe'){ui.fsMe=!ui.fsMe;if(ui.fsMe){fsMeOn();toast('Your blue dot shows on this phone only. Nobody else sees it.')}else fsMeOff();return 1}
  if(a==='fsSolo'){ui.bpSolo=!ui.bpSolo;return 1}
  if(a==='fsLayer'){if(fsOn())bpSwitch(v);return 1}
@@ -4994,7 +5042,7 @@ function makeBill(loc,ws,r){
   if(h&&anyPay()&&payWho(w)&&!payOf(payWho(w)))flags.push('Set '+pName(payWho(w))+"'s hourly pay in Team. Our labor cost uses the usual "+money(PR().cost)+' an hour for now.');
   if(jm==='flat')lines.push({desc:(xb?'Extra work, set price: ':'Flat rate visit: ')+billTitle(w)+tags+(w.tasks&&w.tasks.some(x=>x.done)?' · '+taskSum(w.tasks.filter(x=>x.done),w):''),job:w.id,xb:xb?1:undefined,qty:1,cost:+(h*rateFor(w)*ot).toFixed(2),price:+((xb?(w.xp??bl.xflat??0):(bl.flat||0))*(w.ot?PR().ot:1)).toFixed(2)});
   else if(h)lines.push({xb:xb?1:undefined,desc:'Labor'+crewTxt(gn)+(w.ot?' (after hours)':'')+(jm==='contract'?' (covered)':xb?' (extra work, not in the agreement)':'')+': '+billTitle(w)+tags+(w.tasks&&w.tasks.some(x=>x.done)?' · '+taskSum(w.tasks.filter(x=>x.done),w):''),job:w.id,qty:h,cost:+(rateFor(w)*ot).toFixed(2),price:jm==='contract'?0:+(labHr(loc,gn,gm)*ot).toFixed(2)});
-  w.parts.forEach(p=>{if(p.owner==='cust'){lines.push({desc:"From the customer's inventory, no charge: "+p.name,qty:p.qty||1,cost:0,price:0,cust:1});return}const okN=x=>x!=null&&x!==''&&!isNaN(+x),same=x=>invKey(x.name)===invKey(p.name),sc=(S.stock||[]).find(x=>okN(x.cost)&&same(x)),known=p.cost??p.price??(sc?+sc.cost:bookCost(p.name));if(known==null)flags.push('Set a price for '+p.name+'. It is not in the parts list yet.');const c=+known||0,st=p.purchase?null:(S.stock||[]).find(x=>okN(x.sell)&&same(x)),sp=okN(p.sell)?+p.sell:st?+st.sell:null;lines.push({desc:p.name,qty:p.qty||1,cost:c,price:okN(p.sell)?+p.sell:custPart(loc)?partPrice(loc,c):sp??partPrice(loc,c),purchase:p.purchase||undefined,part:1,job:w.id,...(p.bulk?{bulk:p.bulk}:{})})});
+  w.parts.forEach(p=>{if(p.owner==='cust'){lines.push({desc:"From the customer's inventory, no charge: "+p.name,qty:p.qty||1,cost:0,price:0,cust:1});return}const pmC=mode==='contract'&&!xb&&isPMJob(w)&&(/\bbelts?\b/i.test(p.name||'')||(w.tasks||[]).some(t=>t.pm&&t.done&&(t.u||[]).includes(p.unit)));const okN=x=>x!=null&&x!==''&&!isNaN(+x),same=x=>invKey(x.name)===invKey(p.name),sc=(S.stock||[]).find(x=>okN(x.cost)&&same(x)),known=p.cost??p.price??(sc?+sc.cost:bookCost(p.name));if(known==null)flags.push('Set a price for '+p.name+'. It is not in the parts list yet.');const c=+known||0,st=p.purchase?null:(S.stock||[]).find(x=>okN(x.sell)&&same(x)),sp=okN(p.sell)?+p.sell:st?+st.sell:null;lines.push({desc:p.name,qty:p.qty||1,cost:c,price:okN(p.sell)?+p.sell:custPart(loc)?partPrice(loc,c):sp??partPrice(loc,c),purchase:p.purchase||undefined,part:1,job:w.id,...(p.bulk?{bulk:p.bulk}:{}),...(pmC?{pmChg:1}:{})})});
   w.units.forEach(i=>{const c=w.checks[i]||{},u=U(i);if(+c.lbs>0)lines.push({desc:'Refrigerant '+(c.ref||u.ref||'')+' for '+u.tag,job:w.id,unit:i,qty:+c.lbs,cost:PR().refCost,price:PR().refPrice});
    if(warr(u)&&(w.parts.length||+c.lbs>0))flags.push(u.tag+' is under warranty until '+u.warranty+'. Check if parts should go to the manufacturer.')});
   if(w.ot)flags.push(w.title+' was after hours. Overtime rate applied.');
@@ -5005,7 +5053,7 @@ function makeBill(loc,ws,r){
  if(ws.some(w=>w.planOf||w.planDone&&S.work.some(x=>x.planOf===w.id)))flags.push('Hours were shared between the planned invoices by the units and tasks on each. Check them.');
  if(lines.some(l=>l.quote&&isTrip(l))){const ai=lines.findIndex(l=>isTrip(l)&&!l.quote&&!l.xb);if(ai>=0)lines.splice(ai,1)}
  const xj=new Set(ws.filter(xbOf).map(w=>w.id));
- if(mode==='contract'&&bl.partsIn&&!allProj)lines.forEach(l=>{if(!l.proj&&!l.cust&&l.price>0&&!xj.has(l.job)&&!l.xb){l.price=0;l.incl=1}});
+ if(mode==='contract'&&bl.partsIn&&!allProj)lines.forEach(l=>{if(!l.proj&&!l.cust&&!l.pmChg&&l.price>0&&!xj.has(l.job)&&!l.xb){l.price=0;l.incl=1}});
  return {id:uid(),loc,rep:r.id,by:r.by,date:today(),title:ws.map(billTitle).join('; '),jobs:ws.map(w=>w.id),lines,flags,status:'draft',priced:true,...taxNew(loc),...(gn!==gm?{guys:gn}:{})};
 }
 /* A note typed in a quick order's "Notes for the office" box, or passed on from one, is for the team only.
@@ -5021,6 +5069,7 @@ function visitText(b){const ws=(b.jobs||[]).map(WK).filter(Boolean),l=L(b.loc),b
  const np=ws.reduce((a,w)=>a+(w.tasks||[]).reduce((x,t)=>x+picsOf(t).length,0)+(w.units||[]).reduce((x,i)=>x+picsOf((w.checks||{})[i]||{}).length,0)+picsOf({pics:w.pics}).length,0);
  if(np)out.push(np+' photo'+(np>1?'s':'')+' taken. Ask us if you would like copies.');
  if(bl.bill==='contract'&&ws.length&&ws.every(w=>w.xb))out.push('This work is outside your service agreement, so it is billed on top of your monthly price.');else if(bl.bill==='contract'){const m=(ws[0]?.doneOn||b.date).slice(0,7);out.push('This visit is part of your service agreement'+(agVisits(bl)?' ('+agVisits(bl)+')':'')+'. Visits in '+monName(m)+' so far: '+agDone(b.loc,m)+'.')}
+ if(bl.bill==='contract'){const pc=(b.lines||[]).filter(l=>l.pmChg&&+l.price>0);if(pc.length)out.push('The '+[...new Set(pc.map(l=>l.desc))].join(', ')+' we supplied '+(pc.length>1?'are':'is')+' charged on top of your monthly price. The labor to put '+(pc.length>1?'them':'it')+' in is part of your maintenance.')}
  out.push('','Thank you,','Dunham HVAC');return out.join('\n')}
 const taxRate=()=>PR().tax==null||PR().tax===''?11:+PR().tax||0;
 const taxable=l=>+l.price>0&&!l.proj&&(l.part||l.bulk||!/^(Labor|Flat rate|Trip charge|Extra work|Install)/.test(l.desc||''));
@@ -6316,6 +6365,7 @@ function vTeam(){
  <div class="f">Orders parts</div><div class="row">${S.people.map(p=>B('pplPref',esc(fName(p)),'chip'+(orderBy().includes(p)?' on':''),'partsBy|'+p.id)).join('')}</div>
  <div class="f">Pricing and finding parts</div><div class="row">${S.people.map(p=>B('pplPref',esc(fName(p)),'chip'+(priceBy().includes(p)?' on':''),'priceBy|'+p.id)).join('')}</div></div>
  <div class="card"><h2>Hours</h2><label class="check"><input id="pclk" type="checkbox" data-pref="clock"${clockOn()?' checked':''}>Use clock in and out</label><div class="meta">Off: nobody clocks in. Hours are typed on the order with quick buttons, rounded however you pay. On: techs clock in and out at each job site, checked by location, and send the report before clocking out. Hours fill in, rounded up to the half hour.</div><label class="check"><input id="pjh" type="checkbox" data-pref="perJobHours"${perJob()?' checked':''}>Ask for hours on each job</label><div class="meta">Off: techs put their hours on the order, and they are split across the jobs in it. Turn it on when people do 3 or more jobs a day.</div></div>
+ <div class="card"><h2>Where people are</h2><label class="check"><input id="pll" type="checkbox" data-pref="liveLoc"${S.prefs.liveLoc!==false?' checked':''}>Show where workers are while the app is open</label><div class="meta">Everyone on the team sees each other on the site maps and the board. Each person gets a notice first. Only their latest spot is kept, never a history, and customers can’t see it.${locMissing?' It is not switched on in the database yet, so nobody shows for now.':''}</div></div>
  ${r2Card()}<div class="card"><h2>Add someone</h2><input id="tn" placeholder="Full name" aria-label="Full name"><input id="te" type="email" placeholder="Email" aria-label="Email"><input id="tp" type="tel" placeholder="Phone" aria-label="Phone">
  <div class="row" style="flex-wrap:nowrap"><select id="tr" aria-label="Role"><option value="tech">Tech</option><option value="foreman">Foreman</option><option value="office">Accounting</option><option value="office-admin">Accounting admin</option><option value="admin">Admin</option><option value="customer">Customer (messages only)</option></select><select id="tc" aria-label="Crew"><option value="">No crew</option>${foremen.map(f=>`<option value="${f.id}">Crew of ${esc(f.name)}</option>`).join('')}</select></div>
  <select id="tsite" aria-label="Customer site"><option value="">Customer site (only for a customer)</option>${S.locs.filter(l=>!l.archived).map(l=>`<option value="${l.id}">${esc(l.name)}</option>`).join('')}</select><div class="meta">A customer signs in only to message. They see the chats you add them to and nothing else.</div>
@@ -7472,7 +7522,7 @@ function billSrc(b){
    l.incl?r.ok.push('Included in the service agreement, so no charge.'):near(l.price,PR().refPrice)?r.ok.push('Price per lb from your price list: '+money(PR().refPrice)+'.'):r.warn.push('Your price list says '+money(PR().refPrice)+' a lb. This line charges '+money(l.price)+'.');
    r.pics=picsOf(hit.c).map(p=>({...p,cap:hit.u.tag}));return r}
   if(l.cust||/^(Customer supplied|From the customer's inventory)/.test(d)){r.ok.push("The customer's own part. No charge.");return r}
-  if(l.part||isPartLine(l)||ws.some(w=>w.parts.some(p=>invKey(p.name)===invKey(d)))){srcPart(r,l,ws,used);if(l.incl)r.ok.push('Included in the service agreement, so no charge.');return r}
+  if(l.part||isPartLine(l)||ws.some(w=>w.parts.some(p=>invKey(p.name)===invKey(d)))){srcPart(r,l,ws,used);if(l.incl)r.ok.push('Included in the service agreement, so no charge.');if(l.pmChg)r.ok.push('Charged even on the service agreement: we supplied it during maintenance. The labor is part of the maintenance.');return r}
   if(near(l.price,0)&&near(l.cost,0)){r.note.push('No charge.');return r}
   r.warn.push('Typed in by hand. Nothing on the order backs this line.');return r})}
 function billLoose(b){const ws=(b.jobs||[]).map(WK).filter(Boolean),ps=S.purchases.filter(p=>repsOf(b).includes(p.order)||(p.job&&(b.jobs||[]).includes(p.job))),inL=new Set([...b.lines.map(l=>l.purchase),...ws.flatMap(w=>w.parts.map(p=>p.purchase))].filter(Boolean));return {ps,inL,loose:ps.filter(p=>!inL.has(p.id)&&p.for!=='stock')}}
@@ -7902,23 +7952,31 @@ function bulkInput(t){if(t.dataset.wlf==='q'){ui.lf.q=t.value;clearTimeout(ui.wl
 const openOn=(w,id)=>S.work.find(j=>j.id!==w.id&&j.status!=='done'&&j.units.includes(id)&&!((j.repeat||j.repeatWk)&&j.title===w.title));
 const reqsOn=id=>S.partreq.filter(r=>r.unit===id&&['requested','ordered','ready'].includes(r.status));
 const defNext=(w,id)=>{const ex=openOn(w,id);return ex?(boss()||ex.who===S.me?'join':'none'):reqsOn(id).length?'part':'board'};const defNext0=(w,id)=>openOn(w,id)?'join':reqsOn(id).length?'part':'board';
-const NX={board:'Put it on the board',me:'I will come back',sched:'Give it to someone',part:'Wait for the part',quote:'Needs a quote',join:'Add to the open job',none:'Just note it'};
+const NX={board:'Put it on the board',me:'I will come back',sched:'Give it to someone',part:'Wait for the part',quote:'Needs a quote',join:'Add to the open job',pm:'Add to the maintenance',none:'Just note it'};
+/* A fix found off schedule, like a belt, can become a task on this site's next maintenance visit instead of its own job.
+   It is billed with that visit: on a service agreement the labor is part of the maintenance, and a part we supply is charged. */
+const pmWhen=s=>{const d=dayLabel(s);return /^(Today|Tomorrow)$/.test(d)?d.toLowerCase():'on '+d};
+const isPMJob=j=>!!j&&defKind(j)==='Maintenance';
+function pmTarget(w,id){const nx=S.work.filter(j=>j.id!==w.id&&j.loc===w.loc&&j.status!=='done'&&!j.walk&&isPMJob(j)).sort((a,b)=>String(a.date||'').localeCompare(String(b.date||'')))[0];if(nx)return {j:nx};if(w.status!=='done'&&isPMJob(w)&&(w.repeat||w.repeatWk))return {next:1};return null}
 function nextBlock(w,id,c,k){const nx=c.next||defNext(w,id),ex=openOn(w,id),rs=reqsOn(id);
- const opts=Object.keys(NX).filter(o=>(o!=='join'||(ex&&(boss()||ex.who===S.me)))&&(o!=='part'||rs.length)&&(o!=='sched'||boss()));
+ const opts=Object.keys(NX).filter(o=>(o!=='join'||(ex&&(boss()||ex.who===S.me)))&&(o!=='part'||rs.length)&&(o!=='sched'||boss())&&(o!=='pm'||!!w.loc&&!!pmTarget(w,id)));
  return `<div class="nextbox"><div class="f">What happens next?</div><div class="row">${opts.map(o=>B('nx',o==='join'?(t=>(/^Quote:/i.test(ex.title)?'Add to quote: ':'Add to: ')+esc(t.length>26?t.slice(0,25).trim()+'…':t))(ex.title.replace(/^Quote:\s*/i,'')):NX[o],'chip'+(nx===o?' on':''),k+'|'+o)).join('')}</div>
  ${nx==='me'||nx==='sched'?`<div class="row" style="flex-wrap:nowrap">${nx==='sched'?`<select id="nxw-${id}" data-nxw="${k}" aria-label="Who"><option value="">Pick someone</option>${lanePeople().map(p=>`<option value="${p.id}"${c.nextWho===p.id?' selected':''}>${esc(p.name)}</option>`).join('')}</select>`:''}<input id="nxd-${id}" type="date" data-nxd="${k}" value="${c.nextDate||D(nx==='me'?0:1)}" aria-label="Day"></div>`:''}
  ${(()=>{const ex2=openOn(w,id);return ex2&&!boss()&&ex2.who!==S.me?`<div class="meta">Already on the list: ${esc(ex2.title)} (${ex2.who?esc(P(ex2.who).name.split(' ')[0]):'not assigned'}).</div>`:''})()}
  ${c.result==='Down'&&nx!=='none'?`<label class="check"><input type="checkbox" id="nxu-${id}" data-nxu="${k}"${c.notUrg?'':' checked'}>Urgent (untick if it can wait)</label>`:''}
- ${['board','me','sched'].includes(nx)&&c.result!=='Good'?`<label class="f">What it needs (optional)<input id="nxn-${id}" data-nxn="${k}" list="pb" value="${esc(c.needs||'')}" placeholder="Like a 45/5 capacitor" autocomplete="off"></label>${String(c.needs||'').trim()?`<label class="check"><input type="checkbox" id="nxc-${id}" data-nxc="${k}"${c.needsCust?' checked':''}>The customer has this part, so nothing to order</label>`:''}`:''}
- <div class="meta">${nx==='board'?'A repair job goes to the board for the foreman to assign.':nx==='me'?'A repair job goes on your schedule.':nx==='sched'?'A repair job goes straight to that person.':nx==='part'?'An install job is made for '+rs.map(r=>esc(r.item)).join(', ')+', dated for when the part is due.':nx==='quote'?'A quote job goes to the board so pricing can follow up.':nx==='join'?(/^Quote:/i.test(ex.title)?'Your note goes on the quote: '+esc(ex.title.replace(/^Quote:\s*/i,'')):'Your note goes on '+esc(ex.title))+' ('+(ex.who?esc(P(ex.who)?.name||''):'not assigned')+'). No new job.':'Saved in the unit history only. Nothing new is made.'}</div></div>`}
+ ${['board','me','sched','pm'].includes(nx)&&c.result!=='Good'?`<label class="f">What it needs (optional)<input id="nxn-${id}" data-nxn="${k}" list="pb" value="${esc(c.needs||'')}" placeholder="Like a 45/5 capacitor" autocomplete="off"></label>${String(c.needs||'').trim()?`<label class="check"><input type="checkbox" id="nxc-${id}" data-nxc="${k}"${c.needsCust?' checked':''}>The customer has this part, so nothing to order</label>`:''}`:''}
+ <div class="meta">${nx==='pm'?(t=>'It becomes a task on '+(t&&t.j?esc(t.j.title)+' '+esc(pmWhen(t.j.date)):'the next maintenance visit')+', billed with it. On a service agreement the labor is part of the maintenance. A part we supply, like a belt, is charged. The customer\u2019s own part is no charge.')(pmTarget(w,id)):nx==='board'?'A repair job goes to the board for the foreman to assign.':nx==='me'?'A repair job goes on your schedule.':nx==='sched'?'A repair job goes straight to that person.':nx==='part'?'An install job is made for '+rs.map(r=>esc(r.item)).join(', ')+', dated for when the part is due.':nx==='quote'?'A quote job goes to the board so pricing can follow up.':nx==='join'?(/^Quote:/i.test(ex.title)?'Your note goes on the quote: '+esc(ex.title.replace(/^Quote:\s*/i,'')):'Your note goes on '+esc(ex.title))+' ('+(ex.who?esc(P(ex.who)?.name||''):'not assigned')+'). No new job.':'Saved in the unit history only. Nothing new is made.'}</div></div>`}
 function followUp(w,id,c){const u=U(id),nx=c.next||defNext(w,id),ex=openOn(w,id),ofc=offUnit(w,c),cn=ofc?'':c.note;
  if(nx==='none')return {how:'none'};
+ if(nx==='pm'){const tg=w.loc&&pmTarget(w,id);if(tg&&tg.j){const j=tg.j,nd=String(c.needs||'').trim(),txt=nd?'Put in '+nd+' on '+u.tag:'Fix '+u.tag+(cn?': '+cn:'');
+   (j.tasks=j.tasks||[]).push({id:tkId(),t:txt,k:'Repair',u:[id],done:false,extra:1,pm:1,from:w.id,...(nd?{need:nd}:{}),...(nd&&c.needsCust?{cust:1}:{}),...(nd?{note:c.needsCust?'The customer has the part.':'We supply the part, so it is charged on this invoice.'}:{})});
+   if(ofc)j.onote=[j.onote,u.tag+': '+c.note].filter(Boolean).join('\n');return {how:'pm',ex:j}}}
  if(nx==='join'&&ex){const tg=w.title+' ('+short(today())+'): ';ex.notes=[ex.notes,tg+(cn||SW[c.result])].filter(Boolean).join('\n');if(ofc)ex.onote=[ex.onote,tg+c.note].filter(Boolean).join('\n');if(c.result==='Down'&&!c.notUrg)ex.urgent=true;return {how:'join',ex}}
  const j={id:uid(),title:(nx==='quote'?'Quote: ':'Repair ')+u.tag+(cn?': '+cn:''),...(ofc?{onote:c.note}:{}),loc:w.loc,units:[id],date:(nx==='me'||nx==='sched')?(c.nextDate||D(nx==='me'?0:1)):today(),who:nx==='me'?S.me:nx==='sched'?(c.nextWho||null):null,urgent:c.result==='Down'&&!c.notUrg,ot:false,status:'todo',checks:{},hours:'',parts:[],notes:dgText(c)};
  {const nd=String(c.needs||'').trim();if(nd&&nx!=='quote'&&nx!=='part'){j.parts=[{name:nd,qty:1,unit:id,...(c.needsCust?{owner:'cust',cost:0}:{})}];j.notes=[(c.needsCust?"Needs "+nd+". The customer has the part, so there is nothing to order or wait for.":'Needs '+nd+'.'),j.notes].filter(Boolean).join('\n');if(!cn)j.title='Repair '+u.tag+': needs '+nd}}
  if(nx==='part'){const rs=reqsOn(id);j.title='Install '+rs.map(r=>r.item).join(', ')+' on '+u.tag;j.parts=rs.map(r=>({name:r.item,qty:r.qty||1,req:r.id,cost:r.cost??undefined,unit:id}));const eta=rs.map(r=>r.eta).filter(Boolean).sort().pop();j.date=eta&&eta>today()?eta:today();j.who=rs.find(r=>r.pick)?.pick||null;rs.forEach(r=>{if(!r.install)r.install=j.id})}
-S.work.push(j);return {how:nx,j}}
-const r_text=(r,c,w,id)=>{const j=r.j;if(r.how==='none')return 'noted in history';if(r.how==='join')return 'added to '+r.ex.title;return j.who&&j.who!==S.me?'sent to '+P(j.who).name.split(' ')[0]:j.who===S.me?'on your schedule '+dayLabel(j.date).toLowerCase():r.how==='part'?'install job waiting on the part':r.how==='quote'?'quote job on the board':'on the board'};
+S.work.push(j);return {how:nx==='pm'?'board':nx,j}}
+const r_text=(r,c,w,id)=>{const j=r.j;if(r.how==='none')return 'noted in history';if(r.how==='pm'&&r.ex)return 'a task on '+r.ex.title+' '+pmWhen(r.ex.date);if(r.how==='join')return 'added to '+r.ex.title;return j.who&&j.who!==S.me?'sent to '+P(j.who).name.split(' ')[0]:j.who===S.me?'on your schedule '+dayLabel(j.date).toLowerCase():r.how==='part'?'install job waiting on the part':r.how==='quote'?'quote job on the board':'on the board'};
 
 /* ===== Parts catalog: pick instead of typing ===== */
 /* The catalog list, part numbers and forgiving search live in parts-catalog.js. If that file did not load, fall back to plain matching. */
@@ -8923,7 +8981,7 @@ function render_(){
  patch(navEl,'<div class="tabsin">'+tabs.map(([k,t,i])=>`<button type="button" class="tab${stack[0].v===k?' on':''}" data-a="tab" data-v="${k}"${stack[0].v===k?' aria-current="page"':''}>${I[i]}${t}${navBadge(k)}</button>`).join('')+'</div>');
  const prev=stack[stack.length-2];
  const body={parts:vParts,quotes:vQuotes,quote:()=>vQuote(c.a)+edLink('quotes',c.a),walk:()=>vWalk(c.a),team:vTeam,edits:()=>vEdits(c.a),reports:vReports,board:vBoard,sched:vSched,places:vPlaces,bills:vBills,mine:vMine,day:vDay,work:()=>vWork(c.a)+edLink('work',c.a),place:()=>vPlace(c.a)+edLink('locs',c.a),survey:()=>vSurvey(c.a),labels:()=>vLabels(c.a),cut:()=>vCut(c.a),tools:()=>vTools(),calc:()=>vCalc(c.a),duct:()=>vDuct(),train:()=>vTrain(),ureport:()=>vReport(c.a),chat:()=>vChat(c.a),perms:()=>vPerms(c.a),plan:()=>vPlan(c.a),clock:vClock}[c.v]();
- patch(pageEl,(prev&&c.v!=='plan'?`<button type="button" class="backbtn" data-a="back">${I.back}${prev.v==='place'?esc(L(prev.a).name):NAMES[prev.v]}</button>`:'')+body);
+ patch(pageEl,(prev&&c.v!=='plan'?`<button type="button" class="backbtn" data-a="back">${I.back}${prev.v==='place'?esc(L(prev.a).name):NAMES[prev.v]}</button>`:'')+locBar()+body);
  for(const btn of pageEl.querySelectorAll('.segrow [data-a=ot],.segsm [data-a=bmode],[data-a=range]'))btn.setAttribute('aria-pressed',String(btn.classList.contains('on')));
  mountMap();fsMount();
  screenTransition(c,tabs);
@@ -8982,6 +9040,7 @@ if(a==='chatLeave'){if(viewing())return;if(!confirm('Leave this chat? You will s
  if(a==='edmore'){ui.edN=(ui.edN||50)+50;render();return}
  if(a==='edopen'){if(x==='work')go('work',y);else if(x==='locs')go('place',y);else if(x==='quotes')go('quote',y);else if(x==='units')sheet={k:'unit',id:y,fresh:1};render();return}
  if(a==='myrep'){go('day');render();return}
+ if(a==='locOk'){try{localStorage.setItem(LOC_OK,'1')}catch(e){}locSync();render();return}
  if(a==='backme'){ui.toMe=1;location.reload();return}
  if(a==='qxClose'&&quickHasWork(ui.qx)&&!confirm('Discard this unfinished quick order?'))return;
  if(a==='demo'){startDemo();return}
@@ -9342,7 +9401,9 @@ document.addEventListener('change',e=>{
  if(t.dataset.mem){if(/^\d{4}-\d{2}$/.test(t.value))ui.meM=t.value;render();return}
  if(t.dataset.metick){const[ym,k]=t.dataset.metick.split('|');if(!meCan()){render();return}const tk=meW(ym).tick=meW(ym).tick||{};if(t.checked)tk[k]={by:S.me,at:new Date().toISOString()};else delete tk[k];save();render();return}
  if(t.dataset.crwh){const from=WK(t.dataset.crwh),to=WK(t.value);if(!crewCan()||!to){render();return}const n=crewHandOff(from,to);if(n){crewLog(from,to,'the rest of the work');if(to.who&&to.who!==S.me)asgNow(to);save();toast('What '+(from.who?fName(P(from.who)):'they')+' had left is now with '+(to.who?fName(P(to.who)):'nobody yet')+'. What they finished stays in their name.')}else toast('Nothing left to move.');render();return}
- if(t.dataset.wt){const[w,i]=t.dataset.wt.split('|'),j=WK(w),x=j.tasks[+i];x.done=t.checked;x.by=t.checked?S.me:null;if(t.checked&&j.status==='todo')j.status='doing';save();render();return}
+ if(t.dataset.wt){const[w,i]=t.dataset.wt.split('|'),j=WK(w),x=j.tasks[+i];x.done=t.checked;x.by=t.checked?S.me:null;if(t.checked&&j.status==='todo')j.status='doing';
+  let say='';if(t.checked&&x.need){const has=(j.parts||[]).some(p=>invKey(p.name).includes(invKey(x.need))||invKey(x.need).includes(invKey(p.name)));if(!has){if(x.cust){(j.parts=j.parts||[]).push({name:x.need,qty:1,unit:(x.u||[])[0],owner:'cust',cost:0});say='Added the customer\u2019s '+x.need+', no charge.'}else say='Add the '+x.need+' with Pick parts so it goes on the invoice.'}}
+  save();render();if(say)toast(say);return}
  if(kmChange(t)||bulkChange(t)||partsChange(t))return;
  if(qbbChange(t))return;
  if(moneyChange(t))return;
@@ -9394,7 +9455,7 @@ document.addEventListener('change',e=>{
  if(t.id==='qx-type'){ui.qx.type=t.value;render();return}
  if(t.id==='qx-unit'){if(t.value)quickUnit(t.value);render();return}
  if(t.dataset.qk){ui.qx.units[t.dataset.qk].kind=t.value;ui.qmsg='';render();return}
- if(t.dataset.pref){S.prefs[t.dataset.pref]=t.checked;save();toast('Saved');render();return}
+ if(t.dataset.pref){S.prefs[t.dataset.pref]=t.checked;save();toast('Saved');if(t.dataset.pref==='liveLoc')locSync();render();return}
  if(t.dataset.pm){const[id,k]=t.dataset.pm.split('|'),p=P(id),df=PERMS.find(x=>x.k===k);if(!p||!df||role()!=='admin'||viewing()){render();return}const on=t.checked;
   if(df.db==='pref'){const cur=(k==='partsBy'?orderBy():priceBy()).map(q=>q.id),i=cur.indexOf(id);if(on&&i<0)cur.push(id);if(!on&&i>=0){if(cur.length===1){toast('Keep at least one person here.');render();return}cur.splice(i,1)}S.prefs[k]=cur;save();toast('Saved');render();return}
   edTeam({...p,[k]:df.get(p)},{[k]:on});
