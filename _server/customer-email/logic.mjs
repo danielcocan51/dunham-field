@@ -13,7 +13,7 @@ export function cfgOf(data) {
   const d = data && typeof data === "object" ? data : {};
   const k = {};
   KINDS.forEach((x) => (k[x] = !!(d.k && d.k[x] === true)));
-  const locs = {};
+  const locs = Object.create(null);
   if (d.locs && typeof d.locs === "object") for (const id in d.locs) if (d.locs[id] === true) locs[id] = true;
   const okMail = (s) => (typeof s === "string" && /^[^\s@<>,;]+@[^\s@<>,;]+\.[a-z]{2,}$/i.test(s.trim()) ? s.trim().toLowerCase() : "");
   return {
@@ -45,17 +45,20 @@ export function laHour(now) {
 async function deliver({ db, send, cfg, row, to, mail, now }) {
   const sentToday = await db.sentSince(new Date(now.getTime() - DAY_MS).toISOString());
   if (sentToday >= cfg.max) {
-    await db.update(row.id, { status: "queued", why: "Daily limit reached, will try later", tries: (row.tries || 0) + 1 });
+    await db.update(row.id, { status: "queued", why: "Daily limit reached, will try later" });
     return "held";
   }
-  await db.update(row.id, { to_addr: to, subject: mail.subject, body: mail.text });
+  // Only the worker that reserved this queued row can call the provider.
+  const tries = row.tries || 0;
+  if (!await db.claim(row.id, tries, to, mail.subject)) return "held";
   try {
     const id = await send({ to, replyTo: cfg.replyTo, bcc: cfg.copy, subject: mail.subject, text: mail.text, html: mail.html });
-    await db.update(row.id, { status: "sent", sent_at: now.toISOString(), why: id ? "Email service id " + id : null, tries: (row.tries || 0) + 1 });
+    if (!id) throw new Error("Unconfirmed delivery");
+    await db.update(row.id, { status: "sent", sent_at: now.toISOString(), why: "Email service id " + id, tries: tries + 1 }, "sending");
     return "sent";
   } catch (e) {
-    const tries = (row.tries || 0) + 1;
-    await db.update(row.id, { status: tries >= 5 ? "failed" : "queued", why: String((e && e.message) || e).slice(0, 300), tries });
+    // A lost response may follow provider acceptance. Require reconciliation before a resend.
+    await db.update(row.id, { status: "failed", why: "Unconfirmed. Check delivery before retrying.", tries: tries + 1 }, "sending");
     return "error";
   }
 }
@@ -71,12 +74,13 @@ export async function runQueue({ db, send, T, cfg, now = new Date() }) {
       if (row.kind === "done") {
         const works = await db.worksForRef(row.ref);
         if (!works.length) { await skip("Job was removed"); continue; }
-        const locId = works[0].loc, loc = await db.loc(locId);
+        if (!row.loc || works.some(w => w.loc !== row.loc || w.splitFrom)) { await skip("Review job grouping or site"); continue; }
+        const locId = row.loc, loc = await db.loc(locId);
         const no = allowed(cfg, "done", locId);
         if (no) { await skip(no); continue; }
         if (works.some((w) => w.status !== "done")) {
           if (old) await skip("Crew never finished every part of the job");
-          else { await db.update(row.id, { why: "Waiting for the whole crew to finish", tries: (row.tries || 0) + 1 }); out.waiting++; }
+          else { await db.update(row.id, { why: "Waiting for the whole crew to finish" }); out.waiting++; }
           continue;
         }
         const why = T.doneSkip(works, loc);
@@ -84,12 +88,14 @@ export async function runQueue({ db, send, T, cfg, now = new Date() }) {
         const to = T.recipient("done", loc, await db.billing(locId));
         if (!to) { await skip("No email on file for this customer"); continue; }
         const ids = [...new Set(works.flatMap((w) => w.units || []))];
-        const f = T.doneFacts(works, loc, await db.units(ids), await db.people());
+        const units = await db.units(ids);
+        if (units.length !== ids.length || units.some(u => u.loc !== locId)) { await skip("Review equipment at this site"); continue; }
+        const f = T.doneFacts(works, loc, units, await db.people());
         const r = await deliver({ db, send, cfg, row, to, mail: T.render("done", f), now });
         r === "sent" ? out.sent++ : r === "error" ? out.errors++ : out.waiting++;
       } else if (row.kind === "visit") {
         const [id, date] = String(row.ref).split(":");
-        const w = (await db.worksForRef(id))[0];
+        const w = (await db.worksForRef(id)).find(w => w.id === id && w.loc === row.loc && !w.walk && !w.splitFrom);
         if (!w || w.status === "done" || w.date !== date) { await skip("Visit was moved, finished or removed"); continue; }
         if (date !== laDay(now, 1)) { await skip("Too late for a reminder"); continue; }
         const no = allowed(cfg, "visit", w.loc);
@@ -103,7 +109,7 @@ export async function runQueue({ db, send, T, cfg, now = new Date() }) {
       } else await skip("Not an automatic email");
     } catch (e) {
       out.errors++;
-      await db.update(row.id, { why: String((e && e.message) || e).slice(0, 300), tries: (row.tries || 0) + 1 });
+      await db.update(row.id, { why: "Queue check failed", tries: (row.tries || 0) + 1 }).catch(() => {});
     }
   }
   return out;
@@ -128,7 +134,8 @@ export async function sendManual({ db, send, T, cfg, kind, id, facts, by, now = 
   const no = allowed(cfg, kind, rec.loc);
   if (no) return { error: "off", why: no };
   const loc = await db.loc(rec.loc);
-  if (!loc) return { error: "not_found" };
+  if (!loc || loc.archived) return { error: "not_found" };
+  if (kind !== "quote" && rec.status !== "verified") return { error: "unverified" };
   const to = T.recipient(kind, loc, await db.billing(rec.loc));
   if (!to) return { error: "no_email" };
   const day = laDay(now);
