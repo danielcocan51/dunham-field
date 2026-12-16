@@ -183,6 +183,7 @@ html.fslock body.fsmode{position:fixed;inset:0;width:100%}
 .fstop .fsdone{min-height:48px;min-width:64px;padding:8px 12px;font-size:17px;flex:none}
 .fstop select{width:auto;flex:0 1 auto;min-width:96px;min-height:48px;padding:8px 26px 8px 10px;font-size:16px;font-weight:700;background-color:#0f2c4f;color:#fff;border-color:rgba(207,232,255,.35)}
 .fsname{flex:1;min-width:0;font-weight:700;font-size:15px;color:#cfe8ff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fsmates{flex:0 1 auto;min-width:0;max-width:40%;display:inline-flex;align-items:center;gap:5px;padding:3px 8px;border-radius:999px;background:rgba(52,199,89,.18);color:#bff0cc;font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.fsmates i{flex:none;width:7px;height:7px;border-radius:50%;background:#34c759}
 .fssave{flex:0 1 auto;min-width:0;min-height:48px;margin-left:auto;padding:0 2px;border:0;background:transparent;display:flex;align-items:center}.fsst{display:block;min-width:0;font-size:13px;font-weight:700;padding:4px 9px;border-radius:99px;background:rgba(207,232,255,.12);color:#cfe8ff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.fsst.ok{color:#8fe3b5}.fsst.busy,.fsst.local,.fsst.demo{color:#ffd28a}.fsst.bad{background:#7a2730;color:#fff}
 .fstool{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(10px + env(safe-area-inset-bottom));z-index:5;display:flex;gap:0;padding:3px;max-width:calc(100% - 16px);background:rgba(10,30,55,.94);border:1px solid rgba(207,232,255,.18);border-radius:18px;box-shadow:0 8px 24px rgba(0,0,0,.35)}
 .fstool button{width:54px;min-width:48px;height:56px;min-height:48px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:4px 2px;border:0;border-radius:14px;background:transparent;color:#e8f1fb;font-size:11px;font-weight:700;line-height:1.1}
@@ -924,8 +925,8 @@ async function load(){
  const ur=await sb.auth.getUser(),user=ur.data&&ur.data.user;if(!user){if(ur.error&&(!navigator.onLine||/fetch|network|Failed|timeout|retryable/i.test((ur.error.name||'')+' '+(ur.error.message||''))))throw new Error('offline');return 'nouser'}
  const {data:ppl,error}=await sb.from('people').select('*').eq('active',true);if(error)throw error;
  const mine=(ppl||[]).find(p=>p.user_id===user.id);if(!mine)return 'notlisted';
- splitPpl(ppl);if(mine.role==='customer'){try{const {data:cn}=await sb.rpc('chat_names');(cn||[]).forEach(r=>{if(!r||r.id===mine.id)return;if(r.cust){if(!S.custs.some(c=>c.id===r.id))S.custs.push({id:r.id,name:r.name||'Customer',role:'customer',perms:{}})}else if(!S.people.some(p=>p.id===r.id))S.people.push({id:r.id,name:r.name||'Dunham team',role:'team',perms:{}})})}catch(e){}}S.me=mine.id;S.real=mine.id;try{S.mode=canMode(mine)?(['tech','foreman','office'].includes(localStorage.getItem('dunham-mode'))?localStorage.getItem('dunham-mode'):null):null}catch(e){}S.uid=user.id;
- await Promise.all(TABLES.map(async t=>{const {data,error}=await sb.from(t).select('id,data,updated_at');if(error)throw error;S[t]=(data||[]).map(r=>({...r.data,id:r.id}));SUPD[t]={};if(t==='reports'){reportTimes.clear();(data||[]).forEach(r=>reportTimes.set(r.id,r.updated_at))}if(t==='work'){workVersion.clear();(data||[]).forEach(rememberWork)}(data||[]).forEach(r=>SUPD[t][r.id]=r.updated_at?Date.parse(r.updated_at):0);snap[t]={};S[t].forEach(o=>snap[t][o.id]=docOf(o))}));
+ splitPpl(ppl);if(mine.role==='customer'){try{const {data:cn}=await sb.rpc('chat_names');(cn||[]).forEach(r=>{if(!r||r.id===mine.id)return;if(r.cust){if(!S.custs.some(c=>c.id===r.id))S.custs.push({id:r.id,name:r.name||'Customer',role:'customer',perms:{}})}else if(!S.people.some(p=>p.id===r.id))S.people.push({id:r.id,name:r.name||'Dunham team',role:'team',perms:{}})})}catch(e){}}S.me=mine.id;S.real=mine.id;custPeekKeep(custPeek(mapPerson(mine)));try{S.mode=canMode(mine)?(['tech','foreman','office'].includes(localStorage.getItem('dunham-mode'))?localStorage.getItem('dunham-mode'):null):null}catch(e){}S.uid=user.id;
+ await Promise.all(TABLES.map(async t=>{const {data,error}=await sb.from(t).select('id,data,updated_at');if(error)throw error;S[t]=(data||[]).map(r=>({...r.data,id:r.id}));SUPD[t]={};if(t==='reports'){reportTimes.clear();(data||[]).forEach(r=>reportTimes.set(r.id,r.updated_at))}if(t==='work'){workVersion.clear();(data||[]).forEach(rememberWork)}if(verTable(t)){for(const k of [...rowVer.keys()])if(k.startsWith(t+'|'))rowVer.delete(k);(data||[]).forEach(r=>rememberRow(t,r))}(data||[]).forEach(r=>SUPD[t][r.id]=r.updated_at?Date.parse(r.updated_at):0);snap[t]={};S[t].forEach(o=>snap[t][o.id]=docOf(o))}));
  const {data:st}=await sb.from('settings').select('id,data').in('id',['price','book','billing','partnames','prefs','clock','audit','acct','qblists','feed','emails','plateai']);
  feedLoadQ();S.feed=feedPrune(feedMine);
  (st||[]).forEach(r=>{if(r.id==='feed')S.feed=feedPrune([...(Array.isArray(r.data)?r.data:[]),...feedMine]);if(r.id==='price')S.price=Object.assign(S.price,r.data);if(r.id==='book')S.book=Array.isArray(r.data)?r.data:[];if(r.id==='billing')S.billing=r.data||{};if(r.id==='clock')S.clock=r.data||{sites:{}};if(r.id==='partnames')S.partnames=Array.isArray(r.data)?r.data:[];if(r.id==='prefs')S.prefs=Object.assign({perJobHours:false},r.data);if(r.id==='acct')S.acct=r.data||{};if(r.id==='qblists')S.qblists=r.data||{};if(r.id==='emails')S.emails=r.data&&typeof r.data==='object'?r.data:{};if(r.id==='plateai')S.plateai=r.data&&typeof r.data==='object'?r.data:{};if(r.id==='audit')S.audit=edUnion(Array.isArray(r.data)?r.data:[],audMine)});
@@ -965,6 +966,9 @@ const save=()=>{if(S.demo&&!viewing()){clearTimeout(saveT);saveT=setTimeout(()=>
 function setSync(t){const el=document.getElementById('sync');if(el)el.textContent=t}
 const SUPD={},workVersion=new Map(),reportTimes=new Map(),inflight=new Map();
 function rememberWork(r){if(r.updated_at)workVersion.set(r.id,r.updated_at);else workVersion.delete(r.id)}
+/* Sites and units remember the server copy they were last read at, so two people mapping one site at once never write over each other. A save that finds a newer copy merges it first. */
+const rowVer=new Map(),verTable=t=>t==='locs'||t==='units';
+function rememberRow(t,r){if(!verTable(t)||!r||!r.id)return;const k=t+'|'+r.id;if(!r.updated_at){rowVer.delete(k);return}const o=rowVer.get(k);if(!o||!(Date.parse(o)>Date.parse(r.updated_at)))rowVer.set(k,r.updated_at)}
 /* ===== Edit history: who changed what, when, from what to what ===== */
 const ED_MAX=200,AUD_MAX=3000,ED_SETK=['price','book','billing','prefs','clock','acct','emails','plateai'],ED_SETN={emails:'Customer emails',plateai:'Nameplate reader',acct:'Accounting setup',price:'Prices and rates',book:'Parts price list',billing:'Customer billing',prefs:'Company settings',clock:'Clock rules'};
 const ED_T={locs:'Location',units:'Unit',work:'Job',reports:'Order',bills:'Invoice',shifts:'Hours',quotes:'Quote',purchases:'Receipt',partreq:'Part request',stock:'Stock',settings:'Settings',team:'Team'};
@@ -1169,7 +1173,7 @@ const idb=(()=>{let dbp=null;const open=()=>dbp||(dbp=new Promise((ok,no)=>{try{
  return {get:k=>tx('readonly',st=>st.get(k)).catch(()=>undefined),set:(k,v)=>tx('readwrite',st=>st.put(v,k)).then(()=>true,()=>false),del:k=>tx('readwrite',st=>st.delete(k)).catch(()=>{})}})();
 let cacheT;function cacheSoon(){if(S.demo||!S.uid||S.offline)return;clearTimeout(cacheT);cacheT=setTimeout(()=>{const o={at:Date.now(),me:S.me,people:S.people,custs:S.custs,settings:{price:S.price,book:S.book,billing:S.billing,partnames:S.partnames,prefs:S.prefs,clock:S.clock,acct:S.acct,qblists:S.qblists,feed:S.feed},snap:{}};TABLES.forEach(t=>{o[t]=S[t];o.snap[t]=snap[t]});idb.set('cache-'+S.uid,o)},2500)}
 async function bootCached(uid){const c=await idb.get('cache-'+uid);if(!c||!c.people)return false;
- reportTimes.clear();workVersion.clear();S.people=c.people;S.custs=c.custs||[];S.me=c.me;S.real=c.me;S.uid=uid;try{const m=localStorage.getItem('dunham-mode');S.mode=canMode(P(c.me))&&['tech','foreman','office'].includes(m)?m:null}catch(e){}
+ reportTimes.clear();workVersion.clear();rowVer.clear();S.people=c.people;S.custs=c.custs||[];S.me=c.me;S.real=c.me;S.uid=uid;try{const m=localStorage.getItem('dunham-mode');S.mode=canMode(P(c.me))&&['tech','foreman','office'].includes(m)?m:null}catch(e){}
  TABLES.forEach(t=>{S[t]=c[t]||[];snap[t]=(c.snap||{})[t]||{}});Object.assign(S,{price:Object.assign(S.price,c.settings.price||{}),book:c.settings.book||[],billing:c.settings.billing||{},partnames:c.settings.partnames||[],clock:c.settings.clock||{sites:{}},acct:c.settings.acct||{},qblists:c.settings.qblists||{},prefs:Object.assign({perJobHours:false},c.settings.prefs||{})});feedLoadQ();S.feed=feedPrune([...(c.settings.feed||[]),...feedMine]);
  snap.settings={prefs:docOf(S.prefs),price:docOf(S.price),book:docOf(S.book),billing:docOf(S.billing),partnames:docOf(S.partnames),clock:docOf(S.clock),acct:docOf(S.acct),qblists:docOf(S.qblists),emails:docOf(S.emails),plateai:docOf(S.plateai)};
  await applyPending();lsInit();S.offline=c.at;stack=[{v:home()}];anim=true;restorePlace();render();setTimeout(hashUnit,0);setSync('No signal. Showing your saved copy from '+new Date(c.at).toLocaleString('en-US',{weekday:'short',hour:'numeric',minute:'2-digit'})+'. Changes are kept on this phone and save when you reconnect.');return true}
@@ -1262,8 +1266,10 @@ async function sync(){
      ops.push(async()=>{const fk=t+'|'+id,cd=canonDoc(data);inflight.set(fk,cd);try{if(!await writeChecked(t,id,d,base,ver,person))bad=true}finally{if(inflight.get(fk)===cd)inflight.delete(fk)}});continue}
     ops.push(async()=>{const fk=t+'|'+id,cd=canonDoc(data),owner=S.uid,prior=snap[t][id];inflight.set(fk,cd);try{
      /* Ask for the id back on an update: an update that matched no row on the server is not a save. */
-     const upd=async()=>{const q=sb.from(t).update({data,updated_at:new Date().toISOString()}).eq('id',id);return typeof q.select==='function'?await q.select('id'):await q};
-     const r=isNew?await sb.from(t).insert({id,data}):await upd();
+     const ver=!isNew&&verTable(t)?rowVer.get(t+'|'+id):null,at=new Date(Math.max(Date.now(),ver?Date.parse(ver)+1:0)).toISOString();
+     const upd=async()=>{let q=sb.from(t).update({data,updated_at:at}).eq('id',id);if(ver)q=q.eq('updated_at',ver);return typeof q.select==='function'?await q.select(verTable(t)?'id,updated_at':'id'):await q};
+     const ins=async()=>{const q=sb.from(t).insert({id,data});return verTable(t)&&typeof q.select==='function'?await q.select('id,updated_at'):await q};
+     const r=isNew?await ins():await upd();
      if(owner!==S.uid||viewing()||snap[t][id]!==prior)return;
      if(r.error){if(/row-level security|permission denied|42501/i.test((r.error.message||'')+(r.error.code||''))){denied.push([t,id,isNew]);return}if(isNew&&/duplicate|23505/.test(r.error.message+r.error.code)){if(stableRow(t,id)){if(await adoptRow(t,id,d))return;bad=true;return}// A lost response can produce a duplicate insert. Never turn it into an unconditional update.
       const found=await fetchRow(t,id);
@@ -1273,8 +1279,8 @@ async function sync(){
        holdRow(t,cur[id],{draft:JSON.parse(d)},'Record ID already used');
        const remote={...found.data,id};IXV++;S[t][S[t].findIndex(x=>x.id===id)]=remote;snap[t][id]=docOf(remote);lsSet(t,remote);later();return
       }}bad=true;console.warn(t,r.error.message)}
-     else if(!isNew&&noRows(r,id)){bad=true;zeroRows.push([t,id])}
-     else snap[t][id]=d}finally{if(inflight.get(fk)===cd)inflight.delete(fk)}})}
+     else if(!isNew&&noRows(r,id)){bad=true;if(ver){const f=await fetchRow(t,id);if(owner!==S.uid)return;if(f&&f.data){onChange(t,{eventType:'UPDATE',new:f})}else zeroRows.push([t,id])}else zeroRows.push([t,id])}
+     else{snap[t][id]=d;if(verTable(t)){const got=Array.isArray(r.data)&&r.data[0];rememberRow(t,got&&got.id===id&&got.updated_at?got:{id,updated_at:isNew?null:at})}}}finally{if(inflight.get(fk)===cd)inflight.delete(fk)}})}
    for(const id of Object.keys(snap[t]))if(!(id in cur)){
     const base=snap[t][id],ver=workVersion.get(id),owner=S.uid;
     ops.push(async()=>{
@@ -1373,7 +1379,7 @@ const holdCf=(t,o,cf,why)=>{if(cf&&cf.length)holdRow(t,o,Object.fromEntries(cf.m
 function onChange(t,p){
  if(t==='people'){reloadPeople();return}
  if(t==='settings'){const r=p.new;if(r&&['price','book','billing','partnames','prefs','clock','acct','qblists','emails','plateai'].includes(r.id)){S[r.id]=r.id==='price'?Object.assign(S.price,r.data):r.data;snap.settings[r.id]=docOf(S[r.id]);lsnap.settings[r.id]=docOf(S[r.id])}if(r&&r.id==='audit'&&Array.isArray(r.data))S.audit=edUnion(r.data,audMine);if(r&&r.id==='feed'&&Array.isArray(r.data)){const was=feedGone();S.feed=feedPrune([...r.data,...feedMine]);feedPing(was)}later();return}
- if(p.eventType==='DELETE'){const id=p.old&&p.old.id;if(!id)return;
+ if(p.eventType==='DELETE'){const id=p.old&&p.old.id;if(!id)return;rowVer.delete(t+'|'+id);
  if(t!=='work'){
   const local=S[t].find(x=>x.id===id);
   if(local&&docOf(local)!==snap[t][id])holdRow(t,local,{draft:local},'Record removed while editing')
@@ -1381,7 +1387,7 @@ function onChange(t,p){
  if(t==='work'){IXV++;workVersion.delete(id);const local=S.work.find(x=>x.id===id);
  if(local&&docOf(local)!==snap.work[id])holdWork(local,JSON.parse(snap.work[id]||'null'),'Job removed');
  if(local?.who===S.me&&!viewing())toast('Removed from your schedule: '+local.title)}S[t]=S[t].filter(o=>o.id!==id);delete snap[t][id];lsDel(t,id)}
- else{if(!p.new||!p.new.id)return;if(!p.new.data||typeof p.new.data!=='object'||!Object.keys(p.new.data).length){refetchRow(t,p.new.id);return}const o={...p.new.data,id:p.new.id},d=docOf(o);if(t==='work'){IXV++;rememberWork(p.new)}if(t==='reports'&&p.new.updated_at)reportTimes.set(o.id,p.new.updated_at);if(snap[t][o.id]===d)return;if(inflight.has(t+'|'+o.id)&&inflight.get(t+'|'+o.id)===canonDoc(p.new.data))return;const i=S[t].findIndex(x=>x.id===o.id);if(i>=0&&o.id in snap[t]&&docOf(S[t][i])!==snap[t][o.id]){let m=S[t][i];try{track()}catch(e){}const base=JSON.parse(snap[t][o.id]),why=t==='work'&&workConflict(base,m,o);
+ else{if(!p.new||!p.new.id)return;if(!p.new.data||typeof p.new.data!=='object'||!Object.keys(p.new.data).length){refetchRow(t,p.new.id);return}const o={...p.new.data,id:p.new.id},d=docOf(o);rememberRow(t,p.new);if(t==='work'){IXV++;rememberWork(p.new)}if(t==='reports'&&p.new.updated_at)reportTimes.set(o.id,p.new.updated_at);if(snap[t][o.id]===d)return;if(inflight.has(t+'|'+o.id)&&inflight.get(t+'|'+o.id)===canonDoc(p.new.data))return;const i=S[t].findIndex(x=>x.id===o.id);if(i>=0&&o.id in snap[t]&&docOf(S[t][i])!==snap[t][o.id]){let m=S[t][i];try{track()}catch(e){}const base=JSON.parse(snap[t][o.id]),why=t==='work'&&workConflict(base,m,o);
  if(why){holdWork(m,base,why);m=o}else{const cf=[];const m0=m;m=merge3(base,m,o,cf);holdCf(t,m0,cf,'Changed on two phones')}if(t==='work')asgPing(S[t][i],m);S[t][i]=m;snap[t][o.id]=d;lsSet(t,m);save();later();return}if(t==='work')asgPing(i>=0?S[t][i]:null,o);if(i>=0)S[t][i]=o;else S[t].push(o);snap[t][o.id]=d;lsSet(t,o)}
  later();
 }
@@ -1401,7 +1407,7 @@ const fName=p=>p?String(p.name||'').split(' ')[0]:'';
 /* Who is on which page. Two people never change the same job, quote, site, unit or order at once: the first person on it can change it, and anyone who opens it after them can look until that person leaves.
    The site survey merges each person's changes as they save, so it is never locked. A phone left idle or put away lets go of the page. */
 const LK_VIEW={work:'work',quote:'quotes',place:'locs'},LK_NOUN={work:'job',quotes:'quote',locs:'customer page',units:'unit',reports:'order'};
-const LK_OK=new Set(['close','back','home','tab','work','person','unitGo','utab','uexp','uhf','uPhotos','jobJump','jump','jobF','typeF','pv','qmore','tdmore','qaMore','chAll','qprint','qcopy','copyRep','pqOpen','stOpenD','labels','lbOne','rep','chatAbout','ccSite','ccUnit','dcUnit','tcUnit','dgUnit','usel','uselAll','rOpen','oJump','lkWhy']);
+const LK_OK=new Set(['fsOpen','close','back','home','tab','work','person','unitGo','utab','uexp','uhf','uPhotos','jobJump','jump','jobF','typeF','pv','qmore','tdmore','qaMore','chAll','qprint','qcopy','copyRep','pqOpen','stOpenD','labels','lbOne','rep','chatAbout','ccSite','ccUnit','dcUnit','tcUnit','dgUnit','usel','uselAll','rOpen','oJump','lkWhy']);
 const LK_IDLE=10*60*1000;
 const hereDev='d'+uid();let hereCh=null,hereOthers=[],hereMine={k:'',at:0},hereAct=Date.now(),hereSaid=0;
 function lockKey(){if(!S.me||viewing()||document.visibilityState==='hidden'||Date.now()-hereAct>LK_IDLE)return '';
@@ -1410,11 +1416,13 @@ function lockKey(){if(!S.me||viewing()||document.visibilityState==='hidden'||Dat
  if(ui.open&&document.getElementById('order-'+ui.open))return 'reports:'+ui.open;return ''}
 /* The person who holds a page: the one who opened it first. Same time: the lower phone id. */
 function lockHolder(k){if(!k)return null;const all=[{dev:hereDev,p:S.me,at:hereMine.k===k?hereMine.at:Date.now()},...hereOthers.filter(o=>o.k===k)];all.sort((a,b)=>a.at-b.at||String(a.dev).localeCompare(String(b.dev)));return all[0].dev===hereDev?null:all[0]}
-function hereTrack(force){const k=lockKey();if(!force&&k===hereMine.k)return;hereMine={k,at:k&&k===hereMine.k?hereMine.at:Date.now()};if(hereCh)try{hereCh.track({p:S.me,k,at:hereMine.at}).catch(()=>{})}catch(_){}}
-function hereRead(){if(!hereCh)return;let st={};try{st=hereCh.presenceState()||{}}catch(_){}const o=[];for(const dev in st){if(dev===hereDev)continue;for(const m of st[dev]||[])if(m&&m.k&&m.p)o.push({dev,p:String(m.p),k:String(m.k),at:+m.at||0})}hereSet(o)}
-function hereSet(list){const was=JSON.stringify(ui.lk||null);hereOthers=Array.isArray(list)?list:[];lockCheck();if(JSON.stringify(ui.lk||null)!==was)render()}
+function mapKey(){if(!S.me||viewing()||document.visibilityState==='hidden'||Date.now()-hereAct>LK_IDLE)return '';return fsOn()&&cur().a?String(cur().a):''}
+function hereTrack(force){const k=lockKey(),m=mapKey();if(!force&&k===hereMine.k&&m===hereMine.m)return;hereMine={k,m,at:k&&k===hereMine.k?hereMine.at:Date.now()};if(hereCh)try{hereCh.track({p:S.me,k,m,at:hereMine.at}).catch(()=>{})}catch(_){}}
+function hereRead(){if(!hereCh)return;let st={};try{st=hereCh.presenceState()||{}}catch(_){}const o=[];for(const dev in st){if(dev===hereDev)continue;for(const m of st[dev]||[])if(m&&(m.k||m.m)&&m.p)o.push({dev,p:String(m.p),k:String(m.k||''),m:String(m.m||''),at:+m.at||0})}hereSet(o)}
+const mapMates=lid=>[...new Set(hereOthers.filter(o=>lid&&o.m===lid).map(o=>o.p))];
+function hereSet(list){const was=JSON.stringify(ui.lk||null),mw=JSON.stringify(mapMates(fsOn()&&cur().a));hereOthers=Array.isArray(list)?list:[];lockCheck();if(JSON.stringify(ui.lk||null)!==was||JSON.stringify(mapMates(fsOn()&&cur().a))!==mw)render()}
 function hereLive(){if(hereCh||!sb||S.demo)return;try{hereCh=sb.channel('dunham-here',{config:{presence:{key:hereDev}}});hereCh.on('presence',{event:'sync'},hereRead).subscribe(st=>{if(st==='SUBSCRIBED')hereTrack(true)})}catch(e){hereCh=null;console.warn(e)}}
-function lockCheck(){const k=lockKey();if(k!==hereMine.k)hereTrack();const h=lockHolder(k);ui.lk=h?{k,p:h.p,dev:h.dev}:null;return ui.lk}
+function lockCheck(){const k=lockKey();if(k!==hereMine.k||mapKey()!==hereMine.m)hereTrack();const h=lockHolder(k);ui.lk=h?{k,p:h.p,dev:h.dev}:null;return ui.lk}
 const lockWho=l=>l.p===S.me?'You have this open on another phone':(fName(P(l.p))||'Someone')+' is working on this '+(LK_NOUN[l.k.split(':')[0]]||'page');
 const lockText=l=>lockWho(l)+(l.p===S.me?'. Close it there to make changes here.':' right now. You can look, but changes are off until they leave it.');
 function lockSurface(){const l=ui.lk;if(!l)return null;if(l.k.startsWith('units:'))return sheetEl;if(l.k.startsWith('reports:'))return document.getElementById('order-'+l.k.slice(8));return pageEl}
@@ -1435,7 +1443,7 @@ function lockPaint(){const l=lockCheck();if(!l&&!lkPainted)return;const bar=docu
  if(ev==='click'){const b=e.target.closest('[data-a]');if(b&&LK_OK.has(b.dataset.a))return;if(!b&&!e.target.closest('input,select,textarea,label'))return}
  e.stopImmediatePropagation();e.preventDefault();if(Date.now()-hereSaid>1500){hereSaid=Date.now();toast(lockText(l))}},true));
 document.addEventListener('visibilitychange',()=>{hereTrack();if(document.visibilityState==='visible')render()});
-setInterval(()=>{if(S.me&&!S.demo&&Date.now()-hereAct>LK_IDLE&&hereMine.k)hereTrack()},60000);
+setInterval(()=>{if(S.me&&!S.demo&&Date.now()-hereAct>LK_IDLE&&(hereMine.k||hereMine.m))hereTrack()},60000);
 
 const andJoin=a=>a.length<2?a.join(''):a.slice(0,-1).join(', ')+' and '+a[a.length-1];
 const pplPref=(k,def)=>{const ids=S.prefs&&Array.isArray(S.prefs[k])?S.prefs[k]:null,ps=(ids||[]).map(i=>S.people.find(p=>p.id===i)).filter(Boolean);return ids&&ps.length?ps:def()};
@@ -2178,6 +2186,10 @@ function fsStep(back){const h=fsHist(),from=back?h.u:h.r,to=back?h.r:h.u,e=from[
  if(e.t==='unit'){const u=ix('u',S.units,e.id),now=u&&{x:u.x??null,y:u.y??null,lv:u.lv??null};
   if(!u||u.ghost||u.retired||u.loc!==e.lid||lvOf(u)!==e.lv||!fsSame(now,want))return drop((u&&!u.ghost?u.tag:'That unit')+' changed since. Nothing undone.');
   if(put.x==null){delete u.x;delete u.y}else{u.x=put.x;u.y=put.y}if(put.lv==null)delete u.lv;else u.lv=put.lv;fsView().sel=u.id}
+ if(e.t==='new'){const u=ix('u',S.units,e.id);
+  if(!u||u.ghost||u.loc!==e.lid||lvOf(u)!==e.lv||!fsSame(fsUnitAt(u),e.to)||(back?!!u.retired:!u.retired))return drop((u&&!u.ghost?u.tag:'That unit')+' changed since. Nothing undone.');
+  if(back&&(u.make||u.model||u.serial||u.photo||u.plate||u.history.length>1||u.tag!==e.tag&&e.tag))return drop(u.tag+' has details now. Nothing undone. Retire it from its profile if it is not there.');
+  if(back){u.retired=true;if(fsView().sel===u.id)fsView().sel=null;if(ui.fsJust===u.id)ui.fsJust=null}else{delete u.retired;fsView().sel=u.id}}
  if(e.t==='label'){const u=ix('u',S.units,e.id);
   if(!u||u.ghost||u.retired||u.loc!==e.lid||lvOf(u)!==e.lv||!fsSame(tagOff(u),want))return drop((u&&!u.ghost?u.tag:'That unit')+' changed since. Nothing undone.');
   if(put)u.labelOffset=put.slice();else delete u.labelOffset;fsView().sel=u.id}
@@ -2248,6 +2260,8 @@ function vPlan(lid){
  const l=L(lid);if(!l||l.ghost){fsAbort('',true);fsTimers();ui.mapMove=false;return `<div class="fsed" id="fsed"><div class="fstop">${B('fsGone','Back to Locations','primary fsdone')}</div><div class="fsgone" role="alert"><b>This location is no longer available.</b><div>It was removed or you no longer have access. Nothing more was changed here.</div></div></div>`}
  if(!LV.includes(ui.lv))ui.lv='Roof';const can=fsCan(),ed=can&&!!ui.design,all=fsUnits(lid),here=all.filter(u=>lvOf(u)===ui.lv),v=fsView(),sel=fsSel();
  if(!ed){ui.selArea=null;ui.mapMove=false;if(ui.fsDraw==='shapes')ui.fsDraw=null}
+ if(ui.fsAdd&&(!ed||ui.fsAdd.lid!==lid||ui.fsAdd.sess!==(ui.fsSess||0)))ui.fsAdd=null;
+ if(ui.fsJust&&!ed)ui.fsJust=null;
  if(ui.fsLabel&&(!ed||ui.fsDraw||ui.bpDraft||fsView().sel!==ui.fsLabel))ui.fsLabel=null;
  if(!bpValid(ui.bpDraft))ui.bpDraft=null;
  const draft=ui.bpDraft;
@@ -2256,15 +2270,19 @@ function vPlan(lid){
  const tb=(a,ic,t,cls='',val='',lab='')=>`<button type="button" class="${cls}" data-a="${a}" data-v="${esc(val)}" aria-label="${esc(lab||t)}"${/\bon\b/.test(cls)?' aria-pressed="true"':''}>${ic}<span>${t}</span></button>`;
  const pick=ui.fsPick&&ui.fsPick.ids.map(U).filter(u=>u&&!u.ghost);
  let card='';
- if(ui.mapMove&&ed)card=`<div class="fscard"><b>Aligning the satellite photo for everyone</b><div class="meta">Drag and pinch the photo until the building lines up under the drawing. Units and areas do not move.</div><div class="row">${B('fsAlign','Done aligning','primary grow')}</div></div>`;
+ const fa=ed&&ui.fsAdd;
+ if(fa&&!fa.type)card=`<div class="fscard" id="fsaddcard"><div class="row between" style="flex-wrap:nowrap"><b>What kind of unit?</b>${'<button type="button" class="ghost fsx" data-a="fsAddCancel" aria-label="Cancel adding a unit">×</button>'}</div><div class="fspick">${fsAddKinds().map(t=>B('fsAddKind',esc(t),'chip',t)).join('')}</div><div class="meta">Then tap where it is on the ${esc(ui.lv.toLowerCase())}. You can fill in the details later.</div></div>`;
+ else if(fa)card=`<div class="fscard" id="fsaddcard"><div class="row between" style="flex-wrap:nowrap"><b>Tap where it goes on the ${esc(ui.lv.toLowerCase())}</b>${'<button type="button" class="ghost fsx" data-a="fsAddCancel" aria-label="Cancel adding a unit">×</button>'}</div><div class="row" style="flex-wrap:nowrap"><input id="fsAddTag" value="${esc(fa.tag)}" aria-label="Unit number" autocomplete="off" autocorrect="off" spellcheck="false" style="max-width:9em"><span class="meta">${esc(fa.type)}</span></div><div class="row">${B('fsAddStart','Change kind','ghost grow')}${B('fsAddCancel','Cancel','ghost grow')}</div></div>`;
+ else if(ui.mapMove&&ed)card=`<div class="fscard"><b>Aligning the satellite photo for everyone</b><div class="meta">Drag and pinch the photo until the building lines up under the drawing. Units and areas do not move.</div><div class="row">${B('fsAlign','Done aligning','primary grow')}</div></div>`;
  else if(pick&&pick.length>1)card=`<div class="fscard"><b>${pick.length} units here. Which one?</b><div class="fspick">${pick.map(u=>B('fsPick',`<span class="fsdot" style="background:${ST[u.status]||ST.Unknown}"></span>${esc(u.tag)}`,'chip',u.id)).join('')}</div>${B('fsClear','Cancel','ghost')}</div>`;
  else if(sel)card=`<div class="fscard"><div class="row between" style="flex-wrap:nowrap"><span><b>${esc(sel.tag)}</b> <span class="meta">${esc(sel.type)} · ${SW[sel.status]||SW.Unknown}${sel.x==null?' · not placed yet':''}</span></span>${'<button type="button" class="ghost fsx" data-a="fsClear" aria-label="Clear selection">×</button>'}</div>
   <div class="row">${B('fsOpenU','Open profile','grow',sel.id)}${ed?`<span class="fsnudge" role="group" aria-label="Nudge ${esc(sel.tag)}">${[['l','←','left'],['u','↑','up'],['d','↓','down'],['r','→','right']].map(([d,t,n])=>`<button type="button" data-a="fsNudge" data-v="${d}" aria-label="Nudge ${n}">${t}</button>`).join('')}</span>`:''}</div>
+  ${canSv()&&!viewing()||ed&&ui.fsJust===sel.id?`<div class="row">${canSv()&&!viewing()?B('fsSurvey','Fill in details','grow'+(ui.fsJust===sel.id?' primary':''),sel.id):''}${ed&&ui.fsJust===sel.id?B('fsAddMore','Add another','grow',sel.type):''}</div>`:''}
   ${ed&&sel.x!=null?`<div class="row">${B('fsLabel',ui.fsLabel===sel.id?'Stop moving tag':'Move tag','grow'+(ui.fsLabel===sel.id?' on':''),sel.id)}${tagOff(sel)?B('fsLabelReset','Reset tag','ghost grow',sel.id):''}</div>`:''}
   ${ed?`<div class="meta">${ui.fsLabel===sel.id?'Tap where you want the tag. The unit stays where it is.':'Drag to move. Use two fingers to zoom.'}</div>`:''}</div>`;
  else if(area)card=`<div class="fscard"><div class="row between" style="flex-wrap:nowrap"><b>Area</b>${'<button type="button" class="ghost fsx" data-a="fsClear" aria-label="Clear selection">×</button>'}</div><div class="row" style="flex-wrap:nowrap"><input id="arl" data-arl="${lid}|${area.id}" data-was="${esc(area.label||'')}" value="${esc(area.label||'')}" placeholder="Name, like Production roof" aria-label="Area name" autocomplete="off">${B('fsAreaDel',ui.fsDel===area.id?'Tap again':'Delete','danger',area.id)}</div>${areaBuildingRow(l,lid,area)}<div class="meta">Drag it to move. Drag the white corner to resize.</div></div>`;
  let drawer='';
- if(dr==='units')drawer=`<div class="fsdrawer" id="fs-panel-units" role="dialog" aria-label="Find a unit"><div class="row between" style="flex-wrap:nowrap"><h2>Units · ${all.length}</h2>${B('fsDraw','Close','ghost','')}</div><input id="fsq" value="${esc(ui.fsQ||'')}" placeholder="Tag, model, serial or location" aria-label="Search units by tag, model, serial or location" autocorrect="off" spellcheck="false" autocomplete="off" enterkeyhint="search">${fsFilters(all)}<div class="fslist" id="fslist">${fsList()}</div></div>`;
+ if(dr==='units')drawer=`<div class="fsdrawer" id="fs-panel-units" role="dialog" aria-label="Find a unit"><div class="row between" style="flex-wrap:nowrap"><h2>Units · ${all.length}</h2>${B('fsDraw','Close','ghost','')}</div>${can?`<div class="row">${B('fsAddStart',I.plus+' Add a unit on the map','grow')}</div>`:''}<input id="fsq" value="${esc(ui.fsQ||'')}" placeholder="Tag, model, serial or location" aria-label="Search units by tag, model, serial or location" autocorrect="off" spellcheck="false" autocomplete="off" enterkeyhint="search">${fsFilters(all)}<div class="fslist" id="fslist">${fsList()}</div></div>`;
  if(dr==='more')drawer=`<div class="fsdrawer" id="fs-panel-more" role="dialog" aria-label="More"><div class="row between" style="flex-wrap:nowrap"><h2>${ed?'Layout tools':'View'}</h2>${B('fsDraw','Close','ghost','')}</div>
   ${areaList(l)}
   ${l.map&&ui.lv!=='Inside'&&l.map.show?`<label class="check"><input type="checkbox" id="fsimg"${ui.fsNoImg?'':' checked'}>Show the satellite photo on this phone</label>`:''}
@@ -2280,7 +2298,7 @@ function vPlan(lid){
  tools.push(tb('fsDraw',I.layers,'More',dr==='more'?'on':'','more','More options'));
  return `<div class="fsed${drawer?' hasdrawer':''}${ed?' editing':''}${ui.mapMove&&ed?' aligning':''}" id="fsed">
  <div class="fsstage" id="fsstage" ${drawer?'inert':''}>${sm?`<div id="fsmap" data-k="${esc(lid+'|'+ui.lv)}"></div>`:''}<svg class="bp fsbp${ed?' designing':''}" id="fssvg" viewBox="0 0 400 260" preserveAspectRatio="none" role="img" aria-label="${esc(l.name)} ${ui.lv.toLowerCase()} blueprint">${drawing(ui.lv,'s',lid,sm,k)}${fsMarks(here,ui.lv,k,sel&&sel.id)}${bpPreview(draft,k)}</svg>${sm?'<div class="fsattr">Imagery © Esri, Maxar, Earthstar Geographics</div>':''}</div>
- <div class="fstop">${draft?B('fsCancel','Cancel','primary fsdone'):B('fsDone','Done','primary fsdone')}<select ${draft?'disabled ':''}id="fslv"  aria-label="Level">${LV.map(x=>`<option value="${x}"${x===ui.lv?' selected':''}>${x} · ${all.filter(u=>lvOf(u)===x).length}</option>`).join('')}</select><span class="fsname">${esc(l.name)}</span><button type="button" id="fssave" class="fssave" data-a="fsRetry" role="status" aria-live="polite"><span class="fsst"></span></button></div>
+ <div class="fstop">${draft?B('fsCancel','Cancel','primary fsdone'):B('fsDone','Done','primary fsdone')}<select ${draft?'disabled ':''}id="fslv"  aria-label="Level">${LV.map(x=>`<option value="${x}"${x===ui.lv?' selected':''}>${x} · ${all.filter(u=>lvOf(u)===x).length}</option>`).join('')}</select><span class="fsname">${esc(l.name)}</span>${(()=>{const all=mapMates(lid),ms=all.filter(p=>p!==S.me).map(p=>fName(P(p))||'Someone');if(!ms.length&&!all.includes(S.me))return '';const full=ms.length?andJoin(ms)+(ms.length>1?' are':' is')+' mapping this site too. Changes from each phone are kept.':'This map is open on your other phone too.';return `<span class="fsmates" role="status" aria-label="${esc(full)}" title="${esc(full)}"><i></i>${esc(ms.length?(ms.length>1?ms[0]+' +'+(ms.length-1):ms[0]+' here'):'Other phone')}</span>`})()}<button type="button" id="fssave" class="fssave" data-a="fsRetry" role="status" aria-live="polite"><span class="fsst"></span></button></div>
  ${bpStrip(ed,draft)}${draft?'':drawer||card}<div class="fstool${draft?' bpfinish':''}" role="toolbar" aria-label="Blueprint tools">${draft?B('fsCorner','Undo point')+B('fsFinish','Finish','primary'):tools.join('')}</div></div>`;
 }
 /* A drag only moves the picture. The unit or area changes once, on a valid release, after checking the site, level, edit rights and that nobody else changed it meanwhile. */
@@ -2319,9 +2337,23 @@ function fsLabelPut(x,y){const id=ui.fsLabel,u=ix('u',S.units,id),G=fsG();ui.fsL
  const to=[r(cl(px,0,400)-u.x*4),r(cl(py,0,260)-u.y*2.6)],from=tagOff(u);
  if(Math.hypot(to[0],to[1])<4){toast('Tap a little farther from the unit.');ui.fsLabel=id;render();return}
  u.labelOffset=to;fsUndoAdd({t:'label',id:u.id,from:from&&from.slice(),to:to.slice()});save();toast('Tag moved. Tap Undo to put it back.');render()}
+/* Add a unit right on the map while mapping a site. It starts as Not checked, and Fill in details opens the site survey for it. */
+const fsAddKinds=()=>[...new Set(SV_KINDS.filter(t=>TYPES[t]).concat(TN))];
+function fsAddBegin(type){const lid=cur().a;ui.fsAdd={lid,sess:ui.fsSess||0,type:type||null,tag:type?svNum(lid,type):''};ui.fsDraw=null;ui.fsPick=null;ui.fsLabel=null;ui.selArea=null;ui.fsDel=null;fsView().sel=null}
+function fsAddPut(x,y){const a=ui.fsAdd,G=fsG(),lid=cur().a,l=L(lid);
+ if(!G||!fsOn()||!fsCan()||!ui.design||!a||a.lid!==lid||!l||l.ghost||l.archived){ui.fsAdd=null;toast('Unit not added. Editing is off.');render();return}
+ const box=document.getElementById('fsAddTag'),raw=box?box.value:a.tag,tag=String(raw||'').trim().replace(/\s+/g,' ').replace(/\s*-\s*/g,'-');
+ if(!tag){toast('Give the unit a number, like '+svNum(lid,a.type));return}
+ a.tag=tag;
+ if(S.units.some(u=>!u.retired&&u.loc===lid&&nk(u.tag)===nk(tag))){const nt=svNum(lid,a.type);if(nk(nt)!==nk(tag)&&box&&raw===a.auto){a.tag=nt;a.auto=nt;toast(tag+' was just used, so this one is '+nt+'. Tap the map again.')}else toast(tag+' is already used at this site. Change the number.');render();return}
+ const [px,py]=fsToD(G,fsView(),x,y),cl=(v,lo,hi)=>Math.max(lo,Math.min(hi,v)),at=new Date().toISOString();
+ const u={id:lid+'-'+tag.replace(/[^A-Za-z0-9]/g,'')+'-'+uid().slice(0,4),loc:lid,tag,type:a.type,lv:ui.lv,x:cl(px,10,390)/4,y:cl(py,10,250)/2.6,where:'',size:'',belt:'',make:'',model:'',serial:'',filters:'',status:'Unknown',sv:{by:S.me,at,map:1},history:[{job:null,date:today(),by:me().name,kind:'Survey',note:'Added on the map'}]};
+ S.units.push(u);fsUndoAdd({t:'new',id:u.id,tag:u.tag,to:fsUnitAt(u)});ui.fsAdd=null;ui.fsJust=u.id;fsView().sel=u.id;fsKeep();save();toast(tag+' added. Tap Fill in details when you are ready.');render()}
 function fsTap(d,x,y){
  if(ui.bpDraft){bpPoint(x,y);return}
  if(ui.fsLabel){fsLabelPut(x,y);return}
+ if(ui.fsAdd&&ui.fsAdd.type){fsAddPut(x,y);return}
+ if(ui.fsAdd){toast('Pick what kind of unit first.');return}
  const hits=fsHits(x,y);
  if(hits.length>1){ui.fsPick={ids:hits};ui.fsDraw=null;render();return}
  if(hits.length===1){fsView().sel=hits[0];ui.selArea=null;ui.fsPick=null;ui.fsDel=null;fsKeep();render();return}
@@ -2346,7 +2378,7 @@ function fsTap(d,x,y){
   if(g.k==='pinch'&&P.size>=2){const[a,b]=[...P.values()],d=Math.hypot(a.x-b.x,a.y-b.y),m={x:(a.x+b.x)/2,y:(a.y+b.y)/2},v=fsView(),v0=g.v0;
    const s=Math.max(1,Math.min(FS_MAX,v0.s*d/g.d0)),[dx,dy]=fsToD(G,v0,g.m0.x,g.m0.y),k=G.k0*s;v.s=s;v.cx=dx-(m.x-G.ax)/k;v.cy=dy-(m.y-G.ay)/k;fsFrame();return}
   if(g.k==='tap'){if(Math.hypot(e.clientX-g.x0,e.clientY-g.y0)<8)return;
-   const own=!ui.bpDraft&&ui.design&&fsCan()&&(g.mk||g.hd||(g.ar&&g.ar===ui.selArea));g=fsGest=(own&&fsDragStart(g))||{k:'pan',x0:g.x0,y0:g.y0,v0:g.v0};if(g.k==='pan')fsG.busy=1}
+   const own=!ui.bpDraft&&!ui.fsAdd&&ui.design&&fsCan()&&(g.mk||g.hd||(g.ar&&g.ar===ui.selArea));g=fsGest=(own&&fsDragStart(g))||{k:'pan',x0:g.x0,y0:g.y0,v0:g.v0};if(g.k==='pan')fsG.busy=1}
   if(g.k==='pan'){const v=fsView(),k=G.k0*g.v0.s;v.s=g.v0.s;v.cx=g.v0.cx-(e.clientX-g.x0)/k;v.cy=g.v0.cy-(e.clientY-g.y0)/k;fsFrame();return}
   if(g.k==='obj')fsDragMove(g,e.clientX,e.clientY)},{passive:true});
  const end=(e,cancel)=>{
@@ -2414,8 +2446,13 @@ function fsClick(a,v){
  if(a==='fsRetry'){const k=document.getElementById('fssave')?.dataset.st;if(k==='bad'&&!S.demo&&!viewing()){clearTimeout(saveT);sync();toast('Trying again…')}else toast(fsSaveTxt()[2]);return 1}
  if(a==='fsDraw'){mapRequest++;fsTimers();fsAbort('',true);fsAlignAt=0;ui.fsDraw=ui.fsDraw===v||!v?null:v;ui.fsPick=null;if(ui.fsDraw==='units')setTimeout(()=>{const q=document.getElementById('fsq');if(q&&matchMedia('(pointer:fine)').matches)q.focus()},30);return 1}
  if(a==='fsFit'){ui.fsDraw=null;fsFit();fsKeep();return 1}
- if(a==='fsClear'){fsView().sel=null;ui.selArea=null;ui.fsPick=null;ui.fsDel=null;fsKeep();return 1}
+ if(a==='fsClear'){ui.fsJust=null;fsView().sel=null;ui.selArea=null;ui.fsPick=null;ui.fsDel=null;fsKeep();return 1}
  if(a==='fsPick'){const u=U(v);if(!u||u.ghost||u.retired||u.loc!==cur().a)return 1;const searching=ui.fsDraw==='units';bpSwitch(lvOf(u));const vw=fsView();vw.sel=u.id;ui.selArea=null;ui.fsPick=null;if(searching){const at=spots(fsUnits(cur().a).filter(x=>lvOf(x)===ui.lv),ui.lv)(u);vw.cx=at[0]*4;vw.cy=at[1]*2.6;vw.s=Math.max(vw.s,3);ui.fsDraw=null}fsKeep();return 1}
+ if(a==='fsAddStart'){if(!fsCan()||!fsOn())return 1;if(!ui.design){ui.design=true;ui.mapMove=false}fsAddBegin(null);return 1}
+ if(a==='fsAddKind'||a==='fsAddMore'){if(!fsCan()||!fsOn()||!TYPES[v])return 1;if(!ui.design){ui.design=true;ui.mapMove=false}fsAddBegin(v);ui.fsAdd.auto=ui.fsAdd.tag;return 1}
+ if(a==='fsAddCancel'){ui.fsAdd=null;return 1}
+ if(a==='fsSurvey'){const u=U(v);if(!u||u.ghost||u.retired||u.loc!==cur().a)return 1;if(viewing()){toast('View only. Tap Back to me to make changes.');return 1}if(!canSv()){toast('You can no longer change units on a survey. Ask an admin.');return 1}
+  if(!ui.sv||ui.sv.loc!==u.loc||ui.svLoc!==u.loc)svStart(u.loc);svClick('svEdit',u.id);ui.fsAdd=null;ui.fsDraw=null;go('survey',u.loc);return 1}
  if(a==='fsOpenU'){ui.utab='over';ui.uedit=false;ui.uopen={};ui.uhf='All';sheet={k:'unit',id:v,fresh:1};return 1}
  if(a==='fsEdit'){if(!fsCan())return 1;mapRequest++;ui.design=!ui.design;ui.mapMove=false;ui.selArea=null;ui.fsDraw=null;ui.fsDel=null;toast(ui.design?'Tap Draw or select an item to move it.':'Editing off.');return 1}
  if(a==='fsUndo'){if(ui.design)fsStep(true);return 1}
@@ -6603,6 +6640,10 @@ function demoLong(){
  S.book.push({name:'20x25x2 pleated filter',cost:7},{name:'A36 belt',cost:11},{name:'Defrost control board',cost:95});
  S.quotes=S.quotes||[];
 }
+// Only Daniel, Sarah and Mark may try the customer view in the demo. The demo has sample data only, so this keeps the view private, not secret.
+let demoCust=false;
+const custPeek=p=>!!p&&p.role!=='customer'&&(p.role==='super'||!!p.it||/^(mark|sarah|daniel)@dunhamhvac\.com$/i.test(String(p.email||'').trim()));
+const custPeekKeep=on=>{try{on?localStorage.setItem('dunham-democust','1'):localStorage.removeItem('dunham-democust')}catch(e){}};
 // Entry points for reviewing only the local sample workspace. Real sign-in ignores preview.
 function demoPreview(){
  if(location.hash!=='#demo')return '';
@@ -6625,6 +6666,7 @@ function demoQbLists(locs){
 }
 function startDemo(){
  const preview=demoPreview();
+ {let k=false;try{k=localStorage.getItem('dunham-democust')==='1'}catch(e){}demoCust=(!S.demo&&S.real&&custPeek(P(S.real)))||(S.demo?demoCust:k);custPeekKeep(demoCust)}
  S.demo=true;S.feed=[];feedMine=[];uidSeed=1;demoSeed();S.me=S.real='daniel';chDemo();let picked=false;{let r='';try{r=sessionStorage.getItem('dh_demorole')||'';sessionStorage.removeItem('dh_demorole')}catch(e){}const p=preview||(r==='admin'?'daniel':r==='tech'?'chris':r==='foreman'?'david':r==='office'?(S.people.find(x=>x.role==='office')||{}).id:'');if(p&&ix('p',S.people,p)){S.me=p;picked=true}}
  [['rfp',['rfp-EF3'],'Replace EF-3 belt and bearings','draft'],['rfp',['rfp-CH2'],'Replace CH-2 condenser fan motor','sent']].forEach(([loc,us,title,st])=>{const q={id:uid(),no:qNo(),qd:mdY(today()),date:today(),by:'david',loc,units:us,title,scope:'',lines:[],status:st,valid:D(30),notes:''};autoLines(q);S.quotes.push(q)});[['ivc-RTU1',150,'Replace RTU-1 (2007 Trane, compressor failed) with a new Carrier 10 ton'],['ivc-RTU4',120,'Replace RTU-4 (cracked heat exchanger) with a new Carrier 5 ton']].forEach(([u,d,title])=>{const q={id:uid(),no:qNo(),qd:mdY(D(-d)),date:D(-d),by:'david',loc:'ivc',units:[u],title,scope:'',lines:[],status:'accepted',valid:D(-d+30),notes:'Customer approved by email.'};autoLines(q);S.quotes.push(q)});S.mode=null;sheet=null;stack=[{v:home()}];anim=true;
  uidSeed=0;lsInit();S.audit=[];audMine=[];if(picked)stack=[{v:home()}];else restorePlace();try{history.replaceState(null,'',preview?location.pathname+'#demo':'#demo')}catch(e){}render();
@@ -6733,9 +6775,9 @@ function shViewAs(){
  const groups=[['super','Owner'],['admin','Admin'],['foreman','Foreman'],['tech','Tech'],['office','Accounting']],va=S.demo||!!(P(S.real)||{}).it;
  return `<h1>My mode</h1><div class="meta">Work as any role. ${S.demo?'This is the demo, so nothing is saved.':'Everything you do here is real and saved as you.'}</div>
  <div class="people">${modes.map(([m,t,d])=>`<button type="button" class="person${curMode===m?' on':''}" data-a="mymode" data-v="${m}"><b>${t}</b><span class="meta">${d}</span></button>`).join('')}</div>
-${va?` <h1 style="margin-top:8px">${S.demo?'Act as someone':'View as someone'}</h1><div class="meta">${S.demo?'In the demo you can act as anyone, tech up to owner.':'See exactly what another person sees. View only, nothing changes for them.'}</div>
+${va?` <h1 style="margin-top:8px">${S.demo?'Act as someone':'View as someone'}</h1><div class="meta">${S.demo?'In the demo you can act as anyone, tech up to owner.'+(demoCust?' You can also see what a customer sees.':''):'See exactly what another person sees. View only, nothing changes for them.'}</div>
  ${S.me!==S.real&&P(S.real)?`<div class="people"><button type="button" class="person" data-a="viewas" data-v="${S.real}"><b>${esc(P(S.real).name)}</b><span class="meta">Back to me</span></button></div>`:''}
- ${groups.map(([r,t])=>{const ps=S.people.filter(p=>p.role===r&&p.id!==S.real);return ps.length?`<h3>${t}</h3><div class="people">${ps.map(p=>`<button type="button" class="person${p.id===S.me?' on':''}" data-a="viewas" data-v="${p.id}"><b>${esc(p.name)}</b><span class="meta">${p.role==='office'&&p.acct_admin?'Accounting admin':t} view</span></button>`).join('')}</div>`:''}).join('')}${(S.custs||[]).length?`<h3>Customer</h3><div class="people">${S.custs.map(p=>`<button type="button" class="person${p.id===S.me?' on':''}" data-a="viewas" data-v="${p.id}"><b>${esc(p.name)}</b><span class="meta">Messages only</span></button>`).join('')}</div>`:''}`:''}
+ ${groups.map(([r,t])=>{const ps=S.people.filter(p=>p.role===r&&p.id!==S.real);return ps.length?`<h3>${t}</h3><div class="people">${ps.map(p=>`<button type="button" class="person${p.id===S.me?' on':''}" data-a="viewas" data-v="${p.id}"><b>${esc(p.name)}</b><span class="meta">${p.role==='office'&&p.acct_admin?'Accounting admin':t} view</span></button>`).join('')}</div>`:''}).join('')}${(S.custs||[]).length&&(!S.demo||demoCust)?`<h3>Customer</h3><div class="people">${S.custs.map(p=>`<button type="button" class="person${p.id===S.me?' on':''}" data-a="viewas" data-v="${p.id}"><b>${esc(p.name)}</b><span class="meta">Messages only</span></button>`).join('')}</div>`:''}`:''}
  ${S.demo?'':`<h1 style="margin-top:8px">Demo</h1><div class="meta">A busy sample company for testing and showing people. Nothing touches real data.</div>${B('demo','Open demo mode','')}`}
  ${B('close','Close','')}`;
 }
@@ -8780,7 +8822,7 @@ document.addEventListener('click',e=>{
  if(a==='storeRetry'){if(!S.demo&&!viewing()){keepPending(true);clearTimeout(saveT);sync()}return}
  if(a==='verify6'){const code=val('lc6').replace(/\D/g,'');if(code.length<6){showCode('Type the code from the email.');return}b.disabled=true;b.textContent='Checking…';
   sb.auth.verifyOtp({email:loginEmail,token:code,type:'email'}).then(({error})=>{if(error)showCode('That code did not work or has expired. Check it or send a new one.');else boot()});return}
- if(a==='signout'){sb.auth.signOut().then(()=>location.reload());return}
+ if(a==='signout'){custPeekKeep(false);sb.auth.signOut().then(()=>location.reload());return}
  if(a==='team'){sheet=null;go('team');render();return}
  if(a==='hmenu'){sheet={k:'menu',fresh:1};render();return}
  if(a==='permsGo'){sheet=null;ui.permP=ui.permP||'';go('perms','');scrollTo(0,0);render();return}
@@ -8823,7 +8865,7 @@ if(a==='chatLeave'){if(viewing())return;if(!confirm('Leave this chat? You will s
  if(a==='mymode'){if(S.demo){try{track()}catch(_){}S.me=S.real;S.mode=v==='admin'?null:v;sheet=null;stack=[{v:home()}];anim=true;scrollTo(0,0);toast('Mode: '+roleLabel());render();return}const was=viewing();S.mode=v==='admin'?null:v;try{v==='admin'?localStorage.removeItem('dunham-mode'):localStorage.setItem('dunham-mode',v)}catch(e){}if(was){location.reload();return}S.me=S.real;sheet=null;stack=[{v:home()}];anim=true;msg='';scrollTo(0,0);toast('Mode: '+roleLabel());render();return}
  if(a==='home'){stack=[{v:home()}];sheet=null;render();return}
  if(a==='viewpick'){sheet={k:'viewas',fresh:1};render();return}
- if(a==='viewas'){if(!S.demo&&v!==S.real&&!(P(S.real)||{}).it){render();return}if(v===S.real&&!S.demo){ui.toMe=1;location.reload();return}if(S.demo)try{track()}catch(_){}S.me=v;sheet=null;stack=[{v:home()}];anim=true;msg='';scrollTo(0,0);render();return}
+ if(a==='viewas'){if(!S.demo&&v!==S.real&&!(P(S.real)||{}).it){render();return}if(S.demo&&isCustId(v)&&!demoCust){toast('The customer view is only for Daniel, Sarah and Mark.');render();return}if(v===S.real&&!S.demo){ui.toMe=1;location.reload();return}if(S.demo)try{track()}catch(_){}S.me=v;sheet=null;stack=[{v:home()}];anim=true;msg='';scrollTo(0,0);render();return}
  if(viewing()&&/^(res|more|allGood|addPart|rmPart|complete|start|setWho|del|saveNew|bsplit|addLoc|addUnits|verify|unverify|addLine|rmLine|sendRep|addExtra|qxadd|dueNew|qnew|mkquote|qurm|qauto|qlrm|qadd|qpadd|qst|qjob|clockIn|clockOut|breakStart|breakEnd|bypGive|clockAdd|clkPin|clkPinRm|saveTask|rjr|fuAdd|walkStart|wres|wplan|wfinish|wcancel|bpdrop|design|addArea|rmArea|mapFind|mapToggle|archLoc|retire|addPerson|rmPerson|tSave|move|rall|tpl|pick|pickAll|who|asgAck|bulkSave)$/.test(a)){toast('View only. Tap Back to me to make changes.');return}
  if(viewing()&&PARTS_MUT.test(a)){toast('View only. Tap Back to me to make changes.');return}
  {const gw=GONE_A.test(a)?[WK(x),cur().v==='work'?WK(cur().a):null].find(goneJob):null;if(gw){goneSay(gw);render();return}}
