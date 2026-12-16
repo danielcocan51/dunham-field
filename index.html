@@ -3647,6 +3647,7 @@ function vWork(id){
  ${!lock||picsOf(w).length?`<div class="f">${w.tasks&&w.tasks.length?'Other photos for this job':'Photos for this job'}</div>${picStrip('j|'+id,w,{lock,label:w.title})}`:''}
  ${!lock&&w.status==='todo'?B('start','Start job','primary',id):''}${(()=>{const g=x=>'<span class="tgs">'+x+'</span>',t=[];if(canSched()&&!done)t.push(B('assign','Assign or move'+g('Change the person or day'),'tg',id));if(!lock&&!(w.tasks&&w.tasks.length)&&ui.wtShow!==id)t.push(B('wtNew','Split into tasks'+g('A short list to check off'),'tg',id));if(priceRead()&&w.loc)t.push(B('mkquote','Make a quote'+g('Price it for the customer'),'tg','w:'+id));if(chatOn()&&!viewing())t.push(B('chatAbout','Talk about it'+g(chTalkSub('work',id,'Chat about this job')),'tg','work|'+id));const assign=canSched()&&!done?t.shift():'';const tools=t.length>1?toolsFold('work-'+id,'Job tools','<div class="toolgrid">'+t.join('')+'</div>'):t.join('');
  return assign||tools?'<div class="siteActions">'+assign+tools+'</div>':''})()}</div>${crewCard(w)}`;
+ h+=invPlanCard(w);
  if(w.units.length){
   const sc=closeoutScope(w),ret=new Set(sc.move),grp={pend:sc.pending,rev:sc.pending.filter(x=>!sc.bulk.includes(x)),ret:sc.move};
   let jf=!lock&&ui.jf&&ui.jf.id===id?ui.jf.f:'';if(jf&&!(grp[jf]||[]).length)jf='';
@@ -4311,13 +4312,14 @@ function taskSplitReq(root){
 function taskSplitTool(b){
  const groups=taskSplitGroups(b);
  if(!groups.length)return '';
- const options=mvTargets(b).map(o=>'<option value="'+esc(o.id)+'">Invoice '+esc(invNo(o))+' · '+money(calc(o).charge)+'</option>').join('');
+ const options=mvTargets(b).map(o=>'<option value="'+esc(o.id)+'">Invoice '+esc(invNo(o))+(o.inv?' · '+esc(o.inv):'')+' · '+money(calc(o).charge)+'</option>').join('');
  return '<details class="card" data-split-preview="'+esc(b.id)+'"><summary style="padding:14px 0">Move finished tasks</summary>'+
   '<div class="hint">Pick the tasks and where they go. If you pick some of a job’s tasks, type the billed hours that go with them, and they become a job of their own on the same order. If you pick all of them, the whole job moves, parts too. Trip charges stay where they are. Pay stays the same.</div>'+
   groups.map(({w,line,done})=>'<div data-split-job="'+esc(w.id)+'"><div class="f">'+esc(pName(payWho(w)))+' · '+esc(billTitle(w))+' · '+(+line.qty)+' h at '+money(line.price)+'</div>'+
    done.map(t=>'<label style="display:flex;align-items:center;gap:12px;min-height:48px"><input type="checkbox" style="width:24px;flex:none" value="'+esc(t.id)+'">'+esc(taskSum([t],w))+'</label>').join('')+
    (done.length>1?'<label class="f" data-split-qty style="display:none">Billed hours that go with them<input type="text" inputmode="decimal" autocomplete="off" placeholder="Hours"></label>':'')+'</div>').join('')+
   '<label class="f">Move them to<select><option value="">A new invoice at this site</option>'+options+'</select></label>'+
+  '<label class="f" data-split-name>Name for the new invoice, if it has one<input type="text" autocomplete="off" maxlength="40" placeholder="Like: Building B, or PO 4471"></label>'+
   '<div role="status" aria-live="polite">Pick finished tasks to see both totals.</div><div class="row">'+B('tsMove','Move them','primary',b.id)+'</div></details>'
 }
 function showTaskSplit(e){
@@ -4370,9 +4372,9 @@ function chooseTrip(b,choice){
 // Crew members submit independently. An office order must keep its own billing group.
 function submissionGroups(jobs){
  const groups=Object.create(null);
- for(const w of jobs){
+ for(const w of planView(jobs)){
   const order=w.crew|| (w.officeOrder?w.id:'');
-  const key=w.loc?w.loc+(order?'|order-'+encodeURIComponent(order):'')+(xbOf(w)?'|x':''):'_';
+  const key=w.loc?w.loc+(order?'|order-'+encodeURIComponent(order):'')+(w.inv?'|inv-'+encodeURIComponent(w.inv):'')+(xbOf(w)?'|x':''):'_';
   (groups[key]??=[]).push(w);
  }
  if(groups._ && Object.keys(groups).length>1){
@@ -4383,15 +4385,115 @@ function submissionGroups(jobs){
  return groups;
 }
 function orderCountNote(jobs){
- const count=Object.keys(submissionGroups(jobs)).length;
- return count>1?'<div class="meta">This sends '+count+' orders. Each job’s hours count once.</div>':'';
+ const count=Object.keys(submissionGroups(jobs)).length,inv=[...new Set(planView(jobs).filter(w=>planOn(WK(w.planOf||w.id))).map(w=>invName(w.inv||'')))];
+ return count>1?'<div class="meta">This sends '+count+' orders. Each job’s hours count once.'+(inv.length>1?' The office asked for separate invoices: '+esc(inv.join(', '))+'.':'')+'</div>':'';
 }
 function crewOrderKey(b){
  const jobs=(b.jobs||[]).map(WK);
  const first=jobs.find(w=>w?.crew);
- if(!first||!jobs.every(w=>w&&(!w.loc||w.loc===b.loc&&w.crew===first.crew&&!!xbOf(w)===!!xbOf(first))))return '';
- return first.crew+(xbOf(first)?'|extra':'|regular');
+ if(!first||!jobs.every(w=>w&&(!w.loc||w.loc===b.loc&&w.crew===first.crew&&!!xbOf(w)===!!xbOf(first)&&(w.inv||'')===(first.inv||''))))return '';
+ return first.crew+(xbOf(first)?'|extra':'|regular')+(first.inv?'|inv:'+first.inv:'');
 }
+/* Planned invoices. The office can name invoices for one job and say which units and tasks bill on each, before the tech sends the order.
+   Plan lives on the jobs: w.invNames (names), w.invU {unit id: name}, and t.inv on a task (a name, or '@main' for the main invoice; none means it goes with its units).
+   It is written to every crew job, so each tech's order splits the same way. When the order is sent, a planned job becomes one job per invoice
+   (id = job id + 'x' + hash of the name, w.planOf = the first job), and each becomes its own order and invoice. Accounting gathers the crew's work per name. */
+const invClean=s=>String(s??'').replace(/^@+/,'').replace(/\s+/g,' ').trim().slice(0,40);
+const planCrew=w=>crewOf(w).filter(x=>x&&x.loc===w.loc&&!x.rep);
+const invLabels=w=>[...new Set(crewOf(w).flatMap(x=>x.invNames||[]).map(invClean).filter(Boolean))];
+const planKind=w=>!!w&&!!w.loc&&!pjQ(w)&&!qtOf(w)&&(xbOf(w)||BL(w.loc).bill||'hourly')!=='flat';
+const planOn=w=>planKind(w)&&!w.rep&&!w.planDone&&invLabels(w).length>0;
+const planUnit=(w,u)=>{const labs=invLabels(w);for(const x of crewOf(w)){const v=(x.invU||{})[u];if(v!=null)return labs.includes(v)?v:''}return null};
+const planTask=(w,t)=>t.inv==='@main'?'':invLabels(w).includes(t.inv)?t.inv:null;
+const invName=k=>k||'Main invoice';
+function planPieces(w){
+ const units=w.units||[],pc=new Map(),get=k=>{if(!pc.has(k))pc.set(k,{inv:k,tasks:[],units:[],parts:[],wt:0});return pc.get(k)};
+ const done=(w.tasks||[]).filter(t=>t.done),tu=t=>(t.u&&t.u.length?t.u:units).filter(u=>units.includes(u)),uIn={};
+ for(const u of units){const p=planUnit(w,u);if(p!=null){uIn[u]=p;continue}
+  const ks=[...new Set(done.filter(t=>tu(t).includes(u)).map(t=>planTask(w,t)).filter(k=>k!=null))];uIn[u]=ks.length===1?ks[0]:''}
+ for(const t of done){const k=planTask(w,t),us=tu(t);
+  if(k!=null||!us.length){const p=get(k??'');p.tasks.push({t,u:null});p.wt+=Math.max(1,us.length);continue}
+  const by={};us.forEach(u=>(by[uIn[u]]??=[]).push(u));const many=Object.keys(by).length>1;
+  for(const [k2,list] of Object.entries(by)){const p=get(k2);p.tasks.push({t,u:many?list:null});p.wt+=list.length}}
+ units.forEach(u=>get(uIn[u]).units.push(u));
+ const all=[...pc.values()].filter(p=>p.tasks.length||p.units.length);
+ if(!all.some(p=>p.wt>0))all.forEach(p=>p.wt=p.units.length);
+ const mainP=all.find(p=>p.inv==='')||all.slice().sort((a,b)=>b.wt-a.wt)[0];
+ (w.parts||[]).forEach(p=>{const q=p.unit&&uIn[p.unit]!=null&&all.find(x=>x.inv===uIn[p.unit]);(q||mainP||get('')).parts.push(p)});
+ return {main:mainP?mainP.inv:'',pieces:all}
+}
+/* Jobs as they would be sent: a planned job shows as one job per invoice. Changes nothing. */
+function planView(ws){return ws.flatMap(w=>{if(!planOn(w))return [w];const {main,pieces}=planPieces(w);if(!pieces.length)return [w];
+ return pieces.map(p=>p.inv===main?{...w,inv:main}:{...w,id:w.id+'x'+hid(p.inv),planOf:w.id,inv:p.inv,officeOrder:w.officeOrder})})}
+/* Makes the jobs for real when the order is sent. Hours and paid hours are shared by the units and tasks on each invoice, so pay adds up the same. */
+function planSplit(ws){const out=[];
+ for(const w of ws){out.push(w);if(!planOn(w))continue;
+  const {main,pieces}=planPieces(w);w.planDone=1;if(main)w.inv=main;else delete w.inv;
+  const others=pieces.filter(p=>p.inv!==main);if(!others.length)continue;
+  const tot=pieces.reduce((a,p)=>a+p.wt,0)||1,cp=x=>JSON.parse(JSON.stringify(x)),share={};
+  const cut=k=>{if(w[k]==null||w[k]===''||!(+w[k]>0))return;const c=Math.round(+w[k]*100),num=typeof w[k]==='number';let used=0;const m={};others.forEach(p=>{const n=Math.floor(c*p.wt/tot);m[p.inv]=num?n/100:String(n/100);used+=n});share[k]=m;w[k]=num?(c-used)/100:String((c-used)/100)};
+  cut('hours');cut('ph');
+  const mainP=pieces.find(p=>p.inv===main)||{tasks:[],units:[],parts:[]},pics=new Set(mainP.tasks.map(x=>x.t));
+  /* A task done on units that bill apart is copied once per invoice, each with its own units. Its photos stay on one copy. */
+  const clip=(x,k)=>{const t=cp(x.t);if(x.u){t.u=x.u.slice();if(t.id)t.id=t.id+'x'+hid(k);if(pics.has(x.t))t.pics=[];else pics.add(x.t)}return t};
+  for(const p of others){const id=w.id+'x'+hid(p.inv);if(WK(id)){out.push(WK(id));continue}
+   const w2=cp(w);w2.id=id;w2.planOf=w.id;w2.inv=p.inv;delete w2.planDone;delete w2.invNames;delete w2.invU;delete w2.onote;w2.pics=[];w2.notes='';
+   w2.tasks=p.tasks.map(x=>clip(x,p.inv));
+   w2.units=p.units.slice();w2.checks={};p.units.forEach(u=>{if((w.checks||{})[u])w2.checks[u]=cp(w.checks[u])});w2.parts=cp(p.parts);
+   ['hours','ph'].forEach(k=>{if(share[k])w2[k]=share[k][p.inv]});
+   S.work.splice(S.work.indexOf(w)+1,0,w2);out.push(w2)}
+  const keep=new Set(mainP.tasks.map(x=>x.t)),split=new Map(mainP.tasks.filter(x=>x.u).map(x=>[x.t,x.u]));
+  w.tasks=(w.tasks||[]).filter(t=>!t.done||keep.has(t)).map(t=>{if(split.has(t))t.u=split.get(t).slice();return t});
+  const mu=new Set(mainP.units);w.units=(w.units||[]).filter(u=>mu.has(u));Object.keys(w.checks||{}).forEach(u=>{if(!mu.has(u))delete w.checks[u]});
+  const mp=new Set(mainP.parts);w.parts=(w.parts||[]).filter(p=>mp.has(p));
+ }
+ return out}
+/* The office's plan on the job page. */
+function invPlanCard(w){
+ if(!planKind(w)||w.rep||w.planDone)return '';
+ const labs=invLabels(w),can=(canSched()||acctAdmin())&&!viewing(),crew=planCrew(w);
+ if(!can&&!labs.length)return '';
+ const units=[...new Set(crew.flatMap(x=>x.units||[]))].filter(U),tasks=crew.flatMap(x=>(x.tasks||[]).map((t,i)=>({x,t,i})));
+ const opt=(v,cur,txt)=>`<option value="${esc(v)}"${v===cur?' selected':''}>${esc(txt)}</option>`;
+ if(!can){
+  const rows=labs.map(k=>{const us=units.filter(u=>planUnit(w,u)===k).map(u=>U(u).tag),ts=tasks.filter(({t})=>t.inv===k).map(({t})=>t.t);return '<div class="meta"><b>'+esc(k)+'</b>: '+esc([...us,...ts].join(', ')||'nothing picked yet')+'</div>'}).join('');
+  return `<div class="card"><h2>Separate invoices</h2><div class="meta">The office bills some of this work on its own invoice. When you send the order, it splits by itself. Anything not listed stays on the main invoice.</div>${rows}</div>`}
+ const nm=`<div class="row" style="flex-wrap:nowrap"><input id="ipn-${esc(w.id)}" placeholder="Like: Building B, or PO 4471" autocomplete="off" aria-label="Name for another invoice" maxlength="40"><button type="button" data-ipa="add" data-v="${esc(w.id)}">Add</button></div>`;
+ const chips=labs.map(k=>`<div class="row between" style="align-items:center"><b>${esc(k)}</b><button type="button" class="ghost sm" data-ipa="rm" data-v="${esc(w.id+'|'+k)}" aria-label="Remove the invoice ${esc(k)}">Remove</button></div>`).join('');
+ const uSel=labs.length&&units.length?`<div class="f">Units</div>${units.map(u=>{const p=planUnit(w,u),cur=p==null?'':p===''?'@main':p;return `<label class="f">${esc(U(u).tag)}<select data-ipu="${esc(w.id+'|'+u)}">${opt('',cur,'Goes with its tasks')}${opt('@main',cur,'Main invoice')}${labs.map(k=>opt(k,cur,k)).join('')}</select></label>`}).join('')}`:'';
+ const tSel=labs.length&&tasks.length?`<div class="f">Tasks</div>${tasks.map(({x,t,i})=>{const cur=t.inv==='@main'||labs.includes(t.inv)?t.inv:'';return `<label class="f">${esc(t.t)}${(t.u||[]).length?' ('+esc(tkTags(t,x).join(', '))+')':''}${crew.length>1&&x.who?' · '+esc(fName(P(x.who))||''):''}<select data-ipt="${esc(x.id+'|'+i)}">${opt('',cur,units.length?'Goes with its units':'Main invoice')}${units.length?opt('@main',cur,'Main invoice'):''}${labs.map(k=>opt(k,cur,k)).join('')}</select></label>`}).join('')}`:'';
+ const sum=labs.length?(()=>{const v=planView(crew).filter(x=>x.loc===w.loc),ks=[...new Set(v.map(x=>x.inv||''))];return `<div class="meta">When the order is sent, it becomes ${ks.length} invoice${ks.length>1?'s':''}: ${esc(ks.map(invName).join(', '))}. Hours are shared by the units and tasks on each, so pay stays the same. Accounting checks each one before it goes to QuickBooks.</div>`})():'';
+ return `<details class="card" id="invplan"${labs.length||ui.ipOpen===w.id?' open':''}><summary style="padding:14px 0"><b>Bill on more than one invoice</b>${labs.length?'<span class="meta"> · '+labs.length+' more</span>':''}</summary>
+ <div class="hint">If the customer wants some of this work on its own invoice, name that invoice and pick its units or tasks. The tech sends one order as usual and it splits by itself. Anything you leave on Main invoice stays together.</div>
+ ${chips}${nm}${uSel}${tSel}${sum}</details>`}
+function planSet(w,f){planCrew(w).forEach(f);save();render()}
+document.addEventListener('click',e=>{const b=e.target.closest?.('[data-ipa]');if(!b)return;e.preventDefault();e.stopPropagation();
+ if(viewing()||!(canSched()||acctAdmin())){toast('Only the office can plan invoices.');return}
+ const [id,k]=String(b.dataset.v||'').split('|'),w=WK(id);if(!w||w.rep||w.planDone){toast('This job was already sent. Move tasks on the invoice instead.');render();return}
+ if(b.dataset.ipa==='add'){const n=invClean(document.getElementById('ipn-'+id)?.value);if(!n){toast('Type a name for the invoice, like Building B.');return}if(/^main( invoice)?$/i.test(n)){toast('Pick another name. Main invoice is already there.');return}
+  if(invLabels(w).includes(n)){toast(n+' is already there.');return}ui.ipOpen=w.id;const list=[...invLabels(w),n];planSet(w,x=>x.invNames=list.slice());toast('Added '+n+'. Now pick its units or tasks.');return}
+ if(b.dataset.ipa==='rm'){const n=k,list=invLabels(w).filter(y=>y!==n);planSet(w,x=>{x.invNames=list.slice();Object.keys(x.invU||{}).forEach(u=>{if(x.invU[u]===n)delete x.invU[u]});(x.tasks||[]).forEach(t=>{if(t.inv===n)delete t.inv})});toast(n+' removed. Its work goes back to the main invoice.')}
+},true);
+document.addEventListener('change',e=>{const t=e.target;if(!t.dataset||!(t.dataset.ipu||t.dataset.ipt))return;e.stopPropagation();
+ if(viewing()||!(canSched()||acctAdmin())){toast('Only the office can plan invoices.');render();return}
+ const [id,k]=(t.dataset.ipu||t.dataset.ipt).split('|'),w=WK(id);if(!w||w.rep||w.planDone){toast('This job was already sent. Move tasks on the invoice instead.');render();return}
+ const v=t.value,labs=invLabels(w);
+ if(t.dataset.ipu){planSet(w,x=>{x.invU=x.invU||{};if(v==='@main')x.invU[k]='';else if(labs.includes(v))x.invU[k]=v;else delete x.invU[k];if(!Object.keys(x.invU).length)delete x.invU});return}
+ const task=(w.tasks||[])[+k];if(!task){render();return}
+ if(v==='@main'||labs.includes(v))task.inv=v;else delete task.inv;save();render()},true);
+/* What the tech sees on Is this right?: where each planned job bills. */
+function planRevNote(w){if(!planOn(w))return '';const {main,pieces}=planPieces(w);if(pieces.length<2&&!main)return '';
+ return '<div class="meta">The office split this job: '+pieces.map(p=>'<b>'+esc(invName(p.inv))+'</b> '+esc([...p.tasks.map(x=>x.t.t+(x.u?' ('+x.u.map(u=>U(u)?.tag).filter(Boolean).join(', ')+')':'')),...(p.tasks.length?[]:p.units.map(u=>U(u)?.tag))].join(', ')||'unit checks')+(p.parts.length?', parts: '+esc(p.parts.map(x=>x.name).join(', ')):'')).join(' · ')+'</div>'}
+/* On the invoice: its planned name and who moved tasks onto or off it. */
+/* The other invoices planned from the same visit, so accounting reviews them together. */
+const planRoot=w=>w&&(w.planOf||w.id);
+const planMate=w=>!!w&&!!(w.planOf||w.planDone);
+function planSibs(b){if(!b||b.kind)return [];const ws=(b.jobs||[]).map(WK).filter(planMate);if(!ws.length)return [];
+ const roots=new Set(ws.map(planRoot)),crews=new Set(ws.map(w=>w.crew).filter(Boolean));
+ return S.bills.filter(o=>o!==b&&!o.kind&&o.loc===b.loc&&(o.jobs||[]).map(WK).some(w=>planMate(w)&&(roots.has(planRoot(w))||w.crew&&crews.has(w.crew))))}
+function planBillNote(b){const log=(b.splitLog||[]).slice(-5),sib=planSibs(b);if(!b.inv&&!log.length&&!sib.length)return '';
+ const sibs=sib.length?'<div class="meta">Planned from the same visit: '+[b,...sib].map(o=>esc('Invoice '+invNo(o)+' ('+invName(o.inv||'')+')')+(o===b?' (this one)':o.status==='draft'?', to verify':', verified')).join('; ')+'. Check them together before they go to QuickBooks.</div>':'';
+ return (b.inv?'<div class="meta">Planned invoice: <b>'+esc(b.inv)+'</b></div>':'')+sibs+log.map(x=>'<div class="meta">'+esc(fName(P(x.by))||'Someone')+' moved '+esc((x.tasks||[]).join(', ')||'tasks')+(x.to?' to invoice '+esc(x.to):' from invoice '+esc(x.from))+(x.inv?' ('+esc(x.inv)+')':'')+', '+esc(longDate(String(x.at||'').slice(0,10)))+'.</div>').join('')}
 function relatedSites(b){
  if(!acctAdmin()||!b.rep||!L(b.loc)?.name)return '';
  const customer=custKey(b.loc);
@@ -4525,7 +4627,7 @@ async function queueOrders(btn){
  if(!ui.sel.length){msg='Check at least one job for this order.';render();return}
  btn.disabled=true;btn.textContent='Submitting…';
  {const hrs=+(ui.rh??defHours())||0,js0=ui.sel.map(WK),known=js0.reduce((a,w)=>a+(+w.hours||0),0),open=js0.filter(w=>w.loc&&!(+w.hours>0));if(hrs>known&&open.length){/* split in hundredths so the parts add back up to the total */const c=Math.round((hrs-known)*100),each=Math.floor(c/open.length);open.forEach((w,i)=>w.hours=String((each+(i<c-each*open.length?1:0))/100))}}
- const js=ui.sel.map(WK),groups=submissionGroups(js);
+ const js=planSplit(ui.sel.map(WK)),groups=submissionGroups(js);
  const keys=Object.keys(groups),made=[],extra=hrsText()+fuText(ui.fuIds),notes=S.dn[S.me]||'';
  for(let k of keys){
   const ws=groups[k],isX=k.endsWith('|x'),gk=k;k=k.split('|')[0];const svc=mdY(ws.map(w=>w.doneOn||today()).sort().pop());
@@ -4533,11 +4635,11 @@ async function queueOrders(btn){
   if(S.reports.some(r=>r.id===oid)){ws.forEach(w=>w.rep=oid);continue}
   const nn=await ordNum(svc),no=nn.no;
   const locName=k!=='_'?L(k).name:'',first=!made.length;
-  const title=(keys.length===1&&ui.rt.trim())||((locName?locName+(isX?' (extra work)':'')+': ':'')+ws.map(w=>w.title).join(', ')).slice(0,90);
+  const inv=ws[0].inv||'',title=(keys.length===1&&ui.rt.trim())||((locName?locName+(inv?' · '+inv:'')+(isX?' (extra work)':'')+': ':'')+ws.map(w=>w.title).join(', ')).slice(0,90);
   const r={id:oid,no,svc,by:S.me,date:today(),time:new Date().toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}),title,jobs:ws.map(w=>w.id),locs:locName,read:false,by_user:S.uid,followups:first?(ui.fuIds||[]).slice():[]};if(nn.tmp)r.noTmp=1;
   r.at=new Date().toISOString();r.text='Order '+no+'\n'+repText(title,r.jobs,first?notes:'',S.me,today())+(first?extra:'')+timeText(S.me,today(),k!=='_'?k:null);
   ws.forEach(w=>w.rep=r.id);S.reports.unshift(r);made.push(r);
-  if(k!=='_'&&!S.bills.some(b=>b.id===bid||!b.kind&&(b.jobs||[]).some(j=>ws.some(w=>w.id===j)))){const b=priceRead()?makeBill(k,ws,r):{id:bid,loc:k,rep:r.id,by:r.by,date:today(),title:ws.map(billTitle).join('; '),jobs:ws.map(w=>w.id),lines:[],flags:[],status:'draft',priced:false};b.id=bid;S.bills.unshift(b)}
+  if(k!=='_'&&!S.bills.some(b=>b.id===bid||!b.kind&&(b.jobs||[]).some(j=>ws.some(w=>w.id===j)))){const b=priceRead()?makeBill(k,ws,r):{id:bid,loc:k,rep:r.id,by:r.by,date:today(),title:ws.map(billTitle).join('; '),jobs:ws.map(w=>w.id),lines:[],flags:[],status:'draft',priced:false};b.id=bid;if(inv)b.inv=inv;S.bills.unshift(b)}
  }
  ui.fuIds=[];S.dn[S.me]='';ui.sel=[];ui.unsel=[];ui.rh=undefined;ui.ht={};ui.rt='';msg='';sheet=null;ui.ocust=undefined;ui.ocOther=false;ui.qxOpen=false;
  toast((made.length>1?'Orders ':'Order ')+made.map(r=>r.no).join(' and ')+(S.demo?' submitted in demo.':' queued for sync.'));save();render();
@@ -4773,7 +4875,7 @@ const orderLetter=n=>{let s='';n=n+1;while(n>0){n--;s=String.fromCharCode(65+n%2
 const letterNum=l=>[...l].reduce((a,c)=>a*26+(c.charCodeAt(0)-64),0)-1;
 const mdY=iso=>{if(!iso||!/^\d{4}-\d\d-\d\d/.test(iso))return '';const[y,m,d]=iso.split('-');return `${+m}/${+d}/${y}`};
 function makeBill(loc,ws,r){
- const lines=[],bl=BL(loc),mode=bl.bill||'hourly',flags=[],allProj=ws.length&&ws.every(pjQ),noAuto=allProj||ws.length&&ws.every(w=>pjQ(w)||qtOf(w)),gm=guysOf(ws),gn=r&&+r.guys>0?+r.guys:gm,tp=tripOf(loc,gn);
+ const lines=[],bl=BL(loc),mode=bl.bill||'hourly',flags=[],allProj=ws.length&&ws.every(pjQ),planned=ws.length&&ws.every(w=>w.planOf),noAuto=allProj||planned||ws.length&&ws.every(w=>pjQ(w)||qtOf(w)),gm=guysOf(ws),gn=r&&+r.guys>0?+r.guys:gm,tp=tripOf(loc,gn);
  if(mode==='hourly'&&!noAuto&&tripAuto(loc)&&+tp.price>0)lines.push({desc:'Trip charge',qty:tp.qty,cost:0,price:tp.price});
  if(mode==='contract'&&!noAuto&&tripAuto(loc)){const allX=ws.every(w=>xbOf(w)==='hourly');lines.push(allX?{desc:'Trip charge (extra work)',xb:1,qty:tp.qty,cost:0,price:tp.price}:{desc:'Trip charge (covered by service agreement)',qty:1,cost:0,price:0})}
  ws.forEach(w=>{const pq=pjQ(w);if(pq){const p=projOf(pq),prev=p.bills.filter(b=>b.rep!==(r&&r.id)).reduce((a,b)=>a+calc(b).charge,0),last=p.js.every(j=>j.id===w.id||j.status==='done'||ws.includes(j)),rest=Math.max(0,+(p.contract-prev).toFixed(2)),jc=+(laborCostOf(w)+partsCostOf(w)).toFixed(2);
@@ -4798,6 +4900,8 @@ function makeBill(loc,ws,r){
   if(!h&&jm!=='flat')flags.push(w.title+' has no hours entered.');
   if(xb==='flat'&&!(+(w.xp??bl.xflat)>0))flags.push('Type the set price for the extra work: '+w.title+'.')});
  flags.push(...qtFlags(ws,lines));
+ if(planned)flags.push('The office planned this as its own invoice'+(ws[0].inv?' ('+ws[0].inv+')':'')+'. The trip charge stays on the main invoice for this visit. Add one here if it should have its own.');
+ if(ws.some(w=>w.planOf||w.planDone&&S.work.some(x=>x.planOf===w.id)))flags.push('Hours were shared between the planned invoices by the units and tasks on each. Check them.');
  if(lines.some(l=>l.quote&&isTrip(l))){const ai=lines.findIndex(l=>isTrip(l)&&!l.quote&&!l.xb);if(ai>=0)lines.splice(ai,1)}
  const xj=new Set(ws.filter(xbOf).map(w=>w.id));
  if(mode==='contract'&&bl.partsIn&&!allProj)lines.forEach(l=>{if(!l.proj&&!l.cust&&l.price>0&&!xj.has(l.job)&&!l.xb){l.price=0;l.incl=1}});
@@ -4843,7 +4947,7 @@ const crewRow=(b,can)=>{if(!b.lines.some(l=>+l.price>0&&!l.proj&&(/^Trip charge/
 const crewBills=b=>{if(!canCmb(b))return [];const ids=new Set((b.jobs||[]).map(WK).filter(w=>w&&w.crew).flatMap(w=>crewOf(w).map(x=>x.id)));if(!ids.size)return [];return S.bills.filter(o=>o!==b&&o.loc===b.loc&&(o.jobs||[]).some(j=>ids.has(j))&&canCmb(o)&&billCompat(o)===billCompat(b))};
 const crewBillRow=b=>{const os=crewBills(b);return os.length?`<div class="hint">The rest of this crew job is on ${os.length} other invoice${os.length>1?'s':''}. ${B('crwBill','Put the crew on one invoice','primary sm',b.id)}</div>`:''};
 const billCard=b=>{const ed=b=>b.status==='draft'&&acctAdmin(),dr=b=>b.status==='draft';return (b=>{const c=calc(b),rp=S.reports.find(r=>r.id===b.rep);return `<div class="card"><div class="wtop"><div><h2>${esc(L(b.loc).name)}</h2><div class="meta">${dayLabel(b.date,true)}${rp?' · '+esc(P(rp.by).name)+' · order '+esc(b.reps?b.reps.map(ordNo).join(', '):rp.no||rp.title):''}</div></div>${dr(b)?pill('p-Needs','To verify'):pill('p-done','Verified')}</div>
-  <div class="meta">Billing: ${BILLN[BL(b.loc).bill||'hourly']}</div>${crewRow(b,ed(b))}${xbPick(b)}${ed(b)&&b.lines.some(isPartLine)?'<div class="meta">Each part can be charged at our cost, at the usual markup, or any price you type in We charge. The customer only sees what we charge, never our cost.</div>':''}${(b.flags||[]).map(f=>`<div class="hint" style="background:var(--warn-soft);color:var(--warn)">${esc(f)}</div>`).join('')}
+  <div class="meta">Billing: ${BILLN[BL(b.loc).bill||'hourly']}</div>${crewRow(b,ed(b))}${xbPick(b)}${planBillNote(b)}${ed(b)&&b.lines.some(isPartLine)?'<div class="meta">Each part can be charged at our cost, at the usual markup, or any price you type in We charge. The customer only sees what we charge, never our cost.</div>':''}${(b.flags||[]).map(f=>`<div class="hint" style="background:var(--warn-soft);color:var(--warn)">${esc(f)}</div>`).join('')}
   ${b.lines.map((l,i)=>`<div class="line">${ed(b)?`<input id="bl-${b.id}-${i}-d" data-bl="${b.id}|${i}|desc" value="${esc(l.desc)}" aria-label="Line description">
    <div class="lgrid"><label class="f">Qty<input id="bl-${b.id}-${i}-q" type="number" inputmode="decimal" step="0.25" data-bl="${b.id}|${i}|qty" value="${l.qty}"></label><label class="f">Our cost<input id="bl-${b.id}-${i}-c" type="number" inputmode="decimal" data-bl="${b.id}|${i}|cost" value="${l.cost}"></label><label class="f">We charge<input id="bl-${b.id}-${i}-p" type="number" inputmode="decimal" data-bl="${b.id}|${i}|price" value="${l.price}"></label></div>
    ${lnMk(b,l,i)}<div class="row between"><span class="meta">Line total ${money(l.qty*l.price)} · cost ${money(l.qty*l.cost)}${+l.cost>0?' · '+(BL(b.loc).bill==='contract'&&!(+l.price>0)&&!l.xb?'paid by the monthly price':mkLabel(l)):''}</span>${B('rmLine','Remove','ghost',b.id+'|'+i)}</div>`
@@ -4870,7 +4974,7 @@ function vBills(){
  ${(()=>{const dt=S.bills.filter(b=>b.status==='draft').reduce((a,b)=>a+calc(b).charge,0),vt=S.bills.filter(b=>b.status!=='draft').reduce((a,b)=>a+calc(b).charge,0),pf=S.bills.reduce((a,b)=>a+calc(b).profit,0);return `<div class="stat"><div><b>${money(dt)}</b>Waiting to verify</div><div><b>${money(vt)}</b>Verified</div><div><b>${money(pf)}</b>Profit, all orders</div></div>`})()}
  <div class="row">${B('bf','To verify '+nd,'chip'+(f==='draft'?' on':''),'draft')}${B('bf','Verified '+(S.bills.length-nd),'chip'+(f==='verified'?' on':''),'verified')}${acctAdmin()?B('bf','Not in QuickBooks yet '+S.bills.filter(noQb).length,'chip'+(f==='noqb'?' on':''),'noqb'):''}</div>
  <div class="billgrid">${bs.map(b=>{const c=calc(b),rp=S.reports.find(r=>r.id===b.rep);return `<div class="card"><div class="wtop"><div><h2>${esc(L(b.loc).name)}</h2><div class="meta">${dayLabel(b.date,true)}${rp?' · '+esc(P(rp.by).name)+' · order '+esc(b.reps?b.reps.map(ordNo).join(', '):rp.no||rp.title):''}</div></div>${dr(b)?pill('p-Needs','To verify'):pill('p-done','Verified')}</div>
-  <div class="meta">Billing: ${BILLN[BL(b.loc).bill||'hourly']}</div>${crewRow(b,ed(b))}${xbPick(b)}${ed(b)&&b.lines.some(isPartLine)?'<div class="meta">Each part can be charged at our cost, at the usual markup, or any price you type in We charge. The customer only sees what we charge, never our cost.</div>':''}${(b.flags||[]).map(f=>`<div class="hint" style="background:var(--warn-soft);color:var(--warn)">${esc(f)}</div>`).join('')}
+  <div class="meta">Billing: ${BILLN[BL(b.loc).bill||'hourly']}</div>${crewRow(b,ed(b))}${xbPick(b)}${planBillNote(b)}${ed(b)&&b.lines.some(isPartLine)?'<div class="meta">Each part can be charged at our cost, at the usual markup, or any price you type in We charge. The customer only sees what we charge, never our cost.</div>':''}${(b.flags||[]).map(f=>`<div class="hint" style="background:var(--warn-soft);color:var(--warn)">${esc(f)}</div>`).join('')}
   ${b.lines.map((l,i)=>`<div class="line">${ed(b)?`<input id="bl-${b.id}-${i}-d" data-bl="${b.id}|${i}|desc" value="${esc(l.desc)}" aria-label="Line description">
    <div class="lgrid"><label class="f">Qty<input id="bl-${b.id}-${i}-q" type="number" inputmode="decimal" step="0.25" data-bl="${b.id}|${i}|qty" value="${l.qty}"></label><label class="f">Our cost<input id="bl-${b.id}-${i}-c" type="number" inputmode="decimal" data-bl="${b.id}|${i}|cost" value="${l.cost}"></label><label class="f">We charge<input id="bl-${b.id}-${i}-p" type="number" inputmode="decimal" data-bl="${b.id}|${i}|price" value="${l.price}"></label></div>
    ${lnMk(b,l,i)}<div class="row between"><span class="meta">Line total ${money(l.qty*l.price)} · cost ${money(l.qty*l.cost)}${+l.cost>0?' · '+(BL(b.loc).bill==='contract'&&!(+l.price>0)&&!l.xb?'paid by the monthly price':mkLabel(l)):''}</span>${B('rmLine','Remove','ghost',b.id+'|'+i)}</div>`
@@ -7829,7 +7933,7 @@ function shRev(){const l=L(ui.ocust),js=ui.sel.map(WK).filter(Boolean),svc=mdY(j
  ${orderCountNote(js)}
  ${laborReview(js,hrs)}<h2>Work · ${js.length}</h2>${js.map(w=>`<div class="revjob"><b>${esc(w.title)}</b>${xbOf(w)?' '+pill('p-Needs','Extra work'):''}${w.loc&&w.loc!==ui.ocust?' <span class="pill p-Down">Different customer</span>':''}
   ${(w.tasks||[]).length||(w.left||[]).length?`<div class="meta">${(w.tasks||[]).map(x=>esc(tkLine(x,w))).concat(leftLines(w).map(esc)).join('<br>')}</div>`:''}
-  ${uPills(w)}
+  ${uPills(w)}${planRevNote(w)}
   ${w.units.map(i=>w.checks[i]?.note?`<div class="meta">${esc(U(i).tag)}: ${esc(w.checks[i].note)}</div>`:'').join('')}</div>`).join('')}
  ${parts.length?`<h2>Parts · ${parts.length}</h2><div class="meta">${parts.map(p=>(p.qty>1?p.qty+' × ':'')+esc(p.name)).join('<br>')}</div>`:''}
  ${fu.length?`<h2>Coming back</h2><div class="meta">${fu.map(w=>esc(w.title)+' · '+dayLabel(w.date)).join('<br>')}</div>`:''}
@@ -8954,9 +9058,12 @@ if(a==='chatLeave'){if(viewing())return;if(!confirm('Leave this chat? You will s
   case 'tsMove':{const root=b.closest('[data-split-preview]'),f=S.bills.find(x=>x.id===v);if(!root||!f){toast('That invoice can not be changed right now.');return}
    const {requests,to}=taskSplitReq(root);if(to===undefined){toast('That invoice is gone. Pick another one.');return}
    const pv=previewTaskSplit(f,to,requests);if(pv.error){toast(pv.error);return}
+   const what=requests.flatMap(q=>{const w=WK(q.job);return (w?.tasks||[]).filter(t=>q.ids.includes(t.id)).map(t=>t.t)}),nm=to?'':invClean(root.querySelector('[data-split-name] input')?.value);
    const res=taskSplitCore(f,requests);if(res.error){toast(res.error);return}
-   if(to){mvJobs(f,to,res.ids);save();render();toast('Moved to invoice '+invNo(to)+'.');return}
-   b.disabled=true;mvNew(f,res.ids).then(nb=>{save();render();toast(nb?'They are on their own invoice now: '+invNo(nb)+'.':'They are a job of their own on this invoice, but the new invoice could not be made. Try again.')});return}
+   const logIt=(o,n)=>{const at=new Date().toISOString(),lb=n.inv||'';res.ids.map(WK).filter(Boolean).forEach(w=>{if(lb)w.inv=lb;else delete w.inv});
+    (o.splitLog=o.splitLog||[]).push({by:S.me,at,tasks:what,to:invNo(n),...(lb?{inv:lb}:{})});if(S.bills.includes(n))(n.splitLog=n.splitLog||[]).push({by:S.me,at,tasks:what,from:invNo(o)})};
+   if(to){mvJobs(f,to,res.ids);logIt(f,to);save();render();toast('Moved to invoice '+invNo(to)+'.');return}
+   b.disabled=true;mvNew(f,res.ids).then(nb=>{if(nb){if(nm)nb.inv=nm;logIt(f,nb)}save();render();toast(nb?'They are on their own invoice now: '+invNo(nb)+(nm?' ('+nm+')':'')+'.':'They are a job of their own on this invoice, but the new invoice could not be made. Try again.')});return}
   case 'cSort':{b.disabled=true;b.textContent='Sorting…';doSort(v).then(r=>{ui.cMv=null;ui.cOpen=v;if(r.n)save();render();toast(r.n?'Sorted. '+custBills(v).length+' invoices for this customer now.':'Nothing to move.')});return}
   case 'crwBill':{const cb=S.bills.find(q=>q.id===v);if(!cb)return;const os=crewBills(cb);if(!os.length){toast('Nothing to put together.');return}os.forEach(o=>mergeBills(cb,o));toast('The crew is on one invoice now.');return}
   case 'meGo':{const[sg,f]=v.split('|');ui.ot=sg;if(sg==='orders'&&f)ui.bf=f;if(sg==='inv'&&f)ui.ivf=f;scrollTo(0,0);render();return}
