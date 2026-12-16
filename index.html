@@ -2091,12 +2091,30 @@ document.addEventListener('pointerup',e=>{
  if(d.k==='unit'){if(!d.moved){sheet={k:'unit',id:d.id,fresh:1};render();return}const u=U(d.id);u.x=d.x/4;u.y=d.y/2.6;u.lv=ui.lv}
  save();render();
 });
+function bpMatches(lid,q,mode='all'){
+ const all=fsUnits(lid),key=x=>String(x||'').toLowerCase().replace(/[^a-z0-9]/g,''),needle=key(q);
+ const loc=L(lid),scope=u=>mode.startsWith('building:')?(loc.buildingUnits?.[u.id]||'')===mode.slice(9):mode==='all'||(mode==='here'?lvOf(u)===ui.lv:mode==='free'?u.x==null:u.status===mode);
+ return all.filter(u=>scope(u)&&(!q||[u.tag,u.type,u.where,lvOf(u),u.make,u.model,u.serial,...(u.custom||[]).map(c=>c.v),unitBuilding(loc,u),SW[u.status]].some(x=>needle?key(x).includes(needle):String(x||'').includes(q))||nk([u.tag,u.type,u.where].join(' ')).includes(nk(q))&&!!nk(q)))
+ .sort((a,b)=>Number(key(b.tag)===needle)-Number(key(a.tag)===needle)||LV.indexOf(lvOf(a))-LV.indexOf(lvOf(b))||String(a.tag).localeCompare(String(b.tag),undefined,{numeric:true}));
+}
+function bpSearch(lid){
+ return `<div style="margin:8px 0"><input type="search" style="width:100%;min-height:46px;font-size:16px" id="bp-find" data-site="${esc(lid)}" autocomplete="off" placeholder="Find unit · tag, serial or location" aria-label="Find a unit on this map"><div style="max-height:32vh;overflow:auto;overscroll-behavior:contain" aria-live="polite"></div></div>`
+}
+function bpResults(lid,q){
+ if(!q)return '';
+ const l=L(lid);
+ return bpMatches(lid,q).map(u=>`<button type="button" class="ghost" style="display:block;width:100%;min-height:48px;text-align:left;white-space:normal" data-a="fsLocate" data-v="${esc(u.id)}"><b>${esc(u.tag)}</b> · ${esc([unitBuilding(l,u),lvOf(u),u.where].filter(Boolean).join(' · '))}<span class="meta" style="display:block">${esc([u.type,u.serial].filter(Boolean).join(' · '))}${u.x==null?' · Unplaced':''}</span></button>`).join('')||'<div class="meta">No matching units at this site.</div>'
+}
+document.addEventListener('input',e=>{
+ const t=e.target;if(t.id!=='bp-find')return;
+ const list=t.nextElementSibling;list.innerHTML=bpResults(t.dataset.site,t.value.trim());list.scrollTop=0
+});
 function blueprint(id){
  const all=S.units.filter(u=>!u.retired&&u.loc===id),on=lv=>all.filter(u=>lvOf(u)===lv),cur=on(ui.lv);
  const lvChips=`<div class="row">${LV.map(l=>B('lv',l+' '+on(l).length,'chip'+(ui.lv===l?' on':''),l)).join('')}<span class="grow"></span>${B('d3',ui.d3?'Flat plan':'3D view','chip'+(ui.d3?' on':''))}</div>`;
  const view=ui.d3?`<div class="bp3"><div class="bp3v"><div class="stack">${['Outside','Inside','Roof','Upper roof'].map((l,i)=>`<div class="plane${l===ui.lv?'':' off'}" style="--i:${i};transform:translateZ(var(--z))"><svg viewBox="0 0 400 260" aria-label="${l} level">${drawing(l,'3'+i,id)}${marks(on(l),l)}</svg></div>`).join('')}</div></div></div>`
   :(()=>{const lm=L(id).map,sm=lm&&lm.show&&ui.lv!=='Inside';return `<div class="bpwrap${sm?' hasmap':''}${ui.mapMove?' mapmove':''}">${ui.mapMove?'':`<button type="button" class="bpfs" data-a="fsOpen" data-v="${id}" aria-label="Open the blueprint full screen">${I.fs}<span>Full screen</span></button>`}${sm?'<div id="bpmap"></div>':''}<svg class="bp${ui.design?' designing':''}" viewBox="0 0 400 260" data-a="bpdrop" aria-label="${ui.lv} blueprint">${drawing(ui.lv,'f',id,sm)}${marks(cur,ui.lv)}</svg></div>${sm?'<div class="meta">Imagery © Esri, Maxar, Earthstar Geographics</div>':''}`})();
- return lvChips+(ui.lv==='Inside'&&!ui.d3&&window.SVLOC?SVLOC.guideBar(id):'')+view+(ui.d3?'':bpOptions())+`<div class="bplegend"><span><i style="background:${ST.Good}"></i>Good</span><span><i style="background:${ST.Needs}"></i>Needs work</span><span><i style="background:${ST.Down}"></i>Down</span><span><i style="background:${ST.Unknown}"></i>Not checked</span></div>`+
+ return (all.length&&!ui.mapMove?bpSearch(id):'')+lvChips+(ui.lv==='Inside'&&!ui.d3&&window.SVLOC?SVLOC.guideBar(id):'')+view+(ui.d3?'':bpOptions())+`<div class="bplegend"><span><i style="background:${ST.Good}"></i>Good</span><span><i style="background:${ST.Needs}"></i>Needs work</span><span><i style="background:${ST.Down}"></i>Down</span><span><i style="background:${ST.Unknown}"></i>Not checked</span></div>`+
   (cur.length?'':`<div class="empty">No units on the ${ui.lv.toLowerCase()} yet.${boss()?' Open a unit and change its level to put it here.':''}</div>`)+
   (fsCan()&&!ui.d3?designBar(id):'')+
   (ui.d3?'<div class="meta">Levels are stacked: outside on the bottom, upper roof on top. Tap a level above to bring it forward.</div>':'');
@@ -2228,10 +2246,8 @@ function fsMount(){
 }
 // Local blueprint filters never modify equipment, the map or shared settings.
 function fsList(){
- const all=fsUnits(cur().a),q=(ui.fsQ||'').trim(),key=x=>String(x||'').toLowerCase().replace(/[^a-z0-9]/g,''),needle=key(q);
- const loc=L(cur().a),mode=ui.fsFilter||'all',scope=u=>mode.startsWith('building:')?(loc.buildingUnits?.[u.id]||'')===mode.slice(9):mode==='all'||(mode==='here'?lvOf(u)===ui.lv:mode==='free'?u.x==null:u.status===mode);
- const us=all.filter(u=>scope(u)&&(!q||[u.tag,u.type,u.where,lvOf(u),u.make,u.model,u.serial,unitBuilding(loc,u),SW[u.status]].some(x=>needle?key(x).includes(needle):String(x||'').includes(q))||nk([u.tag,u.type,u.where].join(' ')).includes(nk(q))&&!!nk(q)))
- .sort((a,b)=>Number(key(b.tag)===needle)-Number(key(a.tag)===needle)||LV.indexOf(lvOf(a))-LV.indexOf(lvOf(b))||String(a.tag).localeCompare(String(b.tag),undefined,{numeric:true}));
+ const all=fsUnits(cur().a),q=(ui.fsQ||'').trim(),key=x=>String(x||'').toLowerCase().replace(/[^a-z0-9]/g,''),needle=key(q),loc=L(cur().a);
+ const us=bpMatches(cur().a,q,ui.fsFilter||'all');
  const count='<div class="meta" role="status">'+us.length+' of '+all.length+' units</div>';
  return count+(us.length?us.map(u=>{
   const detail=q&&needle?[u.make,u.model,u.serial].filter(x=>x&&key(x).includes(needle)).map(x=>esc(x)).join(' · '):'';
@@ -2274,7 +2290,7 @@ function vPlan(lid){
   <div class="bplegend"><span><i style="background:${ST.Good}"></i>Good</span><span><i style="background:${ST.Needs}"></i>Needs work</span><span><i style="background:${ST.Down}"></i>Down</span><span><i style="background:${ST.Unknown}"></i>Not checked</span></div>
   <div class="meta">Pinch to zoom. Drag to look around. Tap a unit to select it${ed?', then drag it to move it':''}. Your zoom stays on this phone.</div></div>`;
  if(dr==='shapes'&&ed)drawer=`<div class="fsdrawer" id="fs-panel-shapes" role="dialog" aria-label="Draw"><div class="row between"><h2>Draw on ${ui.lv}</h2>${B('fsDraw','Close','ghost','')}</div>${bpMenu()}<div class="meta">Tap each corner for outlines and red zones. Other shapes take two corners. Red zones are visual only. Jobs and reminders stay active.</div></div>`;
- const tools=[tb('fsDraw',I.search,'Units',dr==='units'?'on':'','units','Find a unit'),ed?tb('fsDraw',I.plus,'Draw',dr==='shapes'?'on':'','shapes','Draw on '+ui.lv):tb('fsFit',I.fit,'Fit','','','Fit the building')];
+ const tools=[tb('fsDraw',I.search,'Search',dr==='units'?'on':'','units','Find a unit'),ed?tb('fsDraw',I.plus,'Draw',dr==='shapes'?'on':'','shapes','Draw on '+ui.lv):tb('fsFit',I.fit,'Fit','','','Fit the building')];
  if(ed){const hh=fsHist();tools.push(tb('fsUndo',I.undo,'Undo',hh.u.length?'':'dis','','Undo'),tb('fsRedo',I.redo,'Redo',hh.r.length?'':'dis','','Redo'))}
  if(can)tools.push(tb('fsEdit',I.pen,ed?'Editing':'Edit',ed?'on':'','',ed?'Stop editing':'Edit the layout'));
  tools.push(tb('fsDraw',I.layers,'More',dr==='more'?'on':'','more','More options'));
@@ -2408,6 +2424,10 @@ function fsClick(a,v){
  if(a==='fsFinish'){bpFinish();return 1}
  if(a==='fsSiteAdd'){if(siteAdd(L(v),val('siteNewName')))document.getElementById('siteNewName').value='';return 1}
  if(a==='fsResetList'){ui.fsQ='';ui.fsFilter='all';const q=document.getElementById('fsq');if(q)q.value='';return 1}
+ if(a==='fsLocate'){
+  const u=U(v);if(!u||u.ghost||u.retired||u.loc!==cur().a||ui.mapMove||ui.bpDraft)return 1;
+  fsClick('fsOpen',u.loc);ui.fsDraw='units';return fsClick('fsPick',v)
+ }
  if(a==='fsOpen'){ui.fsFilter='all';ui.fsQ='';ui.bpDraft=null;ui.selArea=null;ui.fsSess=(ui.fsSess||0)+1;ui.fsH={};ui.fsPrevDesign=!!ui.design;ui.d3=false;ui.mapMove=false;ui.fsPick=null;ui.fsDraw=null;ui.fsDel=null;sheet=null;go('plan',v);return 1}
  if(a==='fsDone'){if(ui.bpDraft){ui.bpDraft=null;return 1}back();return 1}
  if(a==='fsGone'){stack=[{v:tabsFor().some(t=>t[0]==='places')?'places':home()}];anim=true;msg='';scrollTo(0,0);return 1}
