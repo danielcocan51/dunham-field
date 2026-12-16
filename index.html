@@ -4433,8 +4433,15 @@ document.addEventListener('change',e=>{const t=e.target;if(!t.dataset||!(t.datas
 function planRevNote(w){if(!planOn(w))return '';const {main,pieces}=planPieces(w);if(pieces.length<2&&!main)return '';
  return '<div class="meta">The office split this job: '+pieces.map(p=>'<b>'+esc(invName(p.inv))+'</b> '+esc([...p.tasks.map(x=>x.t.t+(x.u?' ('+x.u.map(u=>U(u)?.tag).filter(Boolean).join(', ')+')':'')),...(p.tasks.length?[]:p.units.map(u=>U(u)?.tag))].join(', ')||'unit checks')+(p.parts.length?', parts: '+esc(p.parts.map(x=>x.name).join(', ')):'')).join(' · ')+'</div>'}
 /* On the invoice: its planned name and who moved tasks onto or off it. */
-function planBillNote(b){const log=(b.splitLog||[]).slice(-5);if(!b.inv&&!log.length)return '';
- return (b.inv?'<div class="meta">Planned invoice: <b>'+esc(b.inv)+'</b></div>':'')+log.map(x=>'<div class="meta">'+esc(fName(P(x.by))||'Someone')+' moved '+esc((x.tasks||[]).join(', ')||'tasks')+(x.to?' to invoice '+esc(x.to):' from invoice '+esc(x.from))+(x.inv?' ('+esc(x.inv)+')':'')+', '+esc(longDate(String(x.at||'').slice(0,10)))+'.</div>').join('')}
+/* The other invoices planned from the same visit, so accounting reviews them together. */
+const planRoot=w=>w&&(w.planOf||w.id);
+const planMate=w=>!!w&&!!(w.planOf||w.planDone);
+function planSibs(b){if(!b||b.kind)return [];const ws=(b.jobs||[]).map(WK).filter(planMate);if(!ws.length)return [];
+ const roots=new Set(ws.map(planRoot)),crews=new Set(ws.map(w=>w.crew).filter(Boolean));
+ return S.bills.filter(o=>o!==b&&!o.kind&&o.loc===b.loc&&(o.jobs||[]).map(WK).some(w=>planMate(w)&&(roots.has(planRoot(w))||w.crew&&crews.has(w.crew))))}
+function planBillNote(b){const log=(b.splitLog||[]).slice(-5),sib=planSibs(b);if(!b.inv&&!log.length&&!sib.length)return '';
+ const sibs=sib.length?'<div class="meta">Planned from the same visit: '+[b,...sib].map(o=>esc('Invoice '+invNo(o)+' ('+invName(o.inv||'')+')')+(o===b?' (this one)':o.status==='draft'?', to verify':', verified')).join('; ')+'. Check them together before they go to QuickBooks.</div>':'';
+ return (b.inv?'<div class="meta">Planned invoice: <b>'+esc(b.inv)+'</b></div>':'')+sibs+log.map(x=>'<div class="meta">'+esc(fName(P(x.by))||'Someone')+' moved '+esc((x.tasks||[]).join(', ')||'tasks')+(x.to?' to invoice '+esc(x.to):' from invoice '+esc(x.from))+(x.inv?' ('+esc(x.inv)+')':'')+', '+esc(longDate(String(x.at||'').slice(0,10)))+'.</div>').join('')}
 function relatedSites(b){
  if(!acctAdmin()||!b.rep||!L(b.loc)?.name)return '';
  const customer=custKey(b.loc);
