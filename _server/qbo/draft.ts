@@ -73,7 +73,11 @@ export type Io = {
   claimPush: (row: PushRow) => Promise<"ok" | "taken">;   // insert; "taken" when a row already exists
   updatePush: (bill: string, attempt: number, patch: Partial<PushRow>) => Promise<boolean>; // only if attempt still matches
   deletePush: (bill: string, expected: PushRow) => Promise<void>;
+  // The app's own saved copy of the invoice. undefined when it cannot be read, null when it is gone.
+  bill?: (id: string) => Promise<BillRow | null | undefined>;
 };
+
+export type BillRow = { id: string; data: any; updated_at?: string };
 
 export type Out = { status: number; body: Record<string, unknown> };
 
@@ -120,6 +124,46 @@ export function check(d: DraftIn): string[] {
     if (!(d.total > 0.005)) why.push("The total is zero. Nothing to bill.");
   }
   return [...new Set(why)];
+}
+
+// Same rules as the app: invoice numbers like 12/14/2026 A become 121426A, and what is taxed.
+export const shortNo = (n: unknown) => String(n ?? "").replace(/(\d{1,2})\/(\d{1,2})\/\d\d(\d\d) ?([A-Z]*)/,
+  (_x, m, d, y, l) => m.padStart(2, "0") + d.padStart(2, "0") + y + l);
+const taxable = (l: any) => +l.price > 0 && !l.proj && !!(l.part || l.bulk || !/^(Labor|Flat rate|Trip charge|Extra work|Install)/.test(l.desc || ""));
+const near = (a: unknown, b: unknown, by = 0.005) => Math.abs((+(a as number) || 0) - (+(b as number) || 0)) <= by;
+
+/** Holds what the phone sent against the invoice the app saved. Returns the reasons it cannot go, in plain words.
+ *  The office approves what is saved, so a draft only goes when the two say the same thing. */
+export function matchBill(d: DraftIn, row: BillRow | null | undefined): string[] {
+  if (row === undefined) return ["Could not read this invoice from the app's records. Try again in a minute."];
+  const b = row && row.data;
+  if (!b || typeof b !== "object" || b.deleted) return ["This invoice is gone from the app. Reload and check it."];
+  const wait = "A change on this phone may not have saved yet. Wait for it to sync, then try again.";
+  const out: string[] = [];
+  if (b.status === "draft") out.push("This invoice is not verified yet. Verify it first.");
+  if (b.qbInv) out.push("This invoice already has QuickBooks number " + String(b.qbInv).slice(0, 40) + ".");
+  if (String(b.date || "") !== d.date) out.push("The invoice date does not match the saved invoice. " + wait);
+  const rate = +b.tax > 0 ? +b.tax : 0;
+  if (!near(rate, d.rate, 0.0001)) out.push("The tax rate does not match the saved invoice. " + wait);
+  const ls: any[] = Array.isArray(b.lines) ? b.lines : [];
+  const dl = Array.isArray(d.lines) ? d.lines : [];
+  if (ls.length !== dl.length) out.push("The saved invoice has " + ls.length + " lines, not " + dl.length + ". " + wait);
+  else ls.forEach((l, i) => {
+    const x = dl[i];
+    if (String(l.desc || "") !== String(x.desc || "") || !near(l.qty, x.qty, 1e-6) || !near(l.price, x.rate, 1e-6)) {
+      out.push("Line " + (i + 1) + " does not match the saved invoice. " + wait);
+    } else if (l.qbItem && key(l.qbItem) !== key(x.item)) {
+      out.push("Line " + (i + 1) + " has QuickBooks item " + String(l.qbItem).slice(0, 80) + " saved, not " + String(x.item).slice(0, 80) + ".");
+    }
+  });
+  if (b.qbCust && key(b.qbCust) !== key(d.cust)) out.push("The saved invoice is for QuickBooks customer " + String(b.qbCust).slice(0, 80) + ", not " + String(d.cust).slice(0, 80) + ".");
+  if (b.no && shortNo(b.no) !== d.no) out.push("The invoice number does not match the saved invoice. " + wait);
+  if (ls.length === dl.length) {
+    const sub = ls.reduce((a, l) => a + (+l.qty || 0) * (+l.price || 0), 0);
+    const tax = rate ? Math.round(ls.filter(taxable).reduce((a, l) => a + (+l.qty || 0) * (+l.price || 0), 0) * rate) / 100 : 0;
+    if (!near(r2(sub), d.sub, 0.01) || !near(r2(tax), d.tax, 0.01)) out.push("The amounts do not match the saved invoice. " + wait);
+  }
+  return [...new Set(out)];
 }
 
 /** Builds what QuickBooks gets. Ids were already confirmed by confirm(). */
@@ -206,11 +250,14 @@ export function plainThrow(e: unknown): string {
 }
 
 /** Practice run: checks invoices the way draft() would, reading QuickBooks only. Never writes anything. */
-export async function dryRun(ds: DraftIn[], io: Pick<Io, "read">): Promise<{ bill: string; ok: boolean; why: string[] }[]> {
+export async function dryRun(ds: DraftIn[], io: Pick<Io, "read"> & Partial<Pick<Io, "bill">>): Promise<{ bill: string; ok: boolean; why: string[] }[]> {
   const out: { bill: string; ok: boolean; why: string[] }[] = [];
   for (const d of (Array.isArray(ds) ? ds : []).slice(0, 20)) {
     const bill = d && typeof d.bill === "string" ? d.bill.slice(0, 64) : "";
     let why = check(d);
+    if (!why.length && io.bill) {
+      try { why = matchBill(d, await io.bill(d.bill)); } catch { why = matchBill(d, undefined); }
+    }
     if (!why.length) {
       try { why = await confirm(d, io as Io); } catch (e) { why = [plainThrow(e)]; }
     }
@@ -230,6 +277,17 @@ export async function draft(d: DraftIn, io: Io): Promise<Out> {
   const why = check(d);
   if (why.length) return { status: 400, body: { error: "check", why } };
   const as: DraftAs = io.as === "estimate" ? "estimate" : "invoice";
+
+  // The approved invoice the app saved is the record. A phone that sends other numbers is turned back.
+  if (io.bill) {
+    let bad: string[];
+    try { bad = matchBill(d, await io.bill(d.bill)); } catch { bad = matchBill(d, undefined); }
+    if (bad.length) {
+      const prior = await io.getPush(d.bill);
+      if (prior && prior.state === "done") return done(prior, true);
+      return { status: 400, body: { error: "check", why: bad } };
+    }
+  }
 
   // One QuickBooks record per app invoice. Claim it before calling QuickBooks.
   const payload = build(d, as);

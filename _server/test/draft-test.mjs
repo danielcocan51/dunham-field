@@ -1,6 +1,6 @@
 // Tests for _server/qbo/draft.ts with a fake QuickBooks and a fake qbo_push table. Made-up data only.
 // Run: node --experimental-strip-types _server/test/draft-test.mjs
-import { check, build, draft, forget, draftsOn, dryRun, plainFault, plainThrow } from "../qbo/draft.ts";
+import { check, build, draft, forget, draftsOn, dryRun, plainFault, plainThrow, matchBill, shortNo } from "../qbo/draft.ts";
 
 let pass = 0, fail = 0;
 const ok = (c, name) => { if (c) pass++; else { fail++; console.log("FAIL", name); } };
@@ -319,6 +319,67 @@ eq(check(agreement()), [], "agreement with $0 and credit lines passes");
   const { io } = fakeIo(fakeQbo());
   const r = await draft(hourly(), { ...io, updatePush: async () => false });
   eq(r.body.error, "unknown", "absent completion acknowledgment is not success");
+}
+
+// ---- the app's saved invoice is the record ----
+// A verified app invoice that says the same thing as the draft the phone sends.
+const appBill = (d) => ({ id: d.bill, data: {
+  id: d.bill, status: "unsent", date: d.date, tax: d.rate, no: d.no, qbCust: d.cust,
+  lines: d.lines.map((x) => ({ desc: x.desc, qty: x.qty, price: x.rate, cost: 0, qbItem: x.item, part: x.tx })),
+} });
+{
+  eq(shortNo("12/14/2026 A"), "121426A", "invoice number rule like the app");
+  for (const f of [hourly, flat, agreement]) eq(matchBill(f(), appBill(f())), [], f.name + " matches its saved invoice");
+  ok(/Could not read/.test(matchBill(hourly(), undefined)[0]), "unreadable record stops it");
+  ok(/gone/.test(matchBill(hourly(), null)[0]), "missing record stops it");
+  const mk = (fn) => { const b = appBill(hourly()); fn(b.data); return matchBill(hourly(), b).join(" | "); };
+  ok(/not verified/.test(mk((b) => { b.status = "draft"; })), "unverified invoice stops it");
+  ok(/already has QuickBooks number/.test(mk((b) => { b.qbInv = "1040"; })), "invoice already in QuickBooks stops it");
+  ok(/date does not match/.test(mk((b) => { b.date = "2026-12-09"; })), "date change caught");
+  ok(/tax rate/.test(mk((b) => { b.tax = 10; })), "tax rate change caught");
+  ok(/3 lines, not|has 4 lines/.test(mk((b) => { b.lines.push({ desc: "Extra", qty: 1, price: 5 }); })), "added line caught");
+  ok(/Line 1 does not match/.test(mk((b) => { b.lines[0].qty = 3; })), "quantity change caught");
+  ok(/Line 3 does not match/.test(mk((b) => { b.lines[2].price = 50; })), "price change caught");
+  ok(/Line 2 does not match/.test(mk((b) => { b.lines[1].desc = "Trip charge, 2 trips"; })), "description change caught");
+  eq(mk((b) => { b.lines[2].qbItem = " parts "; }), "", "same item passes, case and spaces aside");
+  ok(/QuickBooks item Freon saved/.test(mk((b) => { b.lines[2].qbItem = "Freon"; })), "other item caught");
+  ok(/customer Other Co/.test(mk((b) => { b.qbCust = "Other Co"; })), "other customer caught");
+  eq(mk((b) => { b.qbCust = "  sample plaza llc "; }), "", "customer match ignores case and spaces");
+  ok(/invoice number/.test(mk((b) => { b.no = "1001-B"; })), "number change caught");
+  ok(/amounts do not match/.test(mk((b) => { b.lines[2].proj = true; })), "tax rule difference caught");
+  eq(mk((b) => { b.lines.forEach((l) => { l.qty = String(l.qty); l.price = String(l.price); }); }), "", "numbers saved as text still match");
+}
+{
+  // draft() turns a phone with other numbers back before it claims or posts anything.
+  const qb = fakeQbo();
+  const saved = appBill(hourly()); saved.data.lines[0].qty = 3;
+  const { io, rows } = fakeIo(qb, { switchOn: "sandbox" });
+  const r = await draft(hourly(), { ...io, bill: async () => saved });
+  eq([r.status, r.body.error], [400, "check"], "changed invoice refused");
+  ok(r.body.why.some((x) => /Line 1/.test(x)), "says which line");
+  ok(!Object.keys(rows).length && qb.posts.length === 0, "no row and nothing posted");
+  const r2 = await draft(hourly(), { ...io, bill: async () => undefined });
+  ok(r2.status === 400 && /Could not read/.test(r2.body.why[0]) && qb.posts.length === 0, "unreadable record: nothing posted");
+  const r3 = await draft(hourly(), { ...io, bill: async () => { throw new Error("db"); } });
+  ok(r3.status === 400 && qb.posts.length === 0, "record read error: nothing posted");
+}
+{
+  // A matching saved invoice goes through; a repeat after the app saved the QuickBooks number gets the first answer back.
+  const qb = fakeQbo();
+  const saved = appBill(hourly());
+  const { io } = fakeIo(qb, { switchOn: "sandbox" });
+  const r = await draft(hourly(), { ...io, bill: async () => saved });
+  ok(r.status === 200 && r.body.ok && !r.body.already, "matching invoice drafts");
+  saved.data.qbInv = r.body.no;
+  const again = await draft(hourly(), { ...io, bill: async () => saved });
+  ok(again.status === 200 && again.body.already && again.body.id === r.body.id && qb.posts.length === 1, "repeat after save gets the same record");
+}
+{
+  // Practice run uses the saved invoice too.
+  const qb = fakeQbo();
+  const saved = appBill(hourly()); saved.data.tax = 8;
+  const out = await dryRun([hourly(), flat()], { read: qb.read, bill: async (id) => id === "b-1001" ? saved : appBill(flat()) });
+  ok(!out[0].ok && out[0].why.some((x) => /tax rate/.test(x)) && out[1].ok, "practice run checks the saved invoice");
 }
 console.log(`draft-test: ${pass} pass, ${fail} fail`);
 process.exit(fail ? 1 : 0);

@@ -5,7 +5,13 @@
 //   3. That customer is switched on (locs[siteId] === true). Customers start off.
 //   4. The address comes from the customer's own record on the server, never from the phone.
 //   5. Under the daily limit, and never twice for the same job or visit.
+import { invFacts, quoteFacts } from "./money.mjs";
 const DAY_MS = 864e5;
+// A send still marked "sending" after this long never told us how it went.
+export const STALL_MS = 15 * 60000;
+// The same email again within this long counts as a double tap, not a second email.
+export const REPEAT_MS = 2 * 60000;
+export const STALL_WHY = "Delivery not confirmed. Check the email service log before sending again.";
 export const KINDS = ["done", "visit", "invoice", "reminder", "quote"];
 export const MANUAL = ["invoice", "reminder", "quote"];
 
@@ -50,7 +56,7 @@ async function deliver({ db, send, cfg, row, to, mail, now }) {
   }
   // Only the worker that reserved this queued row can call the provider.
   const tries = row.tries || 0;
-  if (!await db.claim(row.id, tries, to, mail.subject)) return "held";
+  if (!await db.claim(row.id, tries, to, mail.subject, now.toISOString())) return "held";
   try {
     const id = await send({ to, replyTo: cfg.replyTo, bcc: cfg.copy, subject: mail.subject, text: mail.text, html: mail.html });
     if (!id) throw new Error("Unconfirmed delivery");
@@ -61,6 +67,17 @@ async function deliver({ db, send, cfg, row, to, mail, now }) {
     await db.update(row.id, { status: "failed", why: "Unconfirmed. Check delivery before retrying.", tries: tries + 1 }, "sending");
     return "error";
   }
+}
+
+// A send that stopped halfway (the server stopped or lost its answer) stays "sending". Mark it failed so the office sees it.
+// It is never sent again by itself: the email service may already have sent it.
+export async function catchStalled({ db, now = new Date() }) {
+  const rows = await db.stalled(new Date(now.getTime() - STALL_MS).toISOString());
+  let n = 0;
+  for (const row of rows) {
+    try { await db.update(row.id, { status: "failed", why: STALL_WHY }, "sending"); n++; } catch { /* changed meanwhile */ }
+  }
+  return n;
 }
 
 // Work finished and visit reminders sit on the log as "queued" until this runs (every few minutes on the server).
@@ -125,10 +142,19 @@ export async function queueVisits({ db, cfg, now = new Date() }) {
   return n;
 }
 
-// Office taps Email invoice, Remind or Email quote. The phone sends the invoice or quote words (the same words
-// the old Email button put in the email app). The server adds the greeting and picks the address itself.
-export async function sendManual({ db, send, T, cfg, kind, id, facts, by, now = new Date() }) {
+// Office taps Email invoice, Remind or Email quote. The server builds the words and amounts from the saved invoice or
+// quote and picks the address itself. What the phone showed only has to agree with it, or nothing is sent.
+// req is one id per tap, so a repeat of the same tap gets the first answer back instead of a second email.
+const answer = (r) => r.status === "sent" ? { ok: true, to: r.to_addr || "", already: true }
+  : r.status === "failed" ? { error: "send_failed", why: r.why || "" }
+  : r.status === "skipped" ? { error: "skipped", why: r.why || "" }
+  : { error: "busy", why: "This email is still on its way. Check the email log in a minute." };
+const okReq = (s) => typeof s === "string" && /^[\w-]{8,64}$/.test(s);
+
+export async function sendManual({ db, send, T, cfg, kind, id, facts, req, by, now = new Date() }) {
   if (!MANUAL.includes(kind)) return { error: "kind" };
+  const r0 = okReq(req) ? req : "";
+  if (r0) { const seen = await db.byReq(kind, r0); if (seen) return answer(seen); }
   const rec = kind === "quote" ? await db.quote(id) : await db.bill(id);
   if (!rec || !rec.loc) return { error: "not_found" };
   const no = allowed(cfg, kind, rec.loc);
@@ -138,17 +164,30 @@ export async function sendManual({ db, send, T, cfg, kind, id, facts, by, now = 
   if (kind !== "quote" && rec.status !== "verified") return { error: "unverified" };
   const to = T.recipient(kind, loc, await db.billing(rec.loc));
   if (!to) return { error: "no_email" };
+  const rep = kind !== "quote" && !rec.no && rec.rep ? await db.report(rec.rep) : null;
+  const f = kind === "quote" ? quoteFacts(rec, loc) : invFacts(rec, loc, rep, kind);
+  const p = facts && typeof facts === "object" ? facts : {};
+  for (const k of ["total", "balance"]) {
+    if (p[k] != null && f[k] != null && String(p[k]) !== f[k]) {
+      return { error: "changed", why: "The saved " + (kind === "quote" ? "quote" : "invoice") + " shows " + k + " " + f[k] + ", not " + String(p[k]).slice(0, 20) + ". A change on this phone may not have saved yet." };
+    }
+  }
   const day = laDay(now);
+  if (await db.recentSends(kind, id + ":", new Date(now.getTime() - REPEAT_MS).toISOString()) > 0) {
+    return { error: "just_sent", why: "This was emailed in the last 2 minutes. Check the email log before sending again." };
+  }
   const n = await db.countRef(kind, id + ":" + day + ":");
   if (n >= 3) return { error: "too_many", why: "Already emailed 3 times today" };
-  const f = facts && typeof facts === "object" ? facts : {};
   const mail = T.render(kind, {
     name: loc.contact || "", site: loc.name || "",
     no: String(f.no || "").slice(0, 30), total: String(f.total || "").slice(0, 20), balance: String(f.balance || "").slice(0, 20),
     due: String(f.due || "").slice(0, 20), body: String(f.body || "").slice(0, 12000),
   });
-  const row = await db.enqueue({ kind, ref: id + ":" + day + ":" + (n + 1), loc: rec.loc, by_pid: by || null });
-  if (!row) return { error: "busy" };
+  const row = await db.enqueue({ kind, ref: id + ":" + day + ":" + (n + 1), loc: rec.loc, by_pid: by || null, ...(r0 ? { req: r0 } : {}) });
+  if (!row) {
+    if (r0) { const seen = await db.byReq(kind, r0); if (seen) return answer(seen); }
+    return { error: "busy" };
+  }
   const r = await deliver({ db, send, cfg, row, to, mail, now });
   return r === "sent" ? { ok: true, to } : r === "held" ? { error: "limit" } : { error: "send_failed" };
 }

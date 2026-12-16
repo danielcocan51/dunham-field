@@ -179,6 +179,13 @@ async function drafter(c: ReturnType<typeof cfg>, pid: string, realm: string, wa
         .eq("state", expected.state).eq("attempt", expected.attempt).eq("request_id", expected.request_id).select("bill_id");
       if (error || data?.length !== 1) throw new Error("push_changed");
     },
+    // The app's own saved invoice, so a draft goes out with the numbers the office approved.
+    bill: async (id) => {
+      if (typeof id !== "string" || !id || id.length > 64) return null;
+      const { data, error } = await admin.from("bills").select("id,data,updated_at").eq("id", id).maybeSingle();
+      if (error) return undefined;
+      return data ? { id: String(data.id), data: data.data, updated_at: data.updated_at } : null;
+    },
   };
 }
 

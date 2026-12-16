@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="20261217000000">
+<meta name="build" content="20261217010000">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <script>try{var t=localStorage.getItem("dunham-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
@@ -5041,13 +5041,24 @@ async function emCheck(force){if(S.demo||!sb||!S.me||(ui.emReady!==undefined&&!f
  try{const {status,d}=await emCall({action:'status'});ui.emReady=status===200&&d.ready===true;ui.emFrom=d.from||''}catch(e){ui.emReady=false}
  try{const {data,error}=await sb.from('email_log').select('id,kind,ref,loc,to_addr,subject,status,why,created_at,sent_at').order('id',{ascending:false}).limit(25);ui.emLog=error?null:(data||[])}catch(e){ui.emLog=null}
  later()}
-/* Email invoice, Remind and Email quote go through Field when that email is switched on, otherwise the email app opens like before. */
+/* Email invoice, Remind and Email quote go through Field when that email is switched on, otherwise the email app opens like before.
+   The server builds the amounts from the saved invoice or quote. Each tap has its own id, so a repeat never sends twice.
+   When Field cannot tell whether it went, the email app does not open, so the customer does not get it twice. */
 async function emSend(kind,id,facts,fallback){if(!navigator.onLine){fallback();return}
- toast('Sending…');try{const {status,d}=await emCall({action:'send',kind,id,facts});
-  if(status===200&&d.ok){toast('Emailed to '+d.to);return true}
-  const why={no_email:'No email on file for this customer.',off:d.why||'This email is switched off.',too_many:'Already emailed 3 times today.',limit:'Daily email limit reached. Try tomorrow.',not_ready:'The email service is not set up yet.'}[d.error]||'Field could not send it.';
-  toast(why+' Opening your email app instead.');fallback()}catch(e){toast('Field could not send it. Opening your email app instead.');fallback()}
+ const req='r'+Date.now().toString(36)+Math.random().toString(36).slice(2,9);
+ toast('Sending…');let res;
+ for(let i=0;i<2&&!res;i++){try{res=await emCall({action:'send',kind,id,req,facts})}catch(e){}}
+ if(!res){toast('Field could not tell if it went. Check Recent emails in Settings before sending again.');return false}
+ const {status,d}=res;
+ if(status===200&&d.ok){toast((d.already?'Already emailed to ':'Emailed to ')+d.to);return true}
+ const hold={changed:(d.why||'This changed on the server.')+' Wait for it to sync, then try again.',just_sent:d.why||'This was emailed in the last 2 minutes.',busy:d.why||'This email is still on its way. Check Recent emails in a minute.',send_failed:'Field could not confirm it went. Check Recent emails before sending again.'}[d.error];
+ if(hold){toast(hold);return false}
+ const why={no_email:'No email on file for this customer.',off:d.why||'This email is switched off.',too_many:'Already emailed 3 times today.',limit:'Daily email limit reached. Try tomorrow.',not_ready:'The email service is not set up yet.'}[d.error]||'Field could not send it.';
+ toast(why+' Opening your email app instead.');fallback();
  return false}
+/* Emails the server could not confirm. They are never resent by themselves, so someone checks the email service log. */
+function emCheckNote(){const n=(ui.emLog||[]).filter(r=>r.status==='failed'&&/^(Unconfirmed|Delivery not confirmed)/.test(r.why||'')).length;
+ return n?`<div class="err">${n} email${n>1?'s':''} below could not be confirmed. Check the email service log before sending ${n>1?'them':'it'} again.</div>`:''}
 function emPreview(kind){const X=EMX();if(!X)return null;
  if(kind==='done'){const w=S.work.filter(x=>x.status==='done'&&x.loc&&!x.walk&&L(x.loc)).sort((a,b)=>String(b.doneOn||'').localeCompare(String(a.doneOn||'')))[0];
   if(w){const ws=w.crew?S.work.filter(x=>x.crew===w.crew):[w];return {from:'Last finished job: '+w.title,m:X.render('done',X.doneFacts(ws,L(w.loc),S.units,S.people))}}}
@@ -5078,7 +5089,7 @@ function shMails(){
  <label class="f">Send a copy of every email to (optional)<input id="emcp" type="email" inputmode="email" value="${esc(c.copy)}" placeholder="office@dunhamhvac.com"${ro?' disabled':''}></label>
  ${ro?'':B('emSave','Save addresses','grow')}
  ${ro||ui.emReady!==true?'':`<div class="row">${B('emTest','Send me a test','grow',ui.emPv||'done')}</div><div class="meta">The test goes only to your own email.</div>`}</div>
- <div class="card"><h2>Recent emails</h2>${ui.emLog===null?'<div class="meta">The email log is not set up yet.</div>':!ui.emLog||!ui.emLog.length?'<div class="meta">No emails yet.</div>':ui.emLog.map(r=>`<div class="line"><div class="row between"><b>${esc(r.subject||((X.KINDS.find(k=>k.k===r.kind)||{}).t||r.kind))}</b>${pill(r.status==='sent'?'p-done':r.status==='queued'?'p-doing':'p-todo',{sent:'Sent',queued:'Waiting',skipped:'Not sent',failed:'Failed'}[r.status]||r.status)}</div><div class="meta">${esc([r.loc&&L(r.loc)?L(r.loc).name:'',r.to_addr||'',longDate(String(r.sent_at||r.created_at).slice(0,10)),r.status!=='sent'?r.why||'':''].filter(Boolean).join(' · '))}</div></div>`).join('')}</div>`;
+ <div class="card"><h2>Recent emails</h2>${emCheckNote()}${ui.emLog===null?'<div class="meta">The email log is not set up yet.</div>':!ui.emLog||!ui.emLog.length?'<div class="meta">No emails yet.</div>':ui.emLog.map(r=>`<div class="line"><div class="row between"><b>${esc(r.subject||((X.KINDS.find(k=>k.k===r.kind)||{}).t||r.kind))}</b>${pill(r.status==='sent'?'p-done':r.status==='queued'||r.status==='sending'?'p-doing':r.status==='failed'?'p-Down':'p-todo',{sent:'Sent',queued:'Waiting',sending:'Sending',skipped:'Not sent',failed:'Failed'}[r.status]||r.status)}</div><div class="meta">${esc([r.loc&&L(r.loc)?L(r.loc).name:'',r.to_addr||'',longDate(String(r.sent_at||r.created_at).slice(0,10)),r.status!=='sent'?r.why||'':''].filter(Boolean).join(' · '))}</div></div>`).join('')}</div>`;
 }
 /* AI nameplate reader (switched off until set up). The server reads the plate photos; the tech still taps Use on each line.
    Settings row "plateai": {on, cap (US dollars a month), second (try the stronger model when model or serial is missing)}.

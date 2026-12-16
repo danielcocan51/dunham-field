@@ -33,15 +33,18 @@ ok(L.allowed(L.cfgOf({on:true,k:{done:true},locs:{s1:true}}),'done','s1')==='','
 ok(L.allowed(L.cfgOf({on:true,k:{done:true},locs:{}}),'done','s1')!=='','customer off blocks');
 ok(L.allowed(L.cfgOf({on:false,k:{done:true},locs:{s1:true}}),'done','s1')!=='','company off blocks');
 // In-memory server
-function mem(){const log=[];let n=0;const st={work:[],locs:{s1:{id:'s1',name:'Gavina',contact:'Pat Lee',cemail:'pat@gav.com'}},billing:{s1:{billto:'AP <ap@gav.com>'}},bills:{b1:{id:'b1',loc:'s1',status:'verified'}},quotes:{q1:{id:'q1',loc:'s1'}},units:[{id:'u1',loc:'s1',tag:'A/C-#1'},{id:'u2',loc:'s1',tag:'A/C-#2'}],people:[{id:'chris',name:'Chris Ramos'},{id:'david',name:'David Muro'}]};
+function mem(){const log=[];let n=0;const st={work:[],locs:{s1:{id:'s1',name:'Gavina',contact:'Pat Lee',cemail:'pat@gav.com'}},billing:{s1:{billto:'AP <ap@gav.com>'}},bills:{b1:{id:'b1',loc:'s1',status:'verified',date:'2026-12-15',tax:0,title:'No cool call',no:'12/15/2026 A',lines:[{desc:'Flat rate visit',qty:1,price:480}]}},quotes:{q1:{id:'q1',loc:'s1',no:'Q 1215',date:'2026-12-15',lines:[{desc:'RTU 5 ton',qty:1,price:8900}]}},reports:{},units:[{id:'u1',loc:'s1',tag:'A/C-#1'},{id:'u2',loc:'s1',tag:'A/C-#2'}],people:[{id:'chris',name:'Chris Ramos'},{id:'david',name:'David Muro'}]};
  const db={log,st,async queued(){return log.filter(r=>r.status==='queued'&&['done','visit'].includes(r.kind))},async worksForRef(ref){return st.work.filter(w=>w.id===ref||w.crew===ref)},async worksOn(d){return st.work.filter(w=>w.date===d)},
-  async loc(id){return st.locs[id]||null},async bill(id){return st.bills[id]||null},async quote(id){return st.quotes[id]||null},async units(ids){return st.units.filter(u=>ids.includes(u.id))},async people(){return st.people},async billing(id){return st.billing[id]||{}},
+  async loc(id){return st.locs[id]||null},async bill(id){return st.bills[id]||null},async quote(id){return st.quotes[id]||null},async report(id){return st.reports[id]||null},async units(ids){return st.units.filter(u=>ids.includes(u.id))},async people(){return st.people},async billing(id){return st.billing[id]||{}},
   async sentSince(){return log.filter(r=>r.status==='sent').length},async countRef(k,p){return log.filter(r=>r.kind===k&&r.ref.startsWith(p)).length},
-  async enqueue(r){if(log.some(x=>x.kind===r.kind&&x.ref===r.ref))return null;const row={id:++n,status:'queued',tries:0,created_at:new Date().toISOString(),...r};log.push(row);return row},
-  async claim(id,tries,to,subject){
+  async enqueue(r){if(log.some(x=>x.kind===r.kind&&(x.ref===r.ref||(r.req&&x.req===r.req))))return null;const row={id:++n,status:'queued',tries:0,created_at:(db.clock||new Date()).toISOString(),...r};log.push(row);return row},
+  async byReq(k,q){return log.find(r=>r.kind===k&&r.req===q)||null},
+  async recentSends(k,p,since){return log.filter(r=>r.kind===k&&r.ref.startsWith(p)&&['sending','sent'].includes(r.status)&&r.created_at>=since).length},
+  async stalled(before){return log.filter(r=>r.status==='sending'&&((r.claimed_at||r.created_at)<before))},
+  async claim(id,tries,to,subject,at){
    const r=log.find(r=>r.id===id&&r.status==='queued'&&r.tries===tries);
    if(!r)return false;
-   Object.assign(r,{status:'sending',to_addr:to,subject});return true
+   Object.assign(r,{status:'sending',to_addr:to,subject,claimed_at:at});return true
   },
   async update(id,p,expected='queued'){const r=log.find(r=>r.id===id&&r.status===expected);if(!r)throw Error('changed');Object.assign(r,p)}};return db}
 const sent=[];const send=async m=>{sent.push(m);return 'id'+sent.length};
@@ -82,11 +85,12 @@ const ON=L.cfgOf({on:true,k:{done:true,visit:true,invoice:true,reminder:true,quo
  const db2=mem();db2.st.work=[{id:'v1',loc:'s1',status:'todo',date:'2026-12-18'}];await db2.enqueue({kind:'visit',ref:'v1:2026-12-16',loc:'s1'});await L.runQueue({db:db2,send,T,cfg:ON,now});ok(db2.log[0].status==='skipped','moved visit not reminded');
 }
 { // Office sends an invoice: address from the server, 3 a day at most
- const db=mem();const before=sent.length;
- let r=await L.sendManual({db,send,T,cfg:ON,kind:'invoice',id:'b1',facts:{no:'121526A',total:'$480.00',due:'1/14/2027',body:'lines',to:'evil@x.com'},by:'sarah'});
+ const db=mem();const before=sent.length;const t0=Date.parse('2026-12-15T18:00:00Z');const at=i=>(db.clock=new Date(t0+i*5*60000));
+ let r=await L.sendManual({db,send,T,cfg:ON,kind:'invoice',id:'b1',facts:{no:'121526A',total:'$480.00',due:'1/14/2027',body:'lines',to:'evil@x.com'},by:'sarah',now:at(0)});
  ok(r.ok&&r.to==='ap@gav.com'&&sent[sent.length-1].to==='ap@gav.com','invoice goes to billing email, phone cannot choose');
- await L.sendManual({db,send,T,cfg:ON,kind:'invoice',id:'b1',facts:{}});await L.sendManual({db,send,T,cfg:ON,kind:'invoice',id:'b1',facts:{}});
- r=await L.sendManual({db,send,T,cfg:ON,kind:'invoice',id:'b1',facts:{}});ok(r.error==='too_many'&&sent.length===before+3,'3 a day');
+ { const m=sent[sent.length-1]; ok(/Flat rate visit  1 x \$480\.00 = \$480\.00/.test(m.text)&&/\$480\.00/.test(m.subject+m.text)&&!/\blines\b/.test(m.text),'invoice words and amount come from the saved invoice, not the phone'); }
+ await L.sendManual({db,send,T,cfg:ON,kind:'invoice',id:'b1',facts:{},now:at(1)});await L.sendManual({db,send,T,cfg:ON,kind:'invoice',id:'b1',facts:{},now:at(2)});
+ r=await L.sendManual({db,send,T,cfg:ON,kind:'invoice',id:'b1',facts:{},now:at(3)});ok(r.error==='too_many'&&sent.length===before+3,'3 a day');
  r=await L.sendManual({db,send,T,cfg:L.cfgOf({on:true,k:{},locs:{s1:true}}),kind:'quote',id:'q1',facts:{}});ok(r.error==='off','quote off');
  r=await L.sendManual({db,send,T,cfg:ON,kind:'done',id:'b1',facts:{}});ok(r.error==='kind','cannot send automatic kinds by hand');
  r=await L.sendManual({db,send,T,cfg:ON,kind:'quote',id:'nope',facts:{}});ok(r.error==='not_found','unknown quote');
@@ -109,5 +113,50 @@ for(const change of [d=>d.work[1].loc='s2',d=>d.units[0].loc='s2',d=>d.work[0].s
  const db=mem();db.st.bills.b1.status='draft';const before=sent.length;
  const r=await L.sendManual({db,send,T,cfg:ON,kind:'invoice',id:'b1',facts:{}});
  ok(sent.length===before&&r.error==='unverified','draft billing blocked')
+}
+
+{ // The phone's amounts only have to agree. A stale phone is turned back and nothing is sent.
+ const db=mem();const before=sent.length;db.clock=new Date('2026-12-15T18:00:00Z');
+ let r=await L.sendManual({db,send,T,cfg:ON,kind:'invoice',id:'b1',facts:{total:'$450.00'},now:db.clock});
+ ok(r.error==='changed'&&/\$480\.00/.test(r.why)&&sent.length===before&&!db.log.length,'stale total from the phone stops the send');
+ r=await L.sendManual({db,send,T,cfg:ON,kind:'reminder',id:'b1',facts:{total:'$480.00',balance:'$480.00'},now:db.clock});
+ ok(r.ok&&/friendly reminder that invoice 121526A from Dunham HVAC for \$480\.00/.test(sent[sent.length-1].text),'reminder words built on the server');
+ db.st.bills.b1.pays=[{amt:80}];db.clock=new Date('2026-12-15T18:10:00Z');
+ r=await L.sendManual({db,send,T,cfg:ON,kind:'reminder',id:'b1',facts:{total:'$480.00',balance:'$480.00'},now:db.clock});
+ ok(r.error==='changed'&&/\$400\.00/.test(r.why),'balance after a payment is checked too');
+ r=await L.sendManual({db,send,T,cfg:ON,kind:'quote',id:'q1',facts:{total:'$8,900.00'},now:db.clock});
+ ok(r.ok&&/Quote 1215/.test(sent[sent.length-1].text)&&/RTU 5 ton  1 x \$8,900\.00/.test(sent[sent.length-1].text),'quote words built on the server');
+}
+{ // One record per tap: the same tap again gets the first answer back; a second tap right after is held.
+ const db=mem();const before=sent.length;const now=new Date('2026-12-15T18:00:00Z');db.clock=now;
+ let r=await L.sendManual({db,send,T,cfg:ON,kind:'invoice',id:'b1',req:'tap-0001-abc',facts:{},now});
+ ok(r.ok&&sent.length===before+1&&db.log[0].req==='tap-0001-abc','first tap sends once');
+ r=await L.sendManual({db,send,T,cfg:ON,kind:'invoice',id:'b1',req:'tap-0001-abc',facts:{},now});
+ ok(r.ok&&r.already&&r.to==='ap@gav.com'&&sent.length===before+1&&db.log.length===1,'same tap again: first answer, no second email');
+ r=await L.sendManual({db,send,T,cfg:ON,kind:'invoice',id:'b1',req:'tap-0002-abc',facts:{},now:new Date(now.getTime()+60000)});
+ ok(r.error==='just_sent'&&sent.length===before+1,'new tap within 2 minutes is held');
+ db.clock=new Date(now.getTime()+3*60000);
+ r=await L.sendManual({db,send,T,cfg:ON,kind:'invoice',id:'b1',req:'tap-0003-abc',facts:{},now:db.clock});
+ ok(r.ok&&sent.length===before+2,'after 2 minutes it sends again');
+ db.log[0].status='sending';
+ r=await L.sendManual({db,send,T,cfg:ON,kind:'invoice',id:'b1',req:'tap-0001-abc',facts:{},now:db.clock});
+ ok(r.error==='busy'&&sent.length===before+2,'same tap while still sending: busy, nothing sent');
+ db.log[0].status='failed';db.log[0].why='Unconfirmed. Check delivery before retrying.';
+ r=await L.sendManual({db,send,T,cfg:ON,kind:'invoice',id:'b1',req:'tap-0001-abc',facts:{},now:db.clock});
+ ok(r.error==='send_failed'&&sent.length===before+2,'same tap after a failure is not resent');
+ r=await L.sendManual({db,send,T,cfg:ON,kind:'invoice',id:'b1',req:'bad id!',facts:{},now:new Date(now.getTime()+10*60000)});
+ ok(r.ok&&!db.log[db.log.length-1].req,'odd tap ids are ignored, not stored');
+}
+{ // A send that stopped halfway is marked for a check after 15 minutes, and never resent by itself.
+ const db=mem();const now=new Date('2026-12-15T18:00:00Z');
+ const a=await db.enqueue({kind:'invoice',ref:'b1:2026-12-15:1',loc:'s1'});Object.assign(a,{status:'sending',claimed_at:new Date(now.getTime()-20*60000).toISOString()});
+ const b=await db.enqueue({kind:'invoice',ref:'b1:2026-12-15:2',loc:'s1'});Object.assign(b,{status:'sending',claimed_at:new Date(now.getTime()-5*60000).toISOString()});
+ const c=await db.enqueue({kind:'done',ref:'c9',loc:'s1'});Object.assign(c,{status:'sending',created_at:new Date(now.getTime()-60*60000).toISOString()});
+ const before=sent.length;
+ const n=await L.catchStalled({db,now});
+ ok(n===2&&a.status==='failed'&&c.status==='failed'&&b.status==='sending','only sends older than 15 minutes are marked');
+ ok(a.why===L.STALL_WHY&&/Check the email service log/.test(a.why),'says to check before sending again');
+ ok(sent.length===before&&(await db.queued()).length===0,'nothing is resent or put back in the queue');
+ ok(await L.catchStalled({db,now})===0,'second run changes nothing');
 }
 console.log(`customer emails: ${pass} passed, ${fail} failed`);process.exit(fail?1:0);

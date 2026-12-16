@@ -6,11 +6,13 @@
 // Actions (POST JSON):
 //   { action: "run" }                      header x-cron-secret. Lines up visit reminders and sends what is queued.
 //   { action: "status" }                   accounting admins. Says whether the email service is set up.
-//   { action: "send", kind, id, facts }    office and admins. Email invoice, Remind, Email quote.
+//   { action: "send", kind, id, req, facts }    office and admins. Email invoice, Remind, Email quote.
+//                                         The server builds the amounts and words; facts only have to agree with them.
+//                                         req is one id per tap, so a repeated tap never sends twice.
 //   { action: "test", kind }               accounting admins. Sends the sample email of that kind to your own address.
 import { createClient } from "npm:@supabase/supabase-js@2";
 import "./email-templates.js";
-import { cfgOf, runQueue, queueVisits, sendManual, KINDS } from "./logic.mjs";
+import { cfgOf, runQueue, queueVisits, sendManual, catchStalled, KINDS } from "./logic.mjs";
 
 const T = (globalThis as any).DunhamEmails;
 const SB_URL = Deno.env.get("SUPABASE_URL")!;
@@ -48,6 +50,7 @@ const db = {
   },
   async loc(id: string) { const { data } = await admin.from("locs").select("id,data").eq("id", id).maybeSingle(); return row(data); },
   async bill(id: string) { const { data } = await admin.from("bills").select("id,data").eq("id", id).maybeSingle(); return row(data); },
+  async report(id: string) { const { data } = await admin.from("reports").select("id,data").eq("id", id).maybeSingle(); return row(data); },
   async quote(id: string) { const { data } = await admin.from("quotes").select("id,data").eq("id", id).maybeSingle(); return row(data); },
   async units(ids: string[]) {
     if (!ids.length) return [];
@@ -66,13 +69,30 @@ const db = {
     if (error || count === null) throw new Error("Cannot check delivery limit");
     return count || 0;
   },
+  async byReq(kind: string, req: string) {
+    const { data, error } = await admin.from("email_log").select("id,status,why,to_addr").eq("kind", kind).eq("req", req).maybeSingle();
+    if (error) throw new Error("Mail log unavailable");
+    return data;
+  },
+  async recentSends(kind: string, prefix: string, sinceIso: string) {
+    const { count, error } = await admin.from("email_log").select("id", { count: "exact", head: true }).eq("kind", kind)
+      .like("ref", prefix.replace(/[\\%_]/g, "\\$&") + "%").in("status", ["sending", "sent"]).gte("created_at", sinceIso);
+    if (error || count === null) throw new Error("Mail log unavailable");
+    return count || 0;
+  },
+  async stalled(beforeIso: string) {
+    const { data, error } = await admin.from("email_log").select("id").eq("status", "sending")
+      .or(`claimed_at.lt."${beforeIso}",and(claimed_at.is.null,created_at.lt."${beforeIso}")`).limit(100);
+    if (error) throw new Error("Mail log unavailable");
+    return data || [];
+  },
   async enqueue(r: Record<string, unknown>) {
     const { data, error } = await admin.from("email_log").insert(r).select("*").maybeSingle();
     return error ? null : data;
   },
-  async claim(id: number, tries: number, to: string, subject: string) {
+  async claim(id: number, tries: number, to: string, subject: string, at: string) {
     const { data, error } = await admin.from("email_log")
-      .update({ status: "sending", to_addr: to, subject, why: "Delivery awaiting confirmation" })
+      .update({ status: "sending", to_addr: to, subject, why: "Delivery awaiting confirmation", claimed_at: at })
       .eq("id", id).eq("status", "queued").eq("tries", tries).select("id");
     if (error) throw new Error("Mail queue unavailable");
     return data?.length === 1;
@@ -106,12 +126,15 @@ Deno.serve(async (req) => {
 
   if (body.action === "run") {
     if (!CRON || req.headers.get("x-cron-secret") !== CRON) return j({ error: "not_allowed" }, 403);
+    // First catch sends that stopped halfway, even with emails switched off since. They are never resent by themselves.
+    let stalled = 0;
+    try { stalled = await catchStalled({ db }); } catch { /* the log is checked again next run */ }
     const c = await cfg();
-    if (!c.on) return j({ ok: true, off: true });
+    if (!c.on) return j({ ok: true, off: true, stalled });
     if (!ready()) return j({ ok: true, ready: false });
     const lined = await queueVisits({ db, cfg: c });
     const r = await runQueue({ db, send, T, cfg: c });
-    return j({ ok: true, lined, ...r });
+    return j({ ok: true, lined, stalled, ...r });
   }
 
   const auth = req.headers.get("Authorization") || "";
@@ -130,7 +153,7 @@ Deno.serve(async (req) => {
     const office = role === "super" || role === "admin" || role === "office";
     if (!office) return j({ error: "not_allowed" }, 403);
     if (!ready()) return j({ error: "not_ready" }, 503);
-    const r = await sendManual({ db, send, T, cfg: await cfg(), kind, id: String(body.id || ""), facts: body.facts, by: String(pid || "") });
+    const r = await sendManual({ db, send, T, cfg: await cfg(), kind, id: String(body.id || ""), facts: body.facts, req: typeof body.req === "string" ? body.req : "", by: String(pid || "") });
     return j(r, r.error ? (r.error === "not_found" ? 404 : 400) : 200);
   }
   if (body.action === "test") {

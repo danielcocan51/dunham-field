@@ -14,11 +14,17 @@ create table if not exists public.email_log (
   why text,
   tries int not null default 0,
   by_pid text,
+  req text,
+  claimed_at timestamptz,
   created_at timestamptz not null default now(),
   sent_at timestamptz,
   unique (kind, ref)
 );
 alter table public.email_log enable row level security;
+-- One record per tap of Email invoice, Remind or Email quote, and when a send started (to catch ones that stopped halfway).
+alter table public.email_log add column if not exists req text;
+alter table public.email_log add column if not exists claimed_at timestamptz;
+create unique index if not exists email_log_req on public.email_log (kind, req) where req is not null;
 alter table public.email_log drop constraint if exists email_log_status_check;
 alter table public.email_log add constraint email_log_status_check
   check (status in ('queued','sending','sent','skipped','failed'));

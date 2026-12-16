@@ -4,11 +4,13 @@ Field can email customers by itself: a note when a job is finished, a reminder t
 
 ## Files
 - `../../email-templates.js`: the wording of every email. Field uses it for the preview, and the server uses the copy in this folder. The two copies must stay the same (the test checks this).
-- `logic.mjs`: who gets what, when, and the safety limits (daily cap, 3 manual sends per record per day, never twice for the same job).
+- `logic.mjs`: who gets what, when, and the safety limits (daily cap, 3 manual sends per record per day, never twice for the same job, one record per tap, nothing again within 2 minutes, and sends still "sending" after 15 minutes marked failed for a check, never resent by themselves).
+- `money.mjs`: the invoice, reminder and quote words and amounts, built on the server from the saved invoice or quote (a copy of the app's own rules). The phone's amounts only have to agree with them. Deploy it with `index.ts`.
 - `index.ts`: the Supabase function `customer-email`.
 - `migration.sql`: the `email_log` table and the trigger that queues a "job finished" email.
 - `cron.sql`: runs the function every 5 minutes.
 - `test/test.mjs`: `node _server/customer-email/test/test.mjs`, no installs needed.
+- `test/money-test.mjs`: checks that `money.mjs` says exactly what the app says. Run it after any change to the invoice or quote wording in `index.html`.
 
 ## Setup (needs Daniel's yes for each step)
 1. Make an account with an email sending service (built for Resend; about $20 a month for 50,000 emails, free for 3,000 a month and 100 a day).
