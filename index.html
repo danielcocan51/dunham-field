@@ -328,6 +328,8 @@ nav.tabs{position:fixed;bottom:0;left:0;right:0;z-index:6;background:color-mix(i
 .tip{font-weight:400;font-size:15px;color:var(--muted);margin-top:2px}.dgc.hi{box-shadow:inset 4px 0 0 var(--blue)}
 .ostep{display:grid;grid-template-columns:34px minmax(0,1fr);gap:10px;align-items:start}.onum{width:30px;height:30px;border-radius:50%;background:var(--solid);color:#fff;display:grid;place-items:center;font-weight:700;margin-top:2px}.obody{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;min-width:0}.obody h2{margin:2px 0 0}
 .ocust{display:grid;gap:2px;background:var(--blue-soft);border-radius:12px;padding:10px 12px}.ocust b{font-size:18px}
+.dayc{margin-bottom:12px}.dayc .daybody{display:grid;gap:8px;padding:0 12px 12px}.dayc .daybody>.hint,.dayc>.hint{margin:0 12px 8px}.dayc .daybody .row{margin:0}.dayc textarea{width:100%}
+.rdycard .ocard.rdy{margin-top:10px}.rdycard .osub{display:grid;gap:2px}
 .ocard{border:1px solid var(--line);border-radius:14px;background:var(--surface);padding:12px;display:grid;gap:8px;box-shadow:var(--shadow)}.ocard.on{border-color:var(--blue);box-shadow:inset 4px 0 0 var(--blue),var(--shadow)}.ocard.open{border-style:dashed}
 .ohead{display:flex;align-items:flex-start;gap:12px}.ohead>input{width:24px;height:24px;flex:none;margin-top:2px}.ohead>span:nth-child(2){flex:1;min-width:0}
 .obadge{flex:none;font-size:14px;font-weight:700;color:var(--warn);background:var(--warn-soft);border-radius:999px;padding:3px 8px}
@@ -1461,8 +1463,8 @@ const priceBy=()=>pplPref('priceBy',()=>S.people.filter(p=>p.role==='super'));
 const leadOf=l=>l&&l.lead?S.people.find(p=>p.id===l.lead)||null:null;
 const whoOrders=()=>{const o=orderBy(),pr=priceBy().filter(p=>!o.includes(p));return andJoin(o.map(fName))+(o.length>1?' get':' gets')+' reminded to order it until it is here.'+(pr.length?' '+andJoin(pr.map(fName))+' '+(pr.length>1?'help':'helps')+' with pricing and finding the part.':'')};
 const tabsFor=()=>role()==='customer'?[['chat','Messages','msg']]:role()==='office'?[['reports','Orders','bill'],...(canSched()?[['board','Board','board'],['sched','Schedule','cal']]:[]),['parts','Parts','box'],['places','Locations','pin']]:role()==='admin'||role()==='foreman'?[['board','Board','board'],['sched','Schedule','cal'],['places','Locations','pin'],['parts','Parts','box'],['reports','Orders','bill']]
- :[['mine','My work','check'],['sched','Schedule','cal'],['places','Locations','pin'],['parts','Parts','box'],['day','Orders','bill']];
-const NAMES={plan:'Blueprint',parts:'Parts',walk:'Walk-through',team:'Team',edits:'Edit history',board:'Board',sched:'Schedule',places:'Locations',bills:'Invoices',mine:'My work',day:'Orders',reports:'Orders',quotes:'Quotes',quote:'Quote',work:'Job',survey:'Site survey',labels:'Labels',cut:'Cut calculator',tools:'Calculators',calc:'Calculator',duct:'Duct calculator',train:'Training',ureport:'Report',chat:'Messages',perms:'Who can do what',clock:'Time clock'};
+ :[['mine','My day','check'],['sched','Schedule','cal'],['places','Locations','pin'],['parts','Parts','box']];
+const NAMES={plan:'Blueprint',parts:'Parts',walk:'Walk-through',team:'Team',edits:'Edit history',board:'Board',sched:'Schedule',places:'Locations',bills:'Invoices',mine:'My day',day:'Orders',reports:'Orders',quotes:'Quotes',quote:'Quote',work:'Job',survey:'Site survey',labels:'Labels',cut:'Cut calculator',tools:'Calculators',calc:'Calculator',duct:'Duct calculator',train:'Training',ureport:'Report',chat:'Messages',perms:'Who can do what',clock:'Time clock'};
 /* Read marks are per person: r.readBy={[personId]:time}. An order with the old shared r.read true still reads as read for everyone. */
 const isRead=r=>!!(r&&(r.read===true||(r.readBy&&typeof r.readBy==='object'&&r.readBy[S.me])));
 let readT=null;
@@ -1588,6 +1590,23 @@ function card(w,assign,here,day){
  const pw=partWait(w),mineNew=!assign&&w.who===S.me&&asgOpen(w);
  const bits=[here?'':l?esc(l.name):'To-do',pw?'Part not here yet':'',assign&&asgOpen(w)?'<b class="unseen">Change not seen yet</b>':'',w.crew&&crewNames(w).length?'Crew with '+esc(crewNames(w).join(', ')):'',w.units.length?(w.status==='todo'?w.units.length+' unit'+(w.units.length>1?'s':''):n+' of '+w.units.length+' checked'):'',day&&w.date===day?'':dayLabel(w.date,w.status==='done'),w.tasks&&w.tasks.length?w.tasks.filter(x=>x.done).length+' of '+w.tasks.length+' tasks':'',w.repeatWk?'Repeats '+everyTxt(w.repeatWk,'w'):w.repeat?'Repeats '+everyTxt(w.repeat,'m'):''].filter(Boolean).join(' · ');
  return `<article class="wcard ${w.status}${w.status!=='done'&&w.date<today()?' late':''}${w.urgent?' urgent':''}"><button type="button" class="wmain" data-a="work" data-v="${w.id}"><span class="wtop"><span class="wtitle">${esc(w.title)}</span><span class="pills">${mineNew?pill('p-Needs',w._asg.k==='new'?'New':'Changed'):''}${stPill(w)}</span></span><span class="meta">${bits}</span></button>${assign&&w.status!=='done'?`<button type="button" class="assignbtn" data-a="assign" data-v="${w.id}">${w.who?'Move or change day':'+ Assign someone'}</button>`:''}</article>`;
+}
+/* One-time note on this phone for techs when the order form goes away. */
+const dayNote=()=>role()!=='tech'||viewing()||localStorage.getItem('dunDayNote')?'':`<div class="card locbar"><h2>New: no more order form</h2><div class="meta">Your day is now a list of your jobs. Check off the tasks you did, add notes and photos, and tap Done. The office makes the order and the invoice from that.</div>${B('dayNoteOk','OK','primary')}</div>`;
+/* ===== A tech's day: one card per job with its tasks, notes and photos. Techs mark what they did; the office makes the order. ===== */
+function dayCard(w,on){
+ const l=w.loc&&L(w.loc),url=dirUrl(l),n=w.units.length,c=w.units.filter(id=>w.checks[id]?.result).length,t=w.tasks||[],lock=w.status==='done'||!(boss()||w.who===S.me)||viewing();
+ const bits=[l?esc(l.name)+(l.site?' · '+esc(l.site):''):'To-do',w.date<today()?esc(dayLabel(w.date)):'',partWait(w)?'Part not here yet':'',w.crew&&crewNames(w).length?'Crew with '+esc(crewNames(w).join(', ')):''].filter(Boolean).join(' · ');
+ const few=n&&n<=3,res=id=>{const k=w.checks[id]||{};return `<div class="ounit"><b>${esc(U(id).tag)}</b><div class="seg">${['Good','Needs','Down'].map(r=>B('res',SW[r],r+(k.result===r?' on':''),w.id+'|'+id+'|'+r)).join('')}</div></div>${(k.result==='Needs'||k.result==='Down')?nextBlock(w,id,k,w.id+'|'+id):''}`};
+ return `<article class="wcard dayc ${w.status}${w.urgent?' urgent':''}${on?' stop':''}" id="day-${esc(w.id)}" aria-label="${esc(w.title)}"><button type="button" class="wmain" data-a="work" data-v="${w.id}">${on?'<span class="stopk">In progress</span>':''}<span class="wtop"><span class="wtitle">${esc(w.title)}</span><span class="pills">${w.urgent?pill('p-urgent','Urgent'):''}${w.who===S.me&&asgOpen(w)?pill('p-Needs',w._asg.k==='new'?'New':'Changed'):''}${stPill(w)}</span></span><span class="meta">${bits}</span></button>
+ ${l&&l.addr?`<div class="stoprow"><span class="stopaddr">${esc(l.addr)}</span>${url?`<a class="stopdir" href="${url}" target="_blank" rel="noopener" aria-label="Directions to ${esc(l.name)}">Directions</a>`:''}</div>`:''}
+ ${l&&l.access?`<div class="stopacc"><b>Access</b> ${esc(l.access)}</div>`:''}${w.instr?`<div class="hint">From the office: ${esc(w.instr)}</div>`:''}
+ <div class="daybody">${t.length?`<div class="f">Tasks · ${t.filter(x=>x.done).length} of ${t.length} done</div>${t.map((x,i)=>`<label class="check task${x.done?' done':''}"><input type="checkbox" id="dwt-${w.id}-${i}" data-wt="${w.id}|${i}"${x.done?' checked':''}${lock?' disabled':''}><span>${esc(x.t)}${x.note?`<span class="meta" style="display:block">${esc(x.note)}</span>`:''}</span></label>`).join('')}`:''}
+ ${n?`<div class="f">Units · ${c} of ${n} checked</div>${few&&!lock?w.units.map(res).join(''):`<div class="row">${B('work',c<n?'Check units':'See units','ghost',w.id)}</div>`}${lock?'':closeoutHint(w)}`:''}
+ ${lock?(w.onote?`<div class="meta">Your note: ${esc(w.onote)}</div>`:''):`<textarea id="don-${w.id}" rows="2" data-w="${w.id}|onote" placeholder="Notes for the office: what you did, parts, problems" aria-label="Notes for the office about ${esc(w.title)}">${esc(w.onote||'')}</textarea>`}
+ ${picStrip('j|'+w.id,w,{lock,label:w.title,addText:'Add photos',sm:1})}
+ ${ui.omsg&&ui.omsg[0]===w.id?`<div class="err">${esc(ui.omsg[1])}</div>`:''}
+ ${lock?'':`<div class="row">${B('odone',t.some(x=>!x.done)&&t.some(x=>x.done)?'Done for today':'Done','primary grow',w.id)}${B('work','Open job','ghost',w.id)}</div>`}</div></article>`;
 }
 /* ===== The next stop: the job in progress, or the next site to drive to, above routine work ===== */
 const dirUrl=l=>l&&l.addr?'https://www.google.com/maps/dir/?api=1&destination='+encodeURIComponent(l.addr):'';
@@ -3921,13 +3940,13 @@ async function checkAt(lid,pos){
  return nearPin(lid,pos,pin)?{ok:true,at:{...pos,d}}:{ok:false,why:'You are '+farTxt(d)+' from '+L(lid).name+'.'};
 }
 
-/* Reports still owed at a site: finished jobs not sent, plus today's open jobs when nothing was sent from this visit. */
+/* Before leaving a site: today's open jobs there, when nothing was marked done or sent from this visit. Finished jobs no longer wait on the tech: the office makes the order. */
 const visitStart=sh=>S.shifts.filter(x=>x.who===sh.who&&x.date===sh.date&&x.loc===sh.loc).reduce((a,x)=>x.start<a?x.start:a,sh.start);
 function owedAt(pid,lid,since){
- const done=S.work.filter(w=>w.loc===lid&&w.status==='done'&&w.doneBy===pid&&!w.rep);
- const sent=!!since&&S.reports.some(r=>r.by===pid&&r.at&&r.at>=since&&(r.jobs||[]).some(j=>{const w=WK(j);return w&&w.loc===lid}));
+ const done=[],marked=S.work.some(w=>w.loc===lid&&w.status==='done'&&w.doneBy===pid&&w.doneOn===today());
+ const sent=marked||!!since&&S.reports.some(r=>r.by===pid&&r.at&&r.at>=since&&(r.jobs||[]).some(j=>{const w=WK(j);return w&&w.loc===lid}));
  const open=since&&!sent?S.work.filter(w=>w.loc===lid&&w.who===pid&&w.status!=='done'&&(w.date<=today()||w.status==='doing')):[];
- return {done,open,sent,n:done.length+open.length};
+ return {done,open,sent,n:open.length};
 }
 
 function clockCard(){
@@ -3937,7 +3956,7 @@ function clockCard(){
  if(a){
   const on=(a.breaks||[]).some(b=>!b.e),drive=a.kind==='drive',o=lid?owedAt(S.me,lid,visitStart(a)):null;
   return `<div class="card clock on"><div class="wtop"><div><h2>${on?'On break':drive?'Driving to next job':lid?'On the clock at '+esc(L(lid).name):'On the clock'}</h2><div class="meta">${drive?'Since':'In at'} ${a.date===today()?'':short(a.date)+' '}${fmtT(a.start)} · <span id="clkw">${dur(workedMs(a))}</span>${brk(a)?' · '+dur(brk(a))+' break':''}${day.length>1?' · '+dur(totMs(day))+' today':''}</div></div>${pill(on?'p-Needs':'p-done',on?'Break':drive?'Driving':'Working')}</div>
-  ${o&&o.n?`<div class="hint warnh">Send your report before you leave: ${esc([...o.done,...o.open].slice(0,3).map(w=>w.title).join(', '))}. ${B('clockReport','Go to report','primary sm',lid)}</div>`:o?`<div class="meta">${o.sent?'Report sent. ':''}Clock out here before you drive off.</div>`:''}
+  ${o&&o.n?`<div class="hint warnh">Mark what you did before you leave: ${esc(o.open.slice(0,3).map(w=>w.title).join(', '))}. ${B('clockReport','Go to my tasks','primary sm',lid)}</div>`:o?`<div class="meta">${o.sent?'Work marked. ':''}Clock out here before you drive off.</div>`:''}
   <div class="row">${on?B('breakEnd','Back to work','grow'):B('breakStart','Start break or lunch','grow')}${drive?B('clockIn','Clock in at job','primary grow'):B('clockOut','Clock out','primary grow')}</div>${drive?B('clockOut','Done for today','ghost'):''}</div>${owes}`;
  }
  if(!day.length)return `<div class="card clock"><div class="wtop"><div><h2>Not clocked in</h2><div class="meta">Clock in when you get to your first job site.</div></div>${B('clockIn','Clock in','primary')}</div></div>${owes}`;
@@ -3997,7 +4016,9 @@ function clockEnd(sh,chk,byp,drive,noArrive){
  if(drive)S.shifts.push({id:uid(),who:sh.who,date:today(),start:now,end:null,breaks:[],kind:'drive',from:sh.loc});
  save();render();toast(drive?'Clocked out of '+L(sh.loc).name+'. Drive time stays on the clock.':'Clocked out. '+dur(totMs(myShifts(sh.who,sh.date)))+' that day.');
 }
-function goReport(lid){ui.ocust=lid;sheet=null;if(tabsFor().some(t=>t[0]==='day'))stack=[{v:'day'}];else go('day');anim=true;render();scrollTo(0,0)}
+// From the clock: a tech goes to the day list at that site's first open job; someone who still sends their own order goes to the order form.
+function goReport(lid){sheet=null;if(tabsFor().some(t=>t[0]==='mine')){stack=[{v:'mine'}];anim=true;render();const w=S.work.find(j=>j.loc===lid&&j.who===S.me&&j.status!=='done'&&j.date<=today());setTimeout(()=>(w&&document.getElementById('day-'+w.id)||document.body).scrollIntoView({block:'start'}),60);return}
+ ui.ocust=lid;if(tabsFor().some(t=>t[0]==='day'))stack=[{v:'day'}];else go('day');anim=true;render();scrollTo(0,0)}
 async function clockOutFlow(){
  const sh=activeShift(S.me);if(!sh||viewing())return;
  const tok=++clkTok;
@@ -4007,7 +4028,7 @@ async function clockOutFlow(){
  const bypass=()=>askCode('Clock out at '+(name||'shift'),byp=>leave(null,byp));
  if(!lid){leave(null,null);return}
  const o=owedAt(S.me,lid,visitStart(sh));
- if(o.n){clkBox(`<h2>Send your report first</h2><div class="hint warnh">You can't clock out of ${esc(name)} yet.</div>${o.done.length?`<div>Finished, not sent: ${esc(o.done.map(w=>w.title).join(', '))}</div>`:''}${o.open.length?`<div>Still open: ${esc(o.open.map(w=>w.title).join(', '))}. Finish and send what you did.</div>`:''}<div class="meta">Do it before you drive off. You can only clock out at the job site.</div>${codeHelp()}<div class="row">${clkBtn('rep','Go to my report','primary grow')}${clkBtn('code','I have a code','grow')}</div>${clkBtn('no','Close','ghost')}`,{rep:(b,d)=>{d.close();goReport(lid)},code:bypass});return}
+ if(o.n){clkBox(`<h2>Mark your work first</h2><div class="hint warnh">You can't clock out of ${esc(name)} yet.</div><div>Still open: ${esc(o.open.map(w=>w.title).join(', '))}. Check off what you did and tap Done, or Done for today if you'll come back.</div><div class="meta">Do it before you drive off. You can only clock out at the job site.</div>${codeHelp()}<div class="row">${clkBtn('rep','Go to my tasks','primary grow')}${clkBtn('code','I have a code','grow')}</div>${clkBtn('no','Close','ghost')}`,{rep:(b,d)=>{d.close();goReport(lid)},code:bypass});return}
  const d=clkBox(`<h2>Clock out</h2><div class="meta">Checking where you are…</div>${clkBtn('no','Cancel','ghost')}`);
  const chk=await checkAt(lid);if(tok!==clkTok||!d.open)return;
  if(!chk.ok){clkBlocked('Not at the job site',chk.why+' Go back to the site to clock out.',clockOutFlow,bypass);return}
@@ -4084,9 +4105,9 @@ function vMine(){
  // Clock in stays first. Once on the clock, the shift card moves under the stop so the job and any urgent change stay on the first screen.
  const clk=clockCard(),clkTop=!clockShift(S.me),later=next.filter(w=>w!==hero&&!w.urgent),alerts=next.filter(w=>w!==hero&&w.urgent);
  return `${walkBanner()}${clkTop?clk:''}<div class="row between" style="align-items:flex-start"><div><h1>Good ${hr<12?'morning':hr<17?'afternoon':'evening'}, ${esc(me().name.split(' ')[0])}</h1><div class="meta">${new Date().toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'})} · ${now.length} job${now.length===1?'':'s'} to go${done.length?', '+done.length+' done':''}</div>${now.length+done.length?`<div class="prog" aria-label="${done.length} of ${now.length+done.length} done today"><i style="width:${Math.round(done.length/(now.length+done.length)*100)}%"></i></div>`:''}</div><span class="row" style="flex-wrap:nowrap">${B('task',I.plus+'New task','icon')}${B('walk',I.check+'Walk-through','icon')}</span></div>
- ${retBox()}${asgBox()}${reviewBox()}${pendBox('home')}${hero?stopCard(hero,hero===act):''}${clkTop?'':clk}
- ${rest.length||!hero?`<h2>${hero?'Also today':'Today'}</h2>`:''}${rest.map(w=>card(w,false,0,today())).join('')||(hero?'':'<div class="empty">Nothing assigned for today. Check with your foreman.</div>')}
- ${unfinishedOrders(false)}${myPartsCard()}
+ ${dayNote()}${retBox()}${asgBox()}${reviewBox()}${pendBox('home')}${clkTop?'':clk}
+ ${now.length?`<h2>Your tasks today</h2><div class="meta">Check off what you did and add notes or photos. Tap Done when a job is finished. The office makes the order from it.</div>`:''}${hero?dayCard(hero,hero===act):''}${rest.map(w=>w.walk?card(w,false,0,today()):dayCard(w,false)).join('')||(hero?'':'<div class="empty">Nothing assigned for today. Check with your foreman.</div>')}
+ ${myPartsCard()}
  ${alerts.length?'<h2>Upcoming urgent jobs</h2>'+alerts.map(w=>card(w,false)).join(''):''}
  ${toolsFold('later-'+S.me,'Coming up',later.map(w=>card(w,false)).join(''),later.length?later.length+' · '+dayLabel(later[0].date):'')}
  ${toolsFold('done-'+S.me,'Done today',done.map(w=>card(w,false)).join(''),String(done.length))}`;
@@ -4775,23 +4796,63 @@ async function submitOrders(btn){
 async function queueOrders(btn){
  if(!ui.sel.length){msg='Check at least one job for this order.';render();return}
  btn.disabled=true;btn.textContent='Submitting…';
- {const hrs=+ordHrs()||0,js0=ui.sel.map(WK),known=js0.reduce((a,w)=>a+(+w.hours||0),0),open=js0.filter(w=>w.loc&&!(+w.hours>0));if(hrs>known&&open.length){/* split in hundredths so the parts add back up to the total */const c=Math.round((hrs-known)*100),each=Math.floor(c/open.length);open.forEach((w,i)=>w.hours=String((each+(i<c-each*open.length?1:0))/100))}}
- const js=planSplit(ui.sel.map(WK)),groups=submissionGroups(js);
- const keys=Object.keys(groups),made=[],extra=hrsText()+fuText(ui.fuIds),notes=S.dn[S.me]||'';
+ const made=await makeOrders({ids:ui.sel,by:S.me,day:today(),hrs:ordHrs(),notes:S.dn[S.me]||'',fu:ui.fuIds,title:ui.rt.trim()});
+ ui.fuIds=[];S.dn[S.me]='';ui.sel=[];ui.unsel=[];ui.rh=undefined;ui.ht={};ui.rt='';msg='';sheet=null;ui.ocust=undefined;ui.ocOther=false;ui.qxOpen=false;
+ toast((made.length>1?'Orders ':'Order ')+made.map(r=>r.no).join(' and ')+(S.demo?' submitted in demo.':' queued for sync.'));save();render();
+}
+/* One place that turns finished jobs into orders and draft invoices, for a tech's own order and for the office making it from the tech's day.
+   o: {ids, by (the tech), day (the work day), hrs, notes, fu (follow-up job ids), title, office (true when the office makes it)}.
+   Order and invoice ids come from the jobs, so a second tap or a second phone never makes a duplicate. */
+async function makeOrders(o){
+ {const hrs=+o.hrs||0,js0=o.ids.map(WK).filter(Boolean),known=js0.reduce((a,w)=>a+(+w.hours||0),0),open=js0.filter(w=>w.loc&&!(+w.hours>0));if(hrs>known&&open.length){/* split in hundredths so the parts add back up to the total */const c=Math.round((hrs-known)*100),each=Math.floor(c/open.length);open.forEach((w,i)=>w.hours=String((each+(i<c-each*open.length?1:0))/100))}}
+ const js=planSplit(o.ids.map(WK).filter(Boolean)),groups=submissionGroups(js);
+ const keys=Object.keys(groups),made=[],extra=(o.hrs?'\n\nHours: '+o.hrs:'')+fuText(o.fu),notes=o.notes||'';
  for(let k of keys){
-  const ws=groups[k],isX=k.endsWith('|x'),gk=k;k=k.split('|')[0];const svc=mdY(ws.map(w=>w.doneOn||today()).sort().pop());
+  const ws=groups[k],isX=k.endsWith('|x');k=k.split('|')[0];const svc=mdY(ws.map(w=>w.doneOn||o.day||today()).sort().pop());
   const key=ordKey(ws,svc,isX),oid='ord-'+key,bid='bil-'+key;
   if(S.reports.some(r=>r.id===oid)){ws.forEach(w=>w.rep=oid);continue}
   const nn=await ordNum(svc),no=nn.no;
   const locName=k!=='_'?L(k).name:'',first=!made.length;
-  const inv=ws[0].inv||'',title=(keys.length===1&&ui.rt.trim())||((locName?locName+(inv?' · '+inv:'')+(isX?' (extra work)':'')+': ':'')+ws.map(w=>w.title).join(', ')).slice(0,90);
-  const r={id:oid,no,svc,by:S.me,date:today(),time:new Date().toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}),title,jobs:ws.map(w=>w.id),locs:locName,read:false,by_user:S.uid,followups:first?(ui.fuIds||[]).slice():[]};if(nn.tmp)r.noTmp=1;
-  r.at=new Date().toISOString();r.text='Order '+no+'\n'+repText(title,r.jobs,first?notes:'',S.me,today())+(first?extra:'')+timeText(S.me,today(),k!=='_'?k:null);
+  const inv=ws[0].inv||'',title=(keys.length===1&&o.title)||((locName?locName+(inv?' · '+inv:'')+(isX?' (extra work)':'')+': ':'')+ws.map(w=>w.title).join(', ')).slice(0,90);
+  const r={id:oid,no,svc,by:o.by,date:today(),time:new Date().toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}),title,jobs:ws.map(w=>w.id),locs:locName,read:false,by_user:S.uid,followups:first?(o.fu||[]).slice():[]};if(nn.tmp)r.noTmp=1;
+  if(o.office){r.madeBy=S.me;r.read=true}
+  r.at=new Date().toISOString();r.text='Order '+no+'\n'+repText(title,r.jobs,first?notes:'',o.by,o.day||today())+(first?extra:'')+timeText(o.by,o.day||today(),k!=='_'?k:null);
   ws.forEach(w=>w.rep=r.id);S.reports.unshift(r);made.push(r);
   if(k!=='_'&&!S.bills.some(b=>b.id===bid||!b.kind&&(b.jobs||[]).some(j=>ws.some(w=>w.id===j)))){const b=priceRead()?makeBill(k,ws,r):{id:bid,loc:k,rep:r.id,by:r.by,date:today(),title:ws.map(billTitle).join('; '),jobs:ws.map(w=>w.id),lines:[],flags:[],status:'draft',priced:false};b.id=bid;if(inv)b.inv=inv;S.bills.unshift(b)}
  }
- ui.fuIds=[];S.dn[S.me]='';ui.sel=[];ui.unsel=[];ui.rh=undefined;ui.ht={};ui.rt='';msg='';sheet=null;ui.ocust=undefined;ui.ocOther=false;ui.qxOpen=false;
- toast((made.length>1?'Orders ':'Order ')+made.map(r=>r.no).join(' and ')+(S.demo?' submitted in demo.':' queued for sync.'));save();render();
+ return made;
+}
+/* ===== Ready for orders: what techs marked done, grouped the way it gets invoiced (tech, customer, day), for the office to turn into orders ===== */
+const canMakeOrders=()=>(role()==='admin'||role()==='office')&&canSched()&&!viewing();
+// Hours for a tech's day at one site, from the clock: time clocked in at that site, or time on the clock with no site when it was the only site that day. Otherwise the office types them.
+const clkHoursFor=(who,day,loc,multi)=>{if(!clockOn())return '';const all=myShifts(who,day),at=all.filter(x=>x.loc&&x.loc===loc),use=at.length?at:multi?[]:all.filter(x=>!x.loc&&x.kind!=='drive'),ms=use.length?totMs(use):0;return ms>0?String(Math.ceil(ms/18e5)/2):''};
+function readyGroups(){
+ const g={};
+ S.work.filter(w=>w.loc&&w.status==='done'&&!w.rep&&!onOrder(w.id)&&!w.planOf).forEach(w=>{const who=w.doneBy||w.who||'',k=who+'|'+w.loc+'|'+(w.doneOn||'');(g[k]=g[k]||{k,who,loc:w.loc,day:w.doneOn||today(),jobs:[]}).jobs.push(w)});
+ return Object.values(g).map(x=>{const sites=new Set(S.work.filter(w=>(w.doneBy||w.who)===x.who&&w.doneOn===x.day&&w.loc).map(w=>w.loc));x.clk=clkHoursFor(x.who,x.day,x.loc,sites.size>1);x.known=x.jobs.reduce((a,w)=>a+(+w.hours||0),0);return x}).sort((a,b)=>String(a.day).localeCompare(String(b.day))||String(L(a.loc).name).localeCompare(String(L(b.loc).name)));
+}
+const rdyHrs=x=>(ui.rdh||{})[x.k]??(x.clk||(x.known?String(x.known):''));
+function readyCard(){
+ if(!canMakeOrders())return '';const gs=readyGroups();if(!gs.length)return '';
+ const lim=ui.rdAll?999:8;
+ const one=x=>{const l=L(x.loc),isAg=BL(x.loc).bill==='contract',n=Object.keys(submissionGroups(planSplit(x.jobs))).length,ph=picCount(x.jobs.map(w=>w.id)),h=rdyHrs(x),parts=x.jobs.flatMap(w=>w.parts||[]);
+  const jl=w=>{const t=w.tasks||[],u=w.units.map(i=>U(i)?.tag+': '+(SW[w.checks[i]?.result]||'not checked'));return `<div class="osub"><b>${esc(w.title)}</b>${t.length?`<span class="meta" style="display:block">${t.filter(q=>q.done).length} of ${t.length} tasks done${t.some(q=>!q.done)?' · the rest carried over':''}</span>`:''}${u.length?`<span class="meta" style="display:block">${esc(u.slice(0,6).join(' · '))}${u.length>6?' and '+(u.length-6)+' more':''}</span>`:''}${w.onote?`<span class="meta" style="display:block">Tech note: ${esc(w.onote)}</span>`:''}${isAg?`<label class="check"><input id="rx-${w.id}" type="checkbox" data-oxb="${w.id}"${w.xb?' checked':''}>Extra work, not covered by the agreement</label>${w.xb?`<input id="rxh-${w.id}" type="number" inputmode="decimal" step="0.25" min="0" data-oxh="${w.id}" value="${esc(String(w.hours||''))}" aria-label="Hours on this extra work" placeholder="Hours on this extra work">`:''}`:''}</div>`};
+  return `<div class="ocard rdy" id="rdy-${esc(x.k)}"><div class="ohead"><span><span class="wtitle">${esc(l.name)}${l.site?' · '+esc(l.site):''}</span><span class="meta" style="display:block">${esc(fName(P(x.who))||'Tech')} · ${esc(dayLabel(x.day,true))} · ${x.jobs.length} job${x.jobs.length>1?'s':''}${ph?' · '+ph+' photo'+(ph>1?'s':''):''}${parts.length?' · parts: '+esc(parts.map(p=>(p.qty>1?p.qty+' × ':'')+p.name+(p.owner==='cust'?' (customer\'s, no charge)':'')).join(', ')):''}</span></span></div>
+  ${x.jobs.map(jl).join('')}
+  <label class="f" for="rdh-${esc(x.k)}">Hours${x.clk?' · from the clock':x.known?' · from the jobs':''}</label><input id="rdh-${esc(x.k)}" type="number" inputmode="decimal" step="0.25" min="0" data-rdh="${esc(x.k)}" value="${esc(h)}" placeholder="Hours on site">${!x.clk&&!x.known?'<div class="meta">No clock time at this site that day. Type the hours.</div>':''}
+  <div class="row">${B('rdyMake',n>1?'Make the '+n+' orders':'Make the order','primary grow',x.k)}${x.jobs.length===1?B('work','Open job','ghost',x.jobs[0].id):''}</div></div>`};
+ return `<div class="card nextcard rdycard"><h2>Ready for orders · ${gs.length}</h2><div class="meta">What techs marked done, grouped by tech, customer and day. Check the hours, then make the order. Each one gets its draft invoice the usual way.</div>
+ ${gs.slice(0,lim).map(one).join('')}${gs.length>lim?B('rdAll','Show all '+gs.length,'ghost sm'):''}${gs.length>1?`<div class="row">${B('rdyAll','Make all '+gs.length,'ghost grow')}</div>`:''}</div>`;
+}
+async function rdyMake(keys,btn){
+ if(ui.rdBusy||!canMakeOrders())return;ui.rdBusy=true;if(btn){btn.disabled=true;btn.textContent='Making…'}
+ const made=[];
+ try{for(const k of keys){const x=readyGroups().find(g=>g.k===k);if(!x)continue;
+  if(x.jobs.some(w=>w.status!=='done'||w.rep||onOrder(w.id)))continue;
+  made.push(...await makeOrders({ids:x.jobs.map(w=>w.id),by:x.who,day:x.day,hrs:rdyHrs(x),notes:'',fu:[],title:'',office:true}));
+  if(ui.rdh)delete ui.rdh[k]}}
+ finally{ui.rdBusy=false}
+ toast(made.length?(made.length>1?'Orders ':'Order ')+made.map(r=>r.no).join(', ')+' made. The draft invoices are in the list.':'Nothing new to make. Those jobs are already on an order.');save();render();
 }
 const QST={draft:'Draft',sent:'Sent',accepted:'Accepted',declined:'Declined'};
 const qNo=()=>{const d=mdY(today());return 'Q '+d+' '+orderLetter(S.quotes.filter(q=>q.qd===d).length)};
@@ -4888,7 +4949,8 @@ function reqBox(r){
  const no=q&&q.ans&&q.ans.k==='no'?`<div class="meta">The office said no to your last ask on ${esc(retWhen(q.ans.at))}. Talk to them if it still needs to change.</div>`:'';
  if(ui.reqAsk!==r.id)return no+`<div class="row">${B('reqAsk','Ask to change this order','grow',r.id)}</div>`;
  return no+`<div class="card retask"><label class="f">What needs to change?<textarea id="reqWhy-${esc(r.id)}" rows="2" maxlength="300" placeholder="Like: I forgot the filter on RTU-3"></textarea></label>${ui.reqMsg&&ui.reqFor===r.id?`<div class="err">${esc(ui.reqMsg)}</div>`:''}<div class="meta">The office gets your ask. If they say yes, the order comes back to you to fix.</div><div class="row">${B('reqGo','Send the ask','primary grow',r.id)}${B('reqNo','Cancel','ghost grow',r.id)}</div></div>`}
-const canSendBack=b=>!!b&&b.status==='draft'&&acctAdmin()&&!viewing();
+// An order the office made from the tech's day can't go back to the tech: the tech never sent it and can't open it. The office fixes it here.
+const canSendBack=b=>!!b&&b.status==='draft'&&acctAdmin()&&!viewing()&&!S.reports.some(r=>repsOf(b).includes(r.id)&&r.madeBy);
 function retSend(b,why){
  why=String(why||'').replace(/\s+/g,' ').trim().slice(0,200);
  if(!b)return 'That invoice is not here anymore.';if(viewing())return 'View only. Tap Back to me to make changes.';
@@ -4932,7 +4994,7 @@ function ordQ(){const one=a=>{const seen=new Set();return a.filter(b=>!seen.has(
  return {why,rep1,back,stuck:ds.filter(b=>why(b)),wait:ds.filter(b=>!why(b)),free:S.work.filter(w=>w.loc&&w.status==='done'&&!w.rep).sort((a,b)=>String(a.doneOn).localeCompare(String(b.doneOn))),ready:one(S.bills.filter(b=>b.status!=='draft'&&rep1(b)&&invState(b)==='unsent')).sort(byD),unread:S.reports.filter(r=>!isRead(r)).length,late:lateInvs().length}}
 function ordNext(){const q=ordQ(),bl=b=>{const nos=S.reports.filter(r=>repsOf(b).includes(r.id)).map(r=>r.no||r.title).join(', ');return [short(b.date),L(b.loc)?.name,'order '+nos].filter(Boolean).join(' · ')};
  const secs=[['Sent back, waiting on the tech',q.back,b=>B('oJump',esc(bl(b))+`<span class="meta qwhy">${esc(billRet(b)[0].ret.why)}</span>`,'ghost',billRet(b)[0].id)],['Needs a look first',q.stuck,b=>B('oJump',esc(bl(b))+`<span class="meta qwhy">${esc(q.why(b))}</span>`,'ghost',q.rep1(b).id)],
-  ['Finished without an order',q.free,w=>B('work',esc([w.doneOn&&short(w.doneOn),L(w.loc)?.name,w.title,P(w.doneBy)?.name].filter(Boolean).join(' · ')),'ghost',w.id)],
+  [canMakeOrders()?'':'Finished without an order',canMakeOrders()?[]:q.free,w=>B('work',esc([w.doneOn&&short(w.doneOn),L(w.loc)?.name,w.title,P(w.doneBy)?.name].filter(Boolean).join(' · ')),'ghost',w.id)],
   ['Waiting to verify',q.wait,b=>B('oJump',esc(bl(b)),'ghost',q.rep1(b).id)],
   ['Verified, invoice not sent yet',q.ready,b=>B('oJump',esc(bl(b)),'ghost',q.rep1(b).id)]].filter(x=>x[1].length);
  if(!secs.length&&!q.unread&&!q.late)return '';const lim=ui.qAll?999:6;
@@ -4955,7 +5017,7 @@ function vOrders(){
  const nl=lateInvs().length;
  return `<div class="row between"><h1>Orders</h1>${priceRead()?B('quotes',I.clip+'Quotes','icon'):''}</div>${segRow()}${role()==='office'?clockBar():''}
  ${nl?`<div class="hint warnh">${nl} invoice${nl>1?'s need':' needs'} a follow-up. ${B('ot','See them','primary sm','inv')}</div>`:''}
- ${reviewBox()}${pendBox('orders')}${showPrice?ordNext(rs):''}${myFree?`<div class="hint">You finished ${myFree} job${myFree>1?'s':''} yourself that ${myFree>1?'are':'is'} not in an order yet. ${B('myrep','Submit my order','primary')}</div>`:boss()?B('myrep',I.plus+'Make an order','icon'):''}
+ ${reviewBox()}${pendBox('orders')}${readyCard()}${showPrice?ordNext(rs):''}${myFree?`<div class="hint">You finished ${myFree} job${myFree>1?'s':''} yourself that ${myFree>1?'are':'is'} not in an order yet. ${B('myrep','Submit my order','primary')}</div>`:boss()?B('myrep',I.plus+'Make an order','icon'):''}
  ${showPrice?`<div class="stat"><div><b>${moneyK(tot('draft'))}</b>Waiting to verify</div><div><b>${moneyK(tot('ok'))}</b>Verified</div><div><b>${moneyK(S.bills.reduce((a,b)=>a+calc(b).profit,0))}</b>Profit, all orders</div></div>
  <div class="row">${B('of','All','chip'+(f==='all'?' on':''),'all')}${B('of','To verify '+nd,'chip'+(f==='draft'?' on':''),'draft')}${B('of','Verified','chip'+(f==='ok'?' on':''),'ok')}</div>`:''}
  <input id="oq" type="search" placeholder="Order, customer, tech or notes" value="${esc(ui.oq||'')}" aria-label="Search orders">
@@ -7234,7 +7296,7 @@ function dgSaveUnit(){const d=ui.dg,u=U(d.u);let made=[];
   S.work.push(w);d.w=w.id;if(dgSave()===false){S.work=S.work.filter(x=>x!==w);d.w=null;return false}
   const c=w.checks[u.id];if(res!=='Good'&&d.mkJob===false)c.next='none';const m=complete(w,true);if(m){toast(m);return false}
   const open=S.work.find(j=>j.id!==w.id&&j.status!=='done'&&j.units.includes(u.id)&&j.date>=today());
-  toast(u.tag+' fixed and marked '+SW[res]+'. It is on your order for today'+(res!=='Good'&&open&&c.next!=='none'?', and the rest is on the board':'')+'.');return true}
+  toast(u.tag+' fixed and marked '+SW[res]+'. It is in your work for today'+(res!=='Good'&&open&&c.next!=='none'?', and the rest is on the board':'')+'.');return true}
  for(const [key,x] of Object.entries(d.comp)){if(x.applied||x.act!=='need'||x.st!=='bad')continue;const name=(x.part||dgPart(u,key.split('::')[1])).trim();notePart(name);
   const r={id:uid(),item:name,qty:1,loc:u.loc,unit:u.id,job:null,by:S.me,date:today(),status:'requested',note:(d.sym.join(', ')||'')+(d.note?' · '+d.note:''),log:[{s:'requested',by:S.me,at:new Date().toISOString()}]};S.partreq.push(r);x.req=r.id;x.applied=1;made.push('request for '+name)}
  const nb=Object.values(d.comp).some(x=>x.st==='bad'),res=d.res||(nb?'Needs':'Good'),{note,w:_w,u:_u,res:_r,mkJob:_m,...keep}=d;
@@ -8192,7 +8254,7 @@ function dayClick(a,v){switch(a){
  case 'swSave':{const f=ui.swf,l=L(v);f.item=canonPart(f.item);if(!f.item.trim()){toast('Which part?');return 1}notePart(f.item.trim());(l.swap=l.swap||[]).push({id:uid(),dir:f.dir,item:f.item.trim(),qty:Math.max(1,parseInt(f.qty)||1),note:f.note,date:today(),by:S.me});ui.swf=null;const b=swapBal(v).find(x=>invKey(x.item)===invKey(f.item));toast('Logged. '+f.item.trim()+': '+oweTxt(b?b.owe:0)+'.');return 1}
  case 'prOpen':ui.prOpen=!ui.prOpen;return 1;
  case 'oAllGood':confirmRemaining(WK(v));return 1;
- case 'odone':{const w=WK(v),m=complete(w,true);ui.omsg=m?[v,m]:null;if(!m){ui.unsel=ui.unsel.filter(x=>x!==v);toast('Done. It is on this order now.')}return 1}
+ case 'odone':{const w=WK(v),m=complete(w,true);ui.omsg=m?[v,m]:null;if(!m){ui.unsel=ui.unsel.filter(x=>x!==v);toast(cur().v==='day'?'Done. It is on this order now.':'Done. The office makes the order from it.')}return 1}
  }return 0}
 
 /* ===== Small touches ===== */
@@ -9310,6 +9372,10 @@ if(a==='chatLeave'){if(viewing())return;if(!confirm('Leave this chat? You will s
   case 'addExtra':{const l=val('xl'),t=val('xt');if(!l||!t){toast('Pick the customer and say what you did.');return}
    S.work.push({id:uid(),title:t,loc:l,units:[],date:today(),who:S.me,urgent:false,status:'done',doneOn:today(),doneBy:S.me,checks:{},hours:val('xh')||'',parts:[],notes:''});toast('Added and checked');break}
   case 'qAll':ui.qAll=!ui.qAll;break;
+  case 'rdAll':ui.rdAll=!ui.rdAll;break;
+  case 'dayNoteOk':try{localStorage.setItem('dunDayNote','1')}catch(e){}break;
+  case 'rdyMake':rdyMake([v],b);return;
+  case 'rdyAll':rdyMake(readyGroups().map(x=>x.k),b);return;
   case 'oJump':{const r=S.reports.find(q=>q.id===v);if(!r)break;const b=S.bills.find(x=>repsOf(x).includes(r.id));if(ui.of==='ok'&&b&&b.status==='draft')ui.of='draft';if(ui.oq){const q=ui.oq.toLowerCase();if(!qmatch(q,r.no+' '+r.title+' '+r.locs+' '+(P(r.by)?.name||'')+' '+(r.text||'')))ui.oq=''}ui.oAll=true;ui.open=r.id;readMark(r);setTimeout(()=>{const e=document.getElementById('order-'+r.id);if(e)e.scrollIntoView({behavior:scrollMode(),block:'start'})},40);break}
   case 'rOpen':{ui.open=ui.open===v?null:v;const r=S.reports.find(q=>q.id===v);if(ui.open&&r)readMark(r);break}
   case 'copyRep':return copy(S.reports.find(q=>q.id===v).text,b);
@@ -9387,6 +9453,7 @@ document.addEventListener('input',e=>{
  else if(t.dataset.pr)S.price[t.dataset.pr]=+t.value||0;
  else if(t.dataset.bl){const[bid,i,k]=t.dataset.bl.split('|');const invoice=S.bills.find(q=>q.id===bid),line=invoice?.lines[i];if(!line||!acctAdmin()||viewing()||invoice.status!=='draft')return;if(isTrip(line)){invoice.tripChoice='custom';if(k==='qty')delete line.halfTrip}line[k]=k==='desc'?t.value:+t.value||0}
  else if(t.id==='pn'){const c=bookCost(t.value.trim()),pp=document.getElementById('pp');if(c!=null&&pp)pp.value=c;return}
+ else if(t.dataset.rdh){(ui.rdh=ui.rdh||{})[t.dataset.rdh]=t.value;return}
  else if(t.id==='dn'||t.id==='rt'||t.id==='rh'){if(t.id==='dn')S.dn[S.me]=t.value;else if(t.id==='rh')ui.rh=t.value;else ui.rt=t.value;document.getElementById('report').textContent=reportText()}
  else return;
  save();
