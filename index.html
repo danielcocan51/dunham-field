@@ -3949,6 +3949,23 @@ function owedAt(pid,lid,since){
  return {done,open,sent,n:open.length};
 }
 
+/* The clock-out ticket: everything the tech did at this site on this visit, checked before they clock out. It is kept on the shift so the office sees what the tech confirmed. */
+function clkTicket(sh){
+ const pid=sh.who,lid=sh.loc,day=sh.date||today(),all=myShifts(pid,day).filter(x=>x.loc===lid);
+ const jobs=S.work.filter(w=>w.loc===lid&&((w.status==='done'&&w.doneBy===pid&&w.doneOn===day)||(w.who===pid&&w.status!=='done'&&(w.date<=day||w.status==='doing')))&&!w.walk);
+ const warn=[],rows=jobs.map(w=>{const t=w.tasks||[],td=t.filter(x=>x.done).length,un=w.units.length,uc=w.units.filter(i=>w.checks[i]?.result).length,bad=w.units.filter(i=>/Needs|Down/.test(w.checks[i]?.result||'')).map(i=>U(i)?.tag).filter(Boolean),ph=picCount([w.id]),parts=(w.parts||[]).map(p=>(p.qty>1?p.qty+' × ':'')+p.name+(p.owner==='cust'?' (customer\'s)':'')),done=w.status==='done';
+  const st=done?(t.length&&td<t.length?'Done for today':'Done'):'Still open';
+  if(!done)warn.push(w.title+' is still open.');
+  if(un&&uc<un)warn.push(w.title+': '+(un-uc)+' unit'+(un-uc>1?'s':'')+' not checked.');
+  if(!ph)warn.push(w.title+': no photos.');
+  if(bad.length&&!String(w.onote||'').trim())warn.push(w.title+': '+bad.join(', ')+' marked needs work or down with no note.');
+  return {id:w.id,title:w.title,st,tasks:t.length?td+' of '+t.length:'',units:un?uc+' of '+un:'',bad,ph,parts,note:String(w.onote||'').trim()}});
+ if(!rows.length)warn.push('Nothing is marked at this site. Add what you did with New task before you leave.');
+ const ms=totMs(all),b=all.reduce((n,x)=>n+brk(x),0),first=all.map(x=>x.start).sort()[0];
+ const line=r=>`<div class="osub"><b>${esc(r.title)}</b> <span class="meta">${esc(r.st)}</span><span class="meta" style="display:block">${[r.tasks&&'Tasks '+r.tasks,r.units&&'Units checked '+r.units,r.ph+' photo'+(r.ph===1?'':'s')].filter(Boolean).map(esc).join(' · ')}</span>${r.bad.length?`<span class="meta" style="display:block">Needs work or down: ${esc(r.bad.join(', '))}</span>`:''}${r.parts.length?`<span class="meta" style="display:block">Parts: ${esc(r.parts.join(', '))}</span>`:''}<span class="meta" style="display:block">${r.note?'Note: '+esc(r.note):'No note'}</span></div>`;
+ const html=`<div class="meta">${first?'On site from '+esc(fmtT(first))+' to now · '+esc(dur(ms))+' worked'+(b?' ('+esc(dur(b))+' break)':''):''}</div>${rows.map(line).join('')}${warn.length?`<div class="hint warnh"><b>Check before you go</b>${warn.slice(0,6).map(x=>`<div>${esc(x)}</div>`).join('')}${warn.length>6?`<div>and ${warn.length-6} more</div>`:''}</div>`:'<div class="hint">Everything is marked.</div>'}`;
+ return {jobs:rows.map(r=>({id:r.id,title:r.title,st:r.st,tasks:r.tasks,units:r.units,ph:r.ph})),warn,html};
+}
 function clockCard(){
  if(!clockOn())return '';
  const a=activeShift(S.me),day=myShifts(S.me,today()),lid=a&&a.loc;
@@ -4024,7 +4041,9 @@ async function clockOutFlow(){
  const tok=++clkTok;
  if(sh.kind==='drive'){clkBox(`<h2>Done for today?</h2><div class="meta">You have not clocked in at another job. Accounting will see that the drive ended without one.</div><div class="row">${clkBtn('ok','Clock out','primary grow')}${clkBtn('no','Cancel','grow')}</div>`,{ok:(b,d)=>{d.close();clockEnd(sh,null,null,false,true)}});return}
  const lid=sh.loc,name=lid?L(lid).name:'';
- const leave=(chk,byp)=>{if(!lid){clockEnd(sh,chk,byp);return}clkBox(`<h2>Leaving ${esc(name)}</h2><div class="meta">Drive time to your next job stays on the clock.</div><div class="row">${clkBtn('drive','Driving to next job','primary grow')}${clkBtn('done','Done for today','grow')}</div>${clkBtn('no','Cancel','ghost')}`,{drive:(b,d)=>{d.close();clockEnd(sh,chk,byp,true)},done:(b,d)=>{d.close();clockEnd(sh,chk,byp,false)}})};
+ const leave=(chk,byp)=>{if(!lid){clockEnd(sh,chk,byp);return}const tk=clkTicket(sh);
+  const keep=()=>{sh.ticket={at:new Date().toISOString(),jobs:tk.jobs,warn:tk.warn}};
+  clkBox(`<h2>Clock-out ticket · ${esc(name)}</h2>${tk.html}<div class="meta">Check it over. If something is missing, go back and fix it before you leave. Drive time to your next job stays on the clock.</div><div class="row">${clkBtn('drive','Right, driving to next job','primary grow')}${clkBtn('done','Right, done for today','grow')}</div><div class="row">${clkBtn('fix','Fix something','grow')}${clkBtn('no','Cancel','ghost')}</div>`,{drive:(b,d)=>{d.close();keep();clockEnd(sh,chk,byp,true)},done:(b,d)=>{d.close();keep();clockEnd(sh,chk,byp,false)},fix:(b,d)=>{d.close();goReport(lid)}})};
  const bypass=()=>askCode('Clock out at '+(name||'shift'),byp=>leave(null,byp));
  if(!lid){leave(null,null);return}
  const o=owedAt(S.me,lid,visitStart(sh));
@@ -4831,6 +4850,8 @@ function readyGroups(){
  S.work.filter(w=>w.loc&&w.status==='done'&&!w.rep&&!onOrder(w.id)&&!w.planOf).forEach(w=>{const who=w.doneBy||w.who||'',k=who+'|'+w.loc+'|'+(w.doneOn||'');(g[k]=g[k]||{k,who,loc:w.loc,day:w.doneOn||today(),jobs:[]}).jobs.push(w)});
  return Object.values(g).map(x=>{const sites=new Set(S.work.filter(w=>(w.doneBy||w.who)===x.who&&w.doneOn===x.day&&w.loc).map(w=>w.loc));x.clk=clkHoursFor(x.who,x.day,x.loc,sites.size>1);x.known=x.jobs.reduce((a,w)=>a+(+w.hours||0),0);return x}).sort((a,b)=>String(a.day).localeCompare(String(b.day))||String(L(a.loc).name).localeCompare(String(L(b.loc).name)));
 }
+// The tech's clock-out ticket for that site and day, if they clocked out with one.
+const rdyTicket=x=>{const ts=myShifts(x.who,x.day).filter(sh=>sh.loc===x.loc&&sh.ticket);if(!ts.length)return '<div class="meta">No clock-out ticket for this visit.</div>';const t=ts[ts.length-1].ticket;return t.warn&&t.warn.length?`<div class="hint warnh"><b>Clock-out ticket ${esc(fmtT(t.at))}</b>${t.warn.slice(0,4).map(w=>`<div>${esc(w)}</div>`).join('')}${t.warn.length>4?'<div>and '+(t.warn.length-4)+' more</div>':''}</div>`:`<div class="meta">Clock-out ticket ${esc(fmtT(t.at))}: everything marked.</div>`};
 const rdyHrs=x=>(ui.rdh||{})[x.k]??(x.clk||(x.known?String(x.known):''));
 function readyCard(){
  if(!canMakeOrders())return '';const gs=readyGroups();if(!gs.length)return '';
@@ -4838,7 +4859,7 @@ function readyCard(){
  const one=x=>{const l=L(x.loc),isAg=BL(x.loc).bill==='contract',n=Object.keys(submissionGroups(planSplit(x.jobs))).length,ph=picCount(x.jobs.map(w=>w.id)),h=rdyHrs(x),parts=x.jobs.flatMap(w=>w.parts||[]);
   const jl=w=>{const t=w.tasks||[],u=w.units.map(i=>U(i)?.tag+': '+(SW[w.checks[i]?.result]||'not checked'));return `<div class="osub"><b>${esc(w.title)}</b>${t.length?`<span class="meta" style="display:block">${t.filter(q=>q.done).length} of ${t.length} tasks done${t.some(q=>!q.done)?' · the rest carried over':''}</span>`:''}${u.length?`<span class="meta" style="display:block">${esc(u.slice(0,6).join(' · '))}${u.length>6?' and '+(u.length-6)+' more':''}</span>`:''}${w.onote?`<span class="meta" style="display:block">Tech note: ${esc(w.onote)}</span>`:''}${isAg?`<label class="check"><input id="rx-${w.id}" type="checkbox" data-oxb="${w.id}"${w.xb?' checked':''}>Extra work, not covered by the agreement</label>${w.xb?`<input id="rxh-${w.id}" type="number" inputmode="decimal" step="0.25" min="0" data-oxh="${w.id}" value="${esc(String(w.hours||''))}" aria-label="Hours on this extra work" placeholder="Hours on this extra work">`:''}`:''}</div>`};
   return `<div class="ocard rdy" id="rdy-${esc(x.k)}"><div class="ohead"><span><span class="wtitle">${esc(l.name)}${l.site?' · '+esc(l.site):''}</span><span class="meta" style="display:block">${esc(fName(P(x.who))||'Tech')} · ${esc(dayLabel(x.day,true))} · ${x.jobs.length} job${x.jobs.length>1?'s':''}${ph?' · '+ph+' photo'+(ph>1?'s':''):''}${parts.length?' · parts: '+esc(parts.map(p=>(p.qty>1?p.qty+' × ':'')+p.name+(p.owner==='cust'?' (customer\'s, no charge)':'')).join(', ')):''}</span></span></div>
-  ${x.jobs.map(jl).join('')}
+  ${x.jobs.map(jl).join('')}${rdyTicket(x)}
   <label class="f" for="rdh-${esc(x.k)}">Hours${x.clk?' · from the clock':x.known?' · from the jobs':''}</label><input id="rdh-${esc(x.k)}" type="number" inputmode="decimal" step="0.25" min="0" data-rdh="${esc(x.k)}" value="${esc(h)}" placeholder="Hours on site">${!x.clk&&!x.known?'<div class="meta">No clock time at this site that day. Type the hours.</div>':''}
   <div class="row">${B('rdyMake',n>1?'Make the '+n+' orders':'Make the order','primary grow',x.k)}${x.jobs.length===1?B('work','Open job','ghost',x.jobs[0].id):''}</div></div>`};
  return `<div class="card nextcard rdycard"><h2>Ready for orders · ${gs.length}</h2><div class="meta">What techs marked done, grouped by tech, customer and day. Check the hours, then make the order. Each one gets its draft invoice the usual way.</div>
