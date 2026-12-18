@@ -336,7 +336,7 @@ nav.tabs{position:fixed;bottom:0;left:0;right:0;z-index:6;background:color-mix(i
 .tip{font-weight:400;font-size:15px;color:var(--muted);margin-top:2px}.dgc.hi{box-shadow:inset 4px 0 0 var(--blue)}
 .ostep{display:grid;grid-template-columns:34px minmax(0,1fr);gap:10px;align-items:start}.onum{width:30px;height:30px;border-radius:50%;background:var(--solid);color:#fff;display:grid;place-items:center;font-weight:700;margin-top:2px}.obody{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;min-width:0}.obody h2{margin:2px 0 0}
 .ocust{display:grid;gap:2px;background:var(--blue-soft);border-radius:12px;padding:10px 12px}.ocust b{font-size:18px}
-.dayc{margin-bottom:12px}.dayc .daybody{display:grid;gap:8px;padding:0 12px 12px}.dayc .daybody>.hint,.dayc>.hint{margin:0 12px 8px}.dayc .daybody .row{margin:0}.dayc textarea{width:100%}
+.dayc{margin-bottom:12px}.dayc .daybody{display:grid;gap:8px;padding:0 12px 12px}.dayc .daybody>.hint,.dayc>.hint{margin:0 12px 8px}.dayc .daybody .row{margin:0}.dayc textarea{width:100%}.dayc .pmlist summary{min-height:48px}.dayc .pmlist summary:before{content:"＋";margin-right:6px}.dayc .pmlist[open] summary:before{content:"−"}
 .rdycard .ocard.rdy{margin-top:10px}.rdycard .osub{display:grid;gap:2px}
 .ocard{border:1px solid var(--line);border-radius:14px;background:var(--surface);padding:12px;display:grid;gap:8px;box-shadow:var(--shadow)}.ocard.on{border-color:var(--blue);box-shadow:inset 4px 0 0 var(--blue),var(--shadow)}.ocard.open{border-style:dashed}
 .ohead{display:flex;align-items:flex-start;gap:12px}.ohead>input{width:24px;height:24px;flex:none;margin-top:2px}.ohead>span:nth-child(2){flex:1;min-width:0}
@@ -1611,7 +1611,8 @@ function dayCard(w,on){
  ${l&&l.access?`<div class="stopacc"><b>Access</b> ${esc(l.access)}</div>`:''}${w.instr?`<div class="hint">From the office: ${esc(w.instr)}</div>`:''}
  <div class="daybody">${t.length?`<div class="f">Tasks · ${t.filter(x=>x.done).length} of ${t.length} done</div>${t.map((x,i)=>`<label class="check task${x.done?' done':''}"><input type="checkbox" id="dwt-${w.id}-${i}" data-wt="${w.id}|${i}"${x.done?' checked':''}${lock?' disabled':''}><span>${esc(x.t)}${x.note?`<span class="meta" style="display:block">${esc(x.note)}</span>`:''}</span></label>`).join('')}`:''}
  ${n?`<div class="f">Units · ${c} of ${n} checked</div>${few&&!lock?w.units.map(res).join(''):`<div class="row">${B('work',c<n?'Check units':'See units','ghost',w.id)}</div>`}${lock?'':closeoutHint(w)}`:''}
- ${dayParts(w)}<details class="pmlist" id="daynotes-${esc(w.id)}"><summary>Notes and photos${w.onote?' · Note added':''}</summary> ${lock?(w.onote?`<div class="meta">Your note: ${esc(w.onote)}</div>`:''):`<textarea id="don-${w.id}" rows="2" data-w="${w.id}|onote" placeholder="Notes for the office: what you did, parts, problems" aria-label="Notes for the office about ${esc(w.title)}">${esc(w.onote||'')}</textarea>`}
+ ${dayParts(w)}${lock?'':B('dayParts',I.plus+'Add parts','icon',w.id)}
+ <details class="pmlist" id="daynotes-${esc(w.id)}"><summary>Notes and photos${w.onote?' · Note added':''}</summary> ${lock?(w.onote?`<div class="meta">Your note: ${esc(w.onote)}</div>`:''):`<textarea id="don-${w.id}" rows="2" data-w="${w.id}|onote" placeholder="Notes for the office: what you did, parts, problems" aria-label="Notes for the office about ${esc(w.title)}">${esc(w.onote||'')}</textarea>`}
  ${picStrip('j|'+w.id,w,{lock,label:w.title,addText:'Add photos',sm:1})}</details>
  ${ui.omsg&&ui.omsg[0]===w.id?`<div class="err">${esc(ui.omsg[1])}</div>`:''}
  ${lock?'':`<div class="row">${B('odone',t.some(x=>!x.done)&&t.some(x=>x.done)?'Done for today':'Done','primary grow',w.id)}${B('work','Open job','ghost',w.id)}</div>`}</div></article>`;
@@ -4175,7 +4176,7 @@ function dayParts(w){
 }
 function dayFinished(w){
  const tasks=(w.tasks||[]).filter(t=>t.done);
- return `<article class="wcard done"><button type="button" class="wmain" data-a="work" data-v="${esc(w.id)}"><span class="wtitle">${esc(w.title)}</span><span class="meta">${w.loc?esc(L(w.loc).name):'Task'}${w.hours?' · '+esc(String(w.hours))+' hr':''}</span></button>
+ return `<article class="wcard dayc done"><button type="button" class="wmain" data-a="work" data-v="${esc(w.id)}"><span class="wtitle">${esc(w.title)}</span><span class="meta">${w.loc?esc(L(w.loc).name):'Task'}${w.hours?' · '+esc(String(w.hours))+' hr':''}</span></button>
  ${tasks.length||w.parts?.length?`<div class="daybody">${tasks.map(t=>`<div>✓ ${esc(t.t)}</div>`).join('')}${dayParts(w)}</div>`:''}</article>`
 }
 function vMine(){
@@ -4184,8 +4185,7 @@ function vMine(){
  return `<div class="row between"><div><h1>My day</h1><div class="meta">${short(d)} · ${now.length} left · ${done.length} done</div></div>${B('task',I.plus+'New task','icon')}</div>
  ${clockCard(true)}${retBox()}${asgBox(true)}${reviewBox()}${pendBox('home')}
  ${now.length?'<h2>Checklist</h2>'+now.map(w=>w.walk?`<div class="hint">${B('wopen','Continue walk-through','primary',w.id)} ${esc(L(w.loc).name)} · ${w.units.length} checked</div>`:dayCard(w,w.status==='doing')).join(''):`<div class="empty">${done.length?'All caught up for today.':'No jobs assigned for today.'}</div>`}
- ${done.length?'<h2>Done today</h2>'+done.map(dayFinished).join(''):''}
- ${toolsFold('parts-'+S.me,'Requests and receipts',myPartsCard())}`;
+ ${done.length?'<h2>Done today</h2>'+done.map(dayFinished).join(''):''}`;
 }
 
 const jobLine=w=>`${w.loc?L(w.loc).name+': ':''}${billTitle(w)}${w.hours?' ('+w.hours+' hr)':''}`+(w.tasks&&w.tasks.length?w.tasks.filter(x=>x.done).map(x=>'\n  Done: '+(x.k&&new Set(w.tasks.map(q=>q.k)).size>1?x.k+', ':'')+x.t+(tkTags(x,w).length&&!tkTags(x,w).every(g=>x.t.includes(g))?' ('+tkTags(x,w).join(', ')+')':'')).join(''):'')+w.units.map(i=>`\n  ${U(i).tag}${w.checks[i].kind?' ('+w.checks[i].kind.toLowerCase()+')':''}: ${SW[w.checks[i].result]}${(w.checks[i].done||[]).length?' · '+w.checks[i].done.join(', '):''}${w.checks[i].note?' - '+w.checks[i].note:''}${dgText(w.checks[i])?'\n    '+dgText(w.checks[i]):''}${w.checks[i].lbs?' · added '+w.checks[i].lbs+' lb '+(w.checks[i].ref||U(i).ref||'refrigerant'):''}`).join('')+(w.parts.length?'\n  Parts: '+w.parts.map(p=>p.name+(p.owner==='cust'?' (customer\'s)':'')).join(', '):'')+(w.notes?'\n  '+w.notes:'')+(w.onote?'\n  Note for the office: '+w.onote:'');
@@ -7442,6 +7442,7 @@ function vParts(){
  let h=`<div class="row between"><h1>Parts</h1><span class="row" style="flex-wrap:nowrap">${B('pqNew',I.plus+'Request','icon')}${B('puNew',I.plus+'Purchase','icon primary')}</span></div>
  <div class="row seggrid two">${B('psTab','Needed'+(nOpen?' '+nOpen:''),'chip'+(t==='need'?' on':''),'need')}${B('psTab','Inventory'+(nLow?' · '+nLow+' low':''),'chip'+(t==='stock'?' on':''),'stock')}${B('psTab','Bulk'+(bulks().some(x=>x.bulk.low&&(+x.left||0)<x.bulk.low)?' · low':''),'chip'+(t==='bulk'?' on':''),'bulk')}${B('psTab','Purchases'+(nPur?' '+nPur:''),'chip'+(t==='buy'?' on':''),'buy')}</div>`;
  if(t==='need'){const f=ui.pqf||'open',rs=S.partreq.filter(r=>f==='open'?['requested','ordered','ready'].includes(r.status):!['requested','ordered','ready'].includes(r.status)).sort((a,b)=>(U(b.unit)?.status==='Down')-(U(a.unit)?.status==='Down')||Object.keys(RQ).indexOf(a.status)-Object.keys(RQ).indexOf(b.status)||a.date.localeCompare(b.date));
+  if(role()==='tech')h+=toolsFold('parts-'+S.me,'My requests and receipts',myPartsCard());
   h+=`<div class="meta">Parts someone needs. Each one stays here until it is installed, and ${esc(andJoin(orderBy().map(fName)))} ${orderBy().length>1?'get':'gets'} reminded to order it.</div>
   <div class="row">${B('pqf','Open','chip'+(f==='open'?' on':''),'open')}${B('pqf','Done and canceled','chip'+(f==='closed'?' on':''),'closed')}</div>
   <div class="repgrid">${rs.map(r=>{const inStock=S.stock.filter(s=>s.qty>0&&nk(s.name)===nk(r.item));return `<div class="card"><button type="button" class="wtop pqhead" data-a="pqOpen" data-v="${r.id}"><span><span class="wtitle">${esc(r.item)}${r.qty>1?' × '+r.qty:''}</span><span class="meta" style="display:block">${esc(reqFor(r))}${U(r.unit)&&U(r.unit).status!=='Down'?' · unit '+(SW[U(r.unit).status]||SW.Unknown).toLowerCase():''} · ${esc(P(r.by)?.name||'')} · ${longDate(r.date)}${r.status==='requested'&&daysAgo(r.date)>=2?' · <b>waiting '+daysAgo(r.date)+' days</b>':''}${r.eta&&r.status==='ordered'?' · due '+short(r.eta):''}</span></span><span class="pills">${U(r.unit)?.status==='Down'?pill('p-Down','Unit down'):''}${pill(RQC[r.status],RQ[r.status])}</span></button>
@@ -8179,7 +8180,22 @@ function catApply(n,sid){const t=ui.cat.t,ak=sid?'s:'+sid:n;ui.cat.added[ak]=(ui
  else{if(t.kind==='diag'){const x=ui.dg.comp[t.key];if(x)x.part=n}else if(t.kind==='req')ui.pr.item=n;else if(t.kind==='stock')ui.st.name=n;else if(t.kind==='pur'){ui.pu.lines.push({desc:n,qty:1,amt:'',mine:false})}else if(t.kind==='rv'){ui.rv.name=n}
   sheet=ui.catBack;ui.catBack=null;if(sheet)sheet.fresh=0;return}
  if(!t.many){sheet=ui.catBack;ui.catBack=null;if(sheet)sheet.fresh=0}toast(nw?'Added '+n+'. It is new, so it is on the inventory list now.':'Added '+n)}
-function catClick(a,v){switch(a){
+function catClick(a,v){
+ if(a==='dayParts'){
+  const w=WK(v);
+  if(!w||w.who!==S.me||viewing()||w.status==='done'||cur().v!=='mine')return 1;
+  ui.partCust=false;
+  catClick('catOpen','job|'+v);
+  ui.cat.t.fromDay=true;
+  return 1
+ }
+ if(ui.cat?.t?.fromDay&&/^cat(Pick|Unpick|New)/.test(a)){
+  const w=WK(ui.cat.t.id);
+  if(!w||w.who!==S.me||viewing()||w.status==='done'||cur().v!=='mine'){
+   ui.cat=null;sheet=null;toast('Job changed. Reopen it before adding parts.');return 1
+  }
+ }
+ switch(a){
  case 'catOpen':{const[k,id,un]=v.split('|');const T={job:{kind:'job',id,unit:un||(WK(id)?.units.length===1?WK(id).units[0]:''),many:true,label:'Adds to '+(WK(id)?.title||'the job')},qx:{kind:'qx',many:true,label:'Adds to this order',unit:Object.keys(ui.qx?.units||{})[0]},diag:{kind:'diag',key:id,unit:ui.dg?.u,label:'For the diagnosis'},req:{kind:'req',unit:ui.pr?.unit,label:'For the request'},stock:{kind:'stock',label:'For inventory'},rv:{kind:'rv',label:'Receiving into stock'},pur:{kind:'pur',label:'Adds a line'}}[k];
   if(k==='diag'){const[si,ci]=[id,un],[sn,list]=dgSysD()[+si];T.key=sn+'::'+list[+ci]}catOpen(T);return 1}
  case 'catC':ui.cat.c=ui.cat.c===v?null:v;ui.cat.g=null;return 1;
