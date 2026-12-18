@@ -1611,8 +1611,8 @@ function dayCard(w,on){
  ${l&&l.access?`<div class="stopacc"><b>Access</b> ${esc(l.access)}</div>`:''}${w.instr?`<div class="hint">From the office: ${esc(w.instr)}</div>`:''}
  <div class="daybody">${t.length?`<div class="f">Tasks · ${t.filter(x=>x.done).length} of ${t.length} done</div>${t.map((x,i)=>`<label class="check task${x.done?' done':''}"><input type="checkbox" id="dwt-${w.id}-${i}" data-wt="${w.id}|${i}"${x.done?' checked':''}${lock?' disabled':''}><span>${esc(x.t)}${x.note?`<span class="meta" style="display:block">${esc(x.note)}</span>`:''}</span></label>`).join('')}`:''}
  ${n?`<div class="f">Units · ${c} of ${n} checked</div>${few&&!lock?w.units.map(res).join(''):`<div class="row">${B('work',c<n?'Check units':'See units','ghost',w.id)}</div>`}${lock?'':closeoutHint(w)}`:''}
- ${lock?(w.onote?`<div class="meta">Your note: ${esc(w.onote)}</div>`:''):`<textarea id="don-${w.id}" rows="2" data-w="${w.id}|onote" placeholder="Notes for the office: what you did, parts, problems" aria-label="Notes for the office about ${esc(w.title)}">${esc(w.onote||'')}</textarea>`}
- ${picStrip('j|'+w.id,w,{lock,label:w.title,addText:'Add photos',sm:1})}
+ ${dayParts(w)}<details class="pmlist" id="daynotes-${esc(w.id)}"><summary>Notes and photos${w.onote?' · Note added':''}</summary> ${lock?(w.onote?`<div class="meta">Your note: ${esc(w.onote)}</div>`:''):`<textarea id="don-${w.id}" rows="2" data-w="${w.id}|onote" placeholder="Notes for the office: what you did, parts, problems" aria-label="Notes for the office about ${esc(w.title)}">${esc(w.onote||'')}</textarea>`}
+ ${picStrip('j|'+w.id,w,{lock,label:w.title,addText:'Add photos',sm:1})}</details>
  ${ui.omsg&&ui.omsg[0]===w.id?`<div class="err">${esc(ui.omsg[1])}</div>`:''}
  ${lock?'':`<div class="row">${B('odone',t.some(x=>!x.done)&&t.some(x=>x.done)?'Done for today':'Done','primary grow',w.id)}${B('work','Open job','ghost',w.id)}</div>`}</div></article>`;
 }
@@ -1700,8 +1700,8 @@ const asgNow=w=>{if(w&&!viewing()&&asgMark(w,(lsnap.work||{})[w.id]))save()};
 const asgWhat=w=>{const a=w._asg;return a.k==='new'?'New job':a.d0!==w.date?(a.urg&&!a.urg0?'Moved and now urgent':'Moved'):'Now urgent'};
 const asgWhen=w=>{const a=w._asg;return a.k==='move'&&a.d0&&a.d0!==w.date?`${esc(dayLabel(a.d0))} → <b>${esc(dayLabel(w.date))}</b>`:`<b>${esc(dayLabel(w.date))}</b>`};
 function asgAck(w){if(!w||viewing()||w.who!==S.me||!asgOpen(w))return 0;w._asg.ack=w._asg.at;w._asg.ackAt=new Date().toISOString();return 1}
-function asgBox(){
- const ws=S.work.filter(w=>w.who===S.me&&asgOpen(w)).sort((a,b)=>b.urgent-a.urgent||String(b._asg.at).localeCompare(String(a._asg.at))),gone=S.work.filter(offMine),fg=feedGone().slice().reverse();
+function asgBox(todayOnly=false){
+ const ws=S.work.filter(w=>w.who===S.me&&asgOpen(w)&&(!todayOnly||w.date<=today()||w.status==="doing")).sort((a,b)=>b.urgent-a.urgent||String(b._asg.at).localeCompare(String(a._asg.at))),gone=S.work.filter(offMine),fg=feedGone().slice().reverse();
  if(!ws.length&&!gone.length&&!fg.length)return '';
  const n=ws.length+gone.length+fg.length,fgH=fg.map(e=>`<div class="asgi"><div class="asgm"><span class="stopk">Deleted from the schedule</span><span class="wtitle">${esc(e.title)}</span><span class="meta">${[e.loc&&esc(e.loc),e.date&&esc(dayLabel(e.date,true)),esc(fName(P(e.by))||'Dispatch')+', '+esc(asgT(e.at))].filter(Boolean).join(' · ')}</span></div>${B('feedAck','Got it','',e.id+'|'+e.at)}</div>`).join(''),goneH=gone.map(w=>{const x=offMine(w),l=w.loc&&L(w.loc);return `<div class="asgi"><div class="asgm"><span class="stopk">Taken off your list</span><span class="wtitle">${esc(w.title)}</span><span class="meta">${w.who?'Now with '+esc(fName(P(w.who))||'someone else'):'Now unassigned'}${l?' · '+esc(l.name):''} · ${esc(fName(P(x.by))||'Dispatch')}, ${esc(asgT(x.at))}</span></div>${B('offAck','Got it','',w.id)}</div>`}).join('');
  return `<section class="card asg${ws.some(w=>w.urgent)?' urgent':''}" aria-label="Changes to your jobs"><h2>${n>1?'Changes to your jobs · '+n:'Change to your job'}</h2>${fgH}${goneH}${ws.map(w=>{const a=w._asg,l=w.loc&&L(w.loc);
@@ -1792,7 +1792,7 @@ function vSched(){
  const up=mine?S.work.filter(w=>w.who===S.me&&w.status!=='done'&&w.date>D(wk*7+6)&&w.date<=D(wk*7+45)).sort((a,b)=>a.date.localeCompare(b.date)):[];
  const range=dObj(days[0]).toLocaleDateString('en-US',{month:'short',day:'numeric'})+' to '+dObj(days[6]).toLocaleDateString('en-US',{month:'short',day:'numeric'});
  return `<div class="row between"><h1>${mine?'My schedule':'Schedule'}</h1><span class="row" style="flex-wrap:nowrap">${wk!==0||on!==today()?B('wk','Today','ghost sm','0'):''}${B('wk','‹','',String(wk-1))}<span class="meta">${wk===0?'This week':range}</span>${B('wk','›','',String(wk+1))}</span></div>
- <div class="week">${days.map(d=>{const n=S.work.filter(w=>vis(w)&&w.date===d&&w.status!=='done').length;return `<button type="button" class="day${d===on?' on':''}" data-a="day" data-v="${d}" aria-pressed="${d===on}" aria-label="${longDate(d)}, ${n?n+' job'+(n>1?'s':''):mine?'free':'open'}">${WD[dObj(d).getDay()]}<b>${dObj(d).getDate()}</b><span class="dot">${n?`<span class="dn">${n}</span><span class="dw"> job${n>1?'s':''}</span>`:`<span class="dw">${mine?'Free':'Open'}</span>`}</span></button>`}).join('')}</div>
+ ${mine?asgBox():''} <div class="week">${days.map(d=>{const n=S.work.filter(w=>vis(w)&&w.date===d&&w.status!=='done').length;return `<button type="button" class="day${d===on?' on':''}" data-a="day" data-v="${d}" aria-pressed="${d===on}" aria-label="${longDate(d)}, ${n?n+' job'+(n>1?'s':''):mine?'free':'open'}">${WD[dObj(d).getDay()]}<b>${dObj(d).getDate()}</b><span class="dot">${n?`<span class="dn">${n}</span><span class="dw"> job${n>1?'s':''}</span>`:`<span class="dw">${mine?'Free':'Open'}</span>`}</span></button>`}).join('')}</div>
  <div class="row between"><h2>${dObj(on).toLocaleDateString('en-US',{weekday:'long',month:'short',day:'numeric'})}</h2>${mine?B('task',I.plus+'New task','primary icon'):B('new',I.plus+'Add to this day','primary icon',on)}</div>
  ${body||`<div class="empty">${mine?'Nothing assigned to you this day.':'Nothing scheduled yet. Tap Add to this day.'}</div>`}
  ${up.length?'<h2>Coming up after this week</h2>'+up.map(w=>card(w,false)).join(''):''}`;
@@ -1864,6 +1864,7 @@ function vPlaces(){
  const words=ui.q.toLowerCase().trim().split(/\s+/).filter(Boolean);
  const ls=S.locs.filter(l=>!l.archived&&words.every(word=>[l.name,l.site,l.addr,...siteRows(l).map(([,n])=>n)].filter(Boolean).join(' ').toLowerCase().includes(word)));
  return `<div class="row between"><h1>Locations</h1><span class="row" style="flex-wrap:nowrap">${S.units.some(u=>!u.retired)?B('rep','Report','ghost sm','all'):''}${canLoc()&&!viewing()&&!(ui.addLoc||msg||!S.locs.some(l=>!l.archived))?B('addLocOpen',I.plus+'Add','primary icon'):''}</span></div>${canLoc()&&!viewing()&&(ui.addLoc||msg||!S.locs.some(l=>!l.archived))?`<div class="card"><div class="wtop"><h3>Add a location</h3>${ui.addLoc&&!msg&&S.locs.some(l=>!l.archived)?B('addLocX','Cancel','ghost sm'):''}</div><input id="ln" list="locn" autocomplete="off" placeholder="Customer or building name" aria-label="Location name"><datalist id="locn">${[...new Map(S.locs.map(l=>[nk(l.name),l.name])).values()].map(n=>`<option value="${esc(n)}">`).join('')}</datalist><input id="ls" placeholder="Site, like Main plant" aria-label="Site"><input id="lnad" placeholder="Address (optional)" aria-label="Address" autocomplete="off">${msg?`<div class="err">${msg}</div>`:''}<div class="row">${canSv()?B('addLoc','Add and start site survey','primary grow','sv')+B('addLoc','Just add it','',''):B('addLoc','Add it','primary grow','')}</div>${canSv()?'<div class="meta">The site survey walks you through every unit: its number, where it sits, and photos.</div>':''}</div>`:''}<input id="q" type="search" placeholder="Customer, building or address" value="${esc(ui.q)}" aria-label="Search locations">
+ ${role()==='tech'&&!viewing()?B('walk',I.check+'Walk-through','icon'):''}
  ${ls.map(l=>{const us=S.units.filter(u=>!u.retired&&u.loc===l.id),bad=us.filter(u=>u.status==='Needs'||u.status==='Down').length,unk=us.filter(u=>!isChecked(u)).length,down=us.some(u=>u.status==='Down'),open=S.work.filter(w=>w.loc===l.id&&w.status!=='done').length;
   return `<button type="button" class="card place" data-a="place" data-v="${l.id}"><span class="wtop"><span class="ttl">${esc(l.name)}</span>${bad?pill(down?'p-Down':'p-Needs',bad+(bad>1?' need':' needs')+' attention'):us.length&&!unk?pill('p-Good','All good'):''}</span><span class="meta">${l.site?esc(l.site)+' · ':''}${l.addr?esc(l.addr)+' · ':''}${us.length?us.length+' unit'+(us.length>1?'s':''):'No units yet'}${unk?' · '+unk+' not checked':''}${open?' · '+open+' open job'+(open>1?'s':''):''}</span></button>`}).join('')}
  ${ls.length?'':'<div class="empty">No location matches that search.</div>'}
@@ -3976,10 +3977,18 @@ function clkTicket(sh){
  const html=`<div class="meta">${first?'On site from '+esc(fmtT(first))+' to now · '+esc(dur(ms))+' worked'+(b?' ('+esc(dur(b))+' break)':''):''}</div>${rows.map(line).join('')}${warn.length?`<div class="hint warnh"><b>Check before you go</b>${warn.slice(0,6).map(x=>`<div>${esc(x)}</div>`).join('')}${warn.length>6?`<div>and ${warn.length-6} more</div>`:''}</div>`:'<div class="hint">Everything is marked.</div>'}`;
  return {jobs:rows.map(r=>({id:r.id,title:r.title,st:r.st,tasks:r.tasks,units:r.units,ph:r.ph,parts:r.parts,noParts:r.noParts})),rows,warn,html,next,ms,b,first};
 }
-function clockCard(){
+function clockCard(compact=false){
  if(!clockOn())return '';
  const a=activeShift(S.me),day=myShifts(S.me,today()),lid=a&&a.loc;
  const owes=[...new Set(S.work.filter(w=>w.loc&&w.loc!==lid&&w.status==='done'&&w.doneBy===S.me&&!w.rep&&S.shifts.some(x=>x.who===S.me&&x.loc===w.loc)).map(w=>w.loc))].map(id=>`<div class="hint warnh">You still owe a report for ${esc(L(id).name)}. ${B('clockReport','Go to report','primary sm',id)}</div>`).join('');
+ if(compact){
+  const on=a?.breaks?.some(b=>!b.e),drive=a?.kind==='drive',prior=a&&a.date!==today();
+  const status=a?`${on?'On break':drive?'Driving':'Working'} · <span id="clkw">${dur(workedMs(a))}</span>`:day.length?dur(totMs(day))+' today':'Off the clock';
+  return `<div class="row between" style="margin:8px 0"><span class="meta">${status}</span><div class="row">${a?on?B('breakEnd','Resume','ghost'):B('breakStart','Break','ghost'):''}${!a?B('clockIn','Clock in','primary'):drive?B('clockIn','Clock in at job','primary')+B('clockOut','Done for today','ghost'):B('clockOut','Clock out','primary')}</div></div>
+  ${prior?`<div class="hint warnh">Shift still open since ${short(a.date)} at ${fmtT(a.start)}. Check your time before clocking out.</div>`:''}
+  ${a&&lid?`<div class="meta">${esc(L(lid).name)} · In at ${fmtT(a.start)}</div>`:''}
+  ${day.length&&!a?toolsFold('time-'+S.me,'Time details',day.map(x=>`<div class="meta">${esc(segName(x))} · ${segTime(x)}</div>`).join('')):''}${owes}`;
+ }
  if(a){
   const on=(a.breaks||[]).some(b=>!b.e),drive=a.kind==='drive',o=lid?owedAt(S.me,lid,visitStart(a)):null;
   return `<div class="card clock on"><div class="wtop"><div><h2>${on?'On break':drive?'Driving to next job':lid?'On the clock at '+esc(L(lid).name):'On the clock'}</h2><div class="meta">${drive?'Since':'In at'} ${a.date===today()?'':short(a.date)+' '}${fmtT(a.start)} · <span id="clkw">${dur(workedMs(a))}</span>${brk(a)?' · '+dur(brk(a))+' break':''}${day.length>1?' · '+dur(totMs(day))+' today':''}</div></div>${pill(on?'p-Needs':'p-done',on?'Break':drive?'Driving':'Working')}</div>
@@ -4159,23 +4168,24 @@ function unfinishedOrders(office){
  return `<details class="pmlist"><summary>Finished without an order · ${jobs.length}</summary>
  ${jobs.sort((a,b)=>String(a.doneOn).localeCompare(String(b.doneOn))).map(w=>B('work',esc([w.doneOn&&short(w.doneOn),L(w.loc)?.name,w.title,P(w.doneBy)?.name].filter(Boolean).join(' · ')),'ghost',w.id)).join('')}</details>`;
 }
+function dayParts(w){
+ const parts=(w.parts||[]).filter(p=>p.name&&Number(p.qty??1)>0);
+ if(!parts.length)return '';
+ return `<div class="meta"><b>${parts.some(p=>p.req)?'Parts logged':'Parts used'}</b> · ${parts.map(p=>esc(String(p.qty??1))+' × '+esc(p.name)+(p.req?' (linked request)':'')).join(', ')}</div>`
+}
+function dayFinished(w){
+ const tasks=(w.tasks||[]).filter(t=>t.done);
+ return `<article class="wcard done"><button type="button" class="wmain" data-a="work" data-v="${esc(w.id)}"><span class="wtitle">${esc(w.title)}</span><span class="meta">${w.loc?esc(L(w.loc).name):'Task'}${w.hours?' · '+esc(String(w.hours))+' hr':''}</span></button>
+ ${tasks.length||w.parts?.length?`<div class="daybody">${tasks.map(t=>`<div>✓ ${esc(t.t)}</div>`).join('')}${dayParts(w)}</div>`:''}</article>`
+}
 function vMine(){
- const mine=S.work.filter(w=>w.who===S.me);
- const now=mine.filter(w=>w.status!=='done'&&w.date<=today()).sort((a,b)=>b.urgent-a.urgent||(b.status==='doing')-(a.status==='doing')||a.date.localeCompare(b.date));
- const next=mine.filter(w=>w.status!=='done'&&w.date>today()).sort((a,b)=>a.date.localeCompare(b.date));
- const done=mine.filter(w=>w.doneOn===today()),hr=new Date().getHours();
- // The job in progress, or else the next site to go to, sits above routine work. Walk-throughs keep their own banner.
- const act=mine.filter(w=>w.status==='doing'&&!w.walk).sort((a,b)=>b.urgent-a.urgent||a.date.localeCompare(b.date))[0];
- const hero=act||now.find(w=>w.status==='todo'&&w.loc&&!w.walk),rest=now.filter(w=>w!==hero);
- // Clock in stays first. Once on the clock, the shift card moves under the stop so the job and any urgent change stay on the first screen.
- const clk=clockCard(),clkTop=!clockShift(S.me),later=next.filter(w=>w!==hero&&!w.urgent),alerts=next.filter(w=>w!==hero&&w.urgent);
- return `${walkBanner()}${clkTop?clk:''}<div class="row between" style="align-items:flex-start"><div><h1>Good ${hr<12?'morning':hr<17?'afternoon':'evening'}, ${esc(me().name.split(' ')[0])}</h1><div class="meta">${new Date().toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'})} · ${now.length} job${now.length===1?'':'s'} to go${done.length?', '+done.length+' done':''}</div>${now.length+done.length?`<div class="prog" aria-label="${done.length} of ${now.length+done.length} done today"><i style="width:${Math.round(done.length/(now.length+done.length)*100)}%"></i></div>`:''}</div><span class="row" style="flex-wrap:nowrap">${B('task',I.plus+'New task','icon')}${B('walk',I.check+'Walk-through','icon')}</span></div>
- ${dayNote()}${retBox()}${asgBox()}${reviewBox()}${pendBox('home')}${clkTop?'':clk}
- ${now.length?`<h2>Your tasks today</h2><div class="meta">Check off what you did and add notes or photos. Tap Done when a job is finished. The office makes the order from it.</div>`:''}${hero?dayCard(hero,hero===act):''}${rest.map(w=>w.walk?card(w,false,0,today()):dayCard(w,false)).join('')||(hero?'':'<div class="empty">Nothing assigned for today. Check with your foreman.</div>')}
- ${myPartsCard()}
- ${alerts.length?'<h2>Upcoming urgent jobs</h2>'+alerts.map(w=>card(w,false)).join(''):''}
- ${toolsFold('later-'+S.me,'Coming up',later.map(w=>card(w,false)).join(''),later.length?later.length+' · '+dayLabel(later[0].date):'')}
- ${toolsFold('done-'+S.me,'Done today',done.map(w=>card(w,false)).join(''),String(done.length))}`;
+ const d=today(),now=S.work.filter(w=>w.who===S.me&&w.status!=='done'&&(w.date<=d||w.status==='doing')).sort((a,b)=>(b.status==='doing')-(a.status==='doing')||Number(!!b.urgent)-Number(!!a.urgent)||a.date.localeCompare(b.date));
+ const done=S.work.filter(w=>w.status==='done'&&w.doneOn===d&&(w.doneBy||w.who)===S.me);
+ return `<div class="row between"><div><h1>My day</h1><div class="meta">${short(d)} · ${now.length} left · ${done.length} done</div></div>${B('task',I.plus+'New task','icon')}</div>
+ ${clockCard(true)}${retBox()}${asgBox(true)}${reviewBox()}${pendBox('home')}
+ ${now.length?'<h2>Checklist</h2>'+now.map(w=>w.walk?`<div class="hint">${B('wopen','Continue walk-through','primary',w.id)} ${esc(L(w.loc).name)} · ${w.units.length} checked</div>`:dayCard(w,w.status==='doing')).join(''):`<div class="empty">${done.length?'All caught up for today.':'No jobs assigned for today.'}</div>`}
+ ${done.length?'<h2>Done today</h2>'+done.map(dayFinished).join(''):''}
+ ${toolsFold('parts-'+S.me,'Requests and receipts',myPartsCard())}`;
 }
 
 const jobLine=w=>`${w.loc?L(w.loc).name+': ':''}${billTitle(w)}${w.hours?' ('+w.hours+' hr)':''}`+(w.tasks&&w.tasks.length?w.tasks.filter(x=>x.done).map(x=>'\n  Done: '+(x.k&&new Set(w.tasks.map(q=>q.k)).size>1?x.k+', ':'')+x.t+(tkTags(x,w).length&&!tkTags(x,w).every(g=>x.t.includes(g))?' ('+tkTags(x,w).join(', ')+')':'')).join(''):'')+w.units.map(i=>`\n  ${U(i).tag}${w.checks[i].kind?' ('+w.checks[i].kind.toLowerCase()+')':''}: ${SW[w.checks[i].result]}${(w.checks[i].done||[]).length?' · '+w.checks[i].done.join(', '):''}${w.checks[i].note?' - '+w.checks[i].note:''}${dgText(w.checks[i])?'\n    '+dgText(w.checks[i]):''}${w.checks[i].lbs?' · added '+w.checks[i].lbs+' lb '+(w.checks[i].ref||U(i).ref||'refrigerant'):''}`).join('')+(w.parts.length?'\n  Parts: '+w.parts.map(p=>p.name+(p.owner==='cust'?' (customer\'s)':'')).join(', '):'')+(w.notes?'\n  '+w.notes:'')+(w.onote?'\n  Note for the office: '+w.onote:'');
