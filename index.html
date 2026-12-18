@@ -940,7 +940,7 @@ async function load(){
  const ur=await sb.auth.getUser(),user=ur.data&&ur.data.user;if(!user){if(ur.error&&(!navigator.onLine||/fetch|network|Failed|timeout|retryable/i.test((ur.error.name||'')+' '+(ur.error.message||''))))throw new Error('offline');return 'nouser'}
  const {data:ppl,error}=await sb.from('people').select('*').eq('active',true);if(error)throw error;
  const mine=(ppl||[]).find(p=>p.user_id===user.id);if(!mine)return 'notlisted';
- splitPpl(ppl);if(mine.role==='customer'){try{const {data:cn}=await sb.rpc('chat_names');(cn||[]).forEach(r=>{if(!r||r.id===mine.id)return;if(r.cust){if(!S.custs.some(c=>c.id===r.id))S.custs.push({id:r.id,name:r.name||'Customer',role:'customer',perms:{}})}else if(!S.people.some(p=>p.id===r.id))S.people.push({id:r.id,name:r.name||'Dunham team',role:'team',perms:{}})})}catch(e){}}S.me=mine.id;S.real=mine.id;custPeekKeep(custPeek(mapPerson(mine)));try{S.mode=canMode(mine)?(['tech','foreman','office'].includes(localStorage.getItem('dunham-mode'))?localStorage.getItem('dunham-mode'):null):null}catch(e){}S.uid=user.id;
+ splitPpl(ppl);if(mine.role==='customer'){try{const {data:cn}=await sb.rpc('chat_names');(cn||[]).forEach(r=>{if(!r||r.id===mine.id)return;if(r.cust){if(!S.custs.some(c=>c.id===r.id))S.custs.push({id:r.id,name:r.name||'Customer',role:'customer',perms:{}})}else if(!S.people.some(p=>p.id===r.id))S.people.push({id:r.id,name:r.name||'Dunham team',role:'team',perms:{}})})}catch(e){}}S.me=mine.id;S.real=mine.id;try{S.mode=canMode(mine)?(['tech','foreman','office'].includes(localStorage.getItem('dunham-mode'))?localStorage.getItem('dunham-mode'):null):null}catch(e){}S.uid=user.id;
  await Promise.all(TABLES.map(async t=>{const {data,error}=await sb.from(t).select('id,data,updated_at');if(error)throw error;S[t]=(data||[]).map(r=>({...r.data,id:r.id}));SUPD[t]={};if(t==='reports'){reportTimes.clear();(data||[]).forEach(r=>reportTimes.set(r.id,r.updated_at))}if(t==='work'){workVersion.clear();(data||[]).forEach(rememberWork)}if(verTable(t)){for(const k of [...rowVer.keys()])if(k.startsWith(t+'|'))rowVer.delete(k);(data||[]).forEach(r=>rememberRow(t,r))}(data||[]).forEach(r=>SUPD[t][r.id]=r.updated_at?Date.parse(r.updated_at):0);snap[t]={};S[t].forEach(o=>snap[t][o.id]=docOf(o))}));
  const {data:st}=await sb.from('settings').select('id,data').in('id',['price','book','billing','partnames','prefs','clock','audit','acct','qblists','feed','emails','plateai']);
  feedLoadQ();S.feed=feedPrune(feedMine);
@@ -6885,8 +6885,8 @@ function demoLong(){
 }
 // Only Daniel, Sarah and Mark may try the customer view in the demo. The demo has sample data only, so this keeps the view private, not secret.
 let demoCust=false;
-const custPeek=p=>!!p&&p.role!=='customer'&&(p.role==='super'||!!p.it||/^(mark|sarah|daniel)@dunhamhvac\.com$/i.test(String(p.email||'').trim()));
-const custPeekKeep=on=>{try{on?localStorage.setItem('dunham-democust','1'):localStorage.removeItem('dunham-democust')}catch(e){}};
+const custPeek=p=>!!p&&p.role!=='customer'&&['daniel','sarah','mark'].includes(p.id);
+
 // Entry points for reviewing only the local sample workspace. Real sign-in ignores preview.
 function demoPreview(){
  if(location.hash!=='#demo')return '';
@@ -6907,12 +6907,49 @@ function demoQbLists(locs){
    {id:'6',name:'Sample City B',parts:[{name:'Sample State',rate:6.25},{name:'Sample County',rate:1},{name:'Sample District B',rate:3}],rate:10.25},
    {id:'7',name:'Sample City C',parts:[{name:'Sample State',rate:6.25},{name:'Sample County',rate:1},{name:'Sample District C',rate:0.5}],rate:7.75}]};
 }
-function startDemo(){
+let demoAccess=new Map();
+function demoAllowed(id){
+ const p=meDemo(id);
+ return !!p&&demoAccess.get(id)===p.role&&p.active!==false
+}
+function meDemo(id){return [...S.people,...(S.custs||[])].find(p=>p.id===id)}
+function demoAccounts(p){
+ if(!['tech','office','foreman','admin','super'].includes(p?.role))p={role:'tech'};
+ const full=p?.role==='super'||(p?.role==='admin'&&p.it);
+ demoAccess=new Map(custPeek(p)?[['cust-rfp','customer']]:[]);
+ for(const x of S.people){
+  if(!full&&(!p||x.role!==p.role))continue;
+  if(!full){
+   if(x.acct_admin&&!p.acct_admin)continue;
+   Object.assign(x,{it:false,can_price:!!p.can_price,can_survey:!!p.can_survey,perms:Object.fromEntries(Object.entries(p.perms||{}).filter(([,v])=>typeof v==='boolean'))})
+  }
+  demoAccess.set(x.id,x.role)
+ }
+ const own=S.people.find(x=>demoAllowed(x.id)&&x.role===p?.role&&!!x.acct_admin===!!p.acct_admin);
+ return own?.id||S.people.find(x=>demoAllowed(x.id)&&x.role===p?.role)?.id||'chris'
+}
+async function enterDemo(){
+ if(booting||S.me)return;
+ booting=true;let person=null;
+ try{
+  const session=(await sb.auth.getSession()).data.session;
+  if(session?.user?.id){
+   const {data,error}=await withTimeout(sb.from('people').select('id,role,it,acct_admin,can_price,can_survey,perms').eq('user_id',session.user.id).eq('active',true).maybeSingle(),4500);
+   if(!error&&data)person=mapPerson(data)
+  }
+ }catch(e){}finally{booting=false}
+ if(!S.me)startDemo(person)
+}
+function demoAccountList(){
+ const people=[...S.people,...(S.custs||[])].filter(x=>demoAllowed(x.id));
+ return '<h1>Demo accounts</h1><div class="meta">Practice with sample data using your account permissions.</div><div class="people">'+people.map(p=>`<button type="button" class="person${p.id===S.me?' on':''}" data-a="viewas" data-v="${esc(p.id)}"><b>${esc(p.name)}</b><span class="meta">${esc(p.role==='customer'?'Customer · Messages only':p.acct_admin?'Accounting admin':roleName(p.role))}</span></button>`).join('')+'</div>'+B('exitdemo','Exit demo','ghost')
+}
+function startDemo(person=null){
  const preview=demoPreview();
- {let k=false;try{k=localStorage.getItem('dunham-democust')==='1'}catch(e){}demoCust=(!S.demo&&S.real&&custPeek(P(S.real)))||(S.demo?demoCust:k);custPeekKeep(demoCust)}
- S.demo=true;S.feed=[];feedMine=[];uidSeed=1;demoSeed();S.me=S.real='daniel';chDemo();let picked=false;{let r='';try{r=sessionStorage.getItem('dh_demorole')||'';sessionStorage.removeItem('dh_demorole')}catch(e){}const p=preview||(r==='admin'?'daniel':r==='tech'?'chris':r==='foreman'?'david':r==='office'?(S.people.find(x=>x.role==='office')||{}).id:'');if(p&&ix('p',S.people,p)){S.me=p;picked=true}}
+ demoCust=custPeek(person);
+ S.demo=true;S.feed=[];feedMine=[];uidSeed=1;demoSeed();S.me=S.real='daniel';chDemo();S.real=demoAccounts(person);S.me=demoAllowed(preview)?preview:S.real;
  [['rfp',['rfp-EF3'],'Replace EF-3 belt and bearings','draft'],['rfp',['rfp-CH2'],'Replace CH-2 condenser fan motor','sent']].forEach(([loc,us,title,st])=>{const q={id:uid(),no:qNo(),qd:mdY(today()),date:today(),by:'david',loc,units:us,title,scope:'',lines:[],status:st,valid:D(30),notes:''};autoLines(q);S.quotes.push(q)});[['ivc-RTU1',150,'Replace RTU-1 (2007 Trane, compressor failed) with a new Carrier 10 ton'],['ivc-RTU4',120,'Replace RTU-4 (cracked heat exchanger) with a new Carrier 5 ton']].forEach(([u,d,title])=>{const q={id:uid(),no:qNo(),qd:mdY(D(-d)),date:D(-d),by:'david',loc:'ivc',units:[u],title,scope:'',lines:[],status:'accepted',valid:D(-d+30),notes:'Customer approved by email.'};autoLines(q);S.quotes.push(q)});S.mode=null;sheet=null;stack=[{v:home()}];anim=true;
- uidSeed=0;lsInit();S.audit=[];audMine=[];if(picked)stack=[{v:home()}];else restorePlace();try{history.replaceState(null,'',preview?location.pathname+'#demo':'#demo')}catch(e){}render();
+ uidSeed=0;lsInit();S.audit=[];audMine=[];try{history.replaceState(null,'',preview?location.pathname+'#demo':'#demo')}catch(e){}render();
 }
 
 
@@ -7015,7 +7052,7 @@ const PLACE_KEY='dunham-place-v1',PLACE_SHEETS=['unit','person','assign','pqd','
 function savePlace(){if(!S.me)return;try{const sh=sheet&&PLACE_SHEETS.includes(sheet.k)?{k:sheet.k,id:sheet.id||null}:null;const se=sh&&document.querySelector('#sheet .sheet');
  sessionStorage.setItem(PLACE_KEY,JSON.stringify({demo:!!S.demo,real:S.real,me:ui.toMe?S.real:S.me,mode:S.mode||null,stack:stack.map(x=>({v:x.v,a:typeof x.a==='string'?x.a:undefined,y:x.y||0})),y:scrollY,sheet:sh,sy:se?se.scrollTop:0,
   ui:{utab:ui.utab,ps:ui.ps,typeF:ui.typeF,pv:ui.pv,lv:ui.lv,range:ui.range,ot:ui.ot}}))}catch(e){}}
-function restorePlace(){let p;try{p=JSON.parse(sessionStorage.getItem(PLACE_KEY)||'null')}catch(e){}
+function restorePlace(){if(S.demo)return false;let p;try{p=JSON.parse(sessionStorage.getItem(PLACE_KEY)||'null')}catch(e){}
  const lost=pickLost();if(lost){if(!p)p=lost.p;ui.pickLost=Date.now();setTimeout(()=>toast('The phone closed the app while the camera was open, so that photo did not save. Tap Take the photo inside the app to try again.'),900)}
  if(!p||p.demo!==!!S.demo||p.real!==S.real||!Array.isArray(p.stack))return false;
  const has=(arr,id)=>!!id&&(arr||[]).some(o=>o.id===id);
@@ -7035,7 +7072,7 @@ function restorePlace(){let p;try{p=JSON.parse(sessionStorage.getItem(PLACE_KEY)
  addEventListener('pagehide',savePlace);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')savePlace()})}
 let booting=false;
 async function boot(){
- if(booting||S.me)return;if(location.hash==='#demo'){startDemo();return}booting=true;
+ if(booting||S.me)return;if(location.hash==='#demo'){await enterDemo();return}booting=true;
  if(!sb)return showDown();
  let session=null;try{session=(await sb.auth.getSession()).data.session}catch(e){}
  if(!session){booting=false;return showLogin()}
@@ -7045,7 +7082,7 @@ async function boot(){
  if(st!=='ok')return showLogin();
  const qr=qbReturn();stack=[{v:home()}];anim=true;restorePlace();if(qr==='connect'&&acctAdmin()){stack=[{v:'reports'}];ui.ot='books'}render();live();cacheSoon();booting=false;hashUnit();hashRq();chatLoad();setTimeout(photoMove,8000);
 }
-function shViewAs(){
+function shViewAs(){if(S.demo)return demoAccountList();
  const modes=[['admin','Admin','Board, schedule, invoices, team. Everything.'],['foreman','Foreman','Assign work, run the schedule, make reports.'],['tech','Tech','Your jobs, check units, send reports.'],['office','Accounting','Verify invoices and change prices.']];
  const curMode=(viewing()||(S.real&&S.me!==S.real))?'':(S.mode||'admin');
  const groups=[['super','Owner'],['admin','Admin'],['foreman','Foreman'],['tech','Tech'],['office','Accounting']],va=S.demo||!!(P(S.real)||{}).it;
@@ -9106,7 +9143,7 @@ function render_(){
  document.body.classList.toggle('fsmode',c.v==='plan');
  const real=P(S.real);
  whoEl.innerHTML=(isCust()?'':B('search',(I.search||'')+'<span class="hl">Search</span>','icon ghost hcontacts'))+(chatOn()&&!isCust()?B('chats',chIcon+'<span class="hl">Chat</span>'+(chUnreadAll()?`<span class="nb">${chUnreadAll()>99?'99+':chUnreadAll()}</span>`:''),'icon ghost hcontacts'):'')+(real&&real.it&&S.me!==S.real?B('viewpick',(S.demo?'As ':'Viewing ')+esc(me().name.split(' ')[0]),'chip on'):'')+B('hmenu','<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span class="hl">Menu</span>','icon ghost hcontacts');
- const sy=document.getElementById('sync');if(S.demo)sy.innerHTML=`<div class="hint" style="margin-top:6px;background:var(--warn-soft);color:var(--warn)"><b>Demo</b> · sample data, nothing is saved${S.me!==S.real?' · acting as '+esc(me().name.split(' ')[0]):''}</div>`;else if(viewing())sy.innerHTML=`<div class="hint" style="margin-top:6px">Viewing as ${esc(me().name)} (${roleName(me().role)}). View only: nothing you tap is saved. <button type="button" class="ghost" data-a="backme">Back to me</button></div>`;else if(sy.querySelector('[data-a=backme]'))sy.innerHTML='';
+ const sy=document.getElementById('sync');if(S.demo)sy.innerHTML=`<div class="hint" style="margin-top:6px;background:var(--warn-soft);color:var(--warn)">${B('viewpick','Demo accounts','ghost sm')} · Sample data only${S.me!==S.real?' · acting as '+esc(me().name.split(' ')[0]):''}</div>`;else if(viewing())sy.innerHTML=`<div class="hint" style="margin-top:6px">Viewing as ${esc(me().name)} (${roleName(me().role)}). View only: nothing you tap is saved. <button type="button" class="ghost" data-a="backme">Back to me</button></div>`;else if(sy.querySelector('[data-a=backme]'))sy.innerHTML='';
  patch(navEl,'<div class="tabsin">'+tabs.map(([k,t,i])=>`<button type="button" class="tab${stack[0].v===k?' on':''}" data-a="tab" data-v="${k}"${stack[0].v===k?' aria-current="page"':''}>${I[i]}${t}${navBadge(k)}</button>`).join('')+'</div>');
  const prev=stack[stack.length-2];
  const body={parts:vParts,quotes:vQuotes,quote:()=>vQuote(c.a)+edLink('quotes',c.a),walk:()=>vWalk(c.a),team:vTeam,edits:()=>vEdits(c.a),reports:vReports,board:vBoard,sched:vSched,places:vPlaces,bills:vBills,mine:vMine,day:vDay,work:()=>vWork(c.a)+edLink('work',c.a),place:()=>vPlace(c.a)+edLink('locs',c.a),survey:()=>vSurvey(c.a),labels:()=>vLabels(c.a),cut:()=>vCut(c.a),tools:()=>vTools(),calc:()=>vCalc(c.a),duct:()=>vDuct(),train:()=>vTrain(),ureport:()=>vReport(c.a),chat:()=>vChat(c.a),perms:()=>vPerms(c.a),plan:()=>vPlan(c.a),clock:vClock,clockout:vClockOut}[c.v]();
@@ -9134,7 +9171,7 @@ document.addEventListener('click',e=>{
  if(a==='storeRetry'){if(!S.demo&&!viewing()){keepPending(true);clearTimeout(saveT);sync()}return}
  if(a==='verify6'){const code=val('lc6').replace(/\D/g,'');if(code.length<6){showCode('Type the code from the email.');return}b.disabled=true;b.textContent='Checking…';
   sb.auth.verifyOtp({email:loginEmail,token:code,type:'email'}).then(({error})=>{if(error)showCode('That code did not work or has expired. Check it or send a new one.');else boot()});return}
- if(a==='signout'){custPeekKeep(false);sb.auth.signOut().then(()=>location.reload());return}
+ if(a==='signout'){sb.auth.signOut().then(()=>location.reload());return}
  if(a==='team'){sheet=null;go('team');render();return}
  if(a==='hmenu'){sheet={k:'menu',fresh:1};render();return}
  if(a==='permsGo'){sheet=null;ui.permP=ui.permP||'';go('perms','');scrollTo(0,0);render();return}
@@ -9172,13 +9209,13 @@ if(a==='chatLeave'){if(viewing())return;if(!confirm('Leave this chat? You will s
  if(a==='locOk'){try{localStorage.setItem(LOC_OK,'1')}catch(e){}locSync();render();return}
  if(a==='backme'){ui.toMe=1;location.reload();return}
  if(a==='qxClose'&&quickHasWork(ui.qx)&&!confirm('Discard this unfinished quick order?'))return;
- if(a==='demo'){startDemo();return}
- if(a==='goDemo'){try{sessionStorage.setItem('dh_demorole',S.demo?'':role())}catch(e){}if(S.demo){toast('You are in the demo now');return}try{history.replaceState(null,'',location.pathname+'#demo')}catch(e){}location.reload();return}
+ if(a==='demo'){enterDemo();return}
+ if(a==='goDemo'){if(S.demo){toast('You are in the demo now');return}try{history.replaceState(null,'',location.pathname+'#demo')}catch(e){}location.reload();return}
  if(a==='exitdemo'){try{history.replaceState(null,'',location.pathname)}catch(e){}location.reload();return}
- if(a==='mymode'){if(S.demo){try{track()}catch(_){}S.me=S.real;S.mode=v==='admin'?null:v;sheet=null;stack=[{v:home()}];anim=true;scrollTo(0,0);toast('Mode: '+roleLabel());render();return}const was=viewing();S.mode=v==='admin'?null:v;try{v==='admin'?localStorage.removeItem('dunham-mode'):localStorage.setItem('dunham-mode',v)}catch(e){}if(was){location.reload();return}S.me=S.real;sheet=null;stack=[{v:home()}];anim=true;msg='';scrollTo(0,0);toast('Mode: '+roleLabel());render();return}
+ if(a==='mymode'){if(S.demo)return;const was=viewing();S.mode=v==='admin'?null:v;try{v==='admin'?localStorage.removeItem('dunham-mode'):localStorage.setItem('dunham-mode',v)}catch(e){}if(was){location.reload();return}S.me=S.real;sheet=null;stack=[{v:home()}];anim=true;msg='';scrollTo(0,0);toast('Mode: '+roleLabel());render();return}
  if(a==='home'){stack=[{v:home()}];sheet=null;render();return}
  if(a==='viewpick'){sheet={k:'viewas',fresh:1};render();return}
- if(a==='viewas'){if(!S.demo&&v!==S.real&&!(P(S.real)||{}).it){render();return}if(S.demo&&isCustId(v)&&!demoCust){toast('The customer view is only for Daniel, Sarah and Mark.');render();return}if(v===S.real&&!S.demo){ui.toMe=1;location.reload();return}if(S.demo)try{track()}catch(_){}S.me=v;sheet=null;stack=[{v:home()}];anim=true;msg='';scrollTo(0,0);render();return}
+ if(a==='viewas'){if(S.demo&&!demoAllowed(v))return;if(!S.demo&&v!==S.real&&!(P(S.real)||{}).it){render();return}if(S.demo&&isCustId(v)&&!demoCust){toast('The customer view is only for Daniel, Sarah and Mark.');render();return}if(v===S.real&&!S.demo){ui.toMe=1;location.reload();return}if(S.demo)try{track()}catch(_){}S.me=v;sheet=null;stack=[{v:home()}];anim=true;msg='';scrollTo(0,0);render();return}
  if(viewing()&&/^(res|more|allGood|addPart|rmPart|complete|start|setWho|del|saveNew|bsplit|addLoc|addUnits|verify|unverify|addLine|rmLine|sendRep|addExtra|qxadd|dueNew|qnew|mkquote|qurm|qauto|qlrm|qadd|qpadd|qst|qjob|clockIn|clockOut|breakStart|breakEnd|bypGive|clockAdd|clkPin|clkPinRm|saveTask|rjr|fuAdd|walkStart|wres|wplan|wfinish|wcancel|bpdrop|design|addArea|rmArea|mapFind|mapToggle|archLoc|retire|retireGo|unretire|unitDel|addPerson|rmPerson|tSave|move|rall|tpl|pick|pickAll|who|asgAck|bulkSave)$/.test(a)){toast('View only. Tap Back to me to make changes.');return}
  if(viewing()&&PARTS_MUT.test(a)){toast('View only. Tap Back to me to make changes.');return}
  {const gw=GONE_A.test(a)?[WK(x),cur().v==='work'?WK(cur().a):null].find(goneJob):null;if(gw){goneSay(gw);render();return}}
@@ -9530,7 +9567,7 @@ document.addEventListener('input',e=>{
 });
 document.addEventListener('change',e=>{
  const t=e.target;
- if(t.id==='va'){if(t.value===S.real){location.reload();return}S.me=t.value;sheet=null;stack=[{v:home()}];anim=true;msg='';scrollTo(0,0);render();return}
+ if(t.id==='va'){if(S.demo&&!demoAllowed(t.value))return;if(t.value===S.real){location.reload();return}S.me=t.value;sheet=null;stack=[{v:home()}];anim=true;msg='';scrollTo(0,0);render();return}
  if(stChange(t))return;
  if(t.dataset.edwho){ui.edWho=t.value;ui.edN=50;render();return}if(t.dataset.edt){ui.edT=t.value;ui.edN=50;render();return}
  if(viewing()){toast('View only. Tap Back to me to make changes.');render();return}
