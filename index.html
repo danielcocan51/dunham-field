@@ -131,8 +131,8 @@ button[data-a="walkRest"]{width:100%}
 .seg .on.Good{background:var(--good);border-color:var(--good);color:var(--surface)}.seg .on.Needs{background:var(--warn);border-color:var(--warn);color:var(--surface)}.seg .on.Down{background:var(--red);border-color:var(--red);color:var(--surface)}
 .week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
 .day{display:flex;flex-direction:column;align-items:center;padding:6px 0;min-height:66px;font-size:14px;gap:0}
-.day b{font-size:19px;color:var(--navy)}.day .dot{font-size:13px;color:var(--blue);white-space:nowrap;min-height:20px;line-height:20px}.day .dn{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:var(--blue-soft);font-weight:700}.day.on .dn{background:rgba(255,255,255,.22)}@media (max-width:599px){.day .dw{display:none}}
-.day.on{background:var(--btn);border-color:var(--btn);color:#fff}.day.on b,.day.on .dot{color:#fff}
+.day b{font-size:19px;color:var(--navy)}.day .dayload{font-size:13px;color:var(--blue);white-space:nowrap;min-height:20px;line-height:20px}.day .dn{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:var(--blue-soft);font-weight:700}.day.on .dn{background:rgba(255,255,255,.22)}@media (max-width:599px){.day .dw{display:none}}
+.day.on{background:var(--btn);border-color:var(--btn);color:#fff}.day.on b,.day.on .dayload{color:#fff}
 .people{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .person{display:flex;flex-direction:column;align-items:flex-start;text-align:left;min-height:58px}
 .person.on{border-color:var(--btn);background:var(--blue-soft);box-shadow:inset 0 0 0 1px var(--btn)}
@@ -760,6 +760,14 @@ details.toolsFold>summary{display:flex;min-height:48px;padding:8px 12px;gap:8px;
 .dayc .dlrow:focus-within{outline-offset:2px}
 .dayc .dlbox input:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
 @media(max-width:360px){.dayc .dlfoot button{font-size:15px;padding-inline:4px}.daytitle button{font-size:15px}}
+/* Schedule counts and technician instructions */
+.week .day .dayload{display:flex;align-items:center;justify-content:center;gap:3px;width:100%;margin:0;line-height:1.2}
+.week .day .dn{display:inline;min-width:0;height:auto;background:none;padding:0}
+.week .bookedDay .dayload{color:var(--warn);font-weight:700}
+.week .bookedDay.on{background:var(--warn-soft);color:var(--navy);border-color:var(--blue);box-shadow:inset 0 0 0 1px var(--blue)}
+.week .bookedDay.on b{color:var(--navy)}
+@media(max-width:599px){.week .day:not(.bookedDay) .dw{display:inline;font-size:11px}}
+.daylist .dayassignment{display:block;color:var(--muted);font-size:14px;font-weight:500;line-height:1.35;margin-top:2px;overflow-wrap:anywhere}
 </style>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
@@ -1664,11 +1672,16 @@ function card(w,assign,here,day){
 /* One-time note on this phone for techs when the order form goes away. */
 const dayNote=()=>role()!=='tech'||viewing()||localStorage.getItem('dunDayNote')?'':`<div class="card locbar"><h2>New: no more order form</h2><div class="meta">Your day is now a list of your jobs. Check off the tasks you did, add notes and photos, and tap Done. The office makes the order and the invoice from that.</div>${B('dayNoteOk','OK','primary')}</div>`;
 /* ===== A tech's day: one card per job with its tasks, notes and photos. Techs mark what they did; the office makes the order. ===== */
-function dayRow(w,key,label,done,attr,flag,body,lock){
+function dayAssignment(w,id){
+ const tasks=(w.tasks||[]).filter(t=>!t.done&&(!t.u?.length||t.u.includes(id))).map(t=>t.t);
+ if(!w.tasks?.length&&!w.unote?.[id])return w.title||'';
+ return [...new Set([...tasks,w.unote?.[id]].map(v=>String(v||'').trim()).filter(Boolean))].join(' · ')
+}
+function dayRow(w,key,label,done,attr,flag,body,lock,subtitle=''){
  const k=w.id+'|'+key,open=ui.dayOpen===k;
  return `<div class="dlrow" id="dr-${esc(k)}">
  <label class="dlbox"><input type="checkbox" aria-label="${esc(label)} · Task done" ${attr}${done?' checked':''}${lock?' disabled':''}></label>
- <button type="button" class="dlopen" data-a="dayExpand" data-v="${esc(k)}" aria-expanded="${open}"><span>${esc(label)}</span>${flag}</button></div>
+ <button type="button" class="dlopen" data-a="dayExpand" data-v="${esc(k)}" aria-expanded="${open}"><span>${esc(label)}${subtitle?`<small class="dayassignment">${esc(subtitle)}</small>`:''}</span>${flag}</button></div>
  ${open?`<div class="dlpanel" id="dp-${esc(k)}">${body()}</div>`:''}`
 }
 // A maintenance tick records work only. Only an explicit finding changes condition.
@@ -1710,7 +1723,7 @@ function dayCard(w,on){
  const units=w.units.map(id=>{
   const u=U(id),r=w.checks[id],missing=!u||u.ghost||u.retired||u.loc!==w.loc;
   const flag=missing?'Unavailable':r?.result?SW[r.result]:u.status!=='Good'?'Prior · '+(SW[u.status]||'Not checked'):routineUnit(w,id)?'':'Report';
-  return dayRow(w,'unit|'+id,u?.tag||id,unitLogged(w,id),`data-daycheck="${esc(w.id+'|'+id)}"`,flag?pill('p-'+(r?.result||u?.status||'todo'),esc(flag)):'',()=>missing?'Open the job to review this unit.':unitCard(w,id,lock,true),lock||missing)
+  return dayRow(w,'unit|'+id,u?.tag||id,unitLogged(w,id),`data-daycheck="${esc(w.id+'|'+id)}"`,flag?pill('p-'+(r?.result||u?.status||'todo'),esc(flag)):'',()=>missing?'Open the job to review this unit.':unitCard(w,id,lock,true),lock||missing,missing?'':dayAssignment(w,id))
  }).join('');
  const details=ui.dayOpen===w.id+'|job';
  return `<article class="wcard dayc daylist ${w.status}${w.urgent?' urgent':''}" id="day-${esc(w.id)}" aria-label="${esc(w.title)}">
@@ -1904,7 +1917,7 @@ function vSched(){
  const up=mine?S.work.filter(w=>w.who===S.me&&w.status!=='done'&&w.date>D(wk*7+6)&&w.date<=D(wk*7+45)).sort((a,b)=>a.date.localeCompare(b.date)):[];
  const range=dObj(days[0]).toLocaleDateString('en-US',{month:'short',day:'numeric'})+' to '+dObj(days[6]).toLocaleDateString('en-US',{month:'short',day:'numeric'});
  return `<div class="row between"><h1>${mine?'My schedule':'Schedule'}</h1><span class="row" style="flex-wrap:nowrap">${wk!==0||on!==today()?B('wk','Today','ghost sm','0'):''}${B('wk','‹','',String(wk-1))}<span class="meta">${wk===0?'This week':range}</span>${B('wk','›','',String(wk+1))}</span></div>
- ${mine?asgBox():''} <div class="week">${days.map(d=>{const n=S.work.filter(w=>vis(w)&&w.date===d&&w.status!=='done').length;return `<button type="button" class="day${d===on?' on':''}" data-a="day" data-v="${d}" aria-pressed="${d===on}" aria-label="${longDate(d)}, ${n?n+' job'+(n>1?'s':''):mine?'free':'open'}">${WD[dObj(d).getDay()]}<b>${dObj(d).getDate()}</b><span class="dot">${n?`<span class="dn">${n}</span><span class="dw"> job${n>1?'s':''}</span>`:`<span class="dw">${mine?'Free':'Open'}</span>`}</span></button>`}).join('')}</div>
+ ${mine?asgBox():''} <div class="week">${days.map(d=>{const n=S.work.filter(w=>vis(w)&&w.date===d&&w.status!=='done').length;return `<button type="button" class="day${n?' bookedDay':''}${d===on?' on':''}" data-a="day" data-v="${d}" aria-pressed="${d===on}" aria-label="${longDate(d)}, ${n?n+' job'+(n>1?'s':''):mine?'free':'open'}">${WD[dObj(d).getDay()]}<b>${dObj(d).getDate()}</b><span class="dayload">${n?`<span class="dn">${n}</span><span class="dw"> job${n>1?'s':''}</span>`:`<span class="dw">${mine?'Free':'Open'}</span>`}</span></button>`}).join('')}</div>
  <div class="row between"><h2>${dObj(on).toLocaleDateString('en-US',{weekday:'long',month:'short',day:'numeric'})}</h2>${mine?B('task',I.plus+'New task','primary icon'):B('new',I.plus+'Add to this day','primary icon',on)}</div>
  ${body||`<div class="empty">${mine?'Nothing assigned to you this day.':'Nothing scheduled yet. Tap Add to this day.'}</div>`}
  ${up.length?'<h2>Coming up after this week</h2>'+up.map(w=>card(w,false)).join(''):''}`;
@@ -5906,7 +5919,7 @@ function qbCard(){
  else if(!q.connected)body=`<div class="meta">Link QuickBooks so the app can read customers, invoices and payments. It only reads. Nothing in QuickBooks changes.</div>${prac}${B('qbo','Connect QuickBooks','primary','start')}`;
  else body=`<div class="kv"><span>Linked${q.co?' to <b>'+esc(q.co)+'</b>':''}</span><b>${pill('p-done','Connected')}</b></div><div class="meta">Since ${esc(short((q.connected.at||'').slice(0,10)))}. ${q.drafts&&q.drafts.on?'It reads, and makes a draft only when the office taps Put in QuickBooks.':'It only reads. Nothing in QuickBooks changes.'}</div>${prac}
   ${q.drafts&&q.drafts.on?`<div class="meta">Drafts are on: the office can put verified invoices in QuickBooks as ${qbAsW(q.drafts.as)}s. The app never sends them.</div>`:''}
-  <div class="row">${B('qbr','See QuickBooks records','primary grow')}</div>${qbListsLine(q)}
+  <div class="row">${B('qbr','See QuickBooks records','primary grow')}</div>${qbListsLine(q)}${qbSitePanel(q)}
   <div class="row">${B('qbo','Check the link','grow','company')}</div>`;
  return `<div class="card"><h2>QuickBooks</h2>${body}</div>`;
 }
@@ -5979,6 +5992,72 @@ async function qbSync(){
  }catch(e){q.sync='';q.syncErr=e.message||'Could not bring in QuickBooks lists.'}
  render();
 }
+// Read-only QuickBooks source. Insert only into Field, never update matching sites.
+function qbSitePlan(rows,realm,existing){
+ const norm=s=>String(s||'').toLowerCase().replace(/\b(incorporated|inc|corp|llc|corporation|and)\b/g,'').replace(/[^a-z0-9]/g,'');
+ const byId=new Map(rows.map(x=>[String(x.Id),x])),parents=new Set(rows.map(x=>String(x.ParentRef?.value||'')));
+ const add=[],review=[],seen=new Set();let known=0,groups=0;
+ for(const x of rows){
+  if(x.Active===false)continue;
+  const id='qb-'+realm+'-'+x.Id,parts=[],path=new Set();let p=x;
+  while(p&&!path.has(p.Id)){path.add(p.Id);parts.unshift(String(p.DisplayName||p.CompanyName||'').trim());if(!p.ParentRef?.value)break;p=byId.get(String(p.ParentRef.value))}
+  const name=parts.shift(),site=parts.join(' / '),a=x.ShipAddr||{};
+  const street=[a.Line1,a.Line2,a.Line3,a.Line4,a.Line5].filter(Boolean).join(', ').trim();
+  const addr=street&&!/\bp\.?\s*o\.?\s*box\b/i.test(street)?[street,a.City,[a.CountrySubDivisionCode,a.PostalCode].filter(Boolean).join(' '),a.Country].filter(Boolean).join(', '):'';
+  const label=[name,site,addr].filter(Boolean).join(' · ')||'Missing name';
+  if(!p||p.ParentRef?.value||!norm(name)||!/^\d+$/.test(String(x.Id))||seen.has(id)){review.push(label);continue}
+  seen.add(id);
+  if(existing.some(l=>l.id===id)){known++;continue}
+  if(!addr&&parents.has(String(x.Id))){groups++;continue}
+  if([...existing,...add].some(l=>(addr&&norm(l.addr)===norm(addr))||(norm(l.name)===norm(name)&&(!site||norm(l.site)===norm(site)||(!l.site&&!l.addr))))){review.push(label);continue}
+  add.push({id,name,site,addr,access:'',contact:''})
+ }
+ return {add,review,known,groups}
+}
+function qbSiteAllowed(q){return !!(q&&q===ui.qb&&sb&&S.uid&&!S.demo&&!S.offline&&!viewing()&&acctAdmin()&&canLoc()&&q.env==='production'&&q.connected?.realm)}
+function qbSitePanel(q){
+ if(!qbSiteAllowed(q))return '';
+ const p=q.sites;
+ if(!p||p.user!==S.uid)return B('qbSites','Preview customers and locations','grow','preview');
+ if(p.busy)return `<p role="status">${esc(p.busy)}</p>`;
+ const plan=p.plan;
+ return `<div>${p.msg?`<p role="status">${esc(p.msg)}</p>`:''}${plan?`<b>${esc(q.co||'QuickBooks')} · ${plan.add.length} new</b>
+ <div class="meta">${plan.known} already imported · ${plan.groups} parent accounts grouped by site · ${plan.review.length} held for review. Only shipping addresses are used. Check them before dispatch.</div>
+ <details><summary>Review new locations (${plan.add.length})</summary>${plan.add.map(l=>`<p>${esc([l.name,l.site,l.addr||'Address needed'].filter(Boolean).join(' · '))}</p>`).join('')}</details>
+ ${plan.review.length?`<details><summary>Possible matches or incomplete records</summary>${plan.review.map(v=>`<p>${esc(v)}</p>`).join('')}</details>`:''}
+ ${plan.add.length?B('qbSites','Add '+plan.add.length+' to Field','primary','add'):''}`:''}${B('qbSites','Close','ghost','close')}</div>`
+}
+async function qbSites(action){
+ const q=ui.qb;if(!qbSiteAllowed(q)||q.sites?.busy)return;
+ if(action==='close'){delete q.sites;render();return}
+ const apply=action==='add',prev=q.sites,realm=String(q.connected.realm);
+ if(!/^\d+$/.test(realm)||apply&&(!prev?.plan?.add.length||prev.user!==S.uid||prev.realm!==realm))return;
+ const p=q.sites={user:S.uid,realm,busy:apply?'Rechecking locations…':'Reading customers…'};render();
+ const valid=()=>qbSiteAllowed(q)&&p.user===S.uid&&q.sites===p&&realm===String(q.connected.realm);
+ const check=async()=>{const {r,d}=await qboCall({action:'status'});if(!valid()||!r.ok||d.env!=='production'||String(d.connected?.realm)!==realm)throw Error()};
+ try{
+  await check();
+  const rows=[],ids=new Set();
+  for(let start=1;;start+=100){
+   const {r,d}=await qboCall({action:'list',entity:'Customer',start});
+   if(!valid()||!r.ok||!Array.isArray(d.rows))throw Error();
+   for(const x of d.rows){if(ids.has(x.Id))throw Error();ids.add(x.Id);rows.push(x)}
+   if(d.rows.length<100)break
+  }
+  await check();
+  const {data,error,count}=await sb.from('locs').select('id,data',{count:'exact'});
+  if(!valid()||error||!data||count!==data.length||pendingRows().locs)throw Error();
+  const plan=qbSitePlan(rows,realm,data.map(l=>({...l.data,id:l.id})));
+  if(count+plan.add.length>1000){p.msg='This import exceeds the current location loading limit. No records added.';return}
+  if(!apply||JSON.stringify(plan)!==JSON.stringify(prev.plan)){p.plan=plan;if(apply)p.msg='The list changed. Review it again.';return}
+  const result=await sb.from('locs').insert(plan.add.map(l=>({id:l.id,data:l}))).select('id');
+  const returned=new Set((result.data||[]).map(l=>l.id));
+  if(result.error||!plan.add.every(l=>returned.has(l.id)))throw Error();
+  p.msg=plan.add.length+' locations added to Field.';if(valid())await refreshAll('sites')
+ }catch(e){p.msg='Could not confirm the import. Check the connection and pending changes, then preview again. Existing locations were not edited.'}
+ finally{p.busy='';if(valid())render()}
+}
+
 function qbListsLine(q){
  const L_=S.qblists||{},n=k=>qbL(k).length;
  const have=L_.at?`<div class="meta">Lists from QuickBooks: ${Object.keys(QBLN).map(k=>n(k)+' '+QBLN[k]).join(', ')}. Brought in ${esc(new Date(L_.at).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}))}.</div>`:`<div class="meta">Bring in QuickBooks' items, accounts, customers, vendors and tax codes so bills, receipts and stock use QuickBooks' exact names. It only reads.</div>`;
@@ -6535,7 +6614,7 @@ function moneyClick(a,v,btn){
  case 'bp':ui.bp=v;return 1;
  case 'bcAll':ui.bcAll=!ui.bcAll;return 1;
  case 'bkDl':booksDownload(v);return 0;
- case 'qbo':qbo(v);return 0;case 'qbr':qbrOpen();return 0;case 'qbsync':qbSync();return 0;case 'qblink':if(ui.qb)ui.qb.sure=0;sheet={k:'qblink',fresh:1};return 1;
+ case 'qbo':qbo(v);return 0;case 'qbr':qbrOpen();return 0;case 'qbSites':qbSites(v);return 0;case 'qbsync':qbSync();return 0;case 'qblink':if(ui.qb)ui.qb.sure=0;sheet={k:'qblink',fresh:1};return 1;
  case 'bizNew':ui.pu=puBlank({for:'biz',cat:'Fuel'});ui.ocr='';msg='';sheet={k:'buy',fresh:1};return 1;
  case 'inf':ui.inf=v;return 1;
  case 'instNew':newQuote({install:true});return 1;
