@@ -644,6 +644,10 @@ async function boot(){
  if(error)return msg('Inventory unavailable. Refresh to try again.');
  if(!data)return msg('This account does not have inventory access.');
  show(data);
+ if(new URLSearchParams(location.search).get('from')==='preview'){
+  if(window.parent!==window)$('footer').hidden=true;
+  return
+ }
  const table='inventory_contact_draft';
  const {data:row}=await sb.from(table).select('email').eq('site','gavina').maybeSingle();
  if(!row)return;
