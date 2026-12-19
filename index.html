@@ -5993,12 +5993,13 @@ async function qbSync(){
  render();
 }
 // Read-only QuickBooks source. Insert only into Field, never update matching sites.
-function qbSitePlan(rows,realm,existing){
+function qbSitePlan(rows,realm,existing,dates){
  const norm=s=>String(s||'').toLowerCase().replace(/\b(incorporated|inc|corp|llc|corporation|and)\b/g,'').replace(/[^a-z0-9]/g,'');
  const byId=new Map(rows.map(x=>[String(x.Id),x])),parents=new Set(rows.map(x=>String(x.ParentRef?.value||'')));
- const add=[],review=[],seen=new Set();let known=0,groups=0;
+ const add=[],review=[],seen=new Set();let known=0,groups=0,excluded=0;
  for(const x of rows){
   if(x.Active===false)continue;
+  if((dates.get(String(x.Id))?.size||0)<2){excluded++;continue}
   const id='qb-'+realm+'-'+x.Id,parts=[],path=new Set();let p=x;
   while(p&&!path.has(p.Id)){path.add(p.Id);parts.unshift(String(p.DisplayName||p.CompanyName||'').trim());if(!p.ParentRef?.value)break;p=byId.get(String(p.ParentRef.value))}
   const name=parts.shift(),site=parts.join(' / '),a=x.ShipAddr||{};
@@ -6007,22 +6008,23 @@ function qbSitePlan(rows,realm,existing){
   const label=[name,site,addr].filter(Boolean).join(' · ')||'Missing name';
   if(!p||p.ParentRef?.value||!norm(name)||!/^\d+$/.test(String(x.Id))||seen.has(id)){review.push(label);continue}
   seen.add(id);
-  if(existing.some(l=>l.id===id)){known++;continue}
+  const match=existing.find(l=>l.id===id);
+  if(match){if(match.archived)review.push(label+' (archived)');else known++;continue}
   if(!addr&&parents.has(String(x.Id))){groups++;continue}
   if([...existing,...add].some(l=>(addr&&norm(l.addr)===norm(addr))||(norm(l.name)===norm(name)&&(!site||norm(l.site)===norm(site)||(!l.site&&!l.addr))))){review.push(label);continue}
   add.push({id,name,site,addr,access:'',contact:''})
  }
- return {add,review,known,groups}
+ return {add,review,known,groups,excluded}
 }
 function qbSiteAllowed(q){return !!(q&&q===ui.qb&&sb&&S.uid&&!S.demo&&!S.offline&&!viewing()&&acctAdmin()&&canLoc()&&q.env==='production'&&q.connected?.realm)}
 function qbSitePanel(q){
  if(!qbSiteAllowed(q))return '';
  const p=q.sites;
- if(!p||p.user!==S.uid)return B('qbSites','Preview customers and locations','grow','preview');
+ if(!p||p.user!==S.uid)return B('qbSites','Preview repeat customers','grow','preview');
  if(p.busy)return `<p role="status">${esc(p.busy)}</p>`;
  const plan=p.plan;
  return `<div>${p.msg?`<p role="status">${esc(p.msg)}</p>`:''}${plan?`<b>${esc(q.co||'QuickBooks')} · ${plan.add.length} new</b>
- <div class="meta">${plan.known} already imported · ${plan.groups} parent accounts grouped by site · ${plan.review.length} held for review. Only shipping addresses are used. Check them before dispatch.</div>
+ <div class="meta">${plan.known} already imported · ${plan.excluded} excluded without positive invoices on two separate dates this year or last year · ${plan.groups} parent accounts grouped by site · ${plan.review.length} held for review. Only shipping addresses are used. Check them before dispatch.</div>
  <details><summary>Review new locations (${plan.add.length})</summary>${plan.add.map(l=>`<p>${esc([l.name,l.site,l.addr||'Address needed'].filter(Boolean).join(' · '))}</p>`).join('')}</details>
  ${plan.review.length?`<details><summary>Possible matches or incomplete records</summary>${plan.review.map(v=>`<p>${esc(v)}</p>`).join('')}</details>`:''}
  ${plan.add.length?B('qbSites','Add '+plan.add.length+' to Field','primary','add'):''}`:''}${B('qbSites','Close','ghost','close')}</div>`
@@ -6032,7 +6034,7 @@ async function qbSites(action){
  if(action==='close'){delete q.sites;render();return}
  const apply=action==='add',prev=q.sites,realm=String(q.connected.realm);
  if(!/^\d+$/.test(realm)||apply&&(!prev?.plan?.add.length||prev.user!==S.uid||prev.realm!==realm))return;
- const p=q.sites={user:S.uid,realm,busy:apply?'Rechecking locations…':'Reading customers…'};render();
+ const p=q.sites={user:S.uid,realm,busy:apply?'Rechecking locations…':'Checking repeat customers against invoices…'};render();
  const valid=()=>qbSiteAllowed(q)&&p.user===S.uid&&q.sites===p&&realm===String(q.connected.realm);
  const check=async()=>{const {r,d}=await qboCall({action:'status'});if(!valid()||!r.ok||d.env!=='production'||String(d.connected?.realm)!==realm)throw Error()};
  try{
@@ -6044,10 +6046,24 @@ async function qbSites(action){
    for(const x of d.rows){if(ids.has(x.Id))throw Error();ids.add(x.Id);rows.push(x)}
    if(d.rows.length<100)break
   }
+  const dates=new Map(),invoices=new Set(),end=today(),begin=(Number(end.slice(0,4))-1)+'-01-01';
+  for(let start=1;;start+=100){
+   const {r,d}=await qboCall({action:'list',entity:'Invoice',start});
+   if(!valid()||!r.ok||!Array.isArray(d.rows))throw Error();
+   for(const x of d.rows){
+    if(!x.Id||invoices.has(x.Id))throw Error();
+    invoices.add(x.Id);
+    const key=String(x.CustomerRef?.value||''),day=x.TxnDate;
+    if(!key||!day||day<begin||day>end||!(Number(x.TotalAmt)>0)||/void|cancel/i.test(x.TxnStatus||''))continue;
+    if(!dates.has(key))dates.set(key,new Set());
+    dates.get(key).add(day)
+   }
+   if(d.rows.length<100)break
+  }
   await check();
   const {data,error,count}=await sb.from('locs').select('id,data',{count:'exact'});
   if(!valid()||error||!data||count!==data.length||pendingRows().locs)throw Error();
-  const plan=qbSitePlan(rows,realm,data.map(l=>({...l.data,id:l.id})));
+  const plan=qbSitePlan(rows,realm,data.map(l=>({...l.data,id:l.id})),dates);
   if(count+plan.add.length>1000){p.msg='This import exceeds the current location loading limit. No records added.';return}
   if(!apply||JSON.stringify(plan)!==JSON.stringify(prev.plan)){p.plan=plan;if(apply)p.msg='The list changed. Review it again.';return}
   const result=await sb.from('locs').insert(plan.add.map(l=>({id:l.id,data:l}))).select('id');
