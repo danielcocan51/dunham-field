@@ -1,0 +1,117 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><title>Equipment inventory · Dunham HVAC</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+*{box-sizing:border-box}body{margin:0;font:16px/1.45 system-ui;color:#162f49;background:#fafbfd}header{background:#132e48;color:white;border-top:4px solid #467bab}main,header div{max-width:1100px;margin:auto;padding:14px 18px}header div,nav,.line{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}header b{letter-spacing:.06em}button,input,select{font:inherit;min-height:46px;padding:8px 12px;border-radius:6px;border:1px solid #afbfce;background:white;color:#183e61;max-width:100%}button{cursor:pointer;font-weight:600}header button{background:none;color:white;border:0}button[aria-pressed=true],form button{background:#245889;color:white;border-color:#245889}h1{font-size:clamp(23px,4vw,32px);margin:8px 0 0}p{margin:4px 0 16px;color:#496075}nav{border-bottom:1px solid #cbd6e0;padding-bottom:12px;margin-bottom:12px}#map{height:clamp(310px,60dvh,750px);background:#dae5ef}article{padding:14px 0;border-bottom:1px solid #cbd6e0}h2{font-size:18px;margin:0}dl{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(min(145px,100%),1fr));margin:10px 0 0}dt{color:#48667d;font-size:13px}dd{margin:0;overflow-wrap:anywhere}form{max-width:370px;margin:8vh auto}form input,form button{display:block;width:100%;margin:10px 0}#selection{margin:0}.leaflet-popup-content{font:16px system-ui}#map[hidden],[hidden]{display:none!important}#filter{flex:1;min-width:120px}
+</style>
+<header><div><b>DUNHAM HVAC</b><a href="/" style="color:white">Back to Field</a></div></header>
+<main><p id="msg" role="status">Checking access…</p>
+<details hidden id="settings"><summary style="cursor:pointer;padding:12px 0">Settings</summary>
+<form style="margin:0 0 15px"><label>Customer email<input required type="email" id="contact" maxlength="254"></label><p>Preview only. Saving this address won’t send an invitation or enable access.</p><button>Save email</button><span role="status" id="result"></span></form></details>
+<section hidden><h1 id="site"></h1><p id="count"></p>
+<nav><div><button id="showMap">Map</button> <button id="showList">List</button></div><select id="level" aria-label="Map level"><option value="">All levels</option></select><select hidden id="download" aria-label="Export full inventory"><option value="">Export all</option><option>CSV</option><option>XLSX</option></select></nav>
+<div id="map"></div><div id="selection" aria-live="polite"></div>
+<div id="list" hidden><div class="line"><input type="search" id="filter" placeholder="Search units, models or serials" aria-label="Search inventory"></div><div id="rows"></div></div></section></main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+const SB_URL='https://ewhfdyasrnvrcicnorcv.supabase.co',SB_KEY='sb_publishable_vx0Izu2julNawJcc4gj6Rg_YotZfk7y';
+const $=s=>document.querySelector(s), msg=t=>$('#msg').textContent=t;
+const cols=['Unit','Type','Level','Asset tag','Make','Model','Serial','Size','Refrigerant','Filters','Belt','Volts','Phase','CFM'];
+let units=[],map,markers,siteMap;
+function clean(x){const v=String(x??'').trim();return /^(?:n\/?a|unknown|none|not (?:known|provided|recorded|set|checked)|null|[-–—?]+)$/i.test(v)?'':v}
+function add(p,t,v){let e=document.createElement(t);e.textContent=v;p.append(e);return e}
+const placed=u=>Number.isFinite(u.x)&&Number.isFinite(u.y);
+function details(p,u,link){
+ const a=add(p,'article',''),h=add(a,'div','');h.className='line';add(h,'h2',u.Unit||u.Type||'Equipment');
+ if(link&&placed(u))add(h,'button','On map').onclick=()=>{$('#level').value=u.Level||'';view(true,u)};
+ const d=add(a,'dl','');for(const k of cols.slice(1))if(u[k]){const c=add(d,'div','');add(c,'dt',k);add(c,'dd',u[k])}
+}
+function list(){const p=$('#rows');p.replaceChildren();const q=$('#filter').value.trim().toLowerCase();units.filter(u=>cols.some(k=>u[k].toLowerCase().includes(q))).forEach(u=>details(p,u,true));if(!p.children.length)p.textContent='No matching equipment.'}
+function view(on,target){
+ for(const s of ['#map','#selection','#level'])$(s).hidden=!on;
+ $('#list').hidden=$('#download').hidden=on;
+ $('#showMap').setAttribute('aria-pressed',String(on));$('#showList').setAttribute('aria-pressed',String(!on));
+ if(!on)return list();
+ $('#selection').replaceChildren();
+ if(!window.L){$('#map').textContent='Map unavailable. Open List to view all units.';return}
+ if(!map){map=L.map('map',{maxZoom:24,zoomSnap:0.25});markers=L.layerGroup().addTo(map);
+ L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:24,maxNativeZoom:19,attribution:'Imagery © Esri, Maxar, Earthstar Geographics'}).addTo(map)}
+ map.invalidateSize();markers.clearLayers();
+ const {lat,lng,zoom,refWidth}=siteMap;
+ if(![lat,lng,zoom,refWidth].every(Number.isFinite)||refWidth<=0){msg('Map alignment unavailable. Open List for inventory.');return}
+ const center=map.project([lat,lng],zoom),points=[];
+ let focus;
+ for(const u of units){
+ if(!placed(u)||($('#level').value&&u.Level!==$('#level').value))continue;
+ const ll=map.unproject(center.add([(u.x*4-200)*refWidth/400,(u.y*2.6-130)*refWidth/400]),zoom);points.push(ll);
+ const title=add(document.createElement('div'),'b',u.Unit||u.Type);
+ const marker=L.circleMarker(ll,{radius:8,color:'#fff',weight:2,fillColor:'#173b60',fillOpacity:.94}).addTo(markers).bindTooltip(title,{direction:'top'});
+ marker.on('click',()=>{markers.eachLayer(m=>m.setRadius(8));marker.setRadius(11).bringToFront().openTooltip();$('#selection').replaceChildren();details($('#selection'),u,false)});
+ if(u===target)focus=marker
+ }
+ if(focus){map.setView(focus.getLatLng(),21,{animate:false});focus.fire('click')}
+ else if(points.length)map.fitBounds(points,{padding:[32,40],maxZoom:20,animate:false});
+ else map.setView([lat,lng],zoom)
+}
+function show(data){
+ units=data.units.map(u=>({...Object.fromEntries(cols.map(k=>[k,clean(u[k])])),x:u.x,y:u.y})).sort((a,b)=>a.Unit.localeCompare(b.Unit,'en',{numeric:true}));
+ siteMap=data.map;$('#site').textContent=data.name;$('#count').textContent=units.length+' units';
+ for(const k of [...new Set(units.map(u=>u.Level).filter(Boolean))].sort())$('#level').add(new Option(k,k));
+ $('section').hidden=false;msg('');view(true)
+}
+$('#level').onchange=$('#showMap').onclick=()=>view(true);$('#showList').onclick=()=>view(false);$('#filter').oninput=list;
+// Store the five small OOXML parts without compression. All cells are literal text.
+function workbook(rows){
+ const enc=new TextEncoder(),le=(x,n=2)=>Array.from({length:n},(_,i)=>x>>>(8*i)&255),word=x=>le(x,4);
+ const ns='http://schemas.openxmlformats.org/',rel=ns+'officeDocument/2006/relationships';
+ const link=(type,path)=>'<Relationships xmlns="'+ns+'package/2006/relationships"><Relationship Id="rId1" Type="'+rel+'/'+type+'" Target="'+path+'"/></Relationships>';
+ const xml=v=>v.replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g,'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+ const files={
+ '[Content_Types].xml':'<Types xmlns="'+ns+'package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>',
+ '_rels/.rels':link('officeDocument','xl/workbook.xml'),
+ 'xl/workbook.xml':'<workbook xmlns="'+ns+'spreadsheetml/2006/main" xmlns:r="'+rel+'"><sheets><sheet name="Inventory" sheetId="1" r:id="rId1"/></sheets></workbook>',
+ 'xl/_rels/workbook.xml.rels':link('worksheet','worksheets/sheet1.xml'),
+ 'xl/worksheets/sheet1.xml':'<worksheet xmlns="'+ns+'spreadsheetml/2006/main"><cols><col min="1" max="'+rows[0].length+'" width="24" customWidth="1"/></cols><sheetData>'+rows.map(r=>'<row>'+r.map(v=>'<c t="inlineStr"><is><t>'+xml(v)+'</t></is></c>').join('')+'</row>').join('')+'</sheetData></worksheet>'};
+ const parts=[],dir=[];let offset=0;
+ for(const [path,body] of Object.entries(files)){
+ const data=enc.encode(body),name=enc.encode(path);let crc=-1;
+ for(let x of data){crc^=x;for(let i=0;i<8;i++)crc=(crc>>>1)^((crc&1)?0xedb88320:0)}
+ const h=[20,0,0,0,0,0,0,0,33,0,...word(~crc),...word(data.length),...word(data.length),...le(name.length),0,0];
+ const head=new Uint8Array([80,75,3,4,...h,...name]);parts.push(head,data);
+ dir.push(80,75,1,2,20,0,...h,...Array(10).fill(0),...word(offset),...name);offset+=head.length+data.length
+ }
+ const n=Object.keys(files).length;
+ return new Blob([...parts,new Uint8Array(dir),new Uint8Array([80,75,5,6,0,0,0,0,...le(n),...le(n),...word(dir.length),...word(offset),0,0])],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})
+}
+$('#download').onchange=e=>{
+ const ext=e.target.value.toLowerCase();e.target.value='';if(!ext||!units.length)return;
+ const fields=cols.filter(k=>units.some(u=>u[k])),rows=[fields,...units.map(u=>fields.map(k=>u[k]))];
+ const blob=ext==='xlsx'?workbook(rows):new Blob(['\uFEFF',rows.map(r=>r.map(v=>'"'+(/^[=+@-]/.test(v)?"'":'')+v.replaceAll('"','""')+'"').join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'});
+ const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='Equipment-inventory.'+ext;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000)
+};
+async function boot(){
+ if(!window.supabase)return msg('Unable to connect. Please reload.');
+ const sb=supabase.createClient(SB_URL,SB_KEY),form=$('form');
+ sb.auth.onAuthStateChange(event=>{if(event==='SIGNED_OUT')location.reload()});
+ const {data:{session}}=await sb.auth.getSession();
+ if(!session)return msg('Private preview. Sign in to Field first, then reopen this page.');
+ const {data,error}=await sb.rpc('field_inventory');
+ if(error)return msg('Inventory unavailable. Refresh to try again.');
+ if(!data)return msg('This account does not have inventory access.');
+ show(data);
+ const table='inventory_contact_draft';
+ const {data:row}=await sb.from(table).select('email').eq('site','gavina').maybeSingle();
+ if(!row)return;
+ $('#settings').hidden=false;$('#contact').value=row.email;
+ form.onsubmit=async e=>{
+ e.preventDefault();const b=form.querySelector('button'),email=$('#contact').value.trim();b.disabled=true;
+ try{
+ const {data:saved}=await sb.from(table).update({email}).eq('site','gavina').eq('email',row.email).select('email').maybeSingle();
+ if(saved){row.email=saved.email;$('#result').textContent='Saved. Customer access is off.'}
+ else $('#result').textContent='Could not save. Refresh and try again.'
+ }finally{b.disabled=false}
+ }
+}
+window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
+boot().catch(()=>msg('Could not open inventory. Please refresh.'));
+</script></html>
