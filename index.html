@@ -1553,8 +1553,18 @@ const priceBy=()=>pplPref('priceBy',()=>S.people.filter(p=>p.role==='super'));
 const leadOf=l=>l&&l.lead?S.people.find(p=>p.id===l.lead)||null:null;
 const whoOrders=()=>{const o=orderBy(),pr=priceBy().filter(p=>!o.includes(p));return andJoin(o.map(fName))+(o.length>1?' get':' gets')+' reminded to order it until it is here.'+(pr.length?' '+andJoin(pr.map(fName))+' '+(pr.length>1?'help':'helps')+' with pricing and finding the part.':'')};
 const hasEquipment=p=>p?.role==='customer'&&p.perms?.site==='gavina'&&[true,'true'].includes(p.perms.inventory);
-const equipmentAccess=()=>!S.demo&&!S.offline&&S.real===S.me&&hasEquipment(me());
-const tabsFor=()=>role()==='customer'?[['chat','Messages','msg'],...(equipmentAccess()?[['equipment','Equipment','pin']]:[])]:role()==='office'?[['reports','Orders','bill'],...(canSched()?[['board','Board','board'],['sched','Schedule','cal']]:[]),['parts','Parts','box'],['places','Locations','pin']]:role()==='admin'||role()==='foreman'?[['board','Board','board'],['sched','Schedule','cal'],['places','Locations','pin'],['parts','Parts','box'],['reports','Orders','bill']]
+const equipmentPreview=()=>!!(viewing()&&P(S.real)?.it&&custPeek(P(S.real))&&hasEquipment(me())&&!S.offline);
+const equipmentAccess=()=>!S.demo&&!S.offline&&hasEquipment(me())&&(S.real===S.me||equipmentPreview());
+function customerTabs(){
+ const messages=['chat','Messages','msg'],equipment=['equipment','Equipment','pin'];
+ if(!equipmentAccess())return [messages];
+ return equipmentPreview()?[equipment,messages]:[messages,equipment]
+}
+function equipmentPanel(){
+ if(!equipmentPreview())return vChat();
+ return '<iframe id="customerEquipment" title="Customer equipment map and list" src="inventory.html?from=preview" style="display:block;width:100%;height:calc(100dvh - 242px);min-height:395px;border:0;background:white;border-radius:12px"></iframe>'
+}
+const tabsFor=()=>role()==='customer'?customerTabs():role()==='office'?[['reports','Orders','bill'],...(canSched()?[['board','Board','board'],['sched','Schedule','cal']]:[]),['parts','Parts','box'],['places','Locations','pin']]:role()==='admin'||role()==='foreman'?[['board','Board','board'],['sched','Schedule','cal'],['places','Locations','pin'],['parts','Parts','box'],['reports','Orders','bill']]
  :[['mine','My day','check'],['sched','Schedule','cal'],['places','Locations','pin'],['parts','Parts','box']];
 const NAMES={plan:'Map',parts:'Parts',walk:'Walk-through',team:'Team',edits:'Edit history',board:'Board',sched:'Schedule',places:'Locations',bills:'Invoices',mine:'My day',day:'Orders',reports:'Orders',quotes:'Quotes',quote:'Quote',work:'Job',survey:'Site survey',labels:'Labels',cut:'Cut calculator',tools:'Calculators',calc:'Calculator',duct:'Duct calculator',train:'Training',ureport:'Report',chat:'Messages',perms:'Who can do what',clock:'Time clock',clockout:'Clock out'};
 /* Read marks are per person: r.readBy={[personId]:time}. An order with the old shared r.read true still reads as read for everyone. */
@@ -7467,7 +7477,7 @@ async function boot(){
   const ok=await bootCached(session.user.id);booting=false;if(ok)return;return showDown()}
  if(st==='notlisted'){await sb.auth.signOut();return showLogin('That email is not on the Dunham team list. Ask Mark or Daniel to add you.')}
  if(st!=='ok')return showLogin();
- if(equipmentAccess()&&new URLSearchParams(location.search).get('view')!=='messages'){location.replace('inventory.html?from=field');return}
+ if(S.me===S.real&&equipmentAccess()&&new URLSearchParams(location.search).get('view')!=='messages'){location.replace('inventory.html?from=field');return}
  const qr=qbReturn();stack=[{v:home()}];anim=true;restorePlace();if(qr==='connect'&&acctAdmin()){stack=[{v:'reports'}];ui.ot='books'}render();live();cacheSoon();booting=false;hashUnit();hashRq();chatLoad();setTimeout(photoMove,8000);
 }
 function shViewAs(){if(S.demo)return demoAccountList();
@@ -7478,7 +7488,7 @@ function shViewAs(){if(S.demo)return demoAccountList();
  <div class="people">${modes.map(([m,t,d])=>`<button type="button" class="person${curMode===m?' on':''}" data-a="mymode" data-v="${m}"><b>${t}</b><span class="meta">${d}</span></button>`).join('')}</div>
 ${va?` <h1 style="margin-top:8px">${S.demo?'Act as someone':'View as someone'}</h1><div class="meta">${S.demo?'In the demo you can act as anyone, tech up to owner.'+(demoCust?' You can also see what a customer sees.':''):'See exactly what another person sees. View only, nothing changes for them.'}</div>
  ${S.me!==S.real&&P(S.real)?`<div class="people"><button type="button" class="person" data-a="viewas" data-v="${S.real}"><b>${esc(P(S.real).name)}</b><span class="meta">Back to me</span></button></div>`:''}
- ${groups.map(([r,t])=>{const ps=S.people.filter(p=>p.role===r&&p.id!==S.real);return ps.length?`<h3>${t}</h3><div class="people">${ps.map(p=>`<button type="button" class="person${p.id===S.me?' on':''}" data-a="viewas" data-v="${p.id}"><b>${esc(p.name)}</b><span class="meta">${p.role==='office'&&p.acct_admin?'Accounting admin':t} view</span></button>`).join('')}</div>`:''}).join('')}${(S.custs||[]).length&&(!S.demo||demoCust)?`<h3>Customer</h3><div class="people">${S.custs.map(p=>`<button type="button" class="person${p.id===S.me?' on':''}" data-a="viewas" data-v="${p.id}"><b>${esc(p.name)}</b><span class="meta">Messages only</span></button>`).join('')}</div>`:''}`:''}
+ ${groups.map(([r,t])=>{const ps=S.people.filter(p=>p.role===r&&p.id!==S.real);return ps.length?`<h3>${t}</h3><div class="people">${ps.map(p=>`<button type="button" class="person${p.id===S.me?' on':''}" data-a="viewas" data-v="${p.id}"><b>${esc(p.name)}</b><span class="meta">${p.role==='office'&&p.acct_admin?'Accounting admin':t} view</span></button>`).join('')}</div>`:''}).join('')}${(S.custs||[]).length&&(!S.demo||demoCust)?`<h3>Customer</h3><div class="people">${S.custs.map(p=>`<button type="button" class="person${p.id===S.me?' on':''}" data-a="viewas" data-v="${p.id}"><b>${esc(p.name)}</b><span class="meta">${hasEquipment(p)?'Equipment and messages':'Messages only'}</span></button>`).join('')}</div>`:''}`:''}
  ${S.demo?'':`<h1 style="margin-top:8px">Demo</h1><div class="meta">A busy sample company for testing and showing people. Nothing touches real data.</div>${B('demo','Open demo mode','')}`}
  ${B('close','Close','')}`;
 }
@@ -9564,7 +9574,7 @@ function render_(){
  const sy=document.getElementById('sync');if(S.demo)sy.innerHTML=`<div class="hint" style="margin-top:6px;background:var(--warn-soft);color:var(--warn)">${B('viewpick','Demo accounts','ghost sm')} · Sample data only${S.me!==S.real?' · acting as '+esc(me().name.split(' ')[0]):''}</div>`;else if(viewing())sy.innerHTML=`<div class="hint" style="margin-top:6px">Viewing as ${esc(me().name)} (${roleName(me().role)}). View only: nothing you tap is saved. <button type="button" class="ghost" data-a="backme">Back to me</button></div>`;else if(sy.querySelector('[data-a=backme]'))sy.innerHTML='';
  patch(navEl,'<div class="tabsin">'+tabs.map(([k,t,i])=>`<button type="button" class="tab${stack[0].v===k?' on':''}" data-a="tab" data-v="${k}"${stack[0].v===k?' aria-current="page"':''}>${I[i]}${t}${navBadge(k)}</button>`).join('')+'</div>');
  const prev=stack[stack.length-2];
- const body={parts:vParts,quotes:vQuotes,quote:()=>vQuote(c.a)+edLink('quotes',c.a),walk:()=>vWalk(c.a),team:vTeam,edits:()=>vEdits(c.a),reports:vReports,board:vBoard,sched:vSched,places:vPlaces,bills:vBills,mine:vMine,day:vDay,work:()=>vWork(c.a)+edLink('work',c.a),place:()=>vPlace(c.a)+edLink('locs',c.a),survey:()=>vSurvey(c.a),labels:()=>vLabels(c.a),cut:()=>vCut(c.a),tools:()=>vTools(),calc:()=>vCalc(c.a),duct:()=>vDuct(),train:()=>vTrain(),ureport:()=>vReport(c.a),chat:()=>vChat(c.a),perms:()=>vPerms(c.a),plan:()=>vPlan(c.a),clock:vClock,clockout:vClockOut}[c.v]();
+ const body={equipment:equipmentPanel,parts:vParts,quotes:vQuotes,quote:()=>vQuote(c.a)+edLink('quotes',c.a),walk:()=>vWalk(c.a),team:vTeam,edits:()=>vEdits(c.a),reports:vReports,board:vBoard,sched:vSched,places:vPlaces,bills:vBills,mine:vMine,day:vDay,work:()=>vWork(c.a)+edLink('work',c.a),place:()=>vPlace(c.a)+edLink('locs',c.a),survey:()=>vSurvey(c.a),labels:()=>vLabels(c.a),cut:()=>vCut(c.a),tools:()=>vTools(),calc:()=>vCalc(c.a),duct:()=>vDuct(),train:()=>vTrain(),ureport:()=>vReport(c.a),chat:()=>vChat(c.a),perms:()=>vPerms(c.a),plan:()=>vPlan(c.a),clock:vClock,clockout:vClockOut}[c.v]();
  patch(pageEl,(prev&&c.v!=='plan'?`<button type="button" class="backbtn" data-a="back">${I.back}${prev.v==='place'?esc(L(prev.a).name):NAMES[prev.v]}</button>`:'')+locBar()+body);
  for(const btn of pageEl.querySelectorAll('.segrow [data-a=ot],.segsm [data-a=bmode],[data-a=range]'))btn.setAttribute('aria-pressed',String(btn.classList.contains('on')));
  mountMap();fsMount();
@@ -9665,7 +9675,7 @@ if(a==='chatLeave'){if(viewing())return;if(!confirm('Leave this chat? You will s
  if(a==='close'&&b.classList.contains('sheetwrap')&&e.target!==b)return;
  switch(a){
   case 'tab':
-   if(v==='equipment'){if(equipmentAccess())location.assign('inventory.html?from=field');return}
+   if(v==='equipment'&&!equipmentPreview()){if(equipmentAccess())location.assign('inventory.html?from=field');return}
    if(stack.length===1&&cur().v===v&&!sheet){unzoom();
     if(v==='reports'&&curSeg()!=='orders'){ui.ot='orders';ui.ivopen=null;ui.ivpay=null;anim=true;scrollTo(0,0);break}
     scrollTo({top:0,behavior:scrollMode()});return
