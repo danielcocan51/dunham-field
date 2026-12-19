@@ -3,9 +3,10 @@
 <style>
 *{box-sizing:border-box}body{margin:0;font:16px/1.45 system-ui;color:#162f49;background:#fafbfd}header{background:#132e48;color:white;border-top:4px solid #467bab}main,header div{max-width:1100px;margin:auto;padding:14px 18px}header div,nav,.line{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}header b{letter-spacing:.06em}button,input,select{font:inherit;min-height:46px;padding:8px 12px;border-radius:6px;border:1px solid #afbfce;background:white;color:#183e61;max-width:100%}button{cursor:pointer;font-weight:600}header button{background:none;color:white;border:0}button[aria-pressed=true],form button{background:#245889;color:white;border-color:#245889}h1{font-size:clamp(23px,4vw,32px);margin:8px 0 0}p{margin:4px 0 16px;color:#496075}nav{border-bottom:1px solid #cbd6e0;padding-bottom:12px;margin-bottom:12px}#map{height:clamp(310px,60dvh,750px);background:#dae5ef}article{padding:14px 0;border-bottom:1px solid #cbd6e0}h2{font-size:18px;margin:0}dl{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(min(145px,100%),1fr));margin:10px 0 0}dt{color:#48667d;font-size:13px}dd{margin:0;overflow-wrap:anywhere}form{max-width:370px;margin:8vh auto}form input,form button{display:block;width:100%;margin:10px 0}#selection{margin:0}.leaflet-popup-content{font:16px system-ui}#map[hidden],[hidden]{display:none!important}#filter{flex:1;min-width:120px}
 </style>
-<header><div><b>DUNHAM HVAC</b><button id="exit" hidden>Sign out</button></div></header>
+<header><div><b>DUNHAM HVAC</b><a href="/" style="color:white">Back to Field</a></div></header>
 <main><p id="msg" role="status">Checking access…</p>
-<form hidden><h1>Equipment inventory</h1><label>Email<input id="email" required type="email" autocomplete="email"></label><label hidden id="verify">Email code<input id="code" inputmode="numeric" autocomplete="one-time-code"></label><button>Send sign-in code</button></form>
+<details hidden id="settings"><summary style="cursor:pointer;padding:12px 0">Settings</summary>
+<form style="margin:0 0 15px"><label>Customer email<input required type="email" id="contact" maxlength="254"></label><p>Preview only. Saving this address won’t send an invitation or enable access.</p><button>Save email</button><span role="status" id="result"></span></form></details>
 <section hidden><h1 id="site"></h1><p id="count"></p>
 <nav><div><button id="showMap">Map</button> <button id="showList">List</button></div><select id="level" aria-label="Map level"><option value="">All levels</option></select><select hidden id="download" aria-label="Export full inventory"><option value="">Export all</option><option>CSV</option><option>XLSX</option></select></nav>
 <div id="map"></div><div id="selection" aria-live="polite"></div>
@@ -91,27 +92,23 @@ $('#download').onchange=e=>{
 async function boot(){
  if(!window.supabase)return msg('Unable to connect. Please reload.');
  const sb=supabase.createClient(SB_URL,SB_KEY),form=$('form');
- $('#exit').onclick=async()=>{await sb.auth.signOut({scope:'local'});location.reload()};
  sb.auth.onAuthStateChange(event=>{if(event==='SIGNED_OUT')location.reload()});
  const {data:{session}}=await sb.auth.getSession();
- if(session){
- $('#exit').hidden=false;const {data,error}=await sb.rpc('field_inventory');
+ if(!session)return msg('Private preview. Sign in to Field first, then reopen this page.');
+ const {data,error}=await sb.rpc('field_inventory');
  if(error)return msg('Inventory unavailable. Refresh to try again.');
  if(!data)return msg('This account does not have inventory access.');
- return show(data)
- }
- msg('');form.hidden=false;
+ show(data);
+ const table='inventory_contact_draft';
+ const {data:row}=await sb.from(table).select('email').eq('site','gavina').maybeSingle();
+ if(!row)return;
+ $('#settings').hidden=false;$('#contact').value=row.email;
  form.onsubmit=async e=>{
- e.preventDefault();const b=form.querySelector('button'),email=$('#email').value.trim();b.disabled=true;
+ e.preventDefault();const b=form.querySelector('button'),email=$('#contact').value.trim();b.disabled=true;
  try{
- if($('#verify').hidden){
- const {error}=await sb.auth.signInWithOtp({email,options:{shouldCreateUser:false,emailRedirectTo:location.origin+location.pathname}});
- if(error)return msg('Could not request a code. Check your access or try again later.');
- $('#email').readOnly=true;$('#verify').hidden=false;$('#code').required=true;$('#code').focus();b.textContent='Sign in';msg('Check your email for a sign-in code.')
- }else{
- const {error}=await sb.auth.verifyOtp({email,token:$('#code').value.trim(),type:'email'});
- if(error)return msg('Code invalid or expired. Refresh to request another.');location.reload()
- }
+ const {data:saved}=await sb.from(table).update({email}).eq('site','gavina').eq('email',row.email).select('email').maybeSingle();
+ if(saved){row.email=saved.email;$('#result').textContent='Saved. Customer access is off.'}
+ else $('#result').textContent='Could not save. Refresh and try again.'
  }finally{b.disabled=false}
  }
 }
