@@ -1483,7 +1483,19 @@ function onChange(t,p){
 async function refetchRow(t,id){const owner=S.uid;try{const{data,error}=await sb.from(t).select('id,data,updated_at').eq('id',id).maybeSingle();if(owner!==S.uid||error||!data||!data.data)return;onChange(t,{eventType:'UPDATE',new:data})}catch(e){}}
 let liveCh=null;function live(){if(liveCh||!sb)return;const ch=liveCh=sb.channel('dunham');[...TABLES,'settings','people'].forEach(t=>ch.on('postgres_changes',{event:'*',schema:'public',table:t},p=>onChange(t,p)));ch.subscribe();hereLive();locSync()}
 
-let IXV=0;const IX={};const ix=(k,arr,id)=>{if(id==null||id==='')return undefined;let m=IX[k];if(!m||m.arr!==arr||m.v!==IXV)m=IX[k]={arr,v:IXV,map:new Map(arr.map(o=>[o.id,o]))};let o=m.map.get(id);if(!o){o=arr.find(x=>x.id===id);if(o)m.map.set(id,o)}return o};
+// Live updates replace unit objects in place between redraws. Cache the slot, never a detached unit.
+let unitSlots;
+function currentUnit(arr,id){
+ if(id==null||id==='')return;
+ if(!unitSlots||unitSlots.arr!==arr||unitSlots.version!==IXV)
+  unitSlots={arr,version:IXV,index:new Map(arr.map((o,i)=>[o.id,i]))};
+ const index=unitSlots.index,slot=index.get(id);
+ if(slot!==undefined&&arr[slot]?.id===id)return arr[slot];
+ const i=arr.findIndex(o=>o.id===id);
+ if(i<0){index.delete(id);return}
+ index.set(id,i);return arr[i]
+}
+let IXV=0;const IX={};const ix=(k,arr,id)=>{if(k==='u')return currentUnit(arr,id);if(id==null||id==='')return undefined;let m=IX[k];if(!m||m.arr!==arr||m.v!==IXV)m=IX[k]={arr,v:IXV,map:new Map(arr.map(o=>[o.id,o]))};let o=m.map.get(id);if(!o){o=arr.find(x=>x.id===id);if(o)m.map.set(id,o)}return o};
 const GH={};const ghost=(k,id,o)=>GH[k+id]||(GH[k+id]={id,ghost:1,...o});
 const P=id=>ix('p',S.people,id)||(S.custs||[]).find(c=>c.id===id)||(id?ghost('p',id,{name:'Former teammate',role:'tech',email:'',phone:''}):undefined),L=id=>ix('l',S.locs,id)||(id?ghost('l',id,{name:'Removed customer',plan:{},addr:'',site:'',access:'',contact:''}):undefined),U=id=>ix('u',S.units,id)||(id?ghost('u',id,{tag:'Removed unit',type:'Other',loc:'',history:[],status:'Unknown',specs:{}}):undefined),WK=id=>ix('w',S.work,id);
 const me=()=>ix('p',S.people,S.me)||(S.custs||[]).find(c=>c.id===S.me),isCust=()=>!!me()&&me().role==='customer',isCustId=id=>(S.custs||[]).some(c=>c.id===id),custSite=p=>p&&p.perms&&p.perms.site&&L(p.perms.site)&&!L(p.perms.site).ghost?L(p.perms.site).name:'',role=()=>{if(S.mode&&S.me===S.real&&canMode(me()))return S.mode;const r=me().role;return r==='super'?'admin':r},boss=()=>role()==='admin'||role()==='foreman';
@@ -7577,6 +7589,7 @@ function shUnit(id){
   ${specGroups(u.type).map(gk=>{const [name,fs0]=SPEC[gk],fs=fs0.filter(([k])=>k!=='filters'&&k!=='fmedia'),have=fs.filter(([k])=>sv(u,k));if(!fs.length)return '';
    if(!ed){const hv=have;return hv.length?`<h2>${name}</h2><dl class="specdl">${hv.map(([k,lab,kind])=>`<dt>${lab}</dt><dd>${esc(fmtSpec(k,sv(u,k),kind))}</dd>`).join('')}</dl>`:'';}
    const op=(ui.uopen||{})[gk]??(have.length>0||gk==='plate');return `<div class="specg${op?' open':''}"><button type="button" class="dgh" data-a="ugrp" data-v="${gk}"><b>${name}</b><span class="meta">${have.length?have.length+' of '+fs.length:'Empty'} ${op?'▴':'▾'}</span></button>${op?`<div class="grid2">${fs.map(([k,lab,kind])=>{const v=sv(u,k),attr=TOPK.includes(k)?`data-uf="${id}|${k}"`:`data-us="${id}|${k}"`;if(k==='filters'&&fPart(v))return `<div style="grid-column:1/-1">${fBlank(fPart(v),fN(v),x=>`id="us-f${x}" data-uff="${id}|${x}"`)}</div>`;
+    if(['mfg','installed','warranty'].includes(k))return `<div><label class="f">${lab}<input id="us-${k}" ${attr} type="${kind}" value="${esc(v)}"></label><button type="button" class="ghost" style="min-height:44px;padding:4px 0;font-size:14px" data-a="specClear" data-v="${esc(id)}|${k}"${v?'':' hidden'}>Clear ${k==='warranty'?'warranty':k==='installed'?'install':'manufacture'} date</button></div>`;
     return `<label class="f">${lab}${Array.isArray(kind)?`<select id="us-${k}" ${attr}><option value="">Not known</option>${kind.map(o=>`<option${v===o?' selected':''}>${o}</option>`).join('')}</select>`:`<input id="us-${k}" ${attr} value="${esc(v)}"${kind==='date'?' type="date"':kind==='month'?' type="month"':''}${k==='ref'?' list="refl"':''}>`}</label>`}).join('')}</div>`:''}</div>`}).join('')}
   <datalist id="refl">${REFS.map(r=>`<option value="${r}">`).join('')}</datalist>
   ${(u.custom||[]).length||ed?`<h2>Other details</h2>`:''}${ed?(u.custom||[]).map((c,i)=>`<div class="row" style="flex-wrap:nowrap"><input id="uc-k${i}" data-uc="${id}|${i}|k" value="${esc(c.k)}" placeholder="What" aria-label="Field name" style="width:40%"><input id="uc-v${i}" data-uc="${id}|${i}|v" value="${esc(c.v)}" placeholder="Value" aria-label="Value" class="grow">${B('ucRm','×','ghost',id+'|'+i)}</div>`).join('')+B('ucAdd',I.plus+'Add a detail','ghost icon',id):`<dl class="specdl">${(u.custom||[]).filter(c=>c.k||c.v).map(c=>`<dt>${esc(c.k)}</dt><dd>${esc(c.v)}</dd>`).join('')}</dl>`}
@@ -8344,6 +8357,12 @@ function parts2Click(a,v){
  case 'uhf':ui.uhf=v;return 1;
  case 'ugrp':{ui.uopen=ui.uopen||{};const u=U(sheet.id),have=SPEC[v][1].some(([k])=>sv(u,k));ui.uopen[v]=!((ui.uopen[v])??(have||v==='plate'));return 1}
  case 'uFeat':{const i=v.indexOf('|'),u=U(v.slice(0,i));if(u.ghost)return 1;const n=featTog(u.feats,v.slice(i+1)).filter(x=>x!==u.type);if(n.length)u.feats=n;else delete u.feats;save();return 1}
+ case 'specClear':{
+  const [id,k]=v.split('|');
+  if(!sheet||sheet.k!=='unit'||sheet.id!==id||ui.utab!=='specs'||!ui.uedit||viewing()||isCust()||role()==='office'||!['warranty','installed','mfg'].includes(k))return 1;
+  const u=U(id);if(!u||u.ghost||!sv(u,k))return 1;
+  if(k==='mfg')u.specs.mfg='';else u[k]='';
+  save();return 1}
  case 'ucAdd':{const u=U(v);(u.custom=u.custom||[]).push({k:'',v:''});return 1}
  case 'ucRm':{const[a_,i]=v.split('|');U(a_).custom.splice(+i,1);return 1}
  case 'bchk':ui.bchkAll=false;sheet={k:'bchk',id:v,fresh:1};return 1;
@@ -9911,6 +9930,9 @@ document.addEventListener('change',e=>{const t=e.target,b=hBox(t);if(!b||t.class
  if(t.classList.contains('hst')||t.classList.contains('hen'))hTime(b)},true);
 document.addEventListener('input',e=>{
  const t=e.target;
+ if((t.dataset.uf||t.dataset.us)&&['us-installed','us-warranty','us-mfg'].includes(t.id)){
+  t._specInput=t.value;const clear=t.closest('label')?.nextElementSibling;if(clear?.dataset.a==='specClear')clear.hidden=!t.value
+ }
  if(t.id==='edq'){ui.edQ=t.value;ui.edN=50;clearTimeout(ui.edT0);ui.edT0=setTimeout(()=>{render();const o=document.getElementById('edq');if(o){o.focus();try{o.setSelectionRange(o.value.length,o.value.length)}catch(err){}}},200);return}
  if(viewing()&&t.id!=='q')return;
  if(t.dataset.swf&&ui.swf){ui.swf[t.dataset.swf]=t.value;return}
@@ -9966,6 +9988,10 @@ document.addEventListener('input',e=>{
 });
 document.addEventListener('change',e=>{
  const t=e.target;
+ if((t.dataset.uf||t.dataset.us)&&['us-installed','us-warranty','us-mfg'].includes(t.id)){
+  if(!viewing()&&t.isConnected&&!t.validity.badInput&&t.value!==t._specInput)t.dispatchEvent(new Event('input',{bubbles:true}));
+  return
+ }
  if(t.id==='locSort'){if(cur().v!=='places'||!Object.hasOwn(LOC_SORT,t.value))return;const p=locOrderPref();if(t.value==='custom'&&!p.ids.length)p.ids=locOrdered(S.locs.filter(l=>!l.archived),p).map(l=>l.id);p.sort=t.value;p.arrange=false;locOrderSave(p);render();return}
  if(t.id==='va'){if(S.demo&&!demoAllowed(t.value))return;if(t.value===S.real){location.reload();return}S.me=t.value;sheet=null;stack=[{v:home()}];anim=true;msg='';scrollTo(0,0);render();return}
  if(stChange(t))return;
