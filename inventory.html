@@ -199,9 +199,23 @@ body.expanded{overflow:hidden}
  .wrap{width:calc(100% - 16px)}#controls{padding:8px}.choice{padding:4px;font-size:12px;gap:4px}
  #partner{width:78px}#site{font-size:13px}#customer img{width:42px}
 }
-#selection .unitPhoto{display:block;margin:0 0 16px;border-radius:12px;overflow:hidden;background:#f1f5f9;color:#163854;text-align:center;font-size:13px;font-weight:600;text-decoration:none}
-.unitPhoto img{display:block;width:100%;height:clamp(135px,22vh,240px);object-fit:contain;background:#e8edf2}
-.unitPhoto span{display:block;padding:9px}
+#selection .between{position:sticky;top:0;background:white;z-index:2;padding:8px 0}
+#selection dl>div{border:0;padding:5px 0;gap:10px;font-size:13px}
+#selection dt{flex:0 1 auto;max-width:50%;overflow-wrap:anywhere}
+#selection dd{min-width:0}
+#selection dl{padding-bottom:12px}
+.specToggle,.photoBar{display:flex;align-items:center;justify-content:space-between;width:100%;font-size:14px;color:var(--blue);border-top:1px solid var(--line);border-radius:0;padding:0 2px;min-height:44px}
+.specToggle:after{content:'+';font-size:19px;font-weight:400}
+.specToggle[aria-expanded=true]:after{content:'−'}
+.photoBar strong{margin-right:auto}
+.photoBar button{width:40px;font-size:22px;background:var(--tint)}
+.photoBar{gap:5px;padding:10px 0}
+.galleryLink{display:block;border-radius:12px;overflow:hidden;text-align:center;background:#edf2f6;color:var(--blue);font-size:13px;text-decoration:none}
+.galleryLink img{display:block;width:100%;height:clamp(180px,27vh,300px);object-fit:contain;background:#12263b}
+.galleryLink span{display:block;padding:9px}
+#selection .photoJump{display:inline-flex;min-height:32px;margin:0 0 10px;color:var(--blue);background:var(--tint);font-size:13px;padding:0 12px}
+#selection .gallery{scroll-margin-top:64px}
+@media(max-width:760px){#selection:not(:empty),.expanded #selection:not(:empty){max-height:68%}.galleryLink img{height:175px}}
 </style>
 </head>
 <body>
@@ -269,7 +283,17 @@ body.expanded{overflow:hidden}
 <script>
 const SB_URL='https://ewhfdyasrnvrcicnorcv.supabase.co',SB_KEY='sb_publishable_vx0Izu2julNawJcc4gj6Rg_YotZfk7y';
 const $=s=>document.querySelector(s), msg=t=>$('#msg').textContent=t;
-const cols=['Unit','Type','Level','Asset tag','Make','Model','Serial','Size','Refrigerant','Filters','Belt','Volts','Phase','CFM'];
+const specGroups={"Unit information":["Asset tag","Location","Make","Model","Serial","Manufactured","Size","Capacity (tons)"],"Airflow & maintenance":["CFM","Motor HP","Condenser fan HP","Filters","Filter type","Belt"],"Cooling & heating":["Refrigerant","Refrigerant charge","Circuits","Compressors","Efficiency","Fuel","Heat input (BTU/h)","Heat output (BTU/h)","Manifold pressure"],"Electrical":["Volts","Phase","FLA","RLA","LRA","MCA","MOCP"],"Nameplate details":["CFM as listed","Compressor rated input current","Design pressure high","Design pressure low","Fan rated input current","Frequency","Leak detection system","Maximum allowable pressure high","Maximum allowable pressure low","Motor model","Motor model / Cat no.","Motor part #","Motor serial","Motor serial / MFG no.","Motor serial / spec","Outdoor resistance class","Product number","Rated input current","Refrigerant safety class","Short-circuit current"]};
+const cols=['Unit','Type','Level',...Object.values(specGroups).flat()];
+function inventoryUnit(u){
+ const photos=(u.photos||[{src:u.photo,kind:'Unit'}]).filter(p=>new RegExp('^https://dunham-photos[.]danielcocan51[.]workers[.]dev/p/[a-zA-Z0-9_-]+[.]jpg$').test(p.src));
+ return {...Object.fromEntries(cols.map(k=>[k,clean(u[k]??u.additional?.[k])])),photos,x:u.x,y:u.y}
+}
+function exportRows(units){
+ const fields=cols.filter(k=>units.some(u=>u[k]));
+ const headers=Array.from({length:Math.max(0,...units.map(u=>u.photos.length))},(_,i)=>['Photo '+(i+1)+' type','Photo '+(i+1)+' URL']);
+ return [[...fields,...headers.flat()],...units.map(u=>[...fields.map(k=>u[k]),...headers.flatMap((_,i)=>[u.photos[i]?.kind||'',u.photos[i]?.src||''])])]
+}
 function clean(x){const v=String(x??'').trim();return /^(?:n\/?a|unknown|none|not (?:known|provided|recorded|set|checked)|null|[-–—?]+)$/i.test(v)?'':v}
 function add(p,t,v){let e=document.createElement(t);e.textContent=v;p.append(e);return e}
 const placed=u=>Number.isFinite(u.x)&&Number.isFinite(u.y);
@@ -398,16 +422,40 @@ function details(u){
   const btn=add(panel,'button','Show on map');btn.className='primary';btn.prepend(icon('map'));btn.style.marginBottom='14px';
   btn.onclick=()=>{onMap=true;refresh();details(u)}
  }
- if(u.photo){
-  const link=add(panel,'a','');link.className='unitPhoto';link.href=u.photo;
-  link.target='_blank';link.rel='noopener noreferrer';
-  const img=add(link,'img','');img.alt=nameOf(u)+' equipment photo';img.referrerPolicy='no-referrer';
-  img.onerror=()=>{const note=document.createElement('p');note.textContent='Photo unavailable';link.replaceWith(note)};
-  add(link,'span','Open full-size photo ↗');img.src=u.photo
+ const jump=u.photos.length?add(panel,'button','Photos ('+u.photos.length+') ↓'):null;
+ for(const [heading,keys] of Object.entries(specGroups)){
+  const filled=keys.filter(k=>u[k]);if(!filled.length)continue;
+  const toggle=add(panel,'button',heading);toggle.className='specToggle';
+  const dl=add(panel,'dl','');dl.hidden=heading!=='Unit information';
+  toggle.setAttribute('aria-expanded',String(!dl.hidden));
+  toggle.onclick=()=>{dl.hidden=!dl.hidden;toggle.setAttribute('aria-expanded',String(!dl.hidden))};
+  for(const k of filled){const row=add(dl,'div','');add(row,'dt',k);add(row,'dd',u[k])}
  }
- const dl=add(panel,'dl','');
- for(const k of cols.slice(3))if(u[k]){
-  const c=add(dl,'div','');add(c,'dt',k);add(c,'dd',u[k])
+ if(jump){
+  const box=add(panel,'section','');box.className='gallery';box.setAttribute('aria-label','Unit photos');
+  const bar=add(box,'div','');bar.className='photoBar';
+  const count=add(bar,'strong','');count.setAttribute('aria-live','polite');
+  const prev=add(bar,'button','‹'),next=add(bar,'button','›');
+  prev.setAttribute('aria-label','Previous photo');next.setAttribute('aria-label','Next photo');
+  let index=0;
+  function display(n){
+   index=(n+u.photos.length)%u.photos.length;
+   const item=u.photos[index];
+   count.textContent='Photos · '+(index+1)+' / '+u.photos.length;
+   prev.hidden=next.hidden=u.photos.length<2;
+   box.querySelector('a')?.remove();
+   const link=add(box,'a','');link.className='galleryLink';link.href=item.src;link.target='_blank';link.rel='noopener noreferrer';
+   const img=add(link,'img','');img.alt=nameOf(u)+' · '+item.kind+' photo '+(index+1);
+   const note=add(link,'span',item.kind+' · Open full size ↗');
+   img.onerror=()=>{note.textContent='Preview unavailable · Open original ↗'};img.src=item.src
+  }
+  prev.onclick=()=>display(index-1);next.onclick=()=>display(index+1);
+  box.onkeydown=e=>{if(['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();display(index+(e.key==='ArrowLeft'?-1:1));(e.key==='ArrowLeft'?prev:next).focus({preventScroll:true})}};
+  let start;
+  box.ontouchstart=e=>{start=e.touches.length===1?e.touches[0]:null};
+  box.addEventListener('touchend',e=>{if(!start)return;const t=e.changedTouches[0],x=t.clientX-start.clientX,y=t.clientY-start.clientY;start=null;if(Math.abs(x)>45&&Math.abs(x)>Math.abs(y)*1.5){if(e.cancelable)e.preventDefault();display(index+(x<0?1:-1))}},{passive:false});
+  jump.className='photoJump';jump.onclick=()=>{panel.scrollTop=panel.scrollHeight;(next.hidden?box.querySelector('a'):next).focus({preventScroll:true})};
+  display(0)
  }
  if(onMap&&u.ll){
   map.setView(u.ll,Math.max(map.getZoom(),20.5),{animate:false});
@@ -544,7 +592,7 @@ window.addEventListener('resize',()=>{
  resize=setTimeout(()=>{if(map&&onMap){map.invalidateSize();if(!selected)fit();else details(selected)}},150)
 });
 function show(data){
- units=data.units.map(u=>({...Object.fromEntries(cols.map(k=>[k,clean(u[k])])),photo:/^https:\/\/dunham-photos[.]danielcocan51[.]workers[.]dev\/p\/[a-zA-Z0-9_-]+[.]jpg$/.test(u.photo)?u.photo:null,x:u.x,y:u.y})).sort((a,b)=>a.Unit.localeCompare(b.Unit,'en',{numeric:true}));
+ units=data.units.map(inventoryUnit).sort((a,b)=>a.Unit.localeCompare(b.Unit,'en',{numeric:true}));
  siteMap=data.map;
  // Branding is shown only after the existing inventory access check succeeds.
  const gavina=/^\s*(?:f\.?\s*)?gavi[nñ]a\b/i.test(data.name);
@@ -581,7 +629,7 @@ function workbook(rows){
 }
 document.querySelectorAll('[data-format]').forEach(button=>button.onclick=()=>{
  const ext=button.dataset.format;$('#export').open=false;if(!ext||!units.length)return;
- const fields=cols.filter(k=>units.some(u=>u[k])),rows=[fields,...units.map(u=>fields.map(k=>u[k]))];
+ const rows=exportRows(units);
  const blob=ext==='xlsx'?workbook(rows):new Blob(['\uFEFF',rows.map(r=>r.map(v=>'"'+(/^[=+@-]/.test(v)?"'":'')+v.replaceAll('"','""')+'"').join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'});
  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='Equipment-inventory.'+ext;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000)
 });
