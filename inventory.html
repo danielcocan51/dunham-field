@@ -256,7 +256,7 @@ body.expanded{overflow:hidden}
  </div>
 </section>
 <footer class="row">
- <a class="row" href="/"><i data-i="back"></i>Back to Field</a>
+ <a id="fieldReturn" class="row" href="/?view=messages"><i data-i="back"></i>Back to Field</a>
  <details hidden id="settings"><summary><i data-i="settings"></i>Settings</summary>
  <form class="pop"><label>Customer email<input required type="email" id="contact" maxlength="254"></label><p>Preview only. Saving this address won’t send an invitation or enable access.</p><button>Save email</button><span role="status" id="result"></span></form></details>
 </footer>
@@ -577,10 +577,11 @@ document.querySelectorAll('[data-format]').forEach(button=>button.onclick=()=>{
 });
 async function boot(){
  if(!window.supabase)return msg('Unable to connect. Please reload.');
+ if(new URLSearchParams(location.search).get('from')==='field')document.getElementById('fieldReturn').lastChild.textContent='Messages';
  const sb=supabase.createClient(SB_URL,SB_KEY),form=$('form');
  sb.auth.onAuthStateChange(event=>{if(event==='SIGNED_OUT')location.reload()});
  const {data:{session}}=await sb.auth.getSession();
- if(!session)return msg('Private preview. Sign in to Field first, then reopen this page.');
+ if(!session)return msg('Sign in to Field to view your equipment.');
  const {data,error}=await sb.rpc('field_inventory');
  if(error)return msg('Inventory unavailable. Refresh to try again.');
  if(!data)return msg('This account does not have inventory access.');
