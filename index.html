@@ -20,7 +20,7 @@
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <meta name="robots" content="noindex, nofollow">
 <title>Dunham HVAC Field</title>
-<meta name="claude:search" content="A phone-first job board for an HVAC company, styled like the company website. Admin and foreman assign work on a board of lanes per person, plan a week schedule and keep to-dos; techs open their day, send end-of-day reports covering the jobs they pick, which become priced invoice drafts (hourly, flat rate or service agreement) for accounting to verify, log refrigerant added, check each numbered unit Good, Needs work or Down and complete jobs. Locations open to tiles or a blueprint with roof, inside and outside levels and a stacked 3D view, where every exhaust fan, heat pump, swamp cooler and chiller can be tapped. Sample data, saves on one device.">
+<meta name="claude:search" content="A phone-first job board for an HVAC company, styled like the company website. Admin and foreman assign work on a board of lanes per person, plan a week schedule and keep to-dos; techs open their day, send end-of-day reports covering the jobs they pick, which become priced invoice drafts (hourly, flat rate or service agreement) for accounting to verify, log refrigerant added, check each numbered unit Good, Needs work or Down and complete jobs. Locations open to tiles or a map with roof, inside and outside levels and a stacked 3D view, where every exhaust fan, heat pump, swamp cooler and chiller can be tapped. Sample data, saves on one device.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
@@ -155,7 +155,7 @@ button[data-a="walkRest"]{width:100%}
 .totals{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;background:var(--bg);border-radius:12px;padding:10px}.totals div{display:flex;flex-direction:column;font-size:14px;color:var(--muted)}.totals b{font-size:16px;color:var(--navy);font-variant-numeric:tabular-nums}.totals b.lowm{color:var(--red)}
 svg.bp.designing{touch-action:none;cursor:grab;outline:2px dashed var(--blue);outline-offset:-2px}svg.bp.designing .mk,svg.bp.designing .area{cursor:move}
 .designbar{border-color:var(--blue)}
-/* Full-screen blueprint editor */
+/* Full-screen map editor */
 .bpfs{position:absolute;top:8px;right:8px;z-index:2;display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:6px 12px;border-radius:12px;background:rgba(6,22,41,.82);border:1px solid rgba(207,232,255,.45);color:#fff;font-size:15px;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}.bpfs svg{width:18px;height:18px}
 /* Full-screen only. Let the document scroll normally again before Back restores it. */
 html.fslock,html.fslock body.fsmode{overflow:hidden;overscroll-behavior:none;height:100%}
@@ -1542,7 +1542,7 @@ const leadOf=l=>l&&l.lead?S.people.find(p=>p.id===l.lead)||null:null;
 const whoOrders=()=>{const o=orderBy(),pr=priceBy().filter(p=>!o.includes(p));return andJoin(o.map(fName))+(o.length>1?' get':' gets')+' reminded to order it until it is here.'+(pr.length?' '+andJoin(pr.map(fName))+' '+(pr.length>1?'help':'helps')+' with pricing and finding the part.':'')};
 const tabsFor=()=>role()==='customer'?[['chat','Messages','msg']]:role()==='office'?[['reports','Orders','bill'],...(canSched()?[['board','Board','board'],['sched','Schedule','cal']]:[]),['parts','Parts','box'],['places','Locations','pin']]:role()==='admin'||role()==='foreman'?[['board','Board','board'],['sched','Schedule','cal'],['places','Locations','pin'],['parts','Parts','box'],['reports','Orders','bill']]
  :[['mine','My day','check'],['sched','Schedule','cal'],['places','Locations','pin'],['parts','Parts','box']];
-const NAMES={plan:'Blueprint',parts:'Parts',walk:'Walk-through',team:'Team',edits:'Edit history',board:'Board',sched:'Schedule',places:'Locations',bills:'Invoices',mine:'My day',day:'Orders',reports:'Orders',quotes:'Quotes',quote:'Quote',work:'Job',survey:'Site survey',labels:'Labels',cut:'Cut calculator',tools:'Calculators',calc:'Calculator',duct:'Duct calculator',train:'Training',ureport:'Report',chat:'Messages',perms:'Who can do what',clock:'Time clock',clockout:'Clock out'};
+const NAMES={plan:'Map',parts:'Parts',walk:'Walk-through',team:'Team',edits:'Edit history',board:'Board',sched:'Schedule',places:'Locations',bills:'Invoices',mine:'My day',day:'Orders',reports:'Orders',quotes:'Quotes',quote:'Quote',work:'Job',survey:'Site survey',labels:'Labels',cut:'Cut calculator',tools:'Calculators',calc:'Calculator',duct:'Duct calculator',train:'Training',ureport:'Report',chat:'Messages',perms:'Who can do what',clock:'Time clock',clockout:'Clock out'};
 /* Read marks are per person: r.readBy={[personId]:time}. An order with the old shared r.read true still reads as read for everyone. */
 const isRead=r=>!!(r&&(r.read===true||(r.readBy&&typeof r.readBy==='object'&&r.readBy[S.me])));
 let readT=null;
@@ -1937,7 +1937,7 @@ function buildingPanel(l,us){
  if(!rows.length&&!edit)return '';
  us.forEach(u=>{const n=unitBuilding(l,u);counts.set(n,(counts.get(n)||0)+1)});
  return `<details class="card lsec"><summary><h2>Buildings${rows.length?' · '+rows.length:''}</h2>${rows.length?`<span class="meta">${rows.map(([,n])=>esc(n)+' ('+(counts.get(n)||0)+')').join(' · ')}${counts.get('')?' · '+counts.get('')+' unassigned':''}</span>`:''}</summary>
- <div class="meta">One address, one blueprint. Assign units here or select an outline in full-screen Edit to name its building.</div>
+ <div class="meta">One address, one map. Assign units here or select an outline in full-screen Edit to name its building.</div>
  ${edit?`<div class="row" style="flex-wrap:nowrap"><input id="siteNewName" maxlength="60" placeholder="Building name" aria-label="New building name" style="min-width:0">${B('fsSiteAdd','Add building','primary',l.id)}</div>`:''}
  ${rows.length?us.slice().sort((a,b)=>String(a.tag).localeCompare(String(b.tag),undefined,{numeric:true})).map(u=>`<div class="row" style="display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);margin-top:8px"><span><b>${esc(u.tag)}</b><br><span class="meta">${esc(lvOf(u))}</span></span>${edit?buildingPicker(l,'unit:'+u.id,l.buildingUnits?.[u.id],u.tag):esc(unitBuilding(l,u)||'Unassigned')}</div>`).join(''):''}</details>`
 }
@@ -2296,13 +2296,13 @@ function blueprint(id){
  const all=S.units.filter(u=>!u.retired&&u.loc===id),on=lv=>all.filter(u=>lvOf(u)===lv),cur=on(ui.lv);
  const lvChips=`<div class="row">${LV.map(l=>B('lv',l+' '+on(l).length,'chip'+(ui.lv===l?' on':''),l)).join('')}<span class="grow"></span>${B('d3',ui.d3?'Flat plan':'3D view','chip'+(ui.d3?' on':''))}</div>`;
  const view=ui.d3?`<div class="bp3"><div class="bp3v"><div class="stack">${['Outside','Inside','Roof','Upper roof'].map((l,i)=>`<div class="plane${l===ui.lv?'':' off'}" style="--i:${i};transform:translateZ(var(--z))"><svg viewBox="0 0 400 260" aria-label="${l} level">${drawing(l,'3'+i,id)}${marks(on(l),l)}</svg></div>`).join('')}</div></div></div>`
-  :(()=>{const lm=L(id).map,sm=lm&&lm.show&&ui.lv!=='Inside';return `<div class="bpwrap${sm?' hasmap':''}${ui.mapMove?' mapmove':''}">${ui.mapMove?'':`<button type="button" class="bpfs" data-a="fsOpen" data-v="${id}" aria-label="Open the blueprint full screen">${I.fs}<span>Full screen</span></button>`}${sm?'<div id="bpmap"></div>':''}<svg class="bp${ui.design?' designing':''}" viewBox="0 0 400 260" data-a="bpdrop" aria-label="${ui.lv} blueprint">${drawing(ui.lv,'f',id,sm)}${marks(cur,ui.lv)}</svg></div>${sm?'<div class="meta">Imagery © Esri, Maxar, Earthstar Geographics</div>':''}`})();
+  :(()=>{const lm=L(id).map,sm=lm&&lm.show&&ui.lv!=='Inside';return `<div class="bpwrap${sm?' hasmap':''}${ui.mapMove?' mapmove':''}">${ui.mapMove?'':`<button type="button" class="bpfs" data-a="fsOpen" data-v="${id}" aria-label="Open the map full screen">${I.fs}<span>Full screen</span></button>`}${sm?'<div id="bpmap"></div>':''}<svg class="bp${ui.design?' designing':''}" viewBox="0 0 400 260" data-a="bpdrop" aria-label="${ui.lv} map">${drawing(ui.lv,'f',id,sm)}${marks(cur,ui.lv)}</svg></div>${sm?'<div class="meta">Imagery © Esri, Maxar, Earthstar Geographics</div>':''}`})();
  return (all.length&&!ui.mapMove&&!ui.bpDraft?bpSearch(id):'')+lvChips+(ui.lv==='Inside'&&!ui.d3&&window.SVLOC?SVLOC.guideBar(id):'')+view+(ui.d3?'':bpOptions())+`<div class="bplegend"><span><i style="background:${ST.Good}"></i>Good</span><span><i style="background:${ST.Needs}"></i>Needs work</span><span><i style="background:${ST.Down}"></i>Down</span><span><i style="background:${ST.Unknown}"></i>Not checked</span></div>`+
   (cur.length?'':`<div class="empty">No units on the ${ui.lv.toLowerCase()} yet.${boss()?' Open a unit and change its level to put it here.':''}</div>`)+
   (fsCan()&&!ui.d3?designBar(id):'')+
   (ui.d3?'<div class="meta">Levels are stacked: outside on the bottom, upper roof on top. Tap a level above to bring it forward.</div>':'');
 }
-/* ===== Full-screen blueprint (FS): the drawing fills the phone and the app header and tabs step aside =====
+/* ===== Full-screen map (FS): the drawing fills the phone and the app header and tabs step aside =====
    Zoom and position are personal, kept per location and level on this phone. Only deliberate satellite alignment changes the shared map.
    Pinch to zoom, drag or two fingers to pan. Tap a unit to select it. While editing, drag the selected unit or area with one finger;
    a second finger or an interrupted touch puts it back. Units keep a steady size on screen so crowded labels pull apart as you zoom. */
@@ -2395,7 +2395,7 @@ function fsViews(){if(!ui.fsv){try{ui.fsv=JSON.parse(sessionStorage.getItem(FS_K
 function fsView(){const all=fsViews(),k=cur().a+'|'+ui.lv;return all[k]||(all[k]={cx:200,cy:130,s:1,sel:null})}
 function fsKeep(){try{sessionStorage.setItem(FS_KEY,JSON.stringify(fsViews()))}catch(e){}}
 const fsSel=()=>{const id=fsView().sel,u=id&&ix('u',S.units,id);return u&&!u.retired&&u.loc===cur().a&&lvOf(u)===ui.lv?u:null};
-/* The inline blueprint width on this phone right now. Satellite alignment was saved against it, so full screen scales from it. */
+/* The inline map width on this phone right now. Satellite alignment was saved against it, so full screen scales from it. */
 function fsInW(){const cs=getComputedStyle(pageEl);let w=pageEl.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight);if(matchMedia('(min-width:1024px)').matches)w=Math.min(w,1040);return Math.max(200,w-2)}
 /* Stage geometry. Fit uses the space between the top bar and the toolbar; the drawing can still pan under them. */
 function fsG(){const st=document.getElementById('fsstage');if(!st)return null;const r=st.getBoundingClientRect(),W=r.width,H=r.height;if(!W||!H)return null;
@@ -2485,7 +2485,7 @@ function fsMount(){
  if(!el&&fsMapObj){try{fsMapObj.remove()}catch(e){}fsMapObj=null;fsMapC=null}
  fsApply();if(!ui.mapMove)fsMapSync();fsSaveUpd();if(!fsSaveT)fsSaveT=setInterval(fsSaveUpd,2000);
 }
-// Local blueprint filters never modify equipment, the map or shared settings.
+// Local map filters never modify equipment, the map or shared settings.
 function fsList(){
  const all=fsUnits(cur().a),q=(ui.fsQ||'').trim(),key=x=>String(x||'').toLowerCase().replace(/[^a-z0-9]/g,''),needle=key(q);
  const loc=L(cur().a),us=bpMatches(cur().a,q,ui.fsFilter||'all');
@@ -2550,9 +2550,9 @@ function vPlan(lid){
  if(can)tools.push(tb('fsEdit',I.pen,ed?'Editing':'Edit',ed?'on':'','',ed?'Stop editing':'Edit the layout'));
  tools.push(tb('fsDraw',I.layers,'More',dr==='more'?'on':'','more','More options'));
  return `<div class="fsed${drawer?' hasdrawer':''}${ed?' editing':''}${ui.mapMove&&ed?' aligning':''}" id="fsed">
- <div class="fsstage" id="fsstage" ${drawer?'inert':''}>${sm?`<div id="fsmap" data-k="${esc(lid+'|'+ui.lv)}"></div>`:''}<svg class="bp fsbp${ed?' designing':''}" id="fssvg" viewBox="0 0 400 260" preserveAspectRatio="none" role="img" aria-label="${esc(l.name)} ${ui.lv.toLowerCase()} blueprint">${drawing(ui.lv,'s',lid,sm,k)}${fsMarks(here,ui.lv,k,sel&&sel.id)}${bpPreview(draft,k)}${sm&&l.map?fsTeamDots(l.map,k)+fsMeDot(l.map,k):''}</svg>${sm?'<div class="fsattr">Imagery © Esri, Maxar, Earthstar Geographics</div>':''}</div>
+ <div class="fsstage" id="fsstage" ${drawer?'inert':''}>${sm?`<div id="fsmap" data-k="${esc(lid+'|'+ui.lv)}"></div>`:''}<svg class="bp fsbp${ed?' designing':''}" id="fssvg" viewBox="0 0 400 260" preserveAspectRatio="none" role="img" aria-label="${esc(l.name)} ${ui.lv.toLowerCase()} map">${drawing(ui.lv,'s',lid,sm,k)}${fsMarks(here,ui.lv,k,sel&&sel.id)}${bpPreview(draft,k)}${sm&&l.map?fsTeamDots(l.map,k)+fsMeDot(l.map,k):''}</svg>${sm?'<div class="fsattr">Imagery © Esri, Maxar, Earthstar Geographics</div>':''}</div>
  <div class="fstop">${draft?B('fsCancel','Cancel','primary fsdone'):B('fsDone','Done','primary fsdone')}<select ${draft?'disabled ':''}id="fslv"  aria-label="Level">${LV.map(x=>`<option value="${x}"${x===ui.lv?' selected':''}>${x} · ${all.filter(u=>lvOf(u)===x).length}</option>`).join('')}</select><span class="fsname">${esc(l.name)}</span>${(()=>{const all=mapMates(lid),ms=all.filter(p=>p!==S.me).map(p=>fName(P(p))||'Someone');if(!ms.length&&!all.includes(S.me))return '';const full=ms.length?andJoin(ms)+(ms.length>1?' are':' is')+' mapping this site too. Changes from each phone are kept.':'This map is open on your other phone too.';return `<span class="fsmates" role="status" aria-label="${esc(full)}" title="${esc(full)}"><i></i>${esc(ms.length?(ms.length>1?ms[0]+' +'+(ms.length-1):ms[0]+' here'):'Other phone')}</span>`})()}<button type="button" id="fssave" class="fssave" data-a="fsRetry" role="status" aria-live="polite"><span class="fsst"></span></button></div>
- ${bpStrip(ed,draft)}${draft?'':drawer||card}<div class="fstool${draft?' bpfinish':''}" role="toolbar" aria-label="Blueprint tools">${draft?B('fsCorner','Undo point')+B('fsFinish','Finish','primary'):tools.join('')}</div></div>`;
+ ${bpStrip(ed,draft)}${draft?'':drawer||card}<div class="fstool${draft?' bpfinish':''}" role="toolbar" aria-label="Map tools">${draft?B('fsCorner','Undo point')+B('fsFinish','Finish','primary'):tools.join('')}</div></div>`;
 }
 /* A drag only moves the picture. The unit or area changes once, on a valid release, after checking the site, level, edit rights and that nobody else changed it meanwhile. */
 const fsUnitAt=u=>({x:u.x??null,y:u.y??null,lv:u.lv??null});
@@ -2740,11 +2740,27 @@ function custHist(id){const l=L(id),done=S.work.filter(w=>w.loc===id&&w.status==
  <div class="chlist">${list.map(w=>{const r=w.rep&&S.reports.find(x=>x.id===w.rep);return `<button type="button" class="chrow" data-a="work" data-v="${w.id}"><span class="chd">${md(dt(w))}<small>${new Date(dObj(dt(w))).getFullYear()}</small></span><span class="cht"><b>${esc(w.title)}</b><span class="meta">${esc((P(w.who)?.name||'').split(' ')[0])}${w.units.length?' · '+(w.units.length>3?w.units.length+' units':w.units.map(i=>U(i).tag).join(', ')):''}${r?' · order '+esc(r.no):''}</span></span></button>`}).join('')}</div>
  ${done.length>5?B('chAll',all?'Show less':'Show all '+done.length+' visits','ghost sm',id):''}</div>`}
 function vPlace(id){return vPlace_(id)+uselBar(id)}
+function canRenameSite(l){
+ return !!(l&&!l.ghost&&!l.archived&&!viewing()&&me()&&!isCust()&&(canLoc()||(!S.demo&&S.me===S.real&&['admin','super'].includes(me().role))))
+}
+function siteNamePanel(s){
+ return `<h2>Edit customer name</h2><label class="f">Customer name<input id="siteNameEdit" value="${esc(s.original)}" autocomplete="organization"></label>
+ <p class="meta">This changes the name for this location in Field only. QuickBooks stays unchanged.</p>
+ <div class="row">${B('close','Cancel','grow')}${B('siteNameSave','Save name','primary grow',s.id)}</div>`
+}
+function renameSite(id,name){
+ const l=S.locs.find(x=>x.id===id);
+ if(!canRenameSite(l)||sheet?.k!=='siteName'||sheet.id!==id||sheet.actor!==S.me||cur().v!=='place'||cur().a!==id||l.name!==sheet.original)return 'Location or access changed. Close and reopen the location.';
+ name=name.trim();
+ if(!name)return 'Enter a customer name.';
+ if(S.locs.some(x=>x.id!==id&&!x.archived&&nk(x.name)===nk(name)&&nk(x.site)===nk(l.site)))return 'That customer and site already exist.';
+ l.name=name;sheet=null;return ''
+}
 function vPlace_(id){
  if(ui.typeF==='nolab'&&!S.units.some(u=>!u.retired&&u.loc===id&&u.labeled===false))ui.typeF='All';if(ui.typeF==='nochk'&&!S.units.some(u=>u.loc===id&&needChk(u)))ui.typeF='All';
  const l=L(id),all=S.units.filter(u=>!u.retired&&u.loc===id),us=all.filter(u=>ui.typeF==='All'||(ui.typeF==='nolab'?u.labeled===false:ui.typeF==='nochk'?needChk(u):hasK(u,ui.typeF)));
  const open=S.work.filter(w=>w.loc===id&&w.status!=='done'),nlab=all.filter(u=>u.labeled===false).length;
- return `<div class="row between"><div><h1>${esc(l.name)}</h1><div class="meta">${[l.site,all.length+' unit'+(all.length===1?'':'s')].filter(Boolean).map(esc).join(' · ')}</div>${leadOf(l)?`<div class="meta">In charge: <b>${esc(leadOf(l).name)}</b></div>`:''}</div>${canSched()?B('new',I.plus+'New work here','primary icon','@'+id):''}</div>
+ return `<div class="row between"><div><div class="row" style="align-items:center;flex-wrap:wrap;gap:0 12px"><h1 style="overflow-wrap:anywhere;margin:0">${esc(l.name)}</h1>${canRenameSite(l)?B('siteName','Edit name','ghost sm',id):''}</div><div class="meta">${[l.site,all.length+' unit'+(all.length===1?'':'s')].filter(Boolean).map(esc).join(' · ')}</div>${leadOf(l)?`<div class="meta">In charge: <b>${esc(leadOf(l).name)}</b></div>`:''}</div>${canSched()?B('new',I.plus+'New work here','primary icon','@'+id):''}</div>
  ${l.cphone||l.cemail||l.addr?`<div class="placecontact">${l.contact?`<div class="meta">${esc(l.contact)}</div>`:''}${contactActs(l.cphone,l.cemail,l.addr)}</div>`:''}
  ${(()=>{const t=[],g=ccSite(id),sub=x=>`<span class="tgs">${x}</span>`;
   const survey=canSv()&&all.length?B('svStart','Site survey','icon',id):'';
@@ -2755,12 +2771,12 @@ function vPlace_(id){
   const tools=t.length?toolsFold('site-'+id,'Site tools','<div class="toolgrid">'+t.join('')+'</div>',nlab&&canSv()?nlab+' unlabeled':''):'';
   return survey||tools?`<div class="siteActions">${survey}${tools}</div>`:''})()}
  ${buildingPanel(l,all)}
- <div class="row">${B('pv','Unit list','chip'+(ui.pv==='list'?' on':''),'list')}${B('pv','Blueprint','chip'+(ui.pv==='plan'?' on':''),'plan')}</div>
+ <div class="row">${B('pv','Unit list','chip'+(ui.pv==='list'?' on':''),'list')}${B('pv','Map','chip'+(ui.pv==='plan'?' on':''),'plan')}</div>
  ${ui.pv==='plan'?blueprint(id):`${all.some(needChk)?`<div class="hint" style="background:var(--warn-soft);color:var(--warn)"><b>${all.filter(needChk).length} unit${all.filter(needChk).length>1?'s need':' needs'} a check by an admin or foreman:</b> ${esc(all.filter(needChk).map(u=>u.tag).sort((a,b)=>a.localeCompare(b,undefined,{numeric:true})).join(', '))}. A tech added or changed ${all.filter(needChk).length>1?'them':'it'} in a site survey.${boss()?`<div class="row" style="margin-top:6px">${B('typeF','Show them','sm','nochk')}</div>`:''}</div>`:''}${all.some(labOff)?`<div class="hint" style="background:var(--warn-soft);color:var(--warn)"><b>Label does not match the number:</b> ${esc(all.filter(labOff).map(u=>u.tag+' (label says '+u.labTxt+')').join(', '))}. Open each one to check.</div>`:''}${nlab?`<div class="hint" style="background:var(--warn-soft);color:var(--warn)"><b>${nlab} unit${nlab>1?'s still need':' still needs'} a number label:</b> ${esc(all.filter(u=>u.labeled===false).map(u=>u.tag).sort((a,b)=>a.localeCompare(b,undefined,{numeric:true})).join(', '))}. Put the number on each one, then open it and tap Label is on now.<div class="row" style="margin-top:6px">${B('typeF','Show them','sm','nolab')}${canSv()?B('labels','Print labels','sm',id):''}</div></div>`:''}<div class="row chipscroll">${['All',...TN.filter(t=>all.some(u=>hasK(u,t)))].map(t=>B('typeF',t==='All'?'All '+all.length:t+'s '+all.filter(u=>hasK(u,t)).length,'chip'+(ui.typeF===t?' on':''),t)).join('')}${FEATS.filter(f=>!TN.includes(f)&&all.some(u=>hasK(u,f))).map(f=>B('typeF',f+' '+all.filter(u=>hasK(u,f)).length,'chip'+(ui.typeF===f?' on':''),f)).join('')}${nlab?B('typeF','No label '+nlab,'chip'+(ui.typeF==='nolab'?' on':''),'nolab'):''}${all.some(needChk)?B('typeF','Needs a check '+all.filter(needChk).length,'chip'+(ui.typeF==='nochk'?' on':''),'nochk'):''}</div>
  ${us.length?`<div class="meta">Tap units to pick them. Hold one to open it.</div>`:''}${groupT(us).map(([t,g])=>`<div class="row between"><h2>${t}s</h2>${B('uselAll',g.every(u=>(ui.usel||[]).includes(u.id))?'Unpick':'Pick all','ghost sm',g.map(u=>u.id).join(','))}</div><div class="tiles">${g.map(u=>`<button type="button" class="tile ${u.status}${(ui.usel||[]).includes(u.id)?' picked':''}" data-a="usel" data-v="${u.id}" data-lp="unit" aria-pressed="${(ui.usel||[]).includes(u.id)}">${esc(u.tag)}${unitBuilding(l,u)?'<small>'+esc(unitBuilding(l,u))+'</small>':''}<small>${SW[u.status]}${u.labeled===false?' · no label':labOff(u)?' · label does not match':''}${needChk(u)?' · needs a check':''}${S.partreq.some(r=>r.unit===u.id&&['requested','ordered','ready'].includes(r.status))?'</small><small class="pt">Part '+(S.partreq.some(r=>r.unit===u.id&&r.status==='ready')?'here':'waiting'):''}</small>${tileMore(u)}</button>`).join('')}</div>`).join('')||('<div class="empty">No units here yet.</div>'+(canSv()&&!all.length?svCard(id)+addUnitsCard(id):''))}`}
  ${open.length?'<h2>Open work here</h2>'+open.map(w=>card(w,false,1)).join(''):''}
  ${custHist(id)}
- ${canLoc()&&!viewing()?`<details class="card lsec"><summary><h2>Customer details</h2></summary><div class="grid2"><label class="f">Name<input id="lnm" data-lf="${id}|name" value="${esc(l.name)}"></label><label class="f">Site<input id="lst" data-lf="${id}|site" value="${esc(l.site||'')}"></label></div><label class="f">Who is in charge of this customer<select id="llead" data-lf="${id}|lead"><option value="">Nobody picked</option>${S.people.filter(p=>['super','admin','foreman'].includes(p.role)).map(p=>`<option value="${p.id}"${l.lead===p.id?' selected':''}>${esc(p.name)} · ${esc(pTitle(p))}</option>`).join('')}</select></label><div class="meta">They make sure the work here gets done. They show first when a tech asks the team for help.</div>${role()==='admin'?`<div class="row between" style="align-items:center"><span class="meta">Removing hides the customer and their units. Past orders stay.</span>${B('archLoc',ui.arch===id?'Tap again to remove':'Remove customer','danger sm',id)}</div>`:''}</details>`:''}
+ ${canLoc()&&!viewing()?`<details class="card lsec"><summary><h2>Customer details</h2></summary><div class="grid2">${canRenameSite(l)?B('siteName','Edit name','ghost',id):''}<label class="f">Site<input id="lst" data-lf="${id}|site" value="${esc(l.site||'')}"></label></div><label class="f">Who is in charge of this customer<select id="llead" data-lf="${id}|lead"><option value="">Nobody picked</option>${S.people.filter(p=>['super','admin','foreman'].includes(p.role)).map(p=>`<option value="${p.id}"${l.lead===p.id?' selected':''}>${esc(p.name)} · ${esc(pTitle(p))}</option>`).join('')}</select></label><div class="meta">They make sure the work here gets done. They show first when a tech asks the team for help.</div>${role()==='admin'?`<div class="row between" style="align-items:center"><span class="meta">Removing hides the customer and their units. Past orders stay.</span>${B('archLoc',ui.arch===id?'Tap again to remove':'Remove customer','danger sm',id)}</div>`:''}</details>`:''}
  ${clockSiteCard(id)}${swapCard(id)}${stUsedCard(id)}<details class="card lsec"${boss()?'':' open'}><summary><h2>Site notes</h2></summary>${boss()?`<label class="f">Address<input id="lad" data-lf="${id}|addr" value="${esc(l.addr||'')}" placeholder="Street, city" autocomplete="off"></label><label class="f">Access, keys, ladders, safety<textarea id="la" rows="2" data-lf="${id}|access">${esc(l.access)}</textarea></label><label class="check"><input type="checkbox" id="lshare" data-lshare="${id}"${l.shared?' checked':''}>Parts swap with their maintenance</label><div class="meta">Only for customers you trade parts with, like Gavina. Leave it off everywhere else: we bill every part we use there, as normal. When on, techs check their stock first, parts of theirs are not billed, and the swap card keeps score.</div><label class="f">On-site contact<input id="lc" data-lf="${id}|contact" value="${esc(l.contact)}" placeholder="Name and title"></label><div class="grid2"><label class="f">Contact phone<input id="lcp" type="tel" inputmode="tel" data-lf="${id}|cphone" value="${esc(l.cphone||'')}"></label><label class="f">Contact email<input id="lce" type="email" inputmode="email" data-lf="${id}|cemail" value="${esc(l.cemail||'')}"></label></div>`:`${l.addr?`<div>${esc(l.addr)}</div>`:''}<div>${esc(l.access)||'No notes yet.'}</div>${l.contact?`<div class="meta">Contact: ${esc(l.contact)}</div>`:''}`}<div class="meta">Techs see these notes at the top of every job here.</div></details>
  ${acctAdmin()?`<details class="card lsec"><summary><h2>Billing for this customer</h2></summary><label class="f">Bill to (name and email for invoices)<input id="lbt" data-blf="${id}|billto" value="${esc(BL(id).billto||'')}" placeholder="Accounts payable, ap@customer.com"></label><select id="lb" data-lbill="${id}" aria-label="Billing type">${Object.entries(BILLN).map(([k,t])=>`<option value="${k}"${BL(id).bill===k?' selected':''}>${t}</option>`).join('')}</select>${BL(id).bill==='flat'?`<label class="f">Set price per visit<input id="lfl" type="number" inputmode="decimal" data-blf="${id}|flat" value="${BL(id).flat||0}"></label>`:''}${BL(id).bill==='contract'?agSetup(id):''}${custRates(id)}<div class="f">Trip charge</div><div class="row">${B('blTrip','On every visit','chip'+(tripAuto(id)?' on':''),id+'|all')}${B('blTrip','Only when we add it','chip'+(tripAuto(id)?'':' on'),id+'|ask')}</div><div class="meta">${BL(id).bill==='contract'?'Each visit shows $0 on its invoice. Bill the monthly price once a month from here.'+(BL(id).partsIn?' Parts and refrigerant are included too.':' Parts and refrigerant are still billed on the visit.'):BL(id).bill==='flat'?'One set price per visit. Parts and refrigerant are billed on top. Work with no parts, like cleaning filters or power washing, is just the set price.':(tripAuto(id)?'Trip charge, hours':'Hours')+' times the labor rate, then parts and refrigerant.'+(tripAuto(id)?'':' Add a trip charge on the invoice when you charge one.')}</div><label class="f">Follow up on unpaid invoices after (days)<input id="lfu" type="number" min="1" inputmode="numeric" data-blf="${id}|fu" value="${esc(String(BL(id).fu||''))}" placeholder="${+PR().fuDays>0?PR().fuDays:30}, same as everyone"></label>${qbSiteBox(id)}</details>`:''}
  ${boss()&&S.units.some(u=>u.loc===id&&!u.retired)?addUnitsCard(id):''}${boss()?retiredCard(id):''}`;
@@ -3006,7 +3022,7 @@ const TR=[
  'Sticks and pipe: type each length you need and how many. The app shows the fewest sticks and what to cut from each one.']},
 {id:'places',t:'Locations and units',w:'all',s:[
  'Open Locations and tap a customer.',
- 'Units show as tiles, or as a Blueprint of the roof, inside and outside. Tap any unit to see its details, photos and history.',
+ 'Units show as tiles, or as a map of the roof, inside and outside. Tap any unit to see its details, photos and history.',
  'Each unit shows Good, Needs work, Down or Not checked, and when it was last done. Not checked means someone found the unit but nobody has looked it over yet.',
  'Tap Edit history on a unit or job to see who changed what and when.']},
 {id:'survey',t:'Site survey for a new customer',w:'all',s:[
@@ -9420,7 +9436,7 @@ function render_(){
  if(![...tabs.map(t=>t[0]),'work','place','plan','team','day','walk','quotes','quote','parts','edits','survey','labels','cut','duct','train','ureport','chat','perms','tools','calc','clock','clockout'].includes(cur().v)||!tabs.some(t=>t[0]===stack[0].v))stack=[{v:home()}];
  const c=cur();
  if(sheet&&sheet.k==='unit'&&!S.units.some(o=>o.id===sheet.id))sheet=null;
- /* Full-screen blueprint: hide the app header and tabs. Leaving it puts the inline designer back the way it was. */
+ /* Full-screen map: hide the app header and tabs. Leaving it puts the inline designer back the way it was. */
  if(c.v!=='plan'&&document.body.classList.contains('fsmode')){fsAbort('',true);fsTimers();ui.fsH={};ui.bpDraft=null;ui.design=!!ui.fsPrevDesign;ui.mapMove=false;ui.fsDraw=null;ui.fsPick=null;ui.fsDel=null;ui.selArea=null}
  document.documentElement.classList.toggle('fslock',c.v==='plan');
  document.body.classList.toggle('fsmode',c.v==='plan');
@@ -9435,7 +9451,7 @@ function render_(){
  mountMap();fsMount();
  screenTransition(c,tabs);
  const st=sheetEl.querySelector('.sheet')?.scrollTop||0;
- patch(sheetEl,sheet?`<div class="sheetwrap${sheet.fresh?' anim':''} sk-${sheet.k}" data-a="close"><div class="sheet" role="dialog" aria-modal="true"><div class="grab"></div>${sheet.k==='sentOrder'?sentOrder(sheet.id):sheet.k==='recv'?shRecv():sheet.k==='search'?shSearch():sheet.k==='person'?shPerson(sheet.id):sheet.k==='contacts'?shContacts():sheet.k==='cat'?shCat():sheet.k==='rev'?shRev():sheet.k==='bulk'?shBulk():sheet.k==='blist'?shBList(sheet.id):sheet.k==='pqd'?shPq(sheet.id):sheet.k==='bchk'?shBchk(sheet.id):sheet.k==='std'?shStd(sheet.id):sheet.k==='stmatch'?shStMatch():sheet.k==='diag'?shDiag():sheet.k==='buy'?shBuy():sheet.k==='preq'?shReq():sheet.k==='stock'?shStock():sheet.k==='task'?shTask():sheet.k==='walk'?shWalk():sheet.k==='viewas'?shViewAs():sheet.k==='menu'?shMenu():sheet.k==='qblink'?shQbLink():sheet.k==='mails'?shMails():sheet.k==='plateai'?shPlateAI():sheet.k==='new'?shNew():sheet.k==='assign'?shAssign(sheet.id):shUnit(sheet.id)+edLink('units',sheet.id)}</div></div>`:'');
+ patch(sheetEl,sheet?`<div class="sheetwrap${sheet.fresh?' anim':''} sk-${sheet.k}" data-a="close"><div class="sheet" role="dialog" aria-modal="true"><div class="grab"></div>${sheet.k==='siteName'?siteNamePanel(sheet):sheet.k==='sentOrder'?sentOrder(sheet.id):sheet.k==='recv'?shRecv():sheet.k==='search'?shSearch():sheet.k==='person'?shPerson(sheet.id):sheet.k==='contacts'?shContacts():sheet.k==='cat'?shCat():sheet.k==='rev'?shRev():sheet.k==='bulk'?shBulk():sheet.k==='blist'?shBList(sheet.id):sheet.k==='pqd'?shPq(sheet.id):sheet.k==='bchk'?shBchk(sheet.id):sheet.k==='std'?shStd(sheet.id):sheet.k==='stmatch'?shStMatch():sheet.k==='diag'?shDiag():sheet.k==='buy'?shBuy():sheet.k==='preq'?shReq():sheet.k==='stock'?shStock():sheet.k==='task'?shTask():sheet.k==='walk'?shWalk():sheet.k==='viewas'?shViewAs():sheet.k==='menu'?shMenu():sheet.k==='qblink'?shQbLink():sheet.k==='mails'?shMails():sheet.k==='plateai'?shPlateAI():sheet.k==='new'?shNew():sheet.k==='assign'?shAssign(sheet.id):shUnit(sheet.id)+edLink('units',sheet.id)}</div></div>`:'');
  if(sheet){const se=sheetEl.querySelector('.sheet');if(!sheet.fresh)se.scrollTop=st;else se.scrollTop=0;sheet.fresh=0}
  if(ui.restoreY!=null){const y=ui.restoreY;ui.restoreY=null;restoreBoard();void document.documentElement.scrollHeight;scrollTo(0,y);
   const tok=ui.scrollTok={c:cur(),n:stack.length,sh:!!sheet};requestAnimationFrame(()=>{if(ui.scrollTok!==tok)return;ui.scrollTok=null;if(cur()!==tok.c||stack.length!==tok.n||!!sheet!==tok.sh)return;if(Math.abs(scrollY-y)>2)scrollTo(0,y)})}
@@ -9543,6 +9559,11 @@ if(a==='chatLeave'){if(viewing())return;if(!confirm('Leave this chat? You will s
   case 'wk':ui.wk=+v;ui.day=v==='0'?today():D(+v*7);break;
   case 'place':sheet=null;ui.typeF='All';ui.move=false;ui.mv=null;ui.design=false;ui.mapMove=false;go('place',v);break;
   case 'typeF':ui.typeF=v;break;
+  case 'siteName':{
+   const l=S.locs.find(x=>x.id===v);
+   if(!canRenameSite(l)||cur().v!=='place'||cur().a!==v)return;
+   sheet={k:'siteName',id:v,original:l.name,actor:S.me,fresh:1};break}
+  case 'siteNameSave':{const error=renameSite(v,val('siteNameEdit'));if(error){toast(error);return}break}
   case 'pv':ui.pv=v;ui.move=false;ui.mv=null;break;
   case 'lv':mapRequest++;ui.lv=v;ui.mv=null;ui.selArea=null;ui.mapMove=false;break;
   case 'd3':ui.d3=!ui.d3;ui.move=false;ui.mv=null;break;
