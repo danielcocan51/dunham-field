@@ -199,6 +199,9 @@ body.expanded{overflow:hidden}
  .wrap{width:calc(100% - 16px)}#controls{padding:8px}.choice{padding:4px;font-size:12px;gap:4px}
  #partner{width:78px}#site{font-size:13px}#customer img{width:42px}
 }
+#selection .unitPhoto{display:block;margin:0 0 16px;border-radius:12px;overflow:hidden;background:#f1f5f9;color:#163854;text-align:center;font-size:13px;font-weight:600;text-decoration:none}
+.unitPhoto img{display:block;width:100%;height:clamp(135px,22vh,240px);object-fit:contain;background:#e8edf2}
+.unitPhoto span{display:block;padding:9px}
 </style>
 </head>
 <body>
@@ -395,6 +398,13 @@ function details(u){
   const btn=add(panel,'button','Show on map');btn.className='primary';btn.prepend(icon('map'));btn.style.marginBottom='14px';
   btn.onclick=()=>{onMap=true;refresh();details(u)}
  }
+ if(u.photo){
+  const link=add(panel,'a','');link.className='unitPhoto';link.href=u.photo;
+  link.target='_blank';link.rel='noopener noreferrer';
+  const img=add(link,'img','');img.alt=nameOf(u)+' equipment photo';img.referrerPolicy='no-referrer';
+  img.onerror=()=>{const note=document.createElement('p');note.textContent='Photo unavailable';link.replaceWith(note)};
+  add(link,'span','Open full-size photo ↗');img.src=u.photo
+ }
  const dl=add(panel,'dl','');
  for(const k of cols.slice(3))if(u[k]){
   const c=add(dl,'div','');add(c,'dt',k);add(c,'dd',u[k])
@@ -534,7 +544,7 @@ window.addEventListener('resize',()=>{
  resize=setTimeout(()=>{if(map&&onMap){map.invalidateSize();if(!selected)fit();else details(selected)}},150)
 });
 function show(data){
- units=data.units.map(u=>({...Object.fromEntries(cols.map(k=>[k,clean(u[k])])),x:u.x,y:u.y})).sort((a,b)=>a.Unit.localeCompare(b.Unit,'en',{numeric:true}));
+ units=data.units.map(u=>({...Object.fromEntries(cols.map(k=>[k,clean(u[k])])),photo:/^https:\/\/dunham-photos[.]danielcocan51[.]workers[.]dev\/p\/[a-zA-Z0-9_-]+[.]jpg$/.test(u.photo)?u.photo:null,x:u.x,y:u.y})).sort((a,b)=>a.Unit.localeCompare(b.Unit,'en',{numeric:true}));
  siteMap=data.map;
  // Branding is shown only after the existing inventory access check succeeds.
  const gavina=/^\s*(?:f\.?\s*)?gavi[nñ]a\b/i.test(data.name);
