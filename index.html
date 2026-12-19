@@ -1985,12 +1985,42 @@ function areaGroups(l){const rows=[];LV.forEach(lv=>((l&&l.plan||{})[lv]||[]).fo
  return byB}
 function areaList(l){const g=areaGroups(l);if(!g.size)return '';const named=siteRows(l).length;
  return `<div class="f">Areas</div><div class="arlist">${[...g].map(([b,pm])=>`<div class="argrp"><b>${esc(b||(named?'No building':'This site'))}</b>${[...pm].map(([p,rs])=>`<div class="arpart">${p?`<span class="meta">${esc(p)}</span>`:''}<div class="row">${rs.map(r=>B('fsAreaGo',esc(r.a.label||(r.a.outsideScope?'Red zone':'Area'))+' <span class="meta">'+esc(r.lv)+'</span>','chip'+(r.lv===ui.lv&&ui.selArea===r.a.id?' on':''),r.lv+'|'+r.a.id)).join('')}</div></div>`).join('')}</div>`).join('')}</div>`}
+const LOC_SORT={az:'Name A–Z',za:'Name Z–A',jobs:'Open jobs first',custom:'My order',original:'Original order'};
+const locOrderKey=()=>S.demo?'demo:'+S.me:JSON.stringify([S.uid||S.real,S.me]);
+const locOrderCache=new Map();
+function locOrderPref(){
+ const k=locOrderKey();if(locOrderCache.has(k))return locOrderCache.get(k);
+ let p={};if(!S.demo)try{p=JSON.parse(localStorage.getItem('dunham-loc-order:'+k)||'{}')||{}}catch(_){}
+ const o={sort:Object.hasOwn(LOC_SORT,p.sort)?p.sort:'az',ids:Array.isArray(p.ids)?p.ids.filter(v=>typeof v==='string'):[],arrange:false};locOrderCache.set(k,o);return o
+}
+function locOrderSave(p){
+ if(!S.demo)try{localStorage.setItem('dunham-loc-order:'+locOrderKey(),JSON.stringify({sort:p.sort,ids:p.ids}))}catch(_){toast('Order changed for now. It could not be saved on this device.')}
+}
+function locOrdered(rows,p=locOrderPref()){
+ const a=rows.slice(),az=(x,y)=>String(x.name||'').localeCompare(String(y.name||''),undefined,{numeric:true,sensitivity:'base'})||String(x.site||'').localeCompare(String(y.site||''))||String(x.id).localeCompare(String(y.id));
+ if(p.sort==='original')return a;
+ if(p.sort==='za')return a.sort((x,y)=>az(y,x));
+ if(p.sort==='custom'){const rank=new Map(p.ids.map((v,i)=>[v,i]));return a.sort((x,y)=>(rank.get(x.id)??Infinity)-(rank.get(y.id)??Infinity)||az(x,y))}
+ if(p.sort==='jobs'){const n=new Map();S.work.forEach(w=>{if(w.status!=='done')n.set(w.loc,(n.get(w.loc)||0)+1)});return a.sort((x,y)=>(n.get(y.id)||0)-(n.get(x.id)||0)||az(x,y))}
+ return a.sort(az)
+}
+function locOrderMove(id,step){
+ const p=locOrderPref();if(p.sort!=='custom'||!p.arrange||ui.q.trim()||cur().v!=='places'||![-1,1].includes(step))return false;
+ const ids=locOrdered(S.locs.filter(l=>!l.archived&&!l.ghost),p).map(l=>l.id),i=ids.indexOf(id),j=i+step;
+ if(i<0||j<0||j>=ids.length)return false;
+ [ids[i],ids[j]]=[ids[j],ids[i]];p.ids=ids;locOrderSave(p);return true
+}
+function locOrderBar(p){
+ return `<div class="row between" style="margin:8px 0;gap:8px"><label class="row" style="flex:1;gap:8px"><span class="meta">Sort by</span><select id="locSort" aria-label="Sort locations" style="flex:1;min-width:0">${Object.entries(LOC_SORT).map(([v,t])=>`<option value="${v}"${p.sort===v?' selected':''}>${t}</option>`).join('')}</select></label>${p.sort==='custom'?B('locArrange',p.arrange?'Done':'Reorder','ghost sm'):''}</div>${p.sort==='custom'&&p.arrange?`<div class="meta">${ui.q.trim()?'Clear search to reorder all locations.':'Use the arrows to move a location. Your order is saved on this device.'}</div>`:''}`
+}
 function vPlaces(){
  const words=ui.q.toLowerCase().trim().split(/\s+/).filter(Boolean);
- const ls=S.locs.filter(l=>!l.archived&&words.every(word=>[l.name,l.site,l.addr,...siteRows(l).map(([,n])=>n)].filter(Boolean).join(' ').toLowerCase().includes(word)));
+ const p=locOrderPref(),ls=locOrdered(S.locs.filter(l=>!l.archived&&words.every(word=>[l.name,l.site,l.addr,...siteRows(l).map(([,n])=>n)].filter(Boolean).join(' ').toLowerCase().includes(word))),p),arrange=p.sort==='custom'&&p.arrange&&!words.length;
  return `<div class="row between"><h1>Locations</h1><span class="row" style="flex-wrap:nowrap">${S.units.some(u=>!u.retired)?B('rep','Report','ghost sm','all'):''}${canLoc()&&!viewing()&&!(ui.addLoc||msg||!S.locs.some(l=>!l.archived))?B('addLocOpen',I.plus+'Add','primary icon'):''}</span></div>${canLoc()&&!viewing()&&(ui.addLoc||msg||!S.locs.some(l=>!l.archived))?`<div class="card"><div class="wtop"><h3>Add a location</h3>${ui.addLoc&&!msg&&S.locs.some(l=>!l.archived)?B('addLocX','Cancel','ghost sm'):''}</div><input id="ln" list="locn" autocomplete="off" placeholder="Customer or building name" aria-label="Location name"><datalist id="locn">${[...new Map(S.locs.map(l=>[nk(l.name),l.name])).values()].map(n=>`<option value="${esc(n)}">`).join('')}</datalist><input id="ls" placeholder="Site, like Main plant" aria-label="Site"><input id="lnad" placeholder="Address (optional)" aria-label="Address" autocomplete="off">${msg?`<div class="err">${msg}</div>`:''}<div class="row">${canSv()?B('addLoc','Add and start site survey','primary grow','sv')+B('addLoc','Just add it','',''):B('addLoc','Add it','primary grow','')}</div>${canSv()?'<div class="meta">The site survey walks you through every unit: its number, where it sits, and photos.</div>':''}</div>`:''}<input id="q" type="search" placeholder="Customer, building or address" value="${esc(ui.q)}" aria-label="Search locations">
+ ${locOrderBar(p)}
  ${role()==='tech'&&!viewing()?B('walk',I.check+'Walk-through','icon'):''}
- ${ls.map(l=>{const us=S.units.filter(u=>!u.retired&&u.loc===l.id),bad=us.filter(u=>u.status==='Needs'||u.status==='Down').length,unk=us.filter(u=>!isChecked(u)).length,down=us.some(u=>u.status==='Down'),open=S.work.filter(w=>w.loc===l.id&&w.status!=='done').length;
+ ${ls.map((l,i)=>{const us=S.units.filter(u=>!u.retired&&u.loc===l.id),bad=us.filter(u=>u.status==='Needs'||u.status==='Down').length,unk=us.filter(u=>!isChecked(u)).length,down=us.some(u=>u.status==='Down'),open=S.work.filter(w=>w.loc===l.id&&w.status!=='done').length;
+  if(arrange)return `<div class="row" style="border-bottom:1px solid var(--line);padding:8px 0;gap:8px"><div style="flex:1;min-width:0;overflow-wrap:anywhere"><b>${esc(l.name)}</b>${l.site?`<div class="meta">${esc(l.site)}</div>`:''}</div><button type="button" data-a="locMove" data-v="${esc(l.id)}|-1" aria-label="Move ${esc(l.name)} up" style="min-width:48px;min-height:48px"${i===0?' disabled':''}>↑</button><button type="button" data-a="locMove" data-v="${esc(l.id)}|1" aria-label="Move ${esc(l.name)} down" style="min-width:48px;min-height:48px"${i===ls.length-1?' disabled':''}>↓</button></div>`;
   return `<button type="button" class="card place" data-a="place" data-v="${l.id}"><span class="wtop"><span class="ttl">${esc(l.name)}</span>${bad?pill(down?'p-Down':'p-Needs',bad+(bad>1?' need':' needs')+' attention'):us.length&&!unk?pill('p-Good','All good'):''}</span><span class="meta">${l.site?esc(l.site)+' · ':''}${l.addr?esc(l.addr)+' · ':''}${us.length?us.length+' unit'+(us.length>1?'s':''):'No units yet'}${unk?' · '+unk+' not checked':''}${open?' · '+open+' open job'+(open>1?'s':''):''}</span></button>`}).join('')}
  ${ls.length?'':'<div class="empty">No location matches that search.</div>'}
  `;
@@ -9557,6 +9587,8 @@ if(a==='chatLeave'){if(viewing())return;if(!confirm('Leave this chat? You will s
   case 'bList':sheet={k:'blist',id:v,fresh:1};break;
   case 'day':ui.day=v;break;
   case 'wk':ui.wk=+v;ui.day=v==='0'?today():D(+v*7);break;
+  case 'locArrange':{const p=locOrderPref();if(cur().v!=='places'||p.sort!=='custom')return;p.arrange=!p.arrange;break}
+  case 'locMove':{if(!locOrderMove(x,+y))return;break}
   case 'place':sheet=null;ui.typeF='All';ui.move=false;ui.mv=null;ui.design=false;ui.mapMove=false;go('place',v);break;
   case 'typeF':ui.typeF=v;break;
   case 'siteName':{
@@ -9871,6 +9903,7 @@ document.addEventListener('input',e=>{
 });
 document.addEventListener('change',e=>{
  const t=e.target;
+ if(t.id==='locSort'){if(cur().v!=='places'||!Object.hasOwn(LOC_SORT,t.value))return;const p=locOrderPref();if(t.value==='custom'&&!p.ids.length)p.ids=locOrdered(S.locs.filter(l=>!l.archived),p).map(l=>l.id);p.sort=t.value;p.arrange=false;locOrderSave(p);render();return}
  if(t.id==='va'){if(S.demo&&!demoAllowed(t.value))return;if(t.value===S.real){location.reload();return}S.me=t.value;sheet=null;stack=[{v:home()}];anim=true;msg='';scrollTo(0,0);render();return}
  if(stChange(t))return;
  if(t.dataset.edwho){ui.edWho=t.value;ui.edN=50;render();return}if(t.dataset.edt){ui.edT=t.value;ui.edN=50;render();return}
