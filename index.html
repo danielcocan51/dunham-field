@@ -1271,7 +1271,7 @@ addEventListener('online',()=>{if(S.offline)refreshAll('online')});
 addEventListener('pagehide',()=>{if(S.me&&!S.demo&&!viewing())keepPending(true)});
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')hiddenAt=Date.now();else if(S.me&&!S.demo&&!picking()&&(S.offline||Date.now()-hiddenAt>5*60e3)&&hiddenAt)refreshAll('back')});
 setInterval(()=>{if(S.offline&&navigator.onLine)refreshAll('retry')},30000);
-function showDown(){booting=false;document.getElementById('page').innerHTML=`<div class="card" style="margin-top:30px;text-align:center"><h1>No connection</h1><div class="meta">Field could not reach the server${navigator.onLine?'':' because this phone is offline'}. Reconnect to check your latest changes.</div><button type="button" class="primary" onclick="location.reload()">Try again</button><button type="button" class="ghost" onclick="location.hash='demo';location.reload()">Open the demo instead</button></div>`}
+function showDown(){booting=false;document.getElementById('page').innerHTML=`<div class="card" style="margin-top:30px;text-align:center"><h1>No connection</h1><div class="meta">Field could not reach the server${navigator.onLine?'':' because this phone is offline'}. Reconnect to check your latest changes.</div><button type="button" class="primary" onclick="location.reload()">Try again</button></div>`}
 window.addEventListener('error',e=>{if(!S.me)return;console.error(e.error||e.message);try{toast('Something went wrong. Check the save status before leaving.')}catch(_){} });
 window.addEventListener('unhandledrejection',e=>{console.warn('rejected',e.reason)});
 
@@ -6952,7 +6952,7 @@ function showLogin(note){
  booting=false;
  whoEl.innerHTML='';navEl.innerHTML='';sheetEl.innerHTML='';
  pageEl.innerHTML=`<div class="card" style="margin-top:24px"><h1>Sign in</h1><div class="meta">Use the email listed in Team.</div>
- <input id="le" type="email" autocomplete="email" inputmode="email" placeholder="you@dunhamhvac.com" aria-label="Email" value="${esc(loginEmail)}"><input id="lpw" type="password" autocomplete="current-password" placeholder="Password" aria-label="Password">${note?`<div class="err">${esc(note)}</div>`:''}<button type="button" class="primary" data-a="loginpw">Sign in</button><button type="button" class="ghost" data-a="login">Email me a sign-in link</button><div class="meta">Signed in elsewhere? Open Menu → Change password there. Otherwise, an authorized admin can use Team → New password.</div><div class="meta"><a href="privacy.html" target="_blank" rel="noopener">Privacy policy</a> · <a href="eula.html" target="_blank" rel="noopener">License agreement</a></div></div><div class="card"><h2>See it in action</h2><div class="meta">Try a sample company with jobs, reports and invoices. No sign-in needed and nothing is saved.</div>${B('demo','Open the demo','')}</div>`;
+ <input id="le" type="email" autocomplete="email" inputmode="email" placeholder="you@dunhamhvac.com" aria-label="Email" value="${esc(loginEmail)}"><input id="lpw" type="password" autocomplete="current-password" placeholder="Password" aria-label="Password">${note?`<div class="err">${esc(note)}</div>`:''}<button type="button" class="primary" data-a="loginpw">Sign in</button><button type="button" class="ghost" data-a="login">Email me a sign-in link</button><div class="meta">Signed in elsewhere? Open Menu → Change password there. Otherwise, an authorized admin can use Team → New password.</div><div class="meta"><a href="privacy.html" target="_blank" rel="noopener">Privacy policy</a> · <a href="eula.html" target="_blank" rel="noopener">License agreement</a></div></div>`;
 }
 function showCode(note){
  pageEl.innerHTML=`<div class="card" style="margin-top:24px"><h1>Check your email</h1><div class="meta">Check <b>${esc(loginEmail)}</b> and your spam folder. Open the latest sign-in link or enter the code below.</div>
@@ -7321,13 +7321,17 @@ async function enterDemo(){
    if(!error&&data)person=mapPerson(data)
   }
  }catch(e){}finally{booting=false}
- if(!S.me)startDemo(person)
+ if(S.me)return;
+ if(person&&['admin','super','office','foreman','tech'].includes(person.role))return startDemo(person);
+ history.replaceState(null,'',location.pathname+location.search);
+ return boot()
 }
 function demoAccountList(){
  const people=[...S.people,...(S.custs||[])].filter(x=>demoAllowed(x.id));
  return '<h1>Demo accounts</h1><div class="meta">Practice with sample data using your account permissions.</div><div class="people">'+people.map(p=>`<button type="button" class="person${p.id===S.me?' on':''}" data-a="viewas" data-v="${esc(p.id)}"><b>${esc(p.name)}</b><span class="meta">${esc(p.role==='customer'?(hasEquipment(p)?'Customer · Equipment and messages':'Customer · Messages only'):p.acct_admin?'Accounting admin':roleName(p.role))}</span></button>`).join('')+'</div>'+B('exitdemo','Exit demo','ghost')
 }
-function startDemo(person=null){
+function startDemo(person){
+ if(!person||person.role==='customer')return;
  const preview=demoPreview();
  demoCust=custPeek(person);
  S.demo=true;S.feed=[];feedMine=[];uidSeed=1;demoSeed();S.me=S.real='daniel';chDemo();S.real=demoAccounts(person);S.me=demoAllowed(preview)?preview:S.real;
