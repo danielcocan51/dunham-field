@@ -1927,7 +1927,7 @@ function vSched(){
 const siteRows=l=>Object.entries(l?.siteBuildings||{}).filter(([id,n])=>/^b[a-z0-9_-]+$/i.test(id)&&typeof n==='string'&&n.trim());
 const siteName=(l,id)=>siteRows(l).find(([k])=>k===id)?.[1]||'';
 const unitBuilding=(l,u)=>siteName(l,l?.buildingUnits?.[u.id]);
-const siteCan=l=>l&&!l.archived&&!l.ghost&&canLoc()&&boss()&&!viewing()&&cur().a===l.id;
+const siteCan=l=>l&&!l.archived&&!l.ghost&&fsCan()&&cur().a===l.id;
 function buildingPicker(l,key,old,desc){
  if(!siteRows(l).length||!siteCan(l))return '';
  return `<select style="font-size:16px;min-height:48px;min-width:0" aria-label="Building for ${esc(desc)}" data-level="${esc(ui.lv||'')}" data-sitepick="${esc(key)}" data-owner="${esc(l.id)}" data-prior="${esc(old||'')}"><option value="">No building assigned</option>${siteRows(l).map(([id,n])=>`<option value="${esc(id)}"${id===old?' selected':''}>${esc(n)}</option>`).join('')}</select>`
@@ -1948,7 +1948,7 @@ function siteAdd(l,name){
  if(!name||name.length>60||rows.some(([,n])=>n.toLowerCase()===name.toLowerCase())){toast('Enter a new building name.');return false}
  const id='b'+uid();if(l.siteBuildings?.[id])return false;
  l.siteBuildings={...l.siteBuildings,[id]:name};
- if(!l.site||l.site===rows.length+' building'+(rows.length===1?'':'s'))l.site=(rows.length+1)+' building'+(rows.length?'s':'');
+ if((['super','admin','foreman'].includes(me()?.role)||permOf(me(),'locs')===true)&&(!l.site||l.site===rows.length+' building'+(rows.length===1?'':'s')))l.site=(rows.length+1)+' building'+(rows.length?'s':'');
  save();return true
 }
 function sitePick(t){
@@ -2128,7 +2128,7 @@ function bpReferences(lid,lv,k){
  const l=L(lid);if(!l||l.ghost)return '';
  return bpLayers(lv).filter(n=>n!==lv).map(n=>{
   const shapes=((l.plan||{})[n]||[]).map(a=>bpShape(a,n,false,true)).join('');
-  const dots=fsUnits(lid).filter(u=>lvOf(u)===n&&u.x!=null&&u.y!=null).map(u=>`<g class="bprefdot" data-x="${u.x*4}" data-y="${u.y*2.6}" transform="translate(${u.x*4} ${u.y*2.6}) scale(${1.2/(k||1)})"><circle r="3" fill="none" stroke="${bpColors[n]}" stroke-width="1.5"/></g>`).join('');
+  const dots=fsUnits(lid).filter(u=>lvOf(u)===n&&u.x!=null&&u.y!=null).map(u=>`<g class="bprefdot" data-x="${u.x*4}" data-y="${u.y*2.6}" transform="translate(${u.x*4} ${u.y*2.6}) scale(${1.2/(k||1)})"><circle r="3" fill="none" stroke="${bpColors[n]}" stroke-width="1.5" stroke-opacity="${ui.bpDim?.4:1}"/></g>`).join('');
   return `<g aria-hidden="true" class="bpref" pointer-events="none" opacity=".68">${shapes}${dots}</g>`
  }).join('')
 }
@@ -2144,7 +2144,7 @@ function bpMarker(u,x,y,sel,full,sc){
   else label=`<g pointer-events="none"><path d="M${dx*5} ${Math.sign(dy)*5}L${dx*15} ${dy}" stroke="#fff" stroke-width="1.3"/>${box(tx,dy)}</g>`}
  return `<title>${esc(u.tag)} · ${unplaced?'Unplaced':SW[u.status]||'Unknown'}</title><circle class="mkr" r="${full?13.5:18}" fill="transparent" stroke="none"/>
   ${sel||picked?'<circle r="8" fill="none" stroke="white" stroke-width="1.8"/>':''}
-  <circle r="4.5" fill="none" stroke="#071b2e" stroke-width="4"/><circle r="4.5" fill="none" stroke="${c}" stroke-width="2.25" ${unplaced?'stroke-dasharray="3 4"':''}/>
+  <circle r="4.5" fill="none" stroke="#071b2e" stroke-width="4" stroke-opacity="${ui.bpDim&&!sel&&!picked?.3:1}"/><circle r="4.5" fill="none" stroke="${c}" stroke-width="2.25" stroke-opacity="${ui.bpDim&&!sel&&!picked?.4:1}" ${unplaced?'stroke-dasharray="3 4"':''}/>
   ${unplaced?'<text y="2.5" fill="#fff" font-size="7" font-weight="800" text-anchor="middle">?</text>':''}${label}`
 }
 function marks(us,lv){
@@ -2159,7 +2159,7 @@ function fsMarks(us,lv,k,selId){
   return `<g class="mk fsmk${sel?' sel':''}" data-fsu="${u.id}" data-x="${x*4}" data-y="${y*2.6}" transform="translate(${x*4} ${y*2.6}) scale(${ms})" aria-label="${esc(u.tag)}, ${SW[u.status]||'Unknown'}">${bpMarker(u,x,y,sel,true,ms)}</g>`}).join('')
 }
 function bpOptions(){
- return `<div class="row">${B('fsNames',ui.bpNames?'Hide tags':'Show tags','chip'+(ui.bpNames?' on':''))}${OUTDOOR.includes(ui.lv)?B('fsSolo',ui.bpSolo?'Show all levels':'Isolate '+ui.lv,'chip'+(ui.bpSolo?' on':'')):''}${fsOn()&&OUTDOOR.includes(ui.lv)&&locSee()?B('fsTeam',ui.fsTeamOff?'Show people':'Hide people','chip'+(ui.fsTeamOff?'':' on')):''}${fsOn()&&OUTDOOR.includes(ui.lv)&&!locShare()&&'geolocation' in navigator?B('fsMe',ui.fsMe?'Hide where I am':'Show where I am','chip'+(ui.fsMe?' on':'')):''}</div>`
+ return `<div class="row">${B('fsDim',ui.bpDim?'Solid units':'Dim units','chip'+(ui.bpDim?' on':''))}${B('fsNames',ui.bpNames?'Hide tags':'Show tags','chip'+(ui.bpNames?' on':''))}${OUTDOOR.includes(ui.lv)?B('fsSolo',ui.bpSolo?'Show all levels':'Isolate '+ui.lv,'chip'+(ui.bpSolo?' on':'')):''}${fsOn()&&OUTDOOR.includes(ui.lv)&&locSee()?B('fsTeam',ui.fsTeamOff?'Show people':'Hide people','chip'+(ui.fsTeamOff?'':' on')):''}${fsOn()&&OUTDOOR.includes(ui.lv)&&!locShare()&&'geolocation' in navigator?B('fsMe',ui.fsMe?'Hide where I am':'Show where I am','chip'+(ui.fsMe?' on':'')):''}</div>`
 }
 const bpTools={outline:'Trace outline',box:'Rectangle',hatch:'Access hatch',dash:'Dashed zone',exclude:'Red zone · outside scope'};
 function bpMenu(){return `<div class="bpchoices">${Object.entries(bpTools).map(([kind,title])=>B('fsTrace',title,kind==='outline'?'primary':'',kind)).join('')}</div>`}
@@ -2290,17 +2290,17 @@ document.addEventListener('pointerdown',e=>{
  else if(hd){const a=plan.find(x=>x.id===hd.dataset.handle);drag={k:'size',a,rect:hd.parentNode,hd}}
  else if(ar){const a=plan.find(x=>x.id===ar.dataset.area);ui.selArea=a.id;drag={k:'area',a,el:ar,ox:p.x-a.x*4,oy:p.y-a.y*2.6,x0:a.x,y0:a.y}}
  else{if(ui.selArea){ui.selArea=null;render()}return}
- drag.svg=svg;drag.moved=false;drag.sx=e.clientX;drag.sy=e.clientY;try{svg.setPointerCapture(e.pointerId)}catch(err){}e.preventDefault();
+ drag.prior=drag.a?{x:drag.a.x,y:drag.a.y,w:drag.a.w,h:drag.a.h}:null;drag.lid=lid;drag.level=ui.lv;drag.by=S.me;drag.svg=svg;drag.moved=false;drag.sx=e.clientX;drag.sy=e.clientY;try{svg.setPointerCapture(e.pointerId)}catch(err){}e.preventDefault();
 });
 document.addEventListener('pointermove',e=>{
- if(!drag)return;if(Math.abs(e.clientX-drag.sx)+Math.abs(e.clientY-drag.sy)>4)drag.moved=true;if(!drag.moved)return;
+ if(!drag)return;if(!fsCan()||cur().a!==drag.lid||ui.lv!==drag.level||S.me!==drag.by){if(drag.prior)Object.assign(drag.a,drag.prior);drag=null;render();return}if(Math.abs(e.clientX-drag.sx)+Math.abs(e.clientY-drag.sy)>4)drag.moved=true;if(!drag.moved)return;
  const p=svgPt(drag.svg,e),cl=(v,a,b)=>Math.max(a,Math.min(b,v));
  if(drag.k==='unit'){drag.x=cl(p.x-drag.ox,10,390);drag.y=cl(p.y-drag.oy,10,250);drag.el.setAttribute('transform',`translate(${drag.x} ${drag.y})`)}
  if(drag.k==='area'){const a=drag.a;a.x=cl((p.x-drag.ox)/4,0,100-a.w);a.y=cl((p.y-drag.oy)/2.6,0,100-a.h);drag.el.setAttribute('transform',`translate(${(a.x-drag.x0)*4} ${(a.y-drag.y0)*2.6})`)}
  if(drag.k==='size'){const a=drag.a;a.w=cl(p.x/4-a.x,.2,100-a.x);a.h=cl(p.y/2.6-a.y,.2,100-a.y);bpSize(drag.rect,a,a.w,a.h);drag.hd.setAttribute('x',(a.x+a.w)*4-9);drag.hd.setAttribute('y',(a.y+a.h)*2.6-9)}
 });
 document.addEventListener('pointerup',e=>{
- if(!drag)return;const d=drag;drag=null;
+ if(!drag)return;const d=drag;drag=null;if(!fsCan()||cur().a!==d.lid||ui.lv!==d.level||S.me!==d.by){if(d.prior)Object.assign(d.a,d.prior);render();return}
  if(d.k==='unit'){if(!d.moved){sheet={k:'unit',id:d.id,fresh:1};render();return}const u=U(d.id);u.x=d.x/4;u.y=d.y/2.6;u.lv=ui.lv}
  save();render();
 });
@@ -2393,7 +2393,9 @@ function teamNowCard(){if(!locSee())return '';const xs=locFresh();if(!xs.length&
 /* Discard any finger gesture in progress. A drag goes back to where it started and nothing is saved. */
 function fsAbort(m,quiet){const d=fsGest;fsGest=null;fsDragCls(0);fsPtrs.clear();fsG.busy=0;if(d&&d.k==='obj'){fsDragUndo(d,true);if(m)toast(m);if(!quiet)render()}}
 function fsTimers(){clearTimeout(ui.fsMT);clearTimeout(ui.fsWT);ui.fsMT=ui.fsWT=0}
-const fsCan=()=>boss()&&!viewing();
+const canMapPerson=p=>!!p&&!p.ghost&&p.role!=='customer'&&(permOf(p,'maps')??['super','admin','foreman'].includes(p.role));
+const fsCan=()=>!viewing()&&canMapPerson(me())&&(!['place','plan'].includes(cur().v)||!!(L(cur().a)&&!L(cur().a).ghost&&!L(cur().a).archived));
+const mapCanAdd=()=>fsCan()&&(canSv()||['super','admin','foreman'].includes(me()?.role));
 const fsOn=()=>cur().v==='plan';
 /* Contain native vertical scroll in the panel that received the touch.
    Keep map gestures, profile sheets, taps and touch outside the editor independent. */
@@ -2463,7 +2465,7 @@ function fsStep(back){const h=fsHist(),from=back?h.u:h.r,to=back?h.r:h.u,e=from[
  if(e.t==='unit'){const u=ix('u',S.units,e.id),now=u&&{x:u.x??null,y:u.y??null,lv:u.lv??null};
   if(!u||u.ghost||u.retired||u.loc!==e.lid||lvOf(u)!==e.lv||!fsSame(now,want))return drop((u&&!u.ghost?u.tag:'That unit')+' changed since. Nothing undone.');
   if(put.x==null){delete u.x;delete u.y}else{u.x=put.x;u.y=put.y}if(put.lv==null)delete u.lv;else u.lv=put.lv;fsView().sel=u.id}
- if(e.t==='new'){const u=ix('u',S.units,e.id);
+ if(e.t==='new'){if(!mapCanAdd())return;const u=ix('u',S.units,e.id);
   if(!u||u.ghost||u.loc!==e.lid||lvOf(u)!==e.lv||!fsSame(fsUnitAt(u),e.to)||(back?!!u.retired:!u.retired))return drop((u&&!u.ghost?u.tag:'That unit')+' changed since. Nothing undone.');
   if(back&&(u.make||u.model||u.serial||u.photo||u.plate||u.history.length>1||u.tag!==e.tag&&e.tag))return drop(u.tag+' has details now. Nothing undone. Retire it from its profile if it is not there.');
   if(back){u.retired=true;if(fsView().sel===u.id)fsView().sel=null;if(ui.fsJust===u.id)ui.fsJust=null}else{delete u.retired;fsView().sel=u.id}}
@@ -2557,7 +2559,7 @@ function vPlan(lid){
  else if(sel&&ed&&fsMiniOn()&&ui.fsLabel!==sel.id&&ui.udel!==sel.id)card=fsMiniCard(esc(sel.tag),sel.x==null?'not placed yet':'drag it or use the arrows',sel.x!=null);
  else if(sel)card=`<div class="fscard"><div class="row between" style="flex-wrap:nowrap"><span><b>${esc(sel.tag)}</b> <span class="meta">${esc(sel.type)} · ${SW[sel.status]||SW.Unknown}${sel.x==null?' · not placed yet':''}</span></span><span class="row" style="flex-wrap:nowrap;gap:6px;margin:0">${ed?fsMiniBtn():''}${'<button type="button" class="ghost fsx" data-a="fsClear" aria-label="Clear selection">×</button>'}</span></div>
   <div class="row">${B('fsOpenU','Open profile','grow',sel.id)}${ed?`<span class="fsnudge" role="group" aria-label="Nudge ${esc(sel.tag)}">${[['l','←','left'],['u','↑','up'],['d','↓','down'],['r','→','right']].map(([d,t,n])=>`<button type="button" data-a="fsNudge" data-v="${d}" aria-label="Nudge ${n}">${t}</button>`).join('')}</span>`:''}</div>
-  ${canSv()&&!viewing()||ed&&ui.fsJust===sel.id?`<div class="row">${canSv()&&!viewing()?B('fsSurvey','Fill in details','grow'+(ui.fsJust===sel.id?' primary':''),sel.id):''}${ed&&ui.fsJust===sel.id?B('fsAddMore','Add another','grow',sel.type):''}</div>`:''}
+  ${canSv()&&!viewing()||ed&&ui.fsJust===sel.id?`<div class="row">${canSv()&&!viewing()?B('fsSurvey','Fill in details','grow'+(ui.fsJust===sel.id?' primary':''),sel.id):''}${ed&&mapCanAdd()&&ui.fsJust===sel.id?B('fsAddMore','Add another','grow',sel.type):''}</div>`:''}
   ${ed&&OUTDOOR.includes(lvOf(sel))?`<div class="row fslv" role="group" aria-label="Level for ${esc(sel.tag)}"><span class="meta">Level</span>${OUTDOOR.map(l=>B('fsUnitLv',l,'chip'+(lvOf(sel)===l?' on':''),l)).join('')}</div>`:''}
   ${ed&&canDelUnit(sel)?`<div class="row">${B('unitDel',ui.udel===sel.id?'Tap again to delete for good':'Delete (added by mistake)','danger grow',sel.id)}</div>`:''}
   ${ed&&sel.x!=null?`<div class="row">${B('fsLabel',ui.fsLabel===sel.id?'Stop moving tag':'Move tag','grow'+(ui.fsLabel===sel.id?' on':''),sel.id)}${tagOff(sel)?B('fsLabelReset','Reset tag','ghost grow',sel.id):''}</div>`:''}
@@ -2565,7 +2567,7 @@ function vPlan(lid){
  else if(area&&fsMiniOn()&&ui.fsDel!==area.id&&document.activeElement?.id!=='arl')card=fsMiniCard(esc(area.label||'Area'),'drag its border line to move, or the white corner to resize');
  else if(area)card=`<div class="fscard"><div class="row between" style="flex-wrap:nowrap"><b>Area</b><span class="row" style="flex-wrap:nowrap;gap:6px;margin:0">${fsMiniBtn()}${'<button type="button" class="ghost fsx" data-a="fsClear" aria-label="Clear selection">×</button>'}</span></div><div class="row" style="flex-wrap:nowrap"><input id="arl" data-arl="${lid}|${area.id}" data-was="${esc(area.label||'')}" value="${esc(area.label||'')}" placeholder="Name, like Production roof" aria-label="Area name" autocomplete="off">${B('fsAreaDel',ui.fsDel===area.id?'Tap again':'Delete','danger',area.id)}</div>${areaBuildingRow(l,lid,area)}<div class="meta">Drag its border line to move it. Drag the white corner to resize. Inside the area, the map pans.</div></div>`;
  let drawer='';
- if(dr==='units')drawer=`<div class="fsdrawer" id="fs-panel-units" role="dialog" aria-label="Find a unit"><div class="row between" style="flex-wrap:nowrap"><h2>Units · ${all.length}</h2>${B('fsDraw','Close','ghost','')}</div>${can?`<div class="row">${B('fsAddStart',I.plus+' Add a unit on the map','grow')}</div>`:''}<input id="fsq" value="${esc(ui.fsQ||'')}" placeholder="Tag, model, serial or location" aria-label="Search units by tag, model, serial or location" autocorrect="off" spellcheck="false" autocomplete="off" enterkeyhint="search">${fsFilters(all)}<div class="fslist" id="fslist">${fsList()}</div></div>`;
+ if(dr==='units')drawer=`<div class="fsdrawer" id="fs-panel-units" role="dialog" aria-label="Find a unit"><div class="row between" style="flex-wrap:nowrap"><h2>Units · ${all.length}</h2>${B('fsDraw','Close','ghost','')}</div>${mapCanAdd()?`<div class="row">${B('fsAddStart',I.plus+' Add a unit on the map','grow')}</div>`:''}<input id="fsq" value="${esc(ui.fsQ||'')}" placeholder="Tag, model, serial or location" aria-label="Search units by tag, model, serial or location" autocorrect="off" spellcheck="false" autocomplete="off" enterkeyhint="search">${fsFilters(all)}<div class="fslist" id="fslist">${fsList()}</div></div>`;
  if(dr==='more')drawer=`<div class="fsdrawer" id="fs-panel-more" role="dialog" aria-label="More"><div class="row between" style="flex-wrap:nowrap"><h2>${ed?'Layout tools':'View'}</h2>${B('fsDraw','Close','ghost','')}</div>
   ${areaList(l)}
   ${l.map&&ui.lv!=='Inside'&&l.map.show?`<label class="check"><input type="checkbox" id="fsimg"${ui.fsNoImg?'':' checked'}>Show the satellite photo on this phone</label>`:''}
@@ -2577,6 +2579,7 @@ function vPlan(lid){
  if(dr==='shapes'&&ed)drawer=`<div class="fsdrawer" id="fs-panel-shapes" role="dialog" aria-label="Draw"><div class="row between"><h2>Draw on ${ui.lv}</h2>${B('fsDraw','Close','ghost','')}</div>${bpMenu()}<div class="meta">Tap each corner for outlines and red zones. Other shapes take two corners. Red zones are visual only. Jobs and reminders stay active.</div></div>`;
  const tools=[tb('fsDraw',I.search,'Units',dr==='units'?'on':'','units','Find a unit'),ed?tb('fsDraw',I.plus,'Draw',dr==='shapes'?'on':'','shapes','Draw on '+ui.lv):tb('fsFit',I.fit,'Fit','','','Fit the building')];
  if(ed){const hh=fsHist();tools.push(tb('fsUndo',I.undo,'Undo',hh.u.length?'':'dis','','Undo'),tb('fsRedo',I.redo,'Redo',hh.r.length?'':'dis','','Redo'))}
+ if(!ed)tools.push(tb('fsDim','<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="8" stroke-dasharray="3 3"/></svg>',ui.bpDim?'Solid':'Dim',ui.bpDim?'on':'','',''+(ui.bpDim?'Restore solid unit markers':'Dim unit markers')));
  if(can)tools.push(tb('fsEdit',I.pen,ed?'Editing':'Edit',ed?'on':'','',ed?'Stop editing':'Edit the layout'));
  tools.push(tb('fsDraw',I.layers,'More',dr==='more'?'on':'','more','More options'));
  return `<div class="fsed${drawer?' hasdrawer':''}${ed?' editing':''}${ui.mapMove&&ed?' aligning':''}" id="fsed">
@@ -2624,7 +2627,7 @@ function fsLabelPut(x,y){const id=ui.fsLabel,u=ix('u',S.units,id),G=fsG();ui.fsL
 const fsAddKinds=()=>[...new Set(SV_KINDS.filter(t=>TYPES[t]).concat(TN))];
 function fsAddBegin(type){const lid=cur().a;ui.fsAdd={lid,sess:ui.fsSess||0,type:type||null,tag:type?svNum(lid,type):''};ui.fsDraw=null;ui.fsPick=null;ui.fsLabel=null;ui.selArea=null;ui.fsDel=null;fsView().sel=null}
 function fsAddPut(x,y){const a=ui.fsAdd,G=fsG(),lid=cur().a,l=L(lid);
- if(!G||!fsOn()||!fsCan()||!ui.design||!a||a.lid!==lid||!l||l.ghost||l.archived){ui.fsAdd=null;toast('Unit not added. Editing is off.');render();return}
+ if(!G||!fsOn()||!mapCanAdd()||!ui.design||!a||a.lid!==lid||!l||l.ghost||l.archived){ui.fsAdd=null;toast('Unit not added. Editing is off.');render();return}
  const box=document.getElementById('fsAddTag'),raw=box?box.value:a.tag,tag=String(raw||'').trim().replace(/\s+/g,' ').replace(/\s*-\s*/g,'-');
  if(!tag){toast('Give the unit a number, like '+svNum(lid,a.type));return}
  a.tag=tag;
@@ -2715,6 +2718,7 @@ function fsClick(a,v){
   fsClick('fsOpen',u.loc);ui.fsDraw='units';return fsClick('fsPick',v)
  }
  if(a==='fsKeepPhoto'){mapKeepPhoto(v);return 1}
+ if(a==='fsDim'){ui.bpDim=!ui.bpDim;return 1}
  if(a==='fsNames'){ui.bpNames=!ui.bpNames;return 1}
  if(a==='fsTeam'){ui.fsTeamOff=!ui.fsTeamOff;render();return 1}
  if(a==='fsMe'){ui.fsMe=!ui.fsMe;if(ui.fsMe){fsMeOn();toast('Your blue dot shows on this phone only. Nobody else sees it.')}else fsMeOff();return 1}
@@ -2738,8 +2742,8 @@ function fsClick(a,v){
  if(a==='fsMini'){ui.fsMini=v==='1';try{localStorage.setItem('dunham-fsmini',ui.fsMini?'1':'0')}catch(e){}return 1}
  if(a==='fsClear'){ui.fsJust=null;fsView().sel=null;ui.selArea=null;ui.fsPick=null;ui.fsDel=null;fsKeep();return 1}
  if(a==='fsPick'){const u=U(v);if(!u||u.ghost||u.retired||u.loc!==cur().a)return 1;const searching=ui.fsDraw==='units';bpSwitch(lvOf(u));const vw=fsView();vw.sel=u.id;ui.selArea=null;ui.fsPick=null;if(searching){const at=spots(fsUnits(cur().a).filter(x=>lvOf(x)===ui.lv),ui.lv)(u);vw.cx=at[0]*4;vw.cy=at[1]*2.6;vw.s=Math.max(vw.s,3);ui.fsDraw=null}fsKeep();return 1}
- if(a==='fsAddStart'){if(!fsCan()||!fsOn())return 1;if(!ui.design){ui.design=true;ui.mapMove=false}fsAddBegin(null);return 1}
- if(a==='fsAddKind'||a==='fsAddMore'){if(!fsCan()||!fsOn()||!TYPES[v])return 1;if(!ui.design){ui.design=true;ui.mapMove=false}fsAddBegin(v);ui.fsAdd.auto=ui.fsAdd.tag;return 1}
+ if(a==='fsAddStart'){if(!mapCanAdd()||!fsOn())return 1;if(!ui.design){ui.design=true;ui.mapMove=false}fsAddBegin(null);return 1}
+ if(a==='fsAddKind'||a==='fsAddMore'){if(!mapCanAdd()||!fsOn()||!TYPES[v])return 1;if(!ui.design){ui.design=true;ui.mapMove=false}fsAddBegin(v);ui.fsAdd.auto=ui.fsAdd.tag;return 1}
  if(a==='fsAddCancel'){ui.fsAdd=null;return 1}
  if(a==='fsSurvey'){const u=U(v);if(!u||u.ghost||u.retired||u.loc!==cur().a)return 1;if(viewing()){toast('View only. Tap Back to me to make changes.');return 1}if(!canSv()){toast('You can no longer change units on a survey. Ask an admin.');return 1}
   if(!ui.sv||ui.sv.loc!==u.loc||ui.svLoc!==u.loc)svStart(u.loc);svClick('svEdit',u.id);ui.fsAdd=null;ui.fsDraw=null;go('survey',u.loc);return 1}
@@ -6810,13 +6814,14 @@ function vTeam(){
 const PERMS=[
  {k:'field',t:'Goes on jobs',d:'Can be put on jobs and crews, gets the time clock and a truck for parts, and can switch to tech or foreman mode from the menu.',roles:['super','admin'],get:worksJobs,db:'perms'},
  {k:'locs',t:'Add and edit locations',d:'Add new customers and sites, and change their details.',roles:['foreman','tech','office'],get:p=>{const v=permOf(p,'locs');return v!=null?v:p.role==='foreman'},db:'perms'},
- {k:'can_survey',t:'Map sites',d:'Add units on a site survey.',roles:['tech'],get:p=>!!p.can_survey,db:'col'},
+ {k:'maps',t:'Edit maps',d:'Draw and edit areas, align satellite photos, and place existing units. Separate from site surveys and customer pricing.',roles:['super','admin','foreman','tech','office'],get:canMapPerson,db:'perms'},
+ {k:'can_survey',t:'Site surveys',d:'Add and update equipment on a site survey.',roles:['tech'],get:p=>!!p.can_survey,db:'col'},
  {k:'sched',t:'Schedule and give out jobs',d:'The board and schedule: add jobs and move them between people and days.',roles:['office'],get:p=>permOf(p,'sched')===true,db:'perms'},
  {k:'can_price',t:'See and set prices',d:'Prices, quotes and install budgets.',roles:['foreman'],get:p=>!!p.can_price,db:'col'},
  {k:'acct_admin',t:'Accounting admin',d:'Change prices and invoice amounts.',roles:['office'],get:p=>!!p.acct_admin,db:'col'},
  {k:'partsBy',t:'Orders parts',d:'Gets reminded to order parts techs ask for.',roles:'all',get:p=>orderBy().includes(p),db:'pref'},
  {k:'priceBy',t:'Prices and finds parts',d:'Gets reminded to price and find parts.',roles:'all',get:p=>priceBy().includes(p),db:'pref'}];
-const ROLE_CAN={foreman:'Can always run the board and schedule, give out jobs and map sites.',tech:'Can always do their own jobs, orders and part requests.',office:'Can always see orders, invoices and parts.'};
+const ROLE_CAN={foreman:'Can always run the board and schedule and give out jobs.',tech:'Can always do their own jobs, orders and part requests.',office:'Can always see orders, invoices and parts.'};
 function vPerms(a){
  if(role()!=='admin')return `<h1>Who can do what</h1><div class="empty">Only admins can change this.</div>`;
  const ppl=S.people,boss_=p=>p.role==='super'||p.role==='admin';
@@ -9599,8 +9604,8 @@ if(a==='chatLeave'){if(viewing())return;if(!confirm('Leave this chat? You will s
   case 'pv':ui.pv=v;ui.move=false;ui.mv=null;break;
   case 'lv':mapRequest++;ui.lv=v;ui.mv=null;ui.selArea=null;ui.mapMove=false;break;
   case 'd3':ui.d3=!ui.d3;ui.move=false;ui.mv=null;break;
-  case 'move':ui.move=!ui.move;ui.mv=null;break;
-  case 'design':mapRequest++;ui.design=!ui.design;ui.selArea=null;ui.mapMove=false;break;
+  case 'move':if(!fsCan())break;ui.move=!ui.move;ui.mv=null;break;
+  case 'design':if(!fsCan())break;mapRequest++;ui.design=!ui.design;ui.selArea=null;ui.mapMove=false;break;
   case 'mapFind':findMap(cur().a);return;
   case 'archLoc':if(role()!=='admin')break;if(ui.arch!==v){ui.arch=v;break}L(v).archived=true;ui.arch=null;back();toast('Customer removed');break;
   case 'retire':ui.ret=v;ui.udel=null;break;
@@ -9608,13 +9613,13 @@ if(a==='chatLeave'){if(viewing())return;if(!confirm('Leave this chat? You will s
    case 'retireGo':{const[id,why]=v.split('|');const u=U(id);if(!boss()||!unitRetire(id,why))break;sheet=null;toast(u.tag+' retired. Its history stays.');break}
    case 'unretire':{if(!boss())break;const old=unitBack(v);if(!old)break;ui.retOpen=U(v).loc;toast(old==='='?U(v).tag+' is back on the unit list':old+' is back as '+U(v).tag+', since '+old+' is used by another unit');break}
    case 'unitDel':{const u=U(v);if(!canDelUnit(u)){if(u&&!u.ghost&&unitUses(v).length)toast(u.tag+' has '+unitUses(v).join(', ')+', so it can only be retired.');ui.udel=null;break}if(ui.udel!==v){ui.udel=v;ui.ret=null;break}const loc=u.loc,tag=unitDelete(v);if(!tag)break;if(sheet&&sheet.k==='unit')sheet=null;ui.retOpen=loc;toast(tag+' deleted');break}
-  case 'mapToggle':{mapRequest++;const l=L(cur().a);l.map.show=!l.map.show;ui.mapMove=false;break}
+  case 'mapToggle':{if(!fsCan())break;mapRequest++;const l=L(cur().a);l.map.show=!l.map.show;ui.mapMove=false;break}
   case 'reviewDismiss':if(reviewKey()&&confirm('Remove this review copy from this device? '+((reviewRows().find(x=>x.key===v)||{}).t&&(reviewRows().find(x=>x.key===v)||{}).t!=='work'?'Nothing else changes.':'The job will stay unchanged.')))reviewWrite(reviewRows().filter(x=>x.key!==v));break;
-  case 'mapMove':mapRequest++;ui.mapMove=!ui.mapMove;break;
+  case 'mapMove':if(!fsCan())break;mapRequest++;ui.mapMove=!ui.mapMove;break;
 
-  case 'rmArea':{const l=L(cur().a);l.plan[ui.lv]=l.plan[ui.lv].filter(a=>a.id!==v);ui.selArea=null;break}
+  case 'rmArea':{if(!fsCan()||!ui.design)break;const l=L(cur().a);l.plan[ui.lv]=l.plan[ui.lv].filter(a=>a.id!==v);ui.selArea=null;break}
   case 'mk':if(ui.design)return;if(ui.move&&!ui.d3){ui.mv=ui.mv===v?null:v;break}if(ui.d3){sheet={k:'unit',id:v,fresh:1};break}{const a=ui.usel=ui.usel||[];const i=a.indexOf(v);i>=0?a.splice(i,1):a.push(v)}break;
-  case 'bpdrop':{if(ui.design||!ui.move||!ui.mv)return;const sv=b,pt=sv.createSVGPoint();pt.x=e.clientX;pt.y=e.clientY;const q=pt.matrixTransform(sv.getScreenCTM().inverse()),u=U(ui.mv);
+  case 'bpdrop':{if(!fsCan()||ui.design||!ui.move||!ui.mv)return;const sv=b,pt=sv.createSVGPoint();pt.x=e.clientX;pt.y=e.clientY;const q=pt.matrixTransform(sv.getScreenCTM().inverse()),u=U(ui.mv);
    u.x=Math.max(4,Math.min(96,q.x/4));u.y=Math.max(4,Math.min(96,q.y/2.6));u.lv=ui.lv;mapPin(L(cur().a));toast(u.tag+' placed');ui.mv=null;break}
   case 'unit':ui.utab='over';ui.uopen={};ui.uedit=false;ui.uhf='All';sheet={k:'unit',id:v,fresh:1};break;
   case 'work':sheet=null;go('work',v);break;
@@ -9974,7 +9979,7 @@ document.addEventListener('change',e=>{
  if(t.id==='qx-unit'){if(t.value)quickUnit(t.value);render();return}
  if(t.dataset.qk){ui.qx.units[t.dataset.qk].kind=t.value;ui.qmsg='';render();return}
  if(t.dataset.pref){S.prefs[t.dataset.pref]=t.checked;save();toast('Saved');if(t.dataset.pref==='liveLoc')locSync();render();return}
- if(t.dataset.pm){const[id,k]=t.dataset.pm.split('|'),p=P(id),df=PERMS.find(x=>x.k===k);if(!p||!df||role()!=='admin'||viewing()){render();return}const on=t.checked;
+ if(t.dataset.pm){const[id,k]=t.dataset.pm.split('|'),p=P(id),df=PERMS.find(x=>x.k===k);if(!p||!df||role()!=='admin'||viewing()||!(df.roles==='all'||df.roles.includes(p.role))){render();return}const on=t.checked;
   if(df.db==='pref'){const cur=(k==='partsBy'?orderBy():priceBy()).map(q=>q.id),i=cur.indexOf(id);if(on&&i<0)cur.push(id);if(!on&&i>=0){if(cur.length===1){toast('Keep at least one person here.');render();return}cur.splice(i,1)}S.prefs[k]=cur;save();toast('Saved');render();return}
   edTeam({...p,[k]:df.get(p)},{[k]:on});
   if(df.db==='perms'){const np={...(p.perms||{}),[k]:on};if(S.demo){p.perms=np;toast('Saved');render();return}sb.from('people').update({perms:np}).eq('id',id).then(({error})=>{toast(error?'Could not change that.':'Saved');reloadPeople()});return}
