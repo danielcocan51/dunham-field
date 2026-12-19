@@ -1,65 +1,551 @@
-<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><title>Equipment inventory · Dunham HVAC</title>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Equipment inventory · Dunham HVAC</title>
+<link rel="icon" href="favicon.svg">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <style>
-*{box-sizing:border-box}body{margin:0;font:16px/1.45 system-ui;color:#162f49;background:#fafbfd}header{background:#132e48;color:white;border-top:4px solid #467bab}main,header div{max-width:1100px;margin:auto;padding:14px 18px}header div,nav,.line{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}header b{letter-spacing:.06em}button,input,select{font:inherit;min-height:46px;padding:8px 12px;border-radius:6px;border:1px solid #afbfce;background:white;color:#183e61;max-width:100%}button{cursor:pointer;font-weight:600}header button{background:none;color:white;border:0}button[aria-pressed=true],form button{background:#245889;color:white;border-color:#245889}h1{font-size:clamp(23px,4vw,32px);margin:8px 0 0}p{margin:4px 0 16px;color:#496075}nav{border-bottom:1px solid #cbd6e0;padding-bottom:12px;margin-bottom:12px}#map{height:clamp(310px,60dvh,750px);background:#dae5ef}article{padding:14px 0;border-bottom:1px solid #cbd6e0}h2{font-size:18px;margin:0}dl{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(min(145px,100%),1fr));margin:10px 0 0}dt{color:#48667d;font-size:13px}dd{margin:0;overflow-wrap:anywhere}form{max-width:370px;margin:8vh auto}form input,form button{display:block;width:100%;margin:10px 0}#selection{margin:0}.leaflet-popup-content{font:16px system-ui}#map[hidden],[hidden]{display:none!important}#filter{flex:1;min-width:120px}
+:root{--ink:#14283e;--muted:#52667b;--line:#dce3ea;--blue:#164d98;--tint:#edf4ff;--shadow:0 2px 4px #172f4909,0 8px 24px #172f4906}
+*{box-sizing:border-box}
+[hidden],#map[hidden]{display:none!important}
+body{margin:0;font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;color:var(--ink);background:#f5f7f9}
+button,select,input{color:inherit;font:inherit;border:0;background:white;border-radius:8px;min-width:0}
+button,select,summary{cursor:pointer}
+button,summary,.row,.control{display:flex;align-items:center;gap:9px}
+button,summary{font-weight:600;justify-content:center;min-height:40px}
+button:hover,summary:hover{background-color:#f1f5fa}
+button:focus-visible,summary:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #4794fe;outline-offset:1px}
+button:disabled{opacity:.5;cursor:default}
+svg.icon{width:18px;height:18px;flex:none;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+a{color:var(--blue)}
+h1,h2,p{margin:0}
+h1{font-size:clamp(25px,2.3vw,34px);letter-spacing:-.04em;line-height:1.15}
+h2{font-size:21px;letter-spacing:-.025em}
+.wrap{width:min(1360px,93%);margin:auto}
+header{background:white;border-bottom:1px solid var(--line)}
+header .wrap,.title,footer,.between{justify-content:space-between}
+header .wrap{min-height:100px;padding:14px 0}
+#customer{gap:19px;min-width:0}
+#customer img{width:84px}
+#site{font-size:22px;letter-spacing:-.03em;font-weight:700}
+#location{font-size:14px;gap:5px;color:var(--muted);margin-top:2px}
+#location svg{width:15px}
+#partner{width:172px;height:auto}
+.title{margin:24px 0 20px;gap:16px}
+.actions{gap:14px;font-size:14px}
+nav{background:#e6ebf0;padding:4px;border-radius:10px}
+nav button{padding:0 17px;min-height:35px;background:none;color:var(--muted);gap:7px}
+nav button[aria-pressed=true]{background:white;color:var(--ink);box-shadow:0 1px 4px #1c365523}
+summary{list-style:none}
+summary::-webkit-details-marker{display:none}
+details{position:relative}
+#export summary,form button,.primary{background:#162f4d;color:white;padding:0 17px;border-radius:9px;min-height:43px}
+#export summary:hover,form button:hover,.primary:hover{background:#214a77}
+.pop{position:absolute;right:0;top:calc(100% + 7px);padding:6px;border:1px solid var(--line);box-shadow:0 8px 35px #15294022;background:white;border-radius:12px;z-index:2000;min-width:190px}
+.pop button{width:100%;justify-content:flex-start;padding:0 12px}
+#workspace{display:grid;grid-template-columns:clamp(270px,25vw,346px) 1fr;background:white;border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);overflow:hidden;position:relative}
+#controls{padding:22px;border-right:1px solid var(--line);min-width:0}
+.search{position:relative}
+.search input,form input{height:44px;border:1px solid #ccd5df;padding:0 12px 0 38px;width:100%;font-size:15px}
+.search svg{position:absolute;left:12px;color:var(--muted);pointer-events:none}
+input::placeholder{color:#63758a}
+.label{font-weight:700;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.group{margin-top:23px}
+.group>.label{margin:0 0 9px 3px}
+.group+.group{padding-top:20px;border-top:1px solid var(--line);margin-top:16px}
+.choice{width:100%;padding:6px 12px;text-align:left;justify-content:flex-start;min-height:45px;gap:13px;font-size:15px;font-weight:500;margin-top:2px}
+.choice strong{margin-left:auto;font-size:14px;font-variant-numeric:tabular-nums}
+.choice[aria-pressed=true]{background:var(--tint);color:var(--blue);font-weight:650}
+.choice svg{width:20px;height:20px;color:var(--muted)}
+.choice[aria-pressed=true] svg{color:inherit}
+.dot{display:inline-block;background:var(--color);width:12px;height:12px;border-radius:50%;margin:0 4px;flex:none}
+#mobileLevel{display:none}
+#stage{position:relative;min-width:0;min-height:clamp(600px,calc(100dvh - 270px),900px);isolation:isolate;overflow:hidden;background:#eef2f5}
+#map,#list{position:absolute;inset:0}
+#map{background:#dae2e9;z-index:0;font:inherit}
+#map .leaflet-tile-pane{filter:saturate(.66) brightness(.91)}
+#map .leaflet-tile{scale:1.004}
+#map .leaflet-control-attribution{background:#ffffffdc;font:10px/1.45 Arial,sans-serif;color:#344759;max-width:100%;text-align:right}
+#map .leaflet-control-attribution a{color:#215484}
+#map .leaflet-tooltip{border:0;border-radius:6px;padding:5px 10px;font:600 13px/1.4 Arial,sans-serif;color:#fff;background:#112b45;box-shadow:0 2px 9px #12243433}
+#map .leaflet-tooltip-top:before{border-top-color:#112b45}
+#map .leaflet-marker-icon{background:transparent;border:0;display:grid;place-items:center}
+.pin{width:16px;height:16px;border-radius:50%;border:2px solid #fff;box-shadow:0 1px 5px #01142fa8,0 0 0 1px #0c1e3740;background:var(--color);display:grid;place-items:center;color:#fff;font:700 13px/1 Arial,sans-serif}
+.cluster{width:29px;height:29px;background:#142e49;box-shadow:0 0 0 4px #ffffff50,0 2px 6px #07192f87}
+.leaflet-marker-icon:hover .pin,.leaflet-marker-icon:focus .pin,.pin.active{box-shadow:0 0 0 4px #ffffff99,0 2px 5px #05254d99;transform:scale(1.22)}
+.pin.active{outline:3px solid #132943}
+.tag{position:absolute;top:calc(50% + 11px);font:bold 11px/1.3 Arial,sans-serif;background:#10263eea;color:white;padding:2px 5px;border-radius:4px;white-space:nowrap;pointer-events:none}
+#mapTools{position:absolute;inset:16px 16px 26px;display:flex;align-items:flex-start;justify-content:space-between;pointer-events:none}
+#mapTools button,#overview,#zoom{pointer-events:auto}
+#mapTools button{width:42px;padding:0;min-height:42px}
+#overview,#expand,#fit,#zoom,#warning{border-radius:10px;box-shadow:0 2px 9px #0e21382b;background:white}
+#overview{min-height:42px;gap:0;padding:0 14px;font-size:14px;font-weight:600}
+#mapTools #overview button{white-space:nowrap;font-size:13px;border-radius:0;color:var(--blue);min-height:22px;width:auto;border-left:1px solid var(--line);margin-left:12px;padding-left:12px}
+#zoom{overflow:hidden}
+#zoom button{border-radius:0}
+#zoom button+button{border-top:1px solid var(--line)}
+#expand:hover,#fit:hover{background:#eef4ff}
+#tools{display:flex;flex-direction:column;gap:10px;height:100%;align-items:end}
+#fit{margin-top:auto}
+#warning{position:absolute;left:12px;bottom:28px;padding:9px;max-width:65%;font-size:13px}
+#empty,#message{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);text-align:center;padding:24px;background:white;border-radius:12px;width:min(85%,360px);box-shadow:var(--shadow)}
+#empty button,#message button{margin:12px auto 0;padding:0 14px;color:var(--blue);background:var(--tint)}
+#selection{position:absolute;inset:0 auto 0 0;background:white;width:clamp(270px,25vw,346px);border-right:1px solid var(--line);overflow:auto;z-index:3;padding:20px;box-shadow:5px 0 18px #122b4917}
+#selection:empty{display:none}
+#selection h2{overflow-wrap:anywhere;font-size:26px}
+#selection .close{width:40px;flex:none;background:#f0f4f8}
+#selection p{color:var(--muted);margin:7px 0 18px}
+#selection .primary{width:100%;margin-top:14px}
+dl{margin:0}
+dl>div{display:flex;justify-content:space-between;padding:12px 0;gap:15px;border-top:1px solid #e6ebf0;font-size:14px}
+dt{color:var(--muted);flex:none}
+dd{margin:0;overflow-wrap:anywhere;text-align:right;font-weight:600}
+#list{background:white;overflow:auto}
+#listTop{padding:13px 22px;background:white;font-size:14px;font-weight:bold;border-bottom:1px solid var(--line)}
+#resetList{color:var(--blue);min-height:30px}
+.unit{display:grid;width:100%;grid-template-columns:minmax(85px,.85fr) 1.3fr 1.65fr 1fr 18px;gap:15px;align-items:center;text-align:left;padding:16px 22px;border-bottom:1px solid #e7ecf1;border-radius:0;font-size:14px;font-weight:400;overflow-wrap:anywhere}
+.unit span{min-width:0}
+.unit small{display:block;font-size:13px;color:var(--muted)}
+.unit b{font-size:15px}
+.unit .row{gap:6px}
+.unit .dot{margin-left:0}
+#colhead{background:#f7f9fb;font-weight:600;font-size:12px;color:var(--muted)}
+footer{padding:12px 0 20px;font-size:13px;color:var(--muted)}
+footer a,footer summary{padding:6px 2px;color:inherit;text-decoration:none;font-weight:500}
+footer a:hover{text-decoration:underline}
+#settings form{width:min(330px,90vw);top:auto;bottom:100%;padding:20px;color:var(--ink)}
+form input{font-size:16px;padding-left:10px;margin:8px 0}
+form p{margin-bottom:14px;color:var(--muted)}
+.pop form button,form.pop button{justify-content:center}
+#result{display:block;margin-top:8px}
+#msg{padding:36px 0;font-size:17px;color:var(--muted)}
+#msg:empty{display:none}
+body.expanded{overflow:hidden}
+.expanded #workspace{position:fixed;inset:0;display:block;border-radius:0;border:0;z-index:3000}
+.expanded #stage{height:100%;min-height:0;width:100%}
+.expanded #controls{display:none}
+.expanded #selection{inset:auto auto 24px 16px;border-radius:14px;max-height:calc(100% - 100px)}
+@media(max-width:1000px){
+ #controls{padding:16px}.choice{padding:5px 9px;font-size:14px}
+ .unit{padding:14px;gap:9px;grid-template-columns:1fr 1.25fr 1.4fr 18px}.unit>:nth-child(4){display:none}
+ #stage{min-height:clamp(590px,calc(100dvh - 270px),900px)}
+}
+@media(min-width:761px) and (max-height:830px){
+ header .wrap{min-height:78px;padding:10px 0}
+ #customer img{width:70px}
+ #partner{width:150px}
+ .title{margin:15px 0}
+ #controls{padding:15px 18px}
+ .choice{min-height:39px;margin-top:1px}
+ .group{margin-top:15px}
+ .group+.group{padding-top:12px;margin-top:10px}
+ #stage{min-height:clamp(500px,calc(100dvh - 224px),610px)}
+}
+@media(max-width:760px){
+ .wrap{width:calc(100% - 28px)}
+ header .wrap{min-height:74px;padding:12px 0}
+ #partner{width:117px}
+ #customer{gap:9px}
+ #customer img{width:56px}
+ #site{font-size:16px;line-height:1.2}
+ #location{font-size:12px}
+ .title{margin:17px 0 14px;gap:5px}
+ h1{font-size:22px}
+ .actions{gap:7px}
+ nav button{padding:0;width:40px;min-height:34px}
+ .actions span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+ #export summary{min-height:42px;padding:0;width:42px}
+ #workspace{display:block;border-radius:13px}
+ #controls{padding:12px;border:none}
+ .search input{font-size:16px;height:42px;padding-left:32px}
+ .search svg{left:9px;width:16px}
+ .search{flex:1;min-width:0}
+ #mobileLevel{display:block;max-width:41%;font-size:14px;height:42px;border:1px solid #ccd5df;padding:0 6px}
+ #types{display:grid;grid-template-columns:1fr 1fr;gap:3px 6px;margin-top:9px}
+ #types .label,#levels,#types button:first-of-type{display:none}
+ .choice{gap:6px;min-height:36px;font-size:13px;padding:5px 7px;margin:0;border:1px solid #e4e9ef}
+ .choice strong{font-size:13px}
+ .choice[aria-pressed=true]{border-color:#77a2dc}
+ .dot{width:10px;height:10px;margin:0 2px}
+ #stage{min-height:0;height:clamp(380px,calc(100dvh - 375px),690px)}
+ #mapTools{inset:10px 10px 26px}
+ #mapTools button{width:39px;min-height:39px}
+ #overview{font-size:13px;padding:0 10px;min-height:39px}
+ #selection,.expanded #selection{position:absolute;inset:auto 0 0;width:auto;max-height:min(48%,380px);border:0;border-radius:15px 15px 0 0;padding:0 16px 12px;box-shadow:0 -5px 20px #122b4933}
+ #selection .between{position:sticky;top:0;padding:10px 0;background:white}
+ #selection h2{font-size:21px}
+ #selection p{margin:0 0 10px}
+ dl>div{padding:8px 0}
+ .unit{grid-template-columns:1fr 1.45fr 18px;gap:3px 10px}
+ #colhead{display:none}
+ .unit>:nth-child(3){grid-column:1/3;color:var(--muted);font-size:13px}
+ .unit small{display:inline;margin-left:5px}
+ .unit>svg{grid-column:3;grid-row:1/3}
+ .expanded #workspace{padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+ .expanded #stage{height:100%}
+}
+@media(max-width:460px){
+ #partner{width:95px}
+ #site{font-size:14px}
+ #customer img{width:48px}
+ #location{font-size:11px}
+ h1{font-size:clamp(16px,5.05vw,22px)}
+}
+@media(max-width:370px){
+ .wrap{width:calc(100% - 16px)}#controls{padding:8px}.choice{padding:4px;font-size:12px;gap:4px}
+ #partner{width:78px}#site{font-size:13px}#customer img{width:42px}
+}
 </style>
-<header><div><b>DUNHAM HVAC</b><a href="/" style="color:white">Back to Field</a></div></header>
-<main><p id="msg" role="status">Checking access…</p>
-<details hidden id="settings"><summary style="cursor:pointer;padding:12px 0">Settings</summary>
-<form style="margin:0 0 15px"><label>Customer email<input required type="email" id="contact" maxlength="254"></label><p>Preview only. Saving this address won’t send an invitation or enable access.</p><button>Save email</button><span role="status" id="result"></span></form></details>
-<section hidden><h1 id="site"></h1><p id="count"></p>
-<nav><div><button id="showMap">Map</button> <button id="showList">List</button></div><select id="level" aria-label="Map level"><option value="">All levels</option></select><select hidden id="download" aria-label="Export full inventory"><option value="">Export all</option><option>CSV</option><option>XLSX</option></select></nav>
-<div id="map"></div><div id="selection" aria-live="polite"></div>
-<div id="list" hidden><div class="line"><input type="search" id="filter" placeholder="Search units, models or serials" aria-label="Search inventory"></div><div id="rows"></div></div></section></main>
+</head>
+<body>
+<header><div class="wrap row">
+ <div id="customer" class="row" hidden>
+  <img id="brand" alt="Gaviña Gourmet Coffee" hidden>
+  <div><div id="site"></div><div id="location" class="row" hidden><i data-i="pin"></i>Vernon, California</div></div>
+ </div>
+ <img id="partner" src="logo-light.svg" alt="Dunham HVAC">
+</div></header>
+<main class="wrap">
+<p id="msg" role="status">Checking access…</p>
+<section hidden>
+ <div class="title row">
+  <h1>Equipment inventory</h1>
+  <div class="actions row">
+   <nav class="row" aria-label="Inventory view">
+    <button id="showMap" title="Map" aria-label="Map"><i data-i="map"></i><span>Map</span></button>
+    <button id="showList" title="List" aria-label="List"><i data-i="list"></i><span>List</span></button>
+   </nav>
+   <details id="export"><summary title="Export full inventory" aria-label="Export full inventory"><i data-i="download"></i><span>Export all</span></summary>
+    <div class="pop"><button data-format="xlsx">Excel workbook</button><button data-format="csv">CSV file</button></div>
+   </details>
+  </div>
+ </div>
+ <div id="workspace">
+  <aside id="controls" aria-label="Filter equipment">
+   <div class="row">
+    <label class="search row"><i data-i="search"></i><input type="search" id="filter" placeholder="Search units" aria-label="Search by unit, model, serial or other equipment details"></label>
+    <select id="mobileLevel" aria-label="Level"><option value="">All levels</option></select>
+   </div>
+   <div id="types" class="group"><div class="label">Equipment type</div></div>
+   <div id="levels" class="group"><div class="label">Location</div></div>
+  </aside>
+  <div id="stage">
+   <div id="map" role="region" aria-label="Equipment map"></div>
+   <div id="mapTools">
+    <div id="overview" class="row"><span id="count" role="status"></span><button hidden id="reset">Clear filters</button></div>
+    <div id="tools">
+     <button id="expand" title="Expand map" aria-label="Expand map"><i data-i="expand"></i></button>
+     <button id="fit" title="Fit equipment to map" aria-label="Fit equipment to map"><i data-i="fit"></i></button>
+     <div id="zoom"><button id="plus" aria-label="Zoom in"><i data-i="plus"></i></button><button id="minus" aria-label="Zoom out"><i data-i="minus"></i></button></div>
+    </div>
+   </div>
+   <div id="warning" role="status" hidden>Satellite imagery unavailable. Unit positions are still shown.</div>
+   <div id="list" hidden>
+    <div id="listTop" class="row between"><span id="resultCount" role="status"></span><button id="resetList">Clear filters</button></div>
+    <div id="colhead" class="unit"><span>Unit</span><span>Type</span><span>Make / Model</span><span>Location</span><span></span></div>
+    <div id="rows"></div>
+   </div>
+   <div id="empty" hidden>No matching equipment.<button id="clear">Clear filters</button></div>
+   <div id="message" hidden><span></span><button id="openList">Open list</button></div>
+  </div>
+  <aside id="selection" aria-label="Equipment details"></aside>
+ </div>
+</section>
+<footer class="row">
+ <a class="row" href="/"><i data-i="back"></i>Back to Field</a>
+ <details hidden id="settings"><summary><i data-i="settings"></i>Settings</summary>
+ <form class="pop"><label>Customer email<input required type="email" id="contact" maxlength="254"></label><p>Preview only. Saving this address won’t send an invitation or enable access.</p><button>Save email</button><span role="status" id="result"></span></form></details>
+</footer>
+</main>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
 const SB_URL='https://ewhfdyasrnvrcicnorcv.supabase.co',SB_KEY='sb_publishable_vx0Izu2julNawJcc4gj6Rg_YotZfk7y';
 const $=s=>document.querySelector(s), msg=t=>$('#msg').textContent=t;
 const cols=['Unit','Type','Level','Asset tag','Make','Model','Serial','Size','Refrigerant','Filters','Belt','Volts','Phase','CFM'];
-let units=[],map,markers,siteMap;
 function clean(x){const v=String(x??'').trim();return /^(?:n\/?a|unknown|none|not (?:known|provided|recorded|set|checked)|null|[-–—?]+)$/i.test(v)?'':v}
 function add(p,t,v){let e=document.createElement(t);e.textContent=v;p.append(e);return e}
 const placed=u=>Number.isFinite(u.x)&&Number.isFinite(u.y);
-function details(p,u,link){
- const a=add(p,'article',''),h=add(a,'div','');h.className='line';add(h,'h2',u.Unit||u.Type||'Equipment');
- if(link&&placed(u))add(h,'button','On map').onclick=()=>{$('#level').value=u.Level||'';view(true,u)};
- const d=add(a,'dl','');for(const k of cols.slice(1))if(u[k]){const c=add(d,'div','');add(c,'dt',k);add(c,'dd',u[k])}
+const paths={
+ map:'M3 5l6-2 6 2 6-2v16l-6 2-6-2-6 2zM9 3v16M15 5v16',
+ list:'M4 6h.5M4 12h.5M4 18h.5M9 6h11M9 12h11M9 18h11',
+ download:'M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5',
+ pin:'M20 10q0 5-8 12-8-7-8-12a8 8 0 1 1 16 0M15 10a3 3 0 1 1-6 0 3 3 0 0 1 6 0',
+ search:'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6',
+ expand:'M3 9V3h6M15 3h6v6M3 15v6h6M15 21h6v-6',
+ shrink:'M9 3v6H3M21 9h-6V3M3 15h6v6M15 21v-6h6',
+ fit:'M20 12a8 8 0 1 1-16 0 8 8 0 1 1 16 0M12 2v5m0 10v5M2 12h5m10 0h5M12 12h.01',
+ plus:'M4 12h16M12 4v16',minus:'M4 12h16',close:'M5 5l14 14M19 5 5 19',
+ back:'M20 12H4m7-7-7 7 7 7',next:'M9 5l7 7-7 7',
+ settings:'M3 6h10m4 0h4M3 18h4m4 0h10M3 12h4m4 0h10M17 6a2 2 0 1 1-4 0 2 2 0 1 1 4 0M11 18a2 2 0 1 1-4 0 2 2 0 1 1 4 0M11 12a2 2 0 1 1-4 0 2 2 0 1 1 4 0',
+ grid:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
+ layers:'M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5',
+ roof:'M2 20h20M5 20V8h14v12M3 8h18M8 8V4h5v4',
+ upper:'M2 20h20M4 20v-9h7V5h9v15M8 15h.1M15 10h1m-1 5h1'
+};
+function icon(name){
+ const svg=document.createElementNS('http://www.w3.org/2000/svg','svg'),path=document.createElementNS(svg.namespaceURI,'path');
+ svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('class','icon');svg.setAttribute('aria-hidden','true');
+ path.setAttribute('d',paths[name]);svg.append(path);return svg
 }
-function list(){const p=$('#rows');p.replaceChildren();const q=$('#filter').value.trim().toLowerCase();units.filter(u=>cols.some(k=>u[k].toLowerCase().includes(q))).forEach(u=>details(p,u,true));if(!p.children.length)p.textContent='No matching equipment.'}
-function view(on,target){
- for(const s of ['#map','#selection','#level'])$(s).hidden=!on;
- $('#list').hidden=$('#download').hidden=on;
- $('#showMap').setAttribute('aria-pressed',String(on));$('#showList').setAttribute('aria-pressed',String(!on));
- if(!on)return list();
- $('#selection').replaceChildren();
- if(!window.L){$('#map').textContent='Map unavailable. Open List to view all units.';return}
- if(!map){map=L.map('map',{maxZoom:24,zoomSnap:0.25});markers=L.layerGroup().addTo(map);
- L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:24,maxNativeZoom:19,attribution:'Imagery © Esri, Maxar, Earthstar Geographics'}).addTo(map)}
- map.invalidateSize();markers.clearLayers();
- const {lat,lng,zoom,refWidth}=siteMap;
- if(![lat,lng,zoom,refWidth].every(Number.isFinite)||refWidth<=0){msg('Map alignment unavailable. Open List for inventory.');return}
- const center=map.project([lat,lng],zoom),points=[];
- let focus;
- for(const u of units){
- if(!placed(u)||($('#level').value&&u.Level!==$('#level').value))continue;
- const ll=map.unproject(center.add([(u.x*4-200)*refWidth/400,(u.y*2.6-130)*refWidth/400]),zoom);points.push(ll);
- const title=add(document.createElement('div'),'b',u.Unit||u.Type);
- const marker=L.circleMarker(ll,{radius:8,color:'#fff',weight:2,fillColor:'#173b60',fillOpacity:.94}).addTo(markers).bindTooltip(title,{direction:'top'});
- marker.on('click',()=>{markers.eachLayer(m=>m.setRadius(8));marker.setRadius(11).bringToFront().openTooltip();$('#selection').replaceChildren();details($('#selection'),u,false)});
- if(u===target)focus=marker
+document.querySelectorAll('[data-i]').forEach(el=>el.replaceWith(icon(el.dataset.i)));
+const categories=new Map([
+ ['Exhaust fan',['Exhaust fans','#1163dd']],
+ ['Swamp cooler',['Swamp coolers','#007c70']],
+ ['Rooftop unit',['Rooftop units','#cb5700']],
+ ['Mini split',['Mini splits','#843bc5']]
+]);
+const color=u=>categories.get(u.Type)?.[1]||'#53647b';
+const nameOf=u=>u.Unit||u.Type||'Equipment';
+const narrow=matchMedia('(max-width:760px)');
+let units=[],visible=[],points=[],map,markers,siteMap,selected,previousFocus;
+let type='',level='',onMap=true,expanded=false;
+const filtered=()=>Boolean(type||level||$('#filter').value.trim());
+function dot(p,u){
+ const d=add(p,'span','');d.className='dot';d.style.setProperty('--color',color(u))
+}
+function option(group,key,label,kind){
+ const b=add($(group),'button','');b.className='choice';b.value=key;
+ if(kind)b.append(icon(kind));else dot(b,{Type:key});
+ add(b,'span',label);add(b,'strong','');
+ b.onclick=()=>{
+  if(group==='#types')type=type===key?'':key;
+  else level=level===key?'':key;
+  refresh()
  }
- if(focus){map.setView(focus.getLatLng(),21,{animate:false});focus.fire('click')}
- else if(points.length)map.fitBounds(points,{padding:[32,40],maxZoom:20,animate:false});
- else map.setView([lat,lng],zoom)
 }
+function filters(){
+ option('#types','','All equipment','grid');
+ const types=new Set(units.map(u=>u.Type||'Other'));
+ for(const k of new Set([...categories.keys(),...types])){
+  if(types.has(k))option('#types',k,categories.get(k)?.[0]||k)
+ }
+ option('#levels','','All levels','layers');
+ const levels=new Set(units.map(u=>u.Level).filter(Boolean));
+ for(const k of new Set(['Roof','Upper roof','Outside',...levels])){
+  if(!levels.has(k))continue;
+  option('#levels',k,k,({'Roof':'roof','Upper roof':'upper','Outside':'pin'})[k]||'layers');
+  $('#mobileLevel').add(new Option(k,k))
+ }
+}
+function totals(group,current,rows,field){
+ for(const b of $(group).querySelectorAll('button')){
+  b.setAttribute('aria-pressed',String(current===b.value));
+  b.querySelector('strong').textContent=b.value?rows.filter(u=>(u[field]||'Other')===b.value).length:rows.length
+ }
+}
+const countText=n=>n+(n===1?' unit':' units');
+function refresh(){
+ closeDetail();
+ const q=$('#filter').value.trim().toLowerCase();
+ const matches=units.filter(u=>!q||cols.some(k=>u[k].toLowerCase().includes(q)));
+ const atLevel=matches.filter(u=>!level||u.Level===level);
+ const ofType=u=>!type||(u.Type||'Other')===type;
+ totals('#types',type,atLevel,'Type');
+ totals('#levels',level,matches.filter(ofType),'Level');
+ $('#mobileLevel').value=level;
+ visible=atLevel.filter(ofType);
+ $('#reset').hidden=$('#resetList').hidden=!filtered();
+ $('#showMap').setAttribute('aria-pressed',String(onMap));
+ $('#showList').setAttribute('aria-pressed',String(!onMap));
+ $('#list').hidden=onMap;
+ $('#map').hidden=$('#mapTools').hidden=!onMap;
+ $('#empty').hidden=!!visible.length||!units.length;
+ $('#message').hidden=true;
+ $('#warning').hidden=true;
+ $('#resultCount').textContent=countText(visible.length);
+ if(onMap)draw();else list()
+}
+function list(){
+ const rows=$('#rows');rows.replaceChildren();$('#list').scrollTop=0;
+ for(const u of visible){
+  const b=add(rows,'button','');b.className='unit';
+  add(b,'b',nameOf(u));
+  const t=add(b,'span','');t.className='row';dot(t,u);add(t,'span',u.Type);
+  const m=add(b,'span',u.Make);if(u.Model)add(m,'small',u.Model);
+  add(b,'span',u.Level);b.append(icon('next'));
+  b.onclick=()=>details(u)
+ }
+}
+function closeDetail(restore=false){
+ selected=null;
+ $('#selection').replaceChildren();
+ document.querySelectorAll('.pin.active').forEach(el=>el.classList.remove('active'));
+ if(restore)(previousFocus?.isConnected?previousFocus:$('#map')).focus({preventScroll:true})
+}
+function detailHeading(title){
+ const panel=$('#selection');
+ if(!panel.children.length)previousFocus=document.activeElement;
+ panel.replaceChildren();panel.scrollTop=0;
+ const row=add(panel,'div','');row.className='row between';
+ add(row,'h2',title);
+ const close=add(row,'button','');close.append(icon('close'));close.className='close';
+ close.setAttribute('aria-label','Close details');close.onclick=()=>closeDetail(true);
+ close.focus({preventScroll:true});return panel
+}
+function details(u){
+ selected=u;
+ const panel=detailHeading(nameOf(u));
+ add(panel,'p',[u.Type,u.Level].filter(Boolean).join(' · '));
+ if(!onMap&&u.ll){
+  const btn=add(panel,'button','Show on map');btn.className='primary';btn.prepend(icon('map'));btn.style.marginBottom='14px';
+  btn.onclick=()=>{onMap=true;refresh();details(u)}
+ }
+ const dl=add(panel,'dl','');
+ for(const k of cols.slice(3))if(u[k]){
+  const c=add(dl,'div','');add(c,'dt',k);add(c,'dd',u[k])
+ }
+ if(onMap&&u.ll){
+  map.setView(u.ll,Math.max(map.getZoom(),20.5),{animate:false});
+  if(narrow.matches)map.panBy([0,Math.round(panel.offsetHeight/2)],{animate:false});
+  else if(expanded||panel.offsetWidth>$('#controls').offsetWidth+24)map.panBy([-Math.round(panel.offsetWidth/2),0],{animate:false});
+  plot()
+ }
+}
+function unavailable(t){
+ $('#mapTools').hidden=true;$('#message').hidden=false;
+ $('#message span').textContent=t;$('#openList').hidden=!units.length
+}
+function setupMap(){
+ if(!window.L)return;
+ const {lat,lng,zoom,refWidth}=siteMap||{};
+ if(![lat,lng,zoom,refWidth].every(Number.isFinite)||refWidth<=0)return;
+ map=L.map('map',{minZoom:14,maxZoom:23,zoomSnap:.25,zoomControl:false,zoomAnimation:false,attributionControl:true});
+ map.attributionControl.setPrefix('<a href="https://leafletjs.com">Leaflet</a>');
+ markers=L.layerGroup().addTo(map);
+ const tiles=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{
+  maxZoom:23,maxNativeZoom:19,attribution:'Imagery © Esri, Maxar, Earthstar Geographics'
+ });
+ tiles.on('load',()=>{$('#warning').hidden=!onMap||!points.length||!!$('#map .leaflet-tile-loaded')}).addTo(map);
+ // Use the same 400 × 260 plan and reference width as the Field editor.
+ const center=map.project([lat,lng],zoom);
+ for(const u of units)if(placed(u)){
+  u.ll=map.unproject(center.add([(u.x*4-200)*refWidth/400,(u.y*2.6-130)*refWidth/400]),zoom)
+ }
+ map.on('click',()=>{if(selected||$('#selection').children.length)closeDetail(true)});
+ map.on('zoomend',()=>{$('#plus').disabled=map.getZoom()>=23;$('#minus').disabled=map.getZoom()<=14});
+}
+function fit(){
+ if(!map||!points.length)return;
+ map.invalidateSize({pan:false});
+ map.off('zoomend',plot);
+ map.fitBounds(points.map(u=>u.ll),{paddingTopLeft:[34,57],paddingBottomRight:[54,35],maxZoom:20.5,animate:false});
+ map.on('zoomend',plot);plot()
+}
+function draw(){
+ points=visible.filter(u=>u.ll);
+ $('#count').textContent=points.length===visible.length?countText(points.length):points.length+' of '+visible.length+' mapped';
+ if(!units.length)return unavailable('No equipment recorded.');
+ if(!map){$('#empty').hidden=true;return unavailable('The map is unavailable. Your inventory is still available in the list.')}
+ if(!visible.length){markers.clearLayers();$('#tools').hidden=true;return}
+ $('#tools').hidden=false
+ if(!points.length){markers.clearLayers();return unavailable('These units have no mapped positions.')}
+ fit()
+}
+// Merge only pins whose hit areas intersect at the current zoom. Recompute on
+// zoom, never on pan, so a group stays anchored to the same equipment.
+function groups(){
+ const groups=points.map(u=>({items:[u],p:map.project(u.ll)}));
+ const radius=g=>g.items.length>1?17:11;
+ for(let i=0;i<groups.length;i++){
+  const a=groups[i];
+  for(let j=i+1;j<groups.length;j++){
+   const b=groups[j];
+   if(a.p.distanceTo(b.p)>=radius(a)+radius(b))continue;
+   a.p=a.p.multiplyBy(a.items.length).add(b.p.multiplyBy(b.items.length)).divideBy(a.items.length+b.items.length);
+   a.items.push(...b.items);groups.splice(j,1);i=-1;break
+  }
+ }
+ return groups
+}
+function openGroup(items){
+ closeDetail();
+ const bounds=L.latLngBounds(items.map(u=>u.ll));
+ const z=Math.min(23,map.getBoundsZoom(bounds,false,[100,120]),map.getZoom()+2.5);
+ if(z>map.getZoom())return map.setView(bounds.getCenter(),z,{animate:false});
+ const panel=detailHeading(countText(items.length)+' here');
+ for(const u of items){
+  const b=add(panel,'button',nameOf(u)+' · '+u.Level);b.className='choice';b.onclick=()=>details(u)
+ }
+}
+function plot(){
+ if(!onMap||!map)return;
+ markers.clearLayers();
+ const labels=[];
+ for(const {items,p} of groups()){
+  const u=items[0],multi=items.length>1,active=items.includes(selected);
+  const title=multi?countText(items.length)+' · Zoom in':nameOf(u);
+  const pin=document.createElement('span');pin.textContent=multi?items.length:'';
+  pin.className='pin'+(multi?' cluster':'')+(active?' active':'');
+  pin.style.setProperty('--color',color(u));
+  const size=multi?34:24;
+  const m=L.marker(map.unproject(p),{
+   icon:L.divIcon({html:pin,iconSize:[size,size],className:'equipment'}),
+   alt:title,riseOnHover:true,zIndexOffset:active?500:0
+  }).addTo(markers);
+  const el=m.getElement();el.setAttribute('aria-label',title);
+  // Show IDs at detail scale, keeping adjacent name tags separate.
+  const label=active&&selected?nameOf(selected):title;
+  if((active||(!multi&&map.getZoom()>=20))&&label.length<=18){
+   const width=label.length*7+12;
+   if(active||!labels.some(l=>Math.abs(l.y-p.y)<21&&Math.abs(l.x-p.x)<(l.width+width)/2)){
+    add(el,'span',label).className='tag';labels.push({...p,width})
+   }
+  }
+  if(!el.querySelector('.tag')&&!L.Browser.touch){
+   const tip=document.createElement('span');tip.textContent=title;
+   m.bindTooltip(tip,{direction:'top',offset:[0,-size/2]})
+  }
+  const choose=()=>multi?openGroup(items):details(u);
+  m.on('click',choose);
+  el.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();e.stopPropagation();choose()}})
+ }
+}
+function fullscreen(value){
+ closeDetail();expanded=value;document.body.classList.toggle('expanded',value);
+ const b=$('#expand');b.replaceChildren(icon(value?'shrink':'expand'));
+ b.title=value?'Exit full screen':'Expand map';b.setAttribute('aria-label',b.title);
+ fit()
+}
+$('#expand').onclick=()=>fullscreen(!expanded);
+$('#plus').onclick=()=>map.zoomIn();
+$('#minus').onclick=()=>map.zoomOut();
+$('#fit').onclick=()=>{closeDetail();fit()};
+$('#mobileLevel').onchange=e=>{level=e.target.value;refresh()};
+$('#showMap').onclick=()=>{onMap=true;refresh()};
+$('#showList').onclick=$('#openList').onclick=()=>{if(expanded)fullscreen(false);onMap=false;refresh()};
+$('#filter').oninput=refresh;
+$('#reset').onclick=$('#resetList').onclick=$('#clear').onclick=()=>{type=level=$('#filter').value='';refresh()};
+document.addEventListener('click',e=>document.querySelectorAll('details[open]').forEach(d=>{if(!d.contains(e.target))d.open=false}));
+document.addEventListener('keydown',e=>{
+ if(e.key!=='Escape')return;
+ const open=$('details[open]');
+ if(open)open.open=false;
+ else if($('#selection').children.length)closeDetail(true);
+ else if(expanded)fullscreen(false)
+});
+let resize;
+window.addEventListener('resize',()=>{
+ clearTimeout(resize);
+ resize=setTimeout(()=>{if(map&&onMap){map.invalidateSize();if(!selected)fit();else details(selected)}},150)
+});
 function show(data){
  units=data.units.map(u=>({...Object.fromEntries(cols.map(k=>[k,clean(u[k])])),x:u.x,y:u.y})).sort((a,b)=>a.Unit.localeCompare(b.Unit,'en',{numeric:true}));
- siteMap=data.map;$('#site').textContent=data.name;$('#count').textContent=units.length+' units';
- for(const k of [...new Set(units.map(u=>u.Level).filter(Boolean))].sort())$('#level').add(new Option(k,k));
- $('section').hidden=false;msg('');view(true)
+ siteMap=data.map;
+ // Branding is shown only after the existing inventory access check succeeds.
+ const gavina=/^\s*(?:f\.?\s*)?gavi[nñ]a\b/i.test(data.name);
+ if(gavina){
+  $('#brand').src='gavina.png';$('#brand').hidden=$('#location').hidden=false
+ }
+ $('#site').textContent=gavina?'F. Gaviña & Sons, Inc.':data.name;
+ document.title=$('#site').textContent+' · Equipment inventory';
+ $('#customer').hidden=$('section').hidden=false;
+ msg('');filters();setupMap();refresh()
 }
-$('#level').onchange=$('#showMap').onclick=()=>view(true);$('#showList').onclick=()=>view(false);$('#filter').oninput=list;
 // Store the five small OOXML parts without compression. All cells are literal text.
 function workbook(rows){
  const enc=new TextEncoder(),le=(x,n=2)=>Array.from({length:n},(_,i)=>x>>>(8*i)&255),word=x=>le(x,4);
@@ -83,12 +569,12 @@ function workbook(rows){
  const n=Object.keys(files).length;
  return new Blob([...parts,new Uint8Array(dir),new Uint8Array([80,75,5,6,0,0,0,0,...le(n),...le(n),...word(dir.length),...word(offset),0,0])],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})
 }
-$('#download').onchange=e=>{
- const ext=e.target.value.toLowerCase();e.target.value='';if(!ext||!units.length)return;
+document.querySelectorAll('[data-format]').forEach(button=>button.onclick=()=>{
+ const ext=button.dataset.format;$('#export').open=false;if(!ext||!units.length)return;
  const fields=cols.filter(k=>units.some(u=>u[k])),rows=[fields,...units.map(u=>fields.map(k=>u[k]))];
  const blob=ext==='xlsx'?workbook(rows):new Blob(['\uFEFF',rows.map(r=>r.map(v=>'"'+(/^[=+@-]/.test(v)?"'":'')+v.replaceAll('"','""')+'"').join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'});
  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='Equipment-inventory.'+ext;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000)
-};
+});
 async function boot(){
  if(!window.supabase)return msg('Unable to connect. Please reload.');
  const sb=supabase.createClient(SB_URL,SB_KEY),form=$('form');
