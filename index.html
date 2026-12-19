@@ -717,6 +717,49 @@ details.toolsFold>summary{display:flex;min-height:48px;padding:8px 12px;gap:8px;
 @media(max-width:365px){.jobstrip button{font-size:14px;padding:6px 8px}.jobstrip{gap:4px}.jobstrip>div{font-size:14px;padding:0 2px}}
 @media(max-height:500px){.jobstrip{position:static}.jobstrip~.unit,.jobstrip~#job-summary,.jobstrip~#job-units{scroll-margin-top:0}}
 @media(prefers-reduced-motion:reduce){button:active,.tab:active,.chip:active,.pchip:active,.tile:active{transform:none!important}}
+
+/* Shared navigation and page-level lists use rules instead of raised containers. */
+.tabsin .tab,.tabsin .tab.on{border-radius:0;background:transparent}
+#who.as [data-a="viewpick"]{background:transparent;border-color:transparent;border-radius:0}
+#sync>.hint{border-radius:0;box-shadow:none}
+#page>.toolsFold{border:0;border-block:1px solid var(--line);border-radius:0;box-shadow:none;background:transparent}
+#page>.toolsFold>summary{padding-inline:0;min-height:48px}
+#page>.toolsFold>.foldBody{padding-inline:0}
+#page>.daytitle{gap:6px;margin-bottom:-6px}
+.daytitle button,.dayclock button{min-height:48px;border-radius:6px}
+.daytitle button{padding-inline:4px;font-size:16px}
+.dayclock{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 8px;font-variant-numeric:tabular-nums}
+.dayclock>.row{margin:0 0 0 auto;gap:4px}
+.dayclock>.meta:last-child{flex-basis:100%;overflow-wrap:anywhere}
+.dayclock .primary{padding:6px 14px;font-size:16px}
+.daytime{flex:1 1 132px;min-width:0;overflow-wrap:anywhere}
+.daytime summary{display:inline-flex;gap:10px;align-items:center;min-height:48px;font-size:15px;font-weight:600;color:var(--blue);cursor:pointer;list-style:none}
+.daytime summary::-webkit-details-marker{display:none}
+.daytime summary:after{content:"";width:7px;height:7px;border-right:2px solid;border-bottom:2px solid;transform:translateY(-2px) rotate(45deg)}
+.daytime[open] summary:after{transform:translateY(2px) rotate(225deg)}
+#page>.daylabel{border-bottom:1px solid var(--line2);padding:6px 0 9px;color:var(--muted);font-size:13px;letter-spacing:.07em;text-transform:uppercase;margin-bottom:-12px}
+#page>.dayc,#page>.dayc .dlpanel>.unit{background:transparent;box-shadow:none;border:0;border-radius:0;overflow:visible;padding:0;margin:0;min-width:0;overflow-wrap:anywhere}
+#page>.dayc+.dayc{border-top:2px solid var(--line2)}
+#page>.dayc:active{opacity:1}
+.dayc .dlhead,.dayc.done .wmain{padding:12px 0}
+.dayc .dlhead b{font-size:18px;color:var(--navy)}
+.dayc .dlhead strong{color:var(--muted)}
+.dayc .dlhead .dayurgent{color:var(--red)}
+.dayc .dlbox{margin-left:-10px}
+.dayc .dlbox input{border-radius:4px}
+.dayc .dlopen{padding-right:3px;font-size:16px}
+.dayc .dlopen .pill{padding:0;border-radius:0;background:transparent;white-space:normal;text-align:right;font-size:13px;max-width:52%}
+.dayc .dlopen .p-Unknown{color:var(--muted)}
+.dayc .dlfoot{padding:2px 0}
+.dayc .dlfoot button{border-radius:6px;font-size:16px;padding:4px 6px}
+.dayc .dlfoot button:first-child{padding-left:0}
+.dayc .dlfoot .primary{padding-inline:14px}
+.dayc .dlpanel,.dayc.done .daybody{padding:4px 0 12px}
+.dayc .dlpanel .unit .pill{border-radius:4px}
+.dayc .dlpanel .unit .seg button{min-height:48px}
+.dayc .dlrow:focus-within{outline-offset:2px}
+.dayc .dlbox input:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
+@media(max-width:360px){.dayc .dlfoot button{font-size:15px;padding-inline:4px}.daytitle button{font-size:15px}}
 </style>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
@@ -1671,11 +1714,11 @@ function dayCard(w,on){
  }).join('');
  const details=ui.dayOpen===w.id+'|job';
  return `<article class="wcard dayc daylist ${w.status}${w.urgent?' urgent':''}" id="day-${esc(w.id)}" aria-label="${esc(w.title)}">
- <div class="dlhead"><button type="button" data-a="work" data-v="${esc(w.id)}"><b>${w.urgent?'Urgent · ':''}${esc(w.title)}</b><span class="meta">${esc(bits.join(' · '))}</span></button><strong>${n?c+' / '+n:on?'In progress':'To do'}</strong></div>
+ <div class="dlhead"><button type="button" data-a="work" data-v="${esc(w.id)}"><b>${w.urgent?'<span class="dayurgent">Urgent · </span>':''}${esc(w.title)}</b><span class="meta">${esc(bits.join(' · '))}</span></button><strong>${n?c+' / '+n:on?'In progress':'To do'}</strong></div>
  ${taskRows}${units}
- ${w.parts?.length?`<div style="padding:6px 12px">${dayParts(w)}</div>`:''}
+ ${w.parts?.length?`<div style="padding:6px 0">${dayParts(w)}</div>`:''}
  ${ui.omsg&&ui.omsg[0]===w.id?`<div class="err">${esc(ui.omsg[1])}</div>`:''}
- <div class="dlfoot">${B('dayExpand',details?'Close':w.instr?'Instructions':'Details','ghost',w.id+'|job')}${lock?'':B('dayParts','Add parts','ghost',w.id)+B('odone',t.some(x=>!x.done)&&t.some(x=>x.done)?'Done for today':'Done',c===n?'primary':'',w.id)}</div>
+ <div class="dlfoot">${B('dayExpand',details?'Close':w.instr?'Instructions':'Details','ghost',w.id+'|job')}${lock?'':B('dayParts','Add parts','ghost',w.id)+B('odone',t.some(x=>!x.done)&&t.some(x=>x.done)?'Done for today':'Done',c===n?'primary':'ghost',w.id)}</div>
  ${details?`<div class="dlpanel">
  ${w.instr?`<div class="hint">From the office · ${esc(w.instr)}</div>`:''}
  ${l?.addr?`<div class="stoprow"><span class="stopaddr">${esc(l.addr)}</span>${url?`<a class="stopdir" href="${url}" target="_blank" rel="noopener">Directions</a>`:''}</div>`:''}
@@ -4096,10 +4139,11 @@ function clockCard(compact=false){
  if(compact){
   const on=a?.breaks?.some(b=>!b.e),drive=a?.kind==='drive',prior=a&&a.date!==today();
   const status=a?`${on?'On break':drive?'Driving':'Working'} · <span id="clkw">${dur(workedMs(a))}</span>`:day.length?dur(totMs(day))+' today':'Off the clock';
-  return `<div class="row between" style="margin:8px 0"><span class="meta">${status}</span><div class="row">${a?on?B('breakEnd','Resume','ghost'):B('breakStart','Break','ghost'):''}${!a?B('clockIn','Clock in','primary'):drive?B('clockIn','Clock in at job','primary')+B('clockOut','Done for today','ghost'):B('clockOut','Clock out','primary')}</div></div>
-  ${prior?`<div class="hint warnh">Shift still open since ${short(a.date)} at ${fmtT(a.start)}. Check your time before clocking out.</div>`:''}
-  ${a&&lid?`<div class="meta">${esc(L(lid).name)} · In at ${fmtT(a.start)}</div>`:''}
-  ${day.length&&!a?toolsFold('time-'+S.me,'Time details',day.map(x=>`<div class="meta">${esc(segName(x))} · ${segTime(x)}</div>`).join('')):''}${owes}`;
+  const summary=day.length&&!a?`<details class="daytime" id="fold-time-${esc(S.me)}"><summary aria-label="Time details, ${status}">${status}</summary>
+   ${day.map(x=>`<div class="meta">${esc(segName(x))} · ${segTime(x)}</div>`).join('')}</details>`:`<span class="meta">${status}</span>`;
+  return `<div class="dayclock">${summary}<div class="row">${a?on?B('breakEnd','Resume','ghost'):B('breakStart','Break','ghost'):''}${!a?B('clockIn','Clock in','primary'):drive?B('clockIn','Clock in at job','primary')+B('clockOut','Done for today','ghost'):B('clockOut','Clock out','primary')}</div>
+  ${a&&lid?`<div class="meta">${esc(L(lid).name)} · In at ${fmtT(a.start)}</div>`:''}</div>
+  ${prior?`<div class="hint warnh">Shift still open since ${short(a.date)} at ${fmtT(a.start)}. Check your time before clocking out.</div>`:''}${owes}`;
  }
  if(a){
   const on=(a.breaks||[]).some(b=>!b.e),drive=a.kind==='drive',o=lid?owedAt(S.me,lid,visitStart(a)):null;
@@ -4293,10 +4337,10 @@ function dayFinished(w){
 function vMine(){
  const d=today(),now=S.work.filter(w=>w.who===S.me&&w.status!=='done'&&(w.date<=d||w.status==='doing')).sort((a,b)=>(b.status==='doing')-(a.status==='doing')||Number(!!b.urgent)-Number(!!a.urgent)||a.date.localeCompare(b.date));
  const done=S.work.filter(w=>w.status==='done'&&w.doneOn===d&&(w.doneBy||w.who)===S.me);
- return `<div class="row between"><div><h1>My day</h1><div class="meta">${short(d)} · ${now.length} left · ${done.length} done</div></div>${B('task',I.plus+'New task','icon')}</div>
+ return `<div class="row between daytitle"><div><h1>My day</h1><div class="meta">${short(d)} · ${now.length} left · ${done.length} done</div></div>${B('task',I.plus+'New task','icon ghost')}</div>
  ${clockCard(true)}${retBox()}${asgBox(true)}${reviewBox()}${pendBox('home')}
- ${now.length?'<h2>Checklist</h2>'+now.map(w=>w.walk?`<div class="hint">${B('wopen','Continue walk-through','primary',w.id)} ${esc(L(w.loc).name)} · ${w.units.length} checked</div>`:dayCard(w,w.status==='doing')).join(''):`<div class="empty">${done.length?'All caught up for today.':'No jobs assigned for today.'}</div>`}
- ${done.length?'<h2>Done today</h2>'+done.map(dayFinished).join(''):''}`;
+ ${now.length?'<h2 class="daylabel">Checklist</h2>'+now.map(w=>w.walk?`<div class="hint">${B('wopen','Continue walk-through','primary',w.id)} ${esc(L(w.loc).name)} · ${w.units.length} checked</div>`:dayCard(w,w.status==='doing')).join(''):`<div class="empty">${done.length?'All caught up for today.':'No jobs assigned for today.'}</div>`}
+ ${done.length?'<h2 class="daylabel">Done today</h2>'+done.map(dayFinished).join(''):''}`;
 }
 
 const jobLine=w=>`${w.loc?L(w.loc).name+': ':''}${billTitle(w)}${w.hours?' ('+w.hours+' hr)':''}`+(w.tasks&&w.tasks.length?w.tasks.filter(x=>x.done).map(x=>'\n  Done: '+(x.k&&new Set(w.tasks.map(q=>q.k)).size>1?x.k+', ':'')+x.t+(tkTags(x,w).length&&!tkTags(x,w).every(g=>x.t.includes(g))?' ('+tkTags(x,w).join(', ')+')':'')).join(''):'')+w.units.map(i=>`\n  ${U(i).tag}${w.checks[i].kind?' ('+w.checks[i].kind.toLowerCase()+')':''}: ${visitFinding(w.checks[i])}${(w.checks[i].done||[]).length?' · '+w.checks[i].done.join(', '):''}${w.checks[i].note?' - '+w.checks[i].note:''}${dgText(w.checks[i])?'\n    '+dgText(w.checks[i]):''}${w.checks[i].lbs?' · added '+w.checks[i].lbs+' lb '+(w.checks[i].ref||U(i).ref||'refrigerant'):''}`).join('')+(w.parts.length?'\n  Parts: '+w.parts.map(p=>p.name+(p.owner==='cust'?' (customer\'s)':'')).join(', '):'')+(w.notes?'\n  '+w.notes:'')+(w.onote?'\n  Note for the office: '+w.onote:'');
