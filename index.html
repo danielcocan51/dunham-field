@@ -1403,7 +1403,7 @@ async function sync(){
  if(again){again=false;sync()}
 }
 addEventListener('online',()=>sync());
-let laterT;function later(){clearTimeout(laterT);laterT=setTimeout(()=>{if(fsGest&&fsGest.k==='obj'){later();return}const a=document.activeElement;if(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)&&a.id!=='q'){a.addEventListener('blur',later,{once:true});return}render()},250)}
+let laterT;function later(){clearTimeout(laterT);laterT=setTimeout(()=>{if(fsGest&&['obj','corner'].includes(fsGest.k)){later();return}const a=document.activeElement;if(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)&&a.id!=='q'){a.addEventListener('blur',later,{once:true});return}render()},250)}
 /* Two phones changed the same record at once: keep both sets of changes. Lists like photos keep what each side added and drop what each side removed.
    Items with an id (building areas, photos) merge item by item. A spot (x, y, level, size, shape) moves as one group and a number pair like a moved tag is one value, so a spot is never half from each phone.
    When both phones changed the same field to different values, the server copy stays and this phone's value goes into cf (path, mine, theirs) so the caller can keep it for review. A field one side cleared keeps the other side's text. */
@@ -2092,7 +2092,7 @@ function drawing(lv,k,lid,clear,fz){
  ${clear?'<rect width="400" height="260" fill="#0c2747" fill-opacity=".18"/>':`<rect width="400" height="260" fill="#0c2747"/><rect width="400" height="260" fill="url(#g${k})"/><rect width="400" height="260" fill="url(#G${k})"/>`}`;
  if(lid&&(k==='s'||k==='f'))d+=bpReferences(lid,lv,fz);if(lid&&lv==='Inside'&&k!=='p'&&window.SVLOC)d+=SVLOC.guides(lid,k);
  const plan=lid&&L(lid)&&L(lid).plan&&L(lid).plan[lv];
- if(plan&&plan.length){d+=plan.map(a=>{const sel=ui.design&&fsCan()&&ui.selArea===a.id;
+ if(plan&&plan.length){d+=plan.filter(a=>!(k==='s'&&ui.bpDraft?.editId===a.id&&ui.bpDraft.lid===lid&&ui.bpDraft.lv===lv)).map(a=>{const sel=ui.design&&fsCan()&&ui.selArea===a.id;
   if(fz){const hs=24/fz,hh=48/fz,cx=(a.x+a.w)*4,cy=(a.y+a.h)*2.6;return `<g class="area" data-area="${a.id}">${bpShape(a,lv,sel,false)}${(([at,af])=>`<text class="atx" data-ty="${a.y*2.6}" data-w="${a.w*4}" data-full="${esc(areaTitle(lid,a).toUpperCase())}" x="${a.x*4+a.w*2}" y="${a.y*2.6+15/fz}" fill="#9cc9f0" font-size="${af}" font-family="ui-monospace,Menlo,monospace" letter-spacing="${1/fz}" text-anchor="middle">${esc(at)}</text>`)(areaFit(areaTitle(lid,a).toUpperCase(),a.w*4,11/fz,1/fz))}${sel?`<line class="hdtie" x1="${cx}" y1="${cy}" x2="${cx}" y2="${cy}" pointer-events="none" stroke="#fff" stroke-width="1.2" vector-effect="non-scaling-stroke"/><rect data-handle="${a.id}" class="hdhit" x="${cx-hh/2}" y="${cy-hh/2}" width="${hh}" height="${hh}" fill="#fff" fill-opacity="0"/><rect data-handle="${a.id}" class="hd" x="${cx-hs/2}" y="${cy-hs/2}" width="${hs}" height="${hs}" rx="${hs/5}" fill="#ffffff" stroke="#3f70a8" stroke-width="2" vector-effect="non-scaling-stroke"/>`:''}</g>`}
   return `<g class="area" data-area="${a.id}">${bpShape(a,lv,sel,false)}${(([at,af])=>T(a.x*4+a.w*2,a.y*2.6+12,esc(at),af))(areaFit(areaTitle(lid,a).toUpperCase(),a.w*4,7,1.2))}${sel?`<rect data-handle="${a.id}" x="${(a.x+a.w)*4-9}" y="${(a.y+a.h)*2.6-9}" width="14" height="14" rx="3" fill="#ffffff"/>`:''}</g>`}).join('')}
  d+=`<g transform="translate(378 26)"><circle r="10" ${L1} stroke-opacity=".6"/><path d="M0 -8L4 4L0 1L-4 4Z" fill="#cfe8ff"/>${T(0,-13,'N',6)}</g>`;
@@ -2177,8 +2177,38 @@ function bpBegin(kind){
  ui.bpDraft={kind,pts:[],sess:ui.fsSess,lid:cur().a,lv:ui.lv,by:S.me,role:role()}
 }
 function bpValid(d){return d&&fsOn()&&fsCan()&&ui.design&&!ui.mapMove&&d.sess===ui.fsSess&&d.lid===cur().a&&d.lv===ui.lv&&d.by===S.me&&d.role===role()&&L(d.lid)&&!L(d.lid).ghost}
+function bpEditCorners(id){
+ if(!fsOn()||!fsCan()||!ui.design||ui.mapMove||ui.bpDraft||ui.selArea!==id)return;
+ const a=fsAreaOf(cur().a,ui.lv,id);
+ if(!Array.isArray(a?.vertices)||a.vertices.length<3)return;
+ fsAbort('',true);fsTimers();ui.fsDraw=null;ui.fsPick=null;ui.fsDel=null;ui.selArea=null;fsView().sel=null;
+ ui.bpDraft={kind:a.outsideScope?'exclude':'outline',editId:id,original:fsAreaSnap(a),
+  pts:a.vertices.map(([u,v])=>[(a.x+a.w*u)*4,(a.y+a.h*v)*2.6]),undo:[],
+  sess:ui.fsSess,lid:cur().a,lv:ui.lv,by:S.me,role:role()};
+}
+function bpCornerHit(x,y){
+ const d=ui.bpDraft,G=fsG();if(!d?.editId||!bpValid(d)||!G)return -1;
+ const [px,py]=fsToD(G,fsView(),x,y),k=G.k0*fsView().s;
+ let i=-1,best=24;d.pts.forEach(([a,b],n)=>{const dist=Math.hypot(px-a,py-b)*k;if(dist<=best){i=n;best=dist}});return i
+}
+function bpCornerMove(g,x,y){
+ const d=ui.bpDraft,G=fsG();if(!G||d!==g.d||!bpValid(d))return;
+ const [px,py]=fsToD(G,fsView(),x,y);
+ const p=[Math.max(0,Math.min(400,g.from[0]+px-g.start[0])),Math.max(0,Math.min(260,g.from[1]+py-g.start[1]))];
+ d.pts[g.i]=p;
+ const path=document.querySelector('#bpcornerpreview .arect'),edge=document.querySelector('#bpcornerpreview .bpedge'),line=d.pts.map(([a,b],i)=>(i?'L':'M')+a+' '+b).join('')+'Z';
+ if(path)path.setAttribute('d',line);if(edge)edge.setAttribute('d',line);
+ const dot=document.querySelector('#bpcornerpreview [data-corner="'+g.i+'"]');if(dot){dot.setAttribute('cx',p[0]);dot.setAttribute('cy',p[1])}
+}
+function bpCornerEnd(g,cancel){
+ const d=ui.bpDraft;if(d!==g.d)return;
+ if(cancel||!bpValid(d))d.pts[g.i]=g.from;
+ else if(Math.hypot(d.pts[g.i][0]-g.from[0],d.pts[g.i][1]-g.from[1])>.001)d.undo.push({i:g.i,from:g.from});
+}
+function bpDraftUndo(){const d=ui.bpDraft;if(!bpValid(d)||fsGest?.k==='corner')return;if(d.editId){const e=d.undo.pop();if(e)d.pts[e.i]=e.from}else d.pts.pop()}
 function bpPoint(x,y){
  const d=ui.bpDraft,G=fsG();if(!bpValid(d)||!G)return;
+ if(d.editId)return;
  const [px,py]=fsToD(G,fsView(),x,y),p=d.pts;
  if(px<0||px>400||py<0||py>260){toast('Tap inside the drawing border.');return}
  if(!['outline','exclude'].includes(d.kind)&&p.length===2)p.pop();
@@ -2199,21 +2229,45 @@ function bpDraftShape(d){
  if(d.kind==='exclude'){a.outsideScope=true;a.dash=true}
  return a
 }
+function bpSimplePolygon(p){
+ const orient=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);
+ const on=(a,b,c)=>Math.abs(orient(a,b,c))<1e-7&&c[0]>=Math.min(a[0],b[0])-1e-7&&c[0]<=Math.max(a[0],b[0])+1e-7&&c[1]>=Math.min(a[1],b[1])-1e-7&&c[1]<=Math.max(a[1],b[1])+1e-7;
+ for(let i=0;i<p.length;i++){
+  const a=p[i],b=p[(i+1)%p.length];if(Math.hypot(b[0]-a[0],b[1]-a[1])<.01)return false;
+  for(let j=i+2;j<p.length;j++){
+   if(i===0&&j===p.length-1)continue;
+   const c=p[j],d=p[(j+1)%p.length],o=orient(a,b,c),q=orient(a,b,d),r=orient(c,d,a),t=orient(c,d,b);
+   if((o*q<0&&r*t<0)||on(a,b,c)||on(a,b,d)||on(c,d,a)||on(c,d,b))return false;
+  }
+ }return true
+}
 function bpFinish(){
- const d=ui.bpDraft;if(!bpValid(d))return;
+ const d=ui.bpDraft;if(!bpValid(d)||fsGest?.k==='corner')return;
+ 
  const a=bpDraftShape(d);if(!a){toast(['outline','exclude'].includes(d.kind)?'Tap at least three corners around the outline.':'Tap two opposite corners.');return}
- const l=L(d.lid);a.id=uid();l.plan=l.plan||{};(l.plan[d.lv]??=[]).push(a);
+ const l=L(d.lid);
+ if(d.editId){
+  const prior=fsAreaOf(d.lid,d.lv,d.editId);
+  if(!prior||!fsSame(fsAreaSnap(prior),d.original)){ui.bpDraft=null;toast('The outline changed on another device. Open it again to edit.');return}
+  const orig=d.original,pts=orig.vertices.map(([u,v])=>[(orig.x+orig.w*u)*4,(orig.y+orig.h*v)*2.6]);
+  if(d.pts.every(([x,y],i)=>Math.hypot(x-pts[i][0],y-pts[i][1])<.001)){ui.bpDraft=null;ui.selArea=prior.id;return}
+  if(!bpSimplePolygon(d.pts)){toast('Corners overlap or cross. Move them apart before saving.');return}
+  Object.assign(prior,{x:a.x,y:a.y,w:a.w,h:a.h,vertices:a.vertices});
+  ui.bpDraft=null;ui.selArea=prior.id;fsUndoAdd({t:'area',id:prior.id,from:orig,to:fsAreaSnap(prior)});save();toast('Outline updated. Undo is available.');return
+ }
+ a.id=uid();l.plan=l.plan||{};(l.plan[d.lv]??=[]).push(a);
  ui.bpDraft=null;ui.selArea=a.id;fsUndoAdd({t:'area',id:a.id,from:null,to:fsAreaSnap(a)});save()
 }
 function bpPreview(d,k){
  if(!d)return '';
- const shape=bpDraftShape(d),p=d.pts;
- return `<g pointer-events="none"><rect width="400" height="260" fill="none" stroke="#a6d7ff" stroke-dasharray="2 5" vector-effect="non-scaling-stroke"/>
- ${shape?bpShape(shape,d.lv,true,false):p.length>1?`<polyline points="${p.join(' ')}" fill="none" stroke="#fff" stroke-width="2" vector-effect="non-scaling-stroke"/>`:''}
- ${p.map(([x,y],i)=>`<circle class="bpcorner" cx="${x}" cy="${y}" r="${4/k}" fill="${i?'#fff':'#85ffdb'}" stroke="#0c2747" stroke-width="2" vector-effect="non-scaling-stroke"/>`).join('')}</g>`
+ const p=d.pts,shape=bpDraftShape(d);
+ return `<g id="bpcornerpreview" pointer-events="none"><rect width="400" height="260" fill="none" stroke="#a6d7ff" stroke-dasharray="2 5" vector-effect="non-scaling-stroke"/>
+ ${shape?bpShape(shape,d.lv,true,false):d.editId?`<path class="arect" d="${p.map(([x,y],i)=>(i?'L':'M')+x+' '+y).join('')}Z" stroke="#fff" fill="none" vector-effect="non-scaling-stroke"/>`:p.length>1?`<polyline points="${p.join(' ')}" fill="none" stroke="#fff" stroke-width="2" vector-effect="non-scaling-stroke"/>`:''}
+ ${p.map(([x,y],i)=>`<circle class="bpcorner" data-corner="${i}" cx="${x}" cy="${y}" r="${(d.editId?8:4)/k}" fill="${i?'#fff':'#85ffdb'}" stroke="#0c2747" stroke-width="2" vector-effect="non-scaling-stroke"/>`).join('')}</g>`
 }
 function bpStrip(ed,d){
  if(!ed||(!d&&ui.lv==='Inside'))return '';
+ if(d?.editId)return '<div class="bpstrip bpguide" role="status">Drag corners · Pinch to zoom · Save when aligned</div>';
  if(d){const n=d.pts.length;
   return `<div class="bpstrip bpguide" role="status">${d.lv} · ${['outline','exclude'].includes(d.kind)?(n?n+' corners · Tap next or finish':'Tap each corner in order'):bpTools[d.kind]+' · '+(n===0?'Tap first corner':n===1?'Tap opposite corner':'Adjust or finish')}</div>`}
 
@@ -2391,7 +2445,7 @@ function teamNowCard(){if(!locSee())return '';const xs=locFresh();if(!xs.length&
   return `<div class="row between"><span><b>${esc(P(v.pid).name)}</b><br><span class="meta">${where} · ${ago?ago+' min ago':'just now'}</span></span>${n&&n.d<250?B('place','Open','sm',n.l.id):''}</div>`});
  return `<div class="card"><h2>Where everyone is</h2>${rows.length?rows.join(''):'<div class="meta">Nobody else has the app open right now.</div>'}<div class="meta">Shows people who have the app open. It updates about once a minute.</div></div>`}
 /* Discard any finger gesture in progress. A drag goes back to where it started and nothing is saved. */
-function fsAbort(m,quiet){const d=fsGest;fsGest=null;fsDragCls(0);fsPtrs.clear();fsG.busy=0;if(d&&d.k==='obj'){fsDragUndo(d,true);if(m)toast(m);if(!quiet)render()}}
+function fsAbort(m,quiet){const d=fsGest;fsGest=null;fsDragCls(0);fsPtrs.clear();fsG.busy=0;if(d&&d.k==='corner'){bpCornerEnd(d,true);if(!quiet)render()}if(d&&d.k==='obj'){fsDragUndo(d,true);if(m)toast(m);if(!quiet)render()}}
 function fsTimers(){clearTimeout(ui.fsMT);clearTimeout(ui.fsWT);ui.fsMT=ui.fsWT=0}
 const canMapPerson=p=>!!p&&!p.ghost&&p.role!=='customer'&&(permOf(p,'maps')??['super','admin','foreman'].includes(p.role));
 const fsCan=()=>!viewing()&&canMapPerson(me())&&(!['place','plan'].includes(cur().v)||!!(L(cur().a)&&!L(cur().a).ghost&&!L(cur().a).archived));
@@ -2480,7 +2534,7 @@ function fsHits(x,y){const out=[];document.querySelectorAll('#fssvg [data-fsu]')
 /* Draw one frame from the view: SVG viewBox, steady-size units, labels and handles, and the satellite photo. */
 function fsApply(){const G=fsG(),svg=document.getElementById('fssvg');if(!G||!svg)return;const v=fsView();fsClamp(v);const k=G.k0*v.s,ms=24/(20*k);
  svg.setAttribute('viewBox',`${v.cx-G.axs/k} ${v.cy-G.ays/k} ${G.W/k} ${G.H/k}`);
- svg.querySelectorAll('.bpcorner').forEach(p=>p.setAttribute('r',4/k));
+ svg.querySelectorAll('.bpcorner').forEach(p=>p.setAttribute('r',(ui.bpDraft?.editId?8:4)/k));
  svg.querySelectorAll('[data-fsu],.bprefdot,.fsme').forEach(g=>{if(g.dataset.drag)return;g.setAttribute('transform',`translate(${g.dataset.x} ${g.dataset.y}) scale(${ms})`)});
  svg.querySelectorAll('.mlab').forEach(g=>fsLabAt(g,ms));
  svg.querySelectorAll('.atx').forEach(t=>{const [ft,ff]=areaFit(t.dataset.full||t.textContent,+t.dataset.w||1e9,11/k,1/k);t.setAttribute('font-size',ff);t.textContent=ft;t.setAttribute('letter-spacing',1/k);t.setAttribute('y',+t.dataset.ty+15/k)});
@@ -2564,8 +2618,8 @@ function vPlan(lid){
   ${ed&&canDelUnit(sel)?`<div class="row">${B('unitDel',ui.udel===sel.id?'Tap again to delete for good':'Delete (added by mistake)','danger grow',sel.id)}</div>`:''}
   ${ed&&sel.x!=null?`<div class="row">${B('fsLabel',ui.fsLabel===sel.id?'Stop moving tag':'Move tag','grow'+(ui.fsLabel===sel.id?' on':''),sel.id)}${tagOff(sel)?B('fsLabelReset','Reset tag','ghost grow',sel.id):''}</div>`:''}
   ${ed?`<div class="meta">${ui.fsLabel===sel.id?'Tap where you want the tag. The unit stays where it is.':'Drag to move. Use two fingers to zoom.'}</div>`:''}</div>`;
- else if(area&&fsMiniOn()&&ui.fsDel!==area.id&&document.activeElement?.id!=='arl')card=fsMiniCard(esc(area.label||'Area'),'drag its border line to move, or the white corner to resize');
- else if(area)card=`<div class="fscard"><div class="row between" style="flex-wrap:nowrap"><b>Area</b><span class="row" style="flex-wrap:nowrap;gap:6px;margin:0">${fsMiniBtn()}${'<button type="button" class="ghost fsx" data-a="fsClear" aria-label="Clear selection">×</button>'}</span></div><div class="row" style="flex-wrap:nowrap"><input id="arl" data-arl="${lid}|${area.id}" data-was="${esc(area.label||'')}" value="${esc(area.label||'')}" placeholder="Name, like Production roof" aria-label="Area name" autocomplete="off">${B('fsAreaDel',ui.fsDel===area.id?'Tap again':'Delete','danger',area.id)}</div>${areaBuildingRow(l,lid,area)}<div class="meta">Drag its border line to move it. Drag the white corner to resize. Inside the area, the map pans.</div></div>`;
+ else if(area&&fsMiniOn()&&ui.fsDel!==area.id&&document.activeElement?.id!=='arl')card=fsMiniCard(esc(area.label||'Area'),'drag its border line to move, or the white corner to resize').replace(/<\/div>$/,(area.vertices?.length>=3?B('fsEditCorners','Edit corners','primary',area.id):'')+'</div>');
+ else if(area)card=`<div class="fscard"><div class="row between" style="flex-wrap:nowrap"><b>Area</b><span class="row" style="flex-wrap:nowrap;gap:6px;margin:0">${fsMiniBtn()}${'<button type="button" class="ghost fsx" data-a="fsClear" aria-label="Clear selection">×</button>'}</span></div><div class="row" style="flex-wrap:nowrap"><input id="arl" data-arl="${lid}|${area.id}" data-was="${esc(area.label||'')}" value="${esc(area.label||'')}" placeholder="Name, like Production roof" aria-label="Area name" autocomplete="off">${B('fsAreaDel',ui.fsDel===area.id?'Tap again':'Delete','danger',area.id)}</div> ${area.vertices?.length>=3?B('fsEditCorners','Edit corners','primary grow',area.id):''}${areaBuildingRow(l,lid,area)}<div class="meta">Drag its border line to move it. Drag the white corner to resize. Inside the area, the map pans.</div></div>`;
  let drawer='';
  if(dr==='units')drawer=`<div class="fsdrawer" id="fs-panel-units" role="dialog" aria-label="Find a unit"><div class="row between" style="flex-wrap:nowrap"><h2>Units · ${all.length}</h2>${B('fsDraw','Close','ghost','')}</div>${mapCanAdd()?`<div class="row">${B('fsAddStart',I.plus+' Add a unit on the map','grow')}</div>`:''}<input id="fsq" value="${esc(ui.fsQ||'')}" placeholder="Tag, model, serial or location" aria-label="Search units by tag, model, serial or location" autocorrect="off" spellcheck="false" autocomplete="off" enterkeyhint="search">${fsFilters(all)}<div class="fslist" id="fslist">${fsList()}</div></div>`;
  if(dr==='more')drawer=`<div class="fsdrawer" id="fs-panel-more" role="dialog" aria-label="More"><div class="row between" style="flex-wrap:nowrap"><h2>${ed?'Layout tools':'View'}</h2>${B('fsDraw','Close','ghost','')}</div>
@@ -2585,7 +2639,7 @@ function vPlan(lid){
  return `<div class="fsed${drawer?' hasdrawer':''}${ed?' editing':''}${ui.mapMove&&ed?' aligning':''}" id="fsed">
  <div class="fsstage" id="fsstage" ${drawer?'inert':''}>${sm?`<div id="fsmap" data-k="${esc(lid+'|'+ui.lv)}"></div>`:''}<svg class="bp fsbp${ed?' designing':''}" id="fssvg" viewBox="0 0 400 260" preserveAspectRatio="none" role="img" aria-label="${esc(l.name)} ${ui.lv.toLowerCase()} map">${drawing(ui.lv,'s',lid,sm,k)}${fsMarks(here,ui.lv,k,sel&&sel.id)}${bpPreview(draft,k)}${sm&&l.map?fsTeamDots(l.map,k)+fsMeDot(l.map,k):''}</svg>${sm?'<div class="fsattr">Imagery © Esri, Maxar, Earthstar Geographics</div>':''}</div>
  <div class="fstop">${draft?B('fsCancel','Cancel','primary fsdone'):B('fsDone','Done','primary fsdone')}<select ${draft?'disabled ':''}id="fslv"  aria-label="Level">${LV.map(x=>`<option value="${x}"${x===ui.lv?' selected':''}>${x} · ${all.filter(u=>lvOf(u)===x).length}</option>`).join('')}</select><span class="fsname">${esc(l.name)}</span>${(()=>{const all=mapMates(lid),ms=all.filter(p=>p!==S.me).map(p=>fName(P(p))||'Someone');if(!ms.length&&!all.includes(S.me))return '';const full=ms.length?andJoin(ms)+(ms.length>1?' are':' is')+' mapping this site too. Changes from each phone are kept.':'This map is open on your other phone too.';return `<span class="fsmates" role="status" aria-label="${esc(full)}" title="${esc(full)}"><i></i>${esc(ms.length?(ms.length>1?ms[0]+' +'+(ms.length-1):ms[0]+' here'):'Other phone')}</span>`})()}<button type="button" id="fssave" class="fssave" data-a="fsRetry" role="status" aria-live="polite"><span class="fsst"></span></button></div>
- ${bpStrip(ed,draft)}${draft?'':drawer||card}<div class="fstool${draft?' bpfinish':''}" role="toolbar" aria-label="Map tools">${draft?B('fsCorner','Undo point')+B('fsFinish','Finish','primary'):tools.join('')}</div></div>`;
+ ${bpStrip(ed,draft)}${draft?'':drawer||card}<div class="fstool${draft?' bpfinish':''}" role="toolbar" aria-label="Map tools">${draft?B('fsCorner',draft.editId?'Undo move':'Undo point')+B('fsFinish',draft.editId?'Save outline':'Finish','primary'):tools.join('')}</div></div>`;
 }
 /* A drag only moves the picture. The unit or area changes once, on a valid release, after checking the site, level, edit rights and that nobody else changed it meanwhile. */
 const fsUnitAt=u=>({x:u.x??null,y:u.y??null,lv:u.lv??null});
@@ -2652,9 +2706,11 @@ function fsTap(d,x,y){
   if(!fsOn()||ui.fsDraw||!inStage(e.target)||ui.mapMove||sheet)return;
   P.set(e.pointerId,{x:e.clientX,y:e.clientY});try{document.getElementById('fsstage').setPointerCapture(e.pointerId)}catch(_){}
   const g=fsGest;
-  if(P.size===1){const sel=fsView().sel,hits=fsHits(e.clientX,e.clientY),hd=e.target.closest('[data-handle]'),ar=!hd&&ui.design&&fsEdgeAt(e.clientX,e.clientY);
+  if(P.size===1){const corner=bpCornerHit(e.clientX,e.clientY);
+   if(corner>=0){const d=ui.bpDraft;fsGest={k:'corner',d,i:corner,from:d.pts[corner].slice(),start:fsToD(fsG(),fsView(),e.clientX,e.clientY)};e.preventDefault();return}
+   const sel=fsView().sel,hits=fsHits(e.clientX,e.clientY),hd=e.target.closest('[data-handle]'),ar=!hd&&ui.design&&fsEdgeAt(e.clientX,e.clientY);
    fsGest={k:'tap',x0:e.clientX,y0:e.clientY,t0:Date.now(),mk:sel&&hits.includes(sel)?sel:null,hd:hd&&hd.dataset.handle,ar:ar||null,v0:{...fsView()}}}
-  else if(P.size===2){if(g&&g.k==='obj'){fsDragCls(0);fsDragUndo(g);toast('Move canceled. Two fingers zoom and pan.')}
+  else if(P.size===2){if(g?.k==='corner'){bpCornerEnd(g,true);render()}if(g&&g.k==='obj'){fsDragCls(0);fsDragUndo(g);toast('Move canceled. Two fingers zoom and pan.')}
    const[a,b]=[...P.values()];fsG.busy=1;fsGest={k:'pinch',d0:Math.max(10,Math.hypot(a.x-b.x,a.y-b.y)),m0:{x:(a.x+b.x)/2,y:(a.y+b.y)/2},v0:{...fsView()}}}
   else fsGest={k:'none'};
   e.preventDefault()},{passive:false});
@@ -2666,19 +2722,20 @@ function fsTap(d,x,y){
   if(g.k==='tap'){if(Math.hypot(e.clientX-g.x0,e.clientY-g.y0)<8)return;
    const own=!ui.bpDraft&&!ui.fsAdd&&ui.design&&fsCan()&&(g.mk||g.hd||(g.ar&&g.ar===ui.selArea));g=fsGest=(own&&fsDragStart(g))||{k:'pan',x0:g.x0,y0:g.y0,v0:g.v0};if(g.k==='pan')fsG.busy=1;if(g.k==='obj')fsDragCls(1)}
   if(g.k==='pan'){const v=fsView(),k=G.k0*g.v0.s;v.s=g.v0.s;v.cx=g.v0.cx-(e.clientX-g.x0)/k;v.cy=g.v0.cy-(e.clientY-g.y0)/k;fsFrame();return}
-  if(g.k==='obj')fsDragMove(g,e.clientX,e.clientY)},{passive:true});
+  if(g.k==='corner'){bpCornerMove(g,e.clientX,e.clientY);return}if(g.k==='obj')fsDragMove(g,e.clientX,e.clientY)},{passive:true});
  const end=(e,cancel)=>{
   if(!P.has(e.pointerId))return;P.delete(e.pointerId);const d=fsGest;
   if(!d||!fsOn()){if(!P.size)fsGest=null;return}
   if(d.k==='pinch'){if(P.size===1){const[p]=[...P.values()];fsGest={k:'pan',x0:p.x,y0:p.y,v0:{...fsView()}}}else if(!P.size){fsGest=null;fsG.busy=0;fsSettle()}return}
   if(P.size)return;fsGest=null;fsG.busy=0;fsDragCls(0);
   if(d.k==='pan'){fsSettle();return}
+  if(d.k==='corner'){bpCornerEnd(d,cancel);render();return}
   if(d.k==='obj'){if(cancel){fsDragUndo(d);toast('Move canceled')}else fsDragEnd(d);return}
   if(d.k==='tap'&&!cancel)fsTap(d,e.clientX,e.clientY)};
  document.addEventListener('pointerup',e=>end(e,false));
  document.addEventListener('pointercancel',e=>end(e,true));
  /* Losing the finger to the system, leaving the app or rotating throws an unfinished move away. */
- document.addEventListener('lostpointercapture',e=>{if(fsPtrs.has(e.pointerId)&&fsGest&&fsGest.k==='obj')fsAbort('Move canceled')},true);
+ document.addEventListener('lostpointercapture',e=>{if(fsPtrs.has(e.pointerId)&&fsGest&&['obj','corner'].includes(fsGest.k))fsAbort('Move canceled')},true);
  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&fsGest)fsAbort('',true)});
  /* Alignment saves only follow a real touch, click or wheel on the photo, never a redraw. */
  ['pointerdown','pointermove','wheel','touchstart','touchmove'].forEach(k=>document.addEventListener(k,e=>{if(!ui.fsDraw&&ui.mapMove&&fsOn()&&e.target&&e.target.closest&&e.target.closest('#fsmap')&&(k!=='pointermove'||e.buttons||e.pointerType==='touch'))fsAlignAt=Date.now()},{capture:true,passive:true}));
@@ -2687,7 +2744,7 @@ function fsTap(d,x,y){
  document.addEventListener('keydown',e=>{if(!fsOn()||sheet)return;
   if(ui.fsDraw){if(e.key==='Escape'){e.preventDefault();fsClick('fsDraw','');render()}return}
   if(/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName||''))return;
-  if(ui.bpDraft){if(e.key==='Escape'){e.preventDefault();ui.bpDraft=null;render()}else if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();ui.bpDraft.pts.pop();render()}return}
+  if(ui.bpDraft){if(e.key==='Escape'){e.preventDefault();fsClick('fsCancel','');render()}else if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();bpDraftUndo();render()}return}
  const dir={ArrowLeft:'l',ArrowRight:'r',ArrowUp:'u',ArrowDown:'d'}[e.key];if(dir&&ui.design&&fsSel()){e.preventDefault();fsNudge(dir);render();return}
   if(e.key==='Escape'){e.preventDefault();document.querySelector('[data-a="fsDone"]')?.click()}
   if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='z'&&ui.design){e.preventDefault();fsStep(!e.shiftKey);render()}});
@@ -2728,13 +2785,14 @@ function fsClick(a,v){
   if(!fsCan()||!ui.design)return 1;
   if(cur().v==='place')fsClick('fsOpen',cur().a);
   bpBegin(v);return 1}
- if(a==='fsCancel'){ui.bpDraft=null;return 1}
- if(a==='fsCorner'){if(bpValid(ui.bpDraft))ui.bpDraft.pts.pop();return 1}
+ if(a==='fsEditCorners'){bpEditCorners(v);return 1}
+ if(a==='fsCancel'){const d=ui.bpDraft;fsAbort('',true);ui.bpDraft=null;if(d?.editId&&fsAreaOf(d.lid,d.lv,d.editId))ui.selArea=d.editId;return 1}
+ if(a==='fsCorner'){bpDraftUndo();return 1}
  if(a==='fsFinish'){bpFinish();return 1}
  if(a==='fsSiteAdd'){if(siteAdd(L(v),val('siteNewName')))document.getElementById('siteNewName').value='';return 1}
  if(a==='fsResetList'){ui.fsQ='';ui.fsFilter='all';const q=document.getElementById('fsq');if(q)q.value='';return 1}
  if(a==='fsOpen'){ui.fsFilter='all';ui.fsQ='';ui.bpDraft=null;ui.selArea=null;ui.fsSess=(ui.fsSess||0)+1;ui.fsH={};ui.fsPrevDesign=!!ui.design;ui.d3=false;ui.mapMove=false;ui.fsPick=null;ui.fsDraw=null;ui.fsDel=null;sheet=null;go('plan',v);return 1}
- if(a==='fsDone'){if(ui.bpDraft){ui.bpDraft=null;return 1}back();return 1}
+ if(a==='fsDone'){if(ui.bpDraft){return fsClick('fsCancel','')}back();return 1}
  if(a==='fsGone'){stack=[{v:tabsFor().some(t=>t[0]==='places')?'places':home()}];anim=true;msg='';scrollTo(0,0);return 1}
  if(a==='fsRetry'){const k=document.getElementById('fssave')?.dataset.st;if(k==='bad'&&!S.demo&&!viewing()){clearTimeout(saveT);sync();toast('Trying again…')}else toast(fsSaveTxt()[2]);return 1}
  if(a==='fsDraw'){mapRequest++;fsTimers();fsAbort('',true);fsAlignAt=0;ui.fsDraw=ui.fsDraw===v||!v?null:v;ui.fsPick=null;if(ui.fsDraw==='units')setTimeout(()=>{const q=document.getElementById('fsq');if(q&&matchMedia('(pointer:fine)').matches)q.focus()},30);return 1}
