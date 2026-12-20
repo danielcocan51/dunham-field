@@ -216,6 +216,55 @@ body.expanded{overflow:hidden}
 #selection .photoJump{display:inline-flex;min-height:32px;margin:0 0 10px;color:var(--blue);background:var(--tint);font-size:13px;padding:0 12px}
 #selection .gallery{scroll-margin-top:64px}
 @media(max-width:760px){#selection:not(:empty),.expanded #selection:not(:empty){max-height:68%}.galleryLink img{height:175px}}
+#portalShell{display:grid;grid-template-columns:162px minmax(0,1fr);gap:26px}
+#portalShell:has(#rail[hidden]){display:block}
+#rail{padding-top:24px;display:flex;flex-direction:column;gap:5px}
+#rail>*{font-size:14px;font-weight:600;display:flex;justify-content:flex-start;align-items:center;gap:10px;min-height:46px;padding:0 12px;text-decoration:none;color:var(--muted);border-radius:10px;background:transparent}
+#rail>*:hover{background:white}
+#rail [aria-current]{background:#162f4d;color:white;box-shadow:0 2px 6px #12263b16}
+#rail #portalExit{border-top:1px solid var(--line);border-radius:0;margin-top:14px;font-weight:500}
+#rail svg,#addMember svg,#dismiss svg{width:19px;height:19px}
+.portalPage{min-width:0}
+.teamCard,#teamStatus:not(:empty){background:white;border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow)}
+.teamIntro{padding:24px;background:linear-gradient(105deg,#fff,#f0f5fb);border-radius:16px 16px 0 0}
+.teamIntro h2{margin:8px 0 4px;letter-spacing:-.025em}
+.teamIntro p,#memberDialog p,.member small,#memberDialog small{font-size:14px;font-weight:400;color:var(--muted);line-height:1.5}
+.member{display:flex;align-items:center;gap:16px;flex-wrap:wrap;border-top:1px solid var(--line);padding:20px 24px;overflow-wrap:anywhere}
+.member .identity{flex:1 1 210px;min-width:0}
+.member small,#memberDialog small{display:block}
+.member .rights{flex:1 1 174px;font-size:13px;color:var(--muted)}
+.member .tag{font-weight:600;font-size:12px;border-radius:20px;color:#165a48;background:#e1f5ed;padding:5px 11px}
+.member .pending{color:#7a4b13;background:#fff2d9}
+.member .paused{color:var(--muted);background:#edf1f5}
+.member .initial{width:42px;height:42px;display:grid;place-items:center;background:var(--tint);color:var(--blue);border-radius:50%;font-weight:700;font-size:14px}
+.member button,.member a,#retryTeam,#teamStatus a,#teamStatus button{font-weight:600;font-size:14px;padding:9px 13px;border-radius:9px;background:var(--tint);color:var(--blue);text-decoration:none}
+#teamStatus:not(:empty){padding:18px;margin:16px 0;display:flex;align-items:center;gap:12px;flex-wrap:wrap;overflow-wrap:anywhere}
+#memberDialog{color:var(--ink);width:min(460px,94vw);max-height:92dvh;overflow:auto;padding:24px;border:none;border-radius:18px;box-shadow:0 16px 70px #12263b33}
+#memberDialog::backdrop{background:#12263b70}
+#memberDialog label,#memberDialog legend{font-size:14px;font-weight:600}
+#memberDialog fieldset{border:1px solid var(--line);border-radius:12px;padding:6px 13px;margin:12px 0}
+#memberDialog fieldset label{display:flex;align-items:flex-start;gap:12px;padding:9px 0;cursor:pointer}
+#memberDialog input[type=checkbox]{width:19px;height:19px;flex:none;accent-color:var(--blue);margin:2px 0}
+#memberDialog #pause,#memberDialog #dismiss{background:#f2f5f8;color:var(--ink);padding:0 11px}
+#memberDialog #pause,#memberDialog #memberError{color:#a73425}
+#memberDialog #saveMember{margin-left:auto}
+#memberDialog button:disabled{opacity:.6;cursor:wait}
+#memberDialog p:empty{display:none}
+#memberDialog p{overflow-wrap:anywhere;margin:10px 0 15px}
+#identity{margin-top:15px}
+#memberDialog label:has(input:disabled){cursor:default}
+#photoOption:has(input:disabled){opacity:.55}
+@media(max-width:1100px){
+ #portalShell{display:block}#rail{flex-direction:row;align-items:center;padding-top:12px;gap:4px}
+ #rail #portalExit{margin:0 0 0 auto;border:0}
+}
+@media(max-width:760px){
+ #rail>*{flex:1;flex-direction:column;gap:4px;padding:7px 2px;font-size:12px;min-height:50px}
+ .member,.teamIntro{padding:16px}.member{gap:10px}.member .identity{flex-basis:calc(100% - 58px)}.member .rights{flex-basis:100%}
+ #memberDialog{padding:17px}#memberDialog h2{font-size:20px}
+ #teamView .title{display:flex;justify-content:space-between}#addMember{font-size:14px;padding:0 12px}
+}
+
 </style>
 </head>
 <body>
@@ -228,7 +277,15 @@ body.expanded{overflow:hidden}
 </div></header>
 <main class="wrap">
 <p id="msg" role="status">Checking access…</p>
-<section hidden>
+<div id="portalShell">
+<aside id="rail" aria-label="Portal navigation" hidden>
+ <button id="equipTab" aria-current="page"><i data-i="map"></i>Equipment</button>
+ <button id="teamTab" hidden><i data-i="team"></i>Team</button>
+ <a href="/?view=messages"><i data-i="messages"></i>Messages</a>
+ <button id="portalExit"><i data-i="exit"></i>Sign out</button>
+</aside>
+<div class="portalPage">
+<section id="equipmentView" hidden>
  <div class="title row">
   <h1>Equipment inventory</h1>
   <div class="actions row">
@@ -272,6 +329,35 @@ body.expanded{overflow:hidden}
   <aside id="selection" aria-label="Equipment details"></aside>
  </div>
 </section>
+<div id="teamView" hidden>
+ <div class="title row"><h1>Team</h1><button class="primary" id="addMember" hidden><i data-i="add"></i>Add member</button></div>
+ <div class="teamCard">
+  <div class="teamIntro"><div class="label" id="teamOrg"></div><h2 id="rosterCount">Company access</h2>
+  <p id="teamHint">Loading members…</p></div>
+  <div id="roster"></div>
+ </div>
+ <div id="teamStatus" role="status"></div>
+ <button id="retryTeam" hidden>Try again</button>
+</div>
+</div></div>
+<dialog id="memberDialog" aria-labelledby="memberHeading">
+ <form id="memberForm">
+  <div class="row between"><h2 id="memberHeading">Add member</h2><button id="dismiss" type="button" aria-label="Close"><i data-i="close"></i></button></div>
+  <div id="identity">
+   <label>Full name<input required id="personName" maxlength="90" autocomplete="off" placeholder="First and last name"></label>
+   <label>Work email<input required id="personEmail" type="email" maxlength="254" autocomplete="off" autocapitalize="none"></label>
+  </div>
+  <p id="editingName"></p>
+  <fieldset id="permissions"><legend>Portal access</legend>
+   <label><input type="checkbox" checked disabled><span>Messages<small>Participate in assigned conversations with Dunham.</small></span></label>
+   <label><input type="checkbox" id="permitEquipment"><span>Equipment<small>View the map, list and specifications. Download Excel and CSV files.</small></span></label>
+   <label id="photoOption"><input type="checkbox" id="permitPhotos"><span>Photos<small>View equipment and nameplate images and export their links.</small></span></label>
+  </fieldset>
+  <p id="memberHelp"></p>
+  <p role="alert" id="memberError"></p>
+  <div class="row between"><button id="pause" type="button" hidden>Pause access</button><button id="saveMember" class="primary">Add member</button></div>
+ </form>
+</dialog>
 <footer class="row">
  <a id="fieldReturn" class="row" href="/?view=messages"><i data-i="back"></i>Back to Field</a>
  <details hidden id="settings"><summary><i data-i="settings"></i>Settings</summary>
@@ -298,6 +384,10 @@ function clean(x){const v=String(x??'').trim();return /^(?:n\/?a|unknown|none|no
 function add(p,t,v){let e=document.createElement(t);e.textContent=v;p.append(e);return e}
 const placed=u=>Number.isFinite(u.x)&&Number.isFinite(u.y);
 const paths={
+ team:'M15 21v-2a6 6 0 0 0-12 0v2M12.5 7a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0M16 4a3.5 3.5 0 0 1 0 7M17 14q5 1 5 7',
+ messages:'M4 3h16a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H9l-6 4V5a2 2 0 0 1 1-2zM7 8h10M7 13h6',
+ exit:'M10 3H3v18h7M8 12h13m-5-5 5 5-5 5',
+ add:'M12 5v14M5 12h14',
  map:'M3 5l6-2 6 2 6-2v16l-6 2-6-2-6 2zM9 3v16M15 5v16',
  list:'M4 6h.5M4 12h.5M4 18h.5M9 6h11M9 12h11M9 18h11',
  download:'M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5',
@@ -580,7 +670,7 @@ $('#filter').oninput=refresh;
 $('#reset').onclick=$('#resetList').onclick=$('#clear').onclick=()=>{type=level=$('#filter').value='';refresh()};
 document.addEventListener('click',e=>document.querySelectorAll('details[open]').forEach(d=>{if(!d.contains(e.target))d.open=false}));
 document.addEventListener('keydown',e=>{
- if(e.key!=='Escape')return;
+ if(e.key!=='Escape'||dialog.open)return;
  const open=$('details[open]');
  if(open)open.open=false;
  else if($('#selection').children.length)closeDetail(true);
@@ -589,19 +679,19 @@ document.addEventListener('keydown',e=>{
 let resize;
 window.addEventListener('resize',()=>{
  clearTimeout(resize);
- resize=setTimeout(()=>{if(map&&onMap){map.invalidateSize();if(!selected)fit();else details(selected)}},150)
+ resize=setTimeout(()=>{if(map&&onMap&&!$('#equipmentView').hidden){map.invalidateSize();if(!selected)fit();else details(selected)}},150)
 });
 function show(data){
  units=data.units.map(inventoryUnit).sort((a,b)=>a.Unit.localeCompare(b.Unit,'en',{numeric:true}));
  siteMap=data.map;
- // Branding is shown only after the existing inventory access check succeeds.
- const gavina=/^\s*(?:f\.?\s*)?gavi[nñ]a\b/i.test(data.name);
- if(gavina){
-  $('#brand').src='gavina.png';$('#brand').hidden=$('#location').hidden=false
+ const cfg=data.portal||{};
+ $('#site').textContent=cfg.title||data.name;
+ if(cfg.logo&&/^[a-zA-Z0-9_-]+\.(png|svg|webp)$/.test(cfg.logo)){
+  $('#brand').src=cfg.logo;$('#brand').alt=cfg.title;$('#brand').hidden=false
  }
- $('#site').textContent=gavina?'F. Gaviña & Sons, Inc.':data.name;
+ if(cfg.location){$('#location').lastChild.textContent=cfg.location;$('#location').hidden=false}
  document.title=$('#site').textContent+' · Equipment inventory';
- $('#customer').hidden=$('section').hidden=false;
+ $('#customer').hidden=$('#equipmentView').hidden=false;
  msg('');filters();setupMap();refresh()
 }
 // Store the five small OOXML parts without compression. All cells are literal text.
@@ -633,17 +723,145 @@ document.querySelectorAll('[data-format]').forEach(button=>button.onclick=()=>{
  const blob=ext==='xlsx'?workbook(rows):new Blob(['\uFEFF',rows.map(r=>r.map(v=>'"'+(/^[=+@-]/.test(v)?"'":'')+v.replaceAll('"','""')+'"').join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'});
  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='Equipment-inventory.'+ext;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000)
 });
+const launch=new URLSearchParams(location.search);
+const embedded=launch.get('from')==='preview'&&window.parent!==window;
+let client,teamData,editing,saving=false,sequence=0,canTeam=false;
+const dialog=$('#memberDialog'),memberForm=$('#memberForm'),statusBox=$('#teamStatus');
+function shareAccess(p,parent){
+ const info='Hi '+p.name+',\n\nYou can now access '+$('#site').textContent+' in Dunham Field. Go to https://field.dunhamhvac.com/ and enter '+p.email+'. Choose “Email me a sign-in link” and use the link or code sent to your work email.\n\n'+(p.equipment?'Select a unit on the map or list to see its details.':'Open Messages for your assigned conversations.');
+ const mail=add(parent,'a','Email instructions');
+ mail.href='mailto:'+encodeURIComponent(p.email).replace('%40','@')+'?subject='+encodeURIComponent('Your access to Dunham Field')+'&body='+encodeURIComponent(info);
+ mail.title='Open your email app with sign-in instructions for '+p.name;
+}
+function renderTeam(data){
+ teamData=data;
+ const people=data.members,readOnly=data.preview||embedded;
+ $('#addMember').hidden=readOnly;
+ $('#teamOrg').textContent=$('#site').textContent;
+ const n=people.filter(p=>p.active).length;
+ $('#rosterCount').textContent=n+(n===1?' member':' members')+' with access';
+ $('#teamHint').textContent=readOnly?'View only. Your customer admin manages membership.':'Add colleagues with an @'+data.domain+' address. Each person signs in with their own work email.';
+ const roster=$('#roster');roster.replaceChildren();
+ for(const p of people){
+  const row=add(roster,'div','');row.className='member';
+  add(row,'span',p.name.split(/\s+/).slice(0,2).map(x=>x[0]).join('').toUpperCase()).className='initial';
+  const identity=add(row,'div','');identity.className='identity';
+  add(identity,'strong',p.name+(data.me===p.id?' (you)':''));add(identity,'small',p.email);
+  const rights=add(row,'div','');rights.className='rights';
+  add(rights,'strong',p.admin?'Customer admin':'Member');
+  add(rights,'small',p.equipment?(p.pictures?'Equipment, photos & messages':'Equipment & messages'):'Messages only');
+  add(row,'span',!p.active?'Paused':p.joined?'Active':'Awaiting sign-in').className='tag '+(!p.active?'paused':p.joined?'':'pending');
+  if(!p.admin&&!readOnly){
+   if(p.active&&!p.joined)shareAccess(p,row);
+   const edit=add(row,'button',p.active?'Manage':'Restore');edit.setAttribute('aria-label',edit.textContent+' '+p.name);edit.onclick=()=>editMember(p)
+  }
+ }
+}
+async function teamRequest(args){
+ const {data,error}=await client.rpc('customer_team',args);
+ if(error||!data)throw error||new Error('Unable to load team');
+ return data
+}
+async function loadTeam(){
+ const request=++sequence;
+ $('#retryTeam').hidden=$('#addMember').hidden=true;
+ $('#roster').replaceChildren();statusBox.replaceChildren();$('#teamHint').textContent='Loading members…';
+ try{const data=await teamRequest({action:'list'});if(request===sequence)renderTeam(data)}
+ catch(e){if(request===sequence){$('#teamHint').textContent='Unable to load members. Check your connection or contact Dunham.';$('#retryTeam').hidden=false}}
+}
+function editMember(p){
+ if(!teamData||teamData.preview||embedded||saving)return;
+ editing=p;memberForm.reset();$('#memberError').textContent='';
+ $('#memberHeading').textContent=!p?'Add member':p.active?'Manage access':'Restore access';
+ $('#identity').hidden=!!p;
+ $('#personEmail').disabled=$('#personName').disabled=!!p;
+ $('#personEmail').placeholder='name@'+teamData.domain;
+ $('#editingName').textContent=p?p.name+' · '+p.email:'';
+ $('#permitEquipment').checked=p?p.equipment:true;
+ $('#photoOption').hidden=!teamData.photos;
+ $('#permitPhotos').checked=teamData.photos&&(!p||p.pictures);
+ syncChecks();$('#permissions').disabled=!!p&&!p.active;
+ $('#pause').hidden=!p||!p.active;
+ $('#saveMember').textContent=!p?'Add member':p.active?'Save changes':'Restore access';
+ $('#memberHelp').textContent=!p?'New members cannot manage the team. After adding someone, share sign-in instructions using your email app.':p.active?'Changes apply to new requests. Files already downloaded stay with the recipient.':'This restores the permissions shown above.';
+ dialog.showModal()
+}
+function syncChecks(){
+ const cb=$('#permitPhotos');cb.disabled=!$('#permitEquipment').checked||!teamData.photos;if(cb.disabled)cb.checked=false
+}
+$('#permitEquipment').onchange=syncChecks;
+$('#retryTeam').onclick=loadTeam;
+$('#addMember').onclick=()=>editMember(null);
+$('#dismiss').onclick=()=>dialog.close();
+dialog.oncancel=e=>{if(saving)e.preventDefault()};
+$('#pause').onclick=()=>{if(editing&&confirm('Pause portal access for '+editing.name+'? You can restore access later.'))saveMember('pause')};
+memberForm.onsubmit=e=>{e.preventDefault();saveMember(!editing?'add':editing.active?'edit':'restore')};
+async function saveMember(action){
+ if(saving||embedded||teamData.preview)return;
+ const address=$('#personEmail').value.trim().toLowerCase(),name=$('#personName').value.trim(),errorBox=$('#memberError');
+ errorBox.textContent='';
+ if(!editing&&(!name||!address.endsWith('@'+teamData.domain))){errorBox.textContent='Enter a name and an @'+teamData.domain+' work email.';return}
+ const args={action,member:editing?.id||null,full_name:name,address,equipment:$('#permitEquipment').checked,pictures:$('#permitPhotos').checked};
+ saving=true;memberForm.querySelectorAll('button').forEach(b=>b.disabled=true);
+ try{
+  const data=await teamRequest(args);
+  renderTeam(data);dialog.close();
+  statusBox.textContent=action==='add'?name+' added. Use Email instructions or copy the steps to share. No email was sent.':action==='pause'?'Access paused.':action==='restore'?'Access restored.':'Permissions saved.';
+  if(action==='add'){
+   const person=data.members.find(p=>p.email===address);
+   if(person){
+    const copy=add(statusBox,'button','Copy sign-in instructions');
+    copy.onclick=async()=>{try{await navigator.clipboard.writeText('Visit https://field.dunhamhvac.com/ and enter '+person.email+'. Choose “Email me a sign-in link” and open the email to sign in.');copy.textContent='Copied'}catch{copy.textContent='Use Email instructions instead'}}
+   }
+  }
+  statusBox.scrollIntoView({block:'nearest'})
+ }catch(e){
+  const reason=e?.message||'';
+  errorBox.textContent=/Address unavailable|duplicate key/.test(reason)?'That email is already registered or unavailable. Check the member list or contact Dunham.':/company email|Check the name/.test(reason)?'Check the name and company email.':'Could not confirm the change. Refresh Team before trying again.'
+ }finally{saving=false;memberForm.querySelectorAll('button').forEach(b=>b.disabled=false)}
+}
+function switchPage(team){
+ team=!!team&&canTeam;
+ if(expanded)fullscreen(false);
+ $('#equipmentView').hidden=team;$('#teamView').hidden=!team;
+ const current=team?'#teamTab':'#equipTab',other=team?'#equipTab':'#teamTab';
+ $(current).setAttribute('aria-current','page');$(other).removeAttribute('aria-current');
+ document.title=$('#site').textContent+(team?' · Team':' · Equipment inventory');
+ if(team)loadTeam();else if(map&&onMap)requestAnimationFrame(()=>map.invalidateSize());
+ window.scrollTo(0,0)
+}
+function setupPortal(data,sb){
+ client=sb;
+ const cfg=data.portal||{};
+ canTeam=!!cfg.team&&(!cfg.preview||embedded);
+ $('#rail').hidden=embedded;
+ $('#teamTab').hidden=!canTeam;
+ const go=team=>{const url=new URL(location.href);if(team)url.searchParams.set('page','team');else url.searchParams.delete('page');history.replaceState(null,'',url);switchPage(team)};
+ $('#teamTab').onclick=()=>go(true);$('#equipTab').onclick=()=>go(false);
+ $('#portalExit').onclick=async()=>{
+  const {error}=await sb.auth.signOut({scope:'local'});
+  if(error){msg('Unable to sign out. Please retry.');return}
+  location.replace('/')
+ };
+ if(!cfg.preview||embedded)$('footer').hidden=true;
+ if(launch.get('page')==='team'&&canTeam)switchPage(true)
+}
+
 async function boot(){
  if(!window.supabase)return msg('Unable to connect. Please reload.');
  if(new URLSearchParams(location.search).get('from')==='field')document.getElementById('fieldReturn').lastChild.textContent='Messages';
- const sb=supabase.createClient(SB_URL,SB_KEY),form=$('form');
- sb.auth.onAuthStateChange(event=>{if(event==='SIGNED_OUT')location.reload()});
+ const sb=supabase.createClient(SB_URL,SB_KEY),form=$('#settings form');
+ sb.auth.onAuthStateChange(event=>{if(event==='SIGNED_OUT')location.replace('/')});
  const {data:{session}}=await sb.auth.getSession();
- if(!session)return msg('Sign in to Field to view your equipment.');
+ if(!session){location.replace('/');return}
  const {data,error}=await sb.rpc('field_inventory');
  if(error)return msg('Inventory unavailable. Refresh to try again.');
- if(!data)return msg('This account does not have inventory access.');
+ if(!data){msg('Equipment access is unavailable. ');const back=add($('#msg'),'a','Return to Field');back.href='/?view=messages';back.target='_top';return}
+ if(embedded&&launch.get('photos')==='off')for(const u of data.units){delete u.photo;delete u.photos}
+ $('#rail').hidden=embedded;
  show(data);
+ setupPortal(data,sb);
+ if(!data.portal?.preview)return;
  if(new URLSearchParams(location.search).get('from')==='preview'){
   if(window.parent!==window)$('footer').hidden=true;
   return
