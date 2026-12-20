@@ -786,6 +786,7 @@ const hrW=n=>{const v=+(+n).toFixed(2);return v+(v===1?' hr':' hrs')};
 const short=s=>{const d=dObj(s);return WD[d.getDay()]+' '+(d.getMonth()+1)+'/'+d.getDate()+(d.getFullYear()!==new Date().getFullYear()?'/'+d.getFullYear():'')};
 const dayLabel=(s,done)=>s===today()?'Today':s===D(1)?'Tomorrow':s<today()&&!done?'Overdue · '+short(s):short(s);
 const I={
+ customerTeam:'<svg viewBox="0 0 24 24"><circle cx="9" cy="7" r="3.5"/><path d="M15 21v-2a6 6 0 0 0-12 0v2M16 4a3.5 3.5 0 0 1 0 7M17 14q5 1 5 7"/></svg>',
  cam:'<svg viewBox="0 0 24 24"><path d="M4 8h3.2l1.8-2.5h6L16.8 8H20v11H4z"/><circle cx="12" cy="13.2" r="3.4"/></svg>',
  board:'<svg viewBox="0 0 24 24"><rect x="3" y="4" width="5" height="16" rx="1.5"/><rect x="10" y="4" width="5" height="11" rx="1.5"/><rect x="17" y="4" width="4" height="7" rx="1.5"/></svg>',
  cal:'<svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>',
@@ -1552,17 +1553,20 @@ const orderBy=()=>pplPref('partsBy',()=>{const o=S.people.filter(p=>p.role==='of
 const priceBy=()=>pplPref('priceBy',()=>S.people.filter(p=>p.role==='super'));
 const leadOf=l=>l&&l.lead?S.people.find(p=>p.id===l.lead)||null:null;
 const whoOrders=()=>{const o=orderBy(),pr=priceBy().filter(p=>!o.includes(p));return andJoin(o.map(fName))+(o.length>1?' get':' gets')+' reminded to order it until it is here.'+(pr.length?' '+andJoin(pr.map(fName))+' '+(pr.length>1?'help':'helps')+' with pricing and finding the part.':'')};
-const hasEquipment=p=>p?.role==='customer'&&p.perms?.site==='gavina'&&[true,'true'].includes(p.perms.inventory);
-const equipmentPreview=()=>!!(viewing()&&P(S.real)?.it&&custPeek(P(S.real))&&hasEquipment(me())&&!S.offline);
+const hasEquipment=p=>p?.role==='customer'&&!!p.perms?.site&&[true,'true'].includes(p.perms.inventory);
+const portalManager=p=>hasEquipment(p)&&p.perms.portalAdmin===true;
+const equipmentPreview=()=>!!(viewing()&&P(S.real)?.it&&custPeek(P(S.real))&&hasEquipment(me())&&me().perms.site==='gavina'&&!S.offline);
 const equipmentAccess=()=>!S.demo&&!S.offline&&hasEquipment(me())&&(S.real===S.me||equipmentPreview());
 function customerTabs(){
  const messages=['chat','Messages','msg'],equipment=['equipment','Equipment','pin'];
  if(!equipmentAccess())return [messages];
- return equipmentPreview()?[equipment,messages]:[messages,equipment]
+ const team=portalManager(me())?[['customerTeam','Team','customerTeam']]:[];
+ return equipmentPreview()?[equipment,...team,messages]:[messages,equipment,...team]
 }
-function equipmentPanel(){
- if(!equipmentPreview())return vChat();
- return '<iframe id="customerEquipment" title="Customer equipment map and list" src="inventory.html?from=preview" style="display:block;width:100%;height:calc(100dvh - 242px);min-height:395px;border:0;background:white;border-radius:12px"></iframe>'
+function equipmentPanel(team=false){
+ if(!equipmentPreview()||(team&&!portalManager(me())))return vChat();
+ const query='from=preview'+(team?'&page=team':'')+(me().perms.photos===true?'':'&photos=off');
+ return '<iframe id="customerEquipment" title="Customer '+(team?'team':'equipment map and list')+'" src="inventory.html?'+query+'" style="display:block;width:100%;height:calc(100dvh - 242px);min-height:395px;border:0;background:white;border-radius:12px"></iframe>'
 }
 const tabsFor=()=>role()==='customer'?customerTabs():role()==='office'?[['reports','Orders','bill'],...(canSched()?[['board','Board','board'],['sched','Schedule','cal']]:[]),['parts','Parts','box'],['places','Locations','pin']]:role()==='admin'||role()==='foreman'?[['board','Board','board'],['sched','Schedule','cal'],['places','Locations','pin'],['parts','Parts','box'],['reports','Orders','bill']]
  :[['mine','My day','check'],['sched','Schedule','cal'],['places','Locations','pin'],['parts','Parts','box']];
@@ -6961,8 +6965,8 @@ function showLogin(note){
  document.documentElement.classList.remove('fslock');document.body.classList.remove('fsmode');
  booting=false;
  whoEl.innerHTML='';navEl.innerHTML='';sheetEl.innerHTML='';
- pageEl.innerHTML=`<div class="card" style="margin-top:24px"><h1>Sign in</h1><div class="meta">Use the email listed in Team.</div>
- <input id="le" type="email" autocomplete="email" inputmode="email" placeholder="you@dunhamhvac.com" aria-label="Email" value="${esc(loginEmail)}"><input id="lpw" type="password" autocomplete="current-password" placeholder="Password" aria-label="Password">${note?`<div class="err">${esc(note)}</div>`:''}<button type="button" class="primary" data-a="loginpw">Sign in</button><button type="button" class="ghost" data-a="login">Email me a sign-in link</button><div class="meta">Signed in elsewhere? Open Menu → Change password there. Otherwise, an authorized admin can use Team → New password.</div><div class="meta"><a href="privacy.html" target="_blank" rel="noopener">Privacy policy</a> · <a href="eula.html" target="_blank" rel="noopener">License agreement</a></div></div>`;
+ pageEl.innerHTML=`<div class="card" style="margin-top:24px"><h1>Sign in</h1><div class="meta">Use your work email. First visit? Choose “Email me a sign-in link” below.</div>
+ <input id="le" type="email" autocomplete="email" inputmode="email" placeholder="you@company.com" aria-label="Email" value="${esc(loginEmail)}"><input id="lpw" type="password" autocomplete="current-password" placeholder="Password" aria-label="Password">${note?`<div class="err">${esc(note)}</div>`:''}<button type="button" class="primary" data-a="loginpw">Sign in</button><button type="button" class="ghost" data-a="login">Email me a sign-in link</button><div class="meta">Signed in elsewhere? Open Menu → Change password there. Otherwise, an authorized admin can use Team → New password.</div><div class="meta"><a href="privacy.html" target="_blank" rel="noopener">Privacy policy</a> · <a href="eula.html" target="_blank" rel="noopener">License agreement</a></div></div>`;
 }
 function showCode(note){
  pageEl.innerHTML=`<div class="card" style="margin-top:24px"><h1>Check your email</h1><div class="meta">Check <b>${esc(loginEmail)}</b> and your spam folder. Open the latest sign-in link or enter the code below.</div>
@@ -7488,7 +7492,7 @@ function shViewAs(){if(S.demo)return demoAccountList();
  <div class="people">${modes.map(([m,t,d])=>`<button type="button" class="person${curMode===m?' on':''}" data-a="mymode" data-v="${m}"><b>${t}</b><span class="meta">${d}</span></button>`).join('')}</div>
 ${va?` <h1 style="margin-top:8px">${S.demo?'Act as someone':'View as someone'}</h1><div class="meta">${S.demo?'In the demo you can act as anyone, tech up to owner.'+(demoCust?' You can also see what a customer sees.':''):'See exactly what another person sees. View only, nothing changes for them.'}</div>
  ${S.me!==S.real&&P(S.real)?`<div class="people"><button type="button" class="person" data-a="viewas" data-v="${S.real}"><b>${esc(P(S.real).name)}</b><span class="meta">Back to me</span></button></div>`:''}
- ${groups.map(([r,t])=>{const ps=S.people.filter(p=>p.role===r&&p.id!==S.real);return ps.length?`<h3>${t}</h3><div class="people">${ps.map(p=>`<button type="button" class="person${p.id===S.me?' on':''}" data-a="viewas" data-v="${p.id}"><b>${esc(p.name)}</b><span class="meta">${p.role==='office'&&p.acct_admin?'Accounting admin':t} view</span></button>`).join('')}</div>`:''}).join('')}${(S.custs||[]).length&&(!S.demo||demoCust)?`<h3>Customer</h3><div class="people">${S.custs.map(p=>`<button type="button" class="person${p.id===S.me?' on':''}" data-a="viewas" data-v="${p.id}"><b>${esc(p.name)}</b><span class="meta">${hasEquipment(p)?'Equipment and messages':'Messages only'}</span></button>`).join('')}</div>`:''}`:''}
+ ${groups.map(([r,t])=>{const ps=S.people.filter(p=>p.role===r&&p.id!==S.real);return ps.length?`<h3>${t}</h3><div class="people">${ps.map(p=>`<button type="button" class="person${p.id===S.me?' on':''}" data-a="viewas" data-v="${p.id}"><b>${esc(p.name)}</b><span class="meta">${p.role==='office'&&p.acct_admin?'Accounting admin':t} view</span></button>`).join('')}</div>`:''}).join('')}${(S.custs||[]).length&&(!S.demo||demoCust)?`<h3>Customer</h3><div class="people">${S.custs.map(p=>`<button type="button" class="person${p.id===S.me?' on':''}" data-a="viewas" data-v="${p.id}"><b>${esc(p.name)}</b><span class="meta">${portalManager(p)?'Customer admin · Equipment, team and messages':hasEquipment(p)?'Equipment and messages':'Messages only'}</span></button>`).join('')}</div>`:''}`:''}
  ${S.demo?'':`<h1 style="margin-top:8px">Demo</h1><div class="meta">A busy sample company for testing and showing people. Nothing touches real data.</div>${B('demo','Open demo mode','')}`}
  ${B('close','Close','')}`;
 }
@@ -9574,7 +9578,7 @@ function render_(){
  const sy=document.getElementById('sync');if(S.demo)sy.innerHTML=`<div class="hint" style="margin-top:6px;background:var(--warn-soft);color:var(--warn)">${B('viewpick','Demo accounts','ghost sm')} · Sample data only${S.me!==S.real?' · acting as '+esc(me().name.split(' ')[0]):''}</div>`;else if(viewing())sy.innerHTML=`<div class="hint" style="margin-top:6px">Viewing as ${esc(me().name)} (${roleName(me().role)}). View only: nothing you tap is saved. <button type="button" class="ghost" data-a="backme">Back to me</button></div>`;else if(sy.querySelector('[data-a=backme]'))sy.innerHTML='';
  patch(navEl,'<div class="tabsin">'+tabs.map(([k,t,i])=>`<button type="button" class="tab${stack[0].v===k?' on':''}" data-a="tab" data-v="${k}"${stack[0].v===k?' aria-current="page"':''}>${I[i]}${t}${navBadge(k)}</button>`).join('')+'</div>');
  const prev=stack[stack.length-2];
- const body={equipment:equipmentPanel,parts:vParts,quotes:vQuotes,quote:()=>vQuote(c.a)+edLink('quotes',c.a),walk:()=>vWalk(c.a),team:vTeam,edits:()=>vEdits(c.a),reports:vReports,board:vBoard,sched:vSched,places:vPlaces,bills:vBills,mine:vMine,day:vDay,work:()=>vWork(c.a)+edLink('work',c.a),place:()=>vPlace(c.a)+edLink('locs',c.a),survey:()=>vSurvey(c.a),labels:()=>vLabels(c.a),cut:()=>vCut(c.a),tools:()=>vTools(),calc:()=>vCalc(c.a),duct:()=>vDuct(),train:()=>vTrain(),ureport:()=>vReport(c.a),chat:()=>vChat(c.a),perms:()=>vPerms(c.a),plan:()=>vPlan(c.a),clock:vClock,clockout:vClockOut}[c.v]();
+ const body={equipment:()=>equipmentPanel(),customerTeam:()=>equipmentPanel(true),parts:vParts,quotes:vQuotes,quote:()=>vQuote(c.a)+edLink('quotes',c.a),walk:()=>vWalk(c.a),team:vTeam,edits:()=>vEdits(c.a),reports:vReports,board:vBoard,sched:vSched,places:vPlaces,bills:vBills,mine:vMine,day:vDay,work:()=>vWork(c.a)+edLink('work',c.a),place:()=>vPlace(c.a)+edLink('locs',c.a),survey:()=>vSurvey(c.a),labels:()=>vLabels(c.a),cut:()=>vCut(c.a),tools:()=>vTools(),calc:()=>vCalc(c.a),duct:()=>vDuct(),train:()=>vTrain(),ureport:()=>vReport(c.a),chat:()=>vChat(c.a),perms:()=>vPerms(c.a),plan:()=>vPlan(c.a),clock:vClock,clockout:vClockOut}[c.v]();
  patch(pageEl,(prev&&c.v!=='plan'?`<button type="button" class="backbtn" data-a="back">${I.back}${prev.v==='place'?esc(L(prev.a).name):NAMES[prev.v]}</button>`:'')+locBar()+body);
  for(const btn of pageEl.querySelectorAll('.segrow [data-a=ot],.segsm [data-a=bmode],[data-a=range]'))btn.setAttribute('aria-pressed',String(btn.classList.contains('on')));
  mountMap();fsMount();
@@ -9675,7 +9679,9 @@ if(a==='chatLeave'){if(viewing())return;if(!confirm('Leave this chat? You will s
  if(a==='close'&&b.classList.contains('sheetwrap')&&e.target!==b)return;
  switch(a){
   case 'tab':
-   if(v==='equipment'&&!equipmentPreview()){if(equipmentAccess())location.assign('inventory.html?from=field');return}
+   if((v==='equipment'||v==='customerTeam')&&!equipmentPreview()){
+    if(equipmentAccess()&&(v==='equipment'||portalManager(me())))location.assign('inventory.html?from=field'+(v==='customerTeam'?'&page=team':''));return
+   }
    if(stack.length===1&&cur().v===v&&!sheet){unzoom();
     if(v==='reports'&&curSeg()!=='orders'){ui.ot='orders';ui.ivopen=null;ui.ivpay=null;anim=true;scrollTo(0,0);break}
     scrollTo({top:0,behavior:scrollMode()});return
