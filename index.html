@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="20261221182500">
+<meta name="build" content="20261221183500">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <script>try{var t=localStorage.getItem("dunham-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
@@ -82,7 +82,7 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 <div class="sample" id="sync" role="status"></div>
 
 <style>
-main{max-width:760px;margin:0 auto;padding:12px max(16px,env(safe-area-inset-right)) calc(110px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));display:flex;flex-direction:column;gap:12px}
+body{min-height:100vh;min-height:100lvh}main{max-width:760px;margin:0 auto;padding:12px max(16px,env(safe-area-inset-right)) calc(110px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));display:flex;flex-direction:column;gap:12px}
 
 .card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:14px;display:flex;flex-direction:column;gap:10px;box-shadow:var(--shadow)}
 .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.between{justify-content:space-between}.grow{flex:1}
@@ -7977,8 +7977,14 @@ document.addEventListener('click',e=>{const b=e.target&&e.target.closest&&e.targ
 (()=>{const typing=t=>t&&(t.tagName==='TEXTAREA'||t.tagName==='SELECT'||(t.tagName==='INPUT'&&!/^(checkbox|radio|button|submit|file|range|color)$/.test(t.type))||t.isContentEditable);
  const touch=matchMedia('(pointer:coarse)').matches;if(!touch)return;
  document.addEventListener('focusin',e=>{if(typing(e.target))document.body.classList.add('kb')});
- document.addEventListener('focusout',()=>setTimeout(()=>{if(!typing(document.activeElement))document.body.classList.remove('kb')},120));
- window.visualViewport&&visualViewport.addEventListener('resize',()=>{if(visualViewport.height>innerHeight*0.85&&!typing(document.activeElement))document.body.classList.remove('kb')});
+ /* iPhone Safari: after the keyboard closes, or after a search makes the page shorter, Safari can leave the page scrolled past its end.
+    Bars pinned to the bottom then sit in the middle of the screen. Bring the page back inside its end and nudge Safari to place the bars again. */
+ const settle=()=>{if(typing(document.activeElement))return;const max=Math.max(0,document.documentElement.scrollHeight-innerHeight);if(scrollY>max+1)scrollTo(scrollX,max);else scrollTo(scrollX,scrollY)};
+ const kbOff=()=>{document.body.classList.remove('kb');settle();setTimeout(settle,350)};
+ document.addEventListener('focusout',()=>setTimeout(()=>{if(!typing(document.activeElement))kbOff()},120));
+ window.visualViewport&&visualViewport.addEventListener('resize',()=>{if(visualViewport.height>innerHeight*0.85&&!typing(document.activeElement))kbOff()});
+ window.visualViewport&&visualViewport.addEventListener('scroll',()=>{if(!typing(document.activeElement)&&visualViewport.offsetTop>1)settle()});
+ window.fixSettle=settle;
 })();
 /* ===== Theme: Auto, Light, Dark ===== */
 (()=>{const TB=document.getElementById('thbtn'),W=document.getElementById('who');const dock=()=>{if(W&&W.childElementCount&&TB.parentNode!==W)W.appendChild(TB);else if(!TB.isConnected)W.after(TB)};new MutationObserver(dock).observe(W,{childList:true});dock();const ICON={auto:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17a8.5 8.5 0 0 0 0-17z" fill="currentColor" stroke="none"/></svg>',light:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M4.6 4.6l1.6 1.6M17.8 17.8l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.6 19.4l1.6-1.6M17.8 6.2l1.6-1.6"/></svg>',dark:'<svg viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg>'},NAME={auto:'Auto (match device)',light:'Light',dark:'Dark'};
@@ -10222,7 +10228,7 @@ function partsChange(t){
 }
 
 let rendering=false;
-function render(){if(rendering){setTimeout(render,0);return}rendering=true;try{render_();try{lockPaint()}catch(e){console.warn(e)}try{document.querySelectorAll('.chipscroll').forEach(r=>{const c=r.querySelector('.chip.on');if(c&&c.offsetLeft+c.offsetWidth>r.clientWidth)r.scrollLeft=c.offsetLeft-16})}catch(e){}try{sugPrep();document.querySelectorAll('input:not([autocomplete]):not([type=email]):not([type=tel]):not([type=checkbox]):not([type=radio]):not([type=date]):not([type=number]):not([type=file]),textarea:not([autocomplete])').forEach(e=>e.setAttribute('autocomplete','off'));const st=sugId&&document.getElementById(sugId);if(st&&document.activeElement===st)sugShow(st);else sugHide()}catch(_){}syncHist();/* Saving the screen position reads the scroll, which makes the phone lay out the page again. Do it once things settle. */clearTimeout(savePlaceT);savePlaceT=setTimeout(savePlace,400);if(ui.scrollNext){ui.scrollNext=0;const nx=[...document.querySelectorAll('main .card.unit')].find(e=>!/\b(Good|Needs|Down)\b/.test(e.className));if(nx){const r=nx.getBoundingClientRect();if(r.top>innerHeight-120)nx.scrollIntoView({behavior:scrollMode(),block:'center'})}}}catch(e){console.error(e);try{sheet=null;sheetEl.innerHTML='';document.body.style.overflow='';pageEl.innerHTML=`<div class="card" style="margin-top:20px"><h2>This screen hit a problem</h2><div class="meta">Check sync status before leaving. If this keeps happening, tell Daniel: ${esc(String(e&&e.message||e))}</div><button type="button" class="primary" data-a="home">Back to home</button></div>`}catch(_){}}finally{rendering=false}}
+function render(){if(rendering){setTimeout(render,0);return}rendering=true;try{render_();try{lockPaint()}catch(e){console.warn(e)}try{document.querySelectorAll('.chipscroll').forEach(r=>{const c=r.querySelector('.chip.on');if(c&&c.offsetLeft+c.offsetWidth>r.clientWidth)r.scrollLeft=c.offsetLeft-16})}catch(e){}try{sugPrep();document.querySelectorAll('input:not([autocomplete]):not([type=email]):not([type=tel]):not([type=checkbox]):not([type=radio]):not([type=date]):not([type=number]):not([type=file]),textarea:not([autocomplete])').forEach(e=>e.setAttribute('autocomplete','off'));const st=sugId&&document.getElementById(sugId);if(st&&document.activeElement===st)sugShow(st);else sugHide()}catch(_){}syncHist();/* The page got shorter while scrolled near its end: keep the bottom bars at the bottom on iPhone. */if(window.fixSettle&&scrollY>document.documentElement.scrollHeight-innerHeight+1)requestAnimationFrame(fixSettle);/* Saving the screen position reads the scroll, which makes the phone lay out the page again. Do it once things settle. */clearTimeout(savePlaceT);savePlaceT=setTimeout(savePlace,400);if(ui.scrollNext){ui.scrollNext=0;const nx=[...document.querySelectorAll('main .card.unit')].find(e=>!/\b(Good|Needs|Down)\b/.test(e.className));if(nx){const r=nx.getBoundingClientRect();if(r.top>innerHeight-120)nx.scrollIntoView({behavior:scrollMode(),block:'center'})}}}catch(e){console.error(e);try{sheet=null;sheetEl.innerHTML='';document.body.style.overflow='';pageEl.innerHTML=`<div class="card" style="margin-top:20px"><h2>This screen hit a problem</h2><div class="meta">Check sync status before leaving. If this keeps happening, tell Daniel: ${esc(String(e&&e.message||e))}</div><button type="button" class="primary" data-a="home">Back to home</button></div>`}catch(_){}}finally{rendering=false}}
 // Only animate navigation, never typing, saves or background refreshes.
 let navMotion,lastScreen;
 function screenTransition(c,tabs){
