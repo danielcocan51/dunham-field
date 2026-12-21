@@ -46,6 +46,9 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 .cklist{list-style:none;margin:8px 0;padding:0}.cklist li{display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid var(--line)}.cklist li:last-child{border-bottom:0}.ckic{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;font-size:13px;font-weight:700;flex:none}.cklist .ok .ckic{background:var(--good-soft);color:var(--good)}.cklist .miss .ckic{background:var(--warn-soft);color:var(--warn)}.cktx{flex:1}.cklist .ok .cktx{color:var(--muted)}.ckfix{flex:none}
 .cosub{margin:4px 0 8px}.coparts{margin:8px 0;padding-left:20px}.coparts li{padding:2px 0}
 .cofoot{display:flex;flex-direction:column;gap:8px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow);padding:12px;margin:16px 0 8px;z-index:3}.cofoot button{width:100%;min-height:48px}
+.cobreak{margin:8px 2px 0;font-size:14px;color:var(--ink)}.cobreak div{padding:2px 0}.coadd{margin:10px 2px 0}.coadd .row{margin-top:6px;gap:6px}
+.cowarn{border-left:5px solid var(--warn)}.cowarn h2{color:var(--warn)}
+.coneed{list-style:none;margin:8px 0;padding:0}.coneed li{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}.cnn{flex:1;display:flex;flex-direction:column}.cnn small{color:var(--muted);font-size:13px}.cnq{display:flex;align-items:center;gap:8px}.cnq b{min-width:18px;text-align:center}
 </style>
 </head>
 <body>
@@ -4259,6 +4262,15 @@ const activeShift=pid=>S.shifts.find(x=>x.who===pid&&x.start&&!x.end);
 const clockShift=pid=>activeShift(pid)||myShifts(pid,today()).pop();
 const fmtT=iso=>iso?new Date(iso).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}):'';
 const brk=sh=>(sh.breaks||[]).reduce((a,b)=>a+((b.e?new Date(b.e):new Date())-new Date(b.s)),0);
+/* Pauses on the clock: break, lunch or personal. Old ones have no kind and count as a break. */
+const PZK={break:'Break',lunch:'Lunch',personal:'Personal'};
+const brkBy=sh=>{const m={};(sh.breaks||[]).forEach(b=>{const k=PZK[b.k]?b.k:'break';m[k]=(m[k]||0)+((b.e?new Date(b.e):new Date())-new Date(b.s))});return Object.keys(PZK).filter(k=>m[k]>0).map(k=>[PZK[k],m[k]])};
+const brkTxt=sh=>brkBy(sh).map(([n,ms])=>n+' '+dur(ms)).join(', ');
+const pauseOn=sh=>(sh&&sh.breaks||[]).find(b=>!b.e);
+const locDay=d=>new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10);
+/* Worked time on each calendar day, for a clock-in that runs past midnight. */
+function shDays(sh){const s=new Date(sh.start),e=sh.end?new Date(sh.end):new Date(),out=[];let d=new Date(s);d.setHours(0,0,0,0);
+ while(d<e){const n=new Date(d);n.setDate(n.getDate()+1);const a=Math.max(s,d),b=Math.min(e,n);if(b>a){let ms=b-a;(sh.breaks||[]).forEach(x=>{const bs=Math.max(+new Date(x.s),a),be=Math.min(x.e?+new Date(x.e):Date.now(),b);if(be>bs)ms-=be-bs});out.push([locDay(d),Math.max(0,ms)])}d=n}return out}
 const workedMs=sh=>Math.max(0,((sh.end?new Date(sh.end):new Date())-new Date(sh.start))-brk(sh));
 const dur=ms=>{const m=Math.round(ms/6e4);return Math.floor(m/60)+'h '+String(m%60).padStart(2,'0')+'m'};
 const totMs=a=>a.reduce((n,x)=>n+workedMs(x),0);
@@ -4304,7 +4316,7 @@ function owedAt(pid,lid,since){
 /* The clock-out ticket: everything the tech did at this site on this visit, checked before they clock out. It is kept on the shift so the office sees what the tech confirmed. */
 function clkTicket(sh){
  const pid=sh.who,lid=sh.loc,day=sh.date||today(),all=myShifts(pid,day).filter(x=>x.loc===lid);
- const jobs=S.work.filter(w=>w.loc===lid&&((w.status==='done'&&w.doneBy===pid&&w.doneOn===day)||(w.who===pid&&w.status!=='done'&&(w.date<=day||w.status==='doing')))&&!w.walk);
+ const jobs=S.work.filter(w=>w.loc===lid&&((w.status==='done'&&w.doneBy===pid&&w.doneOn>=day)||(w.who===pid&&w.status!=='done'&&(w.date<=day||w.status==='doing')))&&!w.walk);
  const warn=[],rows=jobs.map(w=>{const t=w.tasks||[],td=t.filter(x=>x.done).length,un=w.units.length,uc=w.units.filter(i=>unitLogged(w,i)).length,bad=w.units.filter(i=>/Needs|Down/.test(w.checks[i]?.result||'')).map(i=>U(i)?.tag).filter(Boolean),ph=picCount([w.id]),parts=(w.parts||[]).map(p=>(p.qty>1?p.qty+' × ':'')+p.name+(p.owner==='cust'?' (customer\'s)':'')),done=w.status==='done';
   const st=done?(t.length&&td<t.length?'Done for today':'Done'):'Still open';
   if(!done)warn.push(w.title+' is still open.');
@@ -4318,7 +4330,7 @@ function clkTicket(sh){
  const line=r=>`<div class="osub"><b>${esc(r.title)}</b> <span class="meta">${esc(r.st)}</span><span class="meta" style="display:block">${[r.tasks&&'Tasks '+r.tasks,r.units&&'Units checked '+r.units,r.ph+' photo'+(r.ph===1?'':'s')].filter(Boolean).map(esc).join(' · ')}</span>${r.bad.length?`<span class="meta" style="display:block">Needs work or down: ${esc(r.bad.join(', '))}</span>`:''}${r.parts.length?`<span class="meta" style="display:block">Parts: ${esc(r.parts.join(', '))}</span>`:''}<span class="meta" style="display:block">${r.note?'Note: '+esc(r.note):'No note'}</span></div>`;
  const next=String(sh.nextNote||'').trim();
  const html=`<div class="meta">${first?'On site from '+esc(fmtT(first))+' to now · '+esc(dur(ms))+' worked'+(b?' ('+esc(dur(b))+' break)':''):''}</div>${rows.map(line).join('')}${warn.length?`<div class="hint warnh"><b>Check before you go</b>${warn.slice(0,6).map(x=>`<div>${esc(x)}</div>`).join('')}${warn.length>6?`<div>and ${warn.length-6} more</div>`:''}</div>`:'<div class="hint">Everything is marked.</div>'}`;
- return {jobs:rows.map(r=>({id:r.id,title:r.title,st:r.st,tasks:r.tasks,units:r.units,ph:r.ph,parts:r.parts,noParts:r.noParts})),rows,warn,html,next,ms,b,first};
+ return {jobs:rows.map(r=>({id:r.id,title:r.title,st:r.st,tasks:r.tasks,units:r.units,ph:r.ph,parts:r.parts,noParts:r.noParts})),rows,warn,html,next,ms,b,first,need:(sh.need||[]).map(x=>({...x}))};
 }
 function clockCard(compact=false){
  if(!clockOn())return '';
@@ -4326,18 +4338,18 @@ function clockCard(compact=false){
  const owes=[...new Set(S.work.filter(w=>w.loc&&w.loc!==lid&&w.status==='done'&&w.doneBy===S.me&&!w.rep&&S.shifts.some(x=>x.who===S.me&&x.loc===w.loc)).map(w=>w.loc))].map(id=>`<div class="hint warnh">You still owe a report for ${esc(L(id).name)}. ${B('clockReport','Go to report','primary sm',id)}</div>`).join('');
  if(compact){
   const on=a?.breaks?.some(b=>!b.e),drive=a?.kind==='drive',prior=a&&a.date!==today();
-  const status=a?`${on?'On break':drive?'Driving':'Working'} · <span id="clkw">${dur(workedMs(a))}</span>`:day.length?dur(totMs(day))+' today':'Off the clock';
+  const status=a?`${on?'On '+(PZK[pauseOn(a).k]||'Break').toLowerCase():drive?'Driving':'Working'} · <span id="clkw">${dur(workedMs(a))}</span>`:day.length?dur(totMs(day))+' today':'Off the clock';
   const summary=day.length&&!a?`<details class="daytime" id="fold-time-${esc(S.me)}"><summary aria-label="Time details, ${status}">${status}</summary>
    ${day.map(x=>`<div class="meta">${esc(segName(x))} · ${segTime(x)}</div>`).join('')}</details>`:`<span class="meta">${status}</span>`;
-  return `<div class="dayclock">${summary}<div class="row">${a?on?B('breakEnd','Resume','ghost'):B('breakStart','Break','ghost'):''}${!a?B('clockIn','Clock in','primary'):drive?B('clockIn','Clock in at job','primary')+B('clockOut','Done for today','ghost'):B('clockOut','Clock out','primary')}</div>
+  return `<div class="dayclock">${summary}<div class="row">${a?on?B('breakEnd','Back to work','ghost'):B('breakStart','Pause','ghost'):''}${!a?B('clockIn','Clock in','primary'):drive?B('clockIn','Clock in at job','primary')+B('clockOut','Done for today','ghost'):B('clockOut','Clock out','primary')}</div>
   ${a&&lid?`<div class="meta">${esc(L(lid).name)} · In at ${fmtT(a.start)}</div>`:''}</div>
   ${prior?`<div class="hint warnh">Shift still open since ${short(a.date)} at ${fmtT(a.start)}. Check your time before clocking out.</div>`:''}${owes}`;
  }
  if(a){
   const on=(a.breaks||[]).some(b=>!b.e),drive=a.kind==='drive',o=lid?owedAt(S.me,lid,visitStart(a)):null;
-  return `<div class="card clock on"><div class="wtop"><div><h2>${on?'On break':drive?'Driving to next job':lid?'On the clock at '+esc(L(lid).name):'On the clock'}</h2><div class="meta">${drive?'Since':'In at'} ${a.date===today()?'':short(a.date)+' '}${fmtT(a.start)} · <span id="clkw">${dur(workedMs(a))}</span>${brk(a)?' · '+dur(brk(a))+' break':''}${day.length>1?' · '+dur(totMs(day))+' today':''}</div></div>${pill(on?'p-Needs':'p-done',on?'Break':drive?'Driving':'Working')}</div>
+  return `<div class="card clock on"><div class="wtop"><div><h2>${on?'On '+(PZK[pauseOn(a).k]||'Break').toLowerCase():drive?'Driving to next job':lid?'On the clock at '+esc(L(lid).name):'On the clock'}</h2><div class="meta">${drive?'Since':'In at'} ${a.date===today()?'':short(a.date)+' '}${fmtT(a.start)} · <span id="clkw">${dur(workedMs(a))}</span>${brk(a)?' · '+esc(brkTxt(a)):''}${day.length>1?' · '+dur(totMs(day))+' today':''}</div></div>${pill(on?'p-Needs':'p-done',on?'Break':drive?'Driving':'Working')}</div>
   ${o&&o.n?`<div class="hint warnh">Mark what you did before you leave: ${esc(o.open.slice(0,3).map(w=>w.title).join(', '))}. ${B('clockReport','Go to my tasks','primary sm',lid)}</div>`:o?`<div class="meta">${o.sent?'Work marked. ':''}Clock out here before you drive off.</div>`:''}
-  <div class="row">${on?B('breakEnd','Back to work','grow'):B('breakStart','Start break or lunch','grow')}${drive?B('clockIn','Clock in at job','primary grow'):B('clockOut','Clock out','primary grow')}</div>${drive?B('clockOut','Done for today','ghost'):''}</div>${owes}`;
+  <div class="row">${on?B('breakEnd','Back to work','grow'):B('breakStart','Pause: break or lunch','grow')}${drive?B('clockIn','Clock in at job','primary grow'):B('clockOut','Clock out','primary grow')}</div>${drive?B('clockOut','Done for today','ghost'):''}</div>${owes}`;
  }
  if(!day.length)return `<div class="card clock"><div class="wtop"><div><h2>Not clocked in</h2><div class="meta">Clock in when you get to your first job site.</div></div>${B('clockIn','Clock in','primary')}</div></div>${owes}`;
  return `<div class="card clock"><div class="wtop"><div><h2>Clocked out</h2><div class="meta">${dur(totMs(day))} today</div></div>${B('clockIn','Clock in again','sm')}</div>${day.map(x=>`<div class="meta">${esc(segName(x))} · ${segTime(x)}</div>`).join('')}</div>${owes}`;
@@ -4366,13 +4378,24 @@ function vClockOut(){
   return `<div class="cojob"><div class="wtop"><b class="cojt">${esc(w.title)}</b>${r.pOk?pill('p-done',r.parts.length?r.parts.length+' part'+(r.parts.length>1?'s':''):'None used'):pill('p-Needs','Not marked')}</div>
   ${r.parts.length?`<ul class="coparts">${r.parts.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:r.noParts?'<div class="meta">You marked no parts used.</div>':'<div class="meta">Did you use any parts on this job?</div>'}
   ${mine?`<div class="row">${B('catOpen',I.plus+(r.parts.length?'Add more parts':'Add parts'),(r.parts.length?'':'primary ')+'icon grow','job|'+w.id)}${r.parts.length?'':B('coNoParts',r.noParts?'Undo no parts':'No parts used','grow'+(r.noParts?' on':''),w.id)}</div>`:''}</div>`};
- const left=tk.warn.length,first=tk.first;
+ const left=tk.warn.length,first=tk.first,long=workedMs(sh)>12*36e5,days=shDays(sh),bks=brkBy(sh),added=(sh.breaks||[]).map((b,i)=>[b,i]).filter(([b])=>b.added);
+ const inAt=first?(locDay(new Date(first))===today()?'':short(locDay(new Date(first)))+' ')+fmtT(first):'·';
+ const maxT=locDay(new Date())+'T'+new Date().toTimeString().slice(0,5),minT=locDay(new Date(sh.start))+'T'+new Date(sh.start).toTimeString().slice(0,5);
+ const need=sh.need||[];
  return `<div class="cohead"><div class="cokick">Clock out</div><h1>${esc(l.name)}</h1>${l.addr?`<div class="meta">${esc(l.addr)}</div>`:''}
- <div class="cotime"><div><b>${first?esc(fmtT(first)):'·'}</b><span>Clocked in</span></div><div><b>${esc(dur(tk.ms))}</b><span>Worked here</span></div><div><b>${tk.b?esc(dur(tk.b)):'None'}</b><span>Break</span></div></div></div>
+ <div class="cotime"><div><b>${esc(inAt)}</b><span>Clocked in</span></div><div><b>${esc(dur(tk.ms))}</b><span>Worked here</span></div><div><b>${tk.b?esc(dur(tk.b)):'None'}</b><span>Breaks and lunch</span></div></div>
+ ${bks.length||days.length>1?`<div class="cobreak">${bks.length?`<div><b>Paused:</b> ${esc(brkTxt(sh))}</div>`:''}${days.length>1?`<div><b>By day:</b> ${days.map(([d,ms])=>esc(short(d))+' '+esc(dur(ms))).join(' · ')}</div>`:''}</div>`:''}
+ ${lock?'':`<div class="coadd"><span class="meta">Took a break or lunch you didn't clock?</span><div class="row">${B('coAddBrk','+ Lunch 30 min','sm','lunch|30')}${B('coAddBrk','+ Break 15 min','sm','break|15')}${B('coAddBrk','+ Break 10 min','sm','break|10')}</div>${added.length?`<div class="meta">Added: ${added.map(([b,i])=>esc(PZK[b.k]||'Break')+' '+esc(dur(new Date(b.e)-new Date(b.s)))+' '+B('coRmBrk','Remove','ghost sm',String(i))).join(' ')}</div>`:''}</div>`}</div>
+ ${long&&!lock?`<section class="card costep cowarn"><h2>Clocked in ${esc(dur(workedMs(sh)))}</h2><div class="meta">You've been on the clock since ${esc(inAt)}. If you forgot to clock out, set the time you actually left. The office sees that you changed it.</div><label class="f">I left at<input id="coLeft" type="datetime-local" min="${minT}" max="${maxT}" value="${esc(ui.coLeft||'')}" data-coleft="1"></label>${ui.coLeftMsg?`<div class="err">${esc(ui.coLeftMsg)}</div>`:''}<div class="row">${B('coFix','Clock out at that time','primary grow')}</div><div class="meta">Still working? Ignore this and clock out below.</div></section>`:''}
  ${jobs.length?`<div class="coprog" role="status"><div class="row between"><b>${left?left+' thing'+(left>1?'s':'')+' to check':'Everything is marked'}</b><span class="meta">${Math.min(ckOk,tot)} of ${tot}</span></div><div class="cobar"><i style="width:${tot?Math.round(Math.min(ckOk,tot)/tot*100):100}%"></i></div></div>`:''}
  <section class="card costep"><h2><span class="stepn">1</span>Your work here</h2>${jobs.length?jobs.map(job).join(''):`<div class="hint warnh">Nothing is marked at ${esc(l.name)}. Add what you did before you leave.</div>${lock?'':B('task',I.plus+'New task','primary icon')}`}</section>
  ${jobs.length?`<section class="card costep"><h2><span class="stepn">2</span>Parts used</h2><div class="meta">Add every part you put in, ours or the customer's, so the office can bill it right.</div>${jobs.map(parts).join('')}</section>`:''}
- <section class="card costep"><h2><span class="stepn">${jobs.length?3:2}</span>For next time</h2><div class="meta">Parts to order, tools to bring, or work left over. The office sees this with your clock-out.</div>${lock?`<div>${esc(sh.nextNote||'Nothing')}</div>`:`<textarea id="conext" rows="3" data-cosh="next" placeholder="Like: need a 24x24x2 filter for RTU-3, bring the long ladder" aria-label="Notes for next time">${esc(sh.nextNote||'')}</textarea>`}</section>
+ <section class="card costep"><h2><span class="stepn">${jobs.length?3:2}</span>For next time</h2>
+ <div class="f">Parts to order</div><div class="meta">Pick them like Add parts, so the office orders the right item number.</div>
+ ${need.length?`<ul class="coneed">${need.map((x,i)=>`<li><span class="cnn"><b>${esc(x.name)}</b>${x.pn?`<small>Item ${esc(x.pn)}</small>`:'<small>No item number yet</small>'}</span>${lock?`<span>× ${+x.qty||1}</span>`:`<span class="cnq"><button type="button" class="pminus" data-a="coNeedQ" data-v="${i}|-1" aria-label="One less ${esc(x.name)}">−</button><b>${+x.qty||1}</b><button type="button" class="pminus" data-a="coNeedQ" data-v="${i}|1" aria-label="One more ${esc(x.name)}">+</button></span>`}</li>`).join('')}</ul>`:''}
+ ${lock?'':B('catOpen',I.plus+(need.length?'Add more parts to order':'Add parts to order'),'icon'+(need.length?'':' primary'),'need')}
+ <div class="f" style="margin-top:12px">Anything else</div>${lock?`<div>${esc(sh.nextNote||'Nothing')}</div>`:`<textarea id="conext" rows="2" data-cosh="next" placeholder="Like: bring the long ladder, RTU-3 needs a second visit" aria-label="Notes for next time">${esc(sh.nextNote||'')}</textarea>`}
+ <div class="meta">The office gets the parts as requests when you clock out, and sees your note with it.</div></section>
  ${lock?'':`<div class="cofoot">${left?`<div class="meta">${esc(tk.warn.slice(0,2).join(' '))}${left>2?' And '+(left-2)+' more above.':''}</div>`:''}<button type="button" class="primary" data-a="coGo" data-v="drive">Clock out · driving to next job</button><button type="button" data-a="coGo" data-v="done">Clock out · done for today</button></div>`}`;
 }
 /* ----- Clock dialogs ----- */
@@ -4438,9 +4461,9 @@ async function clockOutFlow(kind){
  if(sh.kind==='drive'){clkBox(`<h2>Done for today?</h2><div class="meta">You have not clocked in at another job. Accounting will see that the drive ended without one.</div><div class="row">${clkBtn('ok','Clock out','primary grow')}${clkBtn('no','Cancel','grow')}</div>`,{ok:(b,d)=>{d.close();clockEnd(sh,null,null,false,true)}});return}
  const lid=sh.loc,name=lid?L(lid).name:'';
  const leave=(chk,byp)=>{if(!lid){clockEnd(sh,chk,byp);return}const tk=clkTicket(sh);
-  const keep=()=>{sh.ticket={at:new Date().toISOString(),jobs:tk.jobs,warn:tk.warn}};
+  const keep=()=>coKeep(sh,tk);
   const kind=ui.coKind;ui.coKind=null;
-  if(kind){keep();sh.ticket.next=tk.next||undefined;clockEnd(sh,chk,byp,kind==='drive');stack=[{v:home()}];anim=true;render();scrollTo(0,0);return}
+  if(kind){keep();clockEnd(sh,chk,byp,kind==='drive');stack=[{v:home()}];anim=true;render();scrollTo(0,0);return}
   sheet=null;if(cur().v!=='clockout')go('clockout');render()};
  const bypass=()=>{const k=ui.coKind||kind;askCode('Clock out at '+(name||'shift'),byp=>{ui.coKind=k;leave(null,byp)})};
  if(!lid){leave(null,null);return}
@@ -4465,7 +4488,12 @@ function timesheet(){
  ${ppl.map(p=>{const a=activeShift(p.id);return `<div class="row between" style="flex-wrap:nowrap;border-top:1px solid var(--line);padding-top:8px"><span><b>${esc(p.name)}</b><br><span class="meta">${esc(statusText(p.id))}${myShifts(p.id,today()).length?' · '+dur(totMs(myShifts(p.id,today())))+' today':''}</span></span><span style="text-align:right">${a?pill('p-done','On the clock'):''}<br><span class="meta">Week ${dur(weekMs(p.id,today()))}</span></span></div>`}).join('')}</div>`;
 }
 const clockBar=()=>{if(!clockOn()||!acctAdmin())return '';const n=fieldPpl().filter(p=>activeShift(p.id)).length;return `<div class="card clock"><div class="wtop"><div><h2>Time clock</h2><div class="meta">${n} on the clock now · bypass codes and time fixes</div></div>${B('clockPage','Open','primary')}</div></div>`};
-function shiftFlags(x){const f=[],by=b=>fName(P(b.by))||'someone';if(x.inByp)f.push('Clocked in with a bypass code from '+by(x.inByp));if(x.outByp)f.push('Clocked out with a bypass code from '+by(x.outByp));if(x.noPin)f.push('Site has no map pin, so location was not checked');if(x.noArrive)f.push('Drive ended without clocking in at a job');if(workedMs(x)>12*36e5)f.push('Over 12 hours, check it');if(x.editBy)f.push('Time entered or fixed by '+fName(P(x.editBy)));return f}
+function coKeep(sh,tk){
+ sh.ticket={at:new Date().toISOString(),jobs:tk.jobs,warn:tk.warn,next:tk.next||undefined,need:tk.need.length?tk.need:undefined};
+ const job=(tk.rows[0]||{}).id||null;
+ (sh.need||[]).forEach(x=>{if(x.req)return;const r={id:uid(),item:x.name,qty:Math.max(1,+x.qty||1),loc:sh.loc||null,unit:null,job,by:sh.who,date:today(),status:'requested',note:'From clock-out at '+(sh.loc?L(sh.loc).name:'the site'),log:[{s:'requested',by:sh.who,at:new Date().toISOString()}]};if(x.pn)r.pn=x.pn;S.partreq.push(r);x.req=r.id});
+}
+function shiftFlags(x){const f=[],by=b=>fName(P(b.by))||'someone';if(x.inByp)f.push('Clocked in with a bypass code from '+by(x.inByp));if(x.outByp)f.push('Clocked out with a bypass code from '+by(x.outByp));if(x.noPin)f.push('Site has no map pin, so location was not checked');if(x.noArrive)f.push('Drive ended without clocking in at a job');if(x.outFix)f.push('Clock-out time set by '+(fName(P(x.who))||'the tech')+' after a long clock-in');if((x.breaks||[]).some(b=>b.added))f.push('Break or lunch added at clock-out');if(workedMs(x)>12*36e5)f.push('Over 12 hours, check it');if(x.editBy)f.push('Time entered or fixed by '+fName(P(x.editBy)));return f}
 function vClock(){
  if(!acctAdmin())return `<h1>Time clock</h1><div class="empty">Only the people who handle hours can see this.</div>`;
  const d=ui.clkDay||today(),ro=viewing(),t24=iso=>iso?new Date(iso).toTimeString().slice(0,5):'';
@@ -5250,7 +5278,7 @@ function readyGroups(){
  return Object.values(g).map(x=>{const sites=new Set(S.work.filter(w=>(w.doneBy||w.who)===x.who&&w.doneOn===x.day&&w.loc).map(w=>w.loc));x.clk=clkHoursFor(x.who,x.day,x.loc,sites.size>1);x.known=x.jobs.reduce((a,w)=>a+(+w.hours||0),0);return x}).sort((a,b)=>String(a.day).localeCompare(String(b.day))||String(L(a.loc).name).localeCompare(String(L(b.loc).name)));
 }
 // The tech's clock-out ticket for that site and day, if they clocked out with one.
-const rdyTicket=x=>{const ts=myShifts(x.who,x.day).filter(sh=>sh.loc===x.loc&&sh.ticket);if(!ts.length)return '<div class="meta">No clock-out ticket for this visit.</div>';const t=ts[ts.length-1].ticket,nx=t.next?`<div class="meta"><b>For next time:</b> ${esc(t.next)}</div>`:'';return nx+(t.warn&&t.warn.length?`<div class="hint warnh"><b>Clock-out ticket ${esc(fmtT(t.at))}</b>${t.warn.slice(0,4).map(w=>`<div>${esc(w)}</div>`).join('')}${t.warn.length>4?'<div>and '+(t.warn.length-4)+' more</div>':''}</div>`:`<div class="meta">Clock-out ticket ${esc(fmtT(t.at))}: everything marked.</div>`)};
+const rdyTicket=x=>{const ts=myShifts(x.who,x.day).filter(sh=>sh.loc===x.loc&&sh.ticket);if(!ts.length)return '<div class="meta">No clock-out ticket for this visit.</div>';const t=ts[ts.length-1].ticket,nx=(t.need&&t.need.length?`<div class="meta"><b>Parts to order:</b> ${t.need.map(x=>esc((x.qty>1?x.qty+' × ':'')+x.name+(x.pn?' (item '+x.pn+')':''))).join(', ')}</div>`:'')+(t.next?`<div class="meta"><b>For next time:</b> ${esc(t.next)}</div>`:'');return nx+(t.warn&&t.warn.length?`<div class="hint warnh"><b>Clock-out ticket ${esc(fmtT(t.at))}</b>${t.warn.slice(0,4).map(w=>`<div>${esc(w)}</div>`).join('')}${t.warn.length>4?'<div>and '+(t.warn.length-4)+' more</div>':''}</div>`:`<div class="meta">Clock-out ticket ${esc(fmtT(t.at))}: everything marked.</div>`)};
 const rdyHrs=x=>(ui.rdh||{})[x.k]??(x.clk||(x.known?String(x.known):''));
 function readyCard(){
  if(!canMakeOrders())return '';const gs=readyGroups();if(!gs.length)return '';
@@ -8623,7 +8651,7 @@ function shCat(){const c=ui.cat,t=c.t,u=t.unit&&U(t.unit),q=c.q.trim(),job=t.kin
  const quick=unitQuick(u),hits=q?partFind(q,60):[],hk=new Set(hits.map(nk));
  const cat=CATALOG.find(x=>x[0]===c.c),grp=cat&&(cat[1].find(x=>x[0]===c.g)||cat[1][0]);
  const short=n=>n.replace(/ belt$/,'').replace(/ pleated filter$/,'');
- const unOk=t.kind==='job'||t.kind==='qx',minus=(a,v,n)=>unOk?`<button type="button" class="pminus" data-a="${a}" data-v="${esc(v)}" aria-label="Take one ${esc(n)} off">−</button>`:'';
+ const unOk=t.kind==='job'||t.kind==='qx'||t.kind==='need',minus=(a,v,n)=>unOk?`<button type="button" class="pminus" data-a="${a}" data-v="${esc(v)}" aria-label="Take one ${esc(n)} off">−</button>`:'';
  const chip=n=>{const ss=PDB.sameSize(n),b=`<button type="button" class="pchip${c.added[n]?' on':''}" data-a="catPick" data-v="${esc(n)}"${ss?` title="Same size as ${esc(ss)}"`:''}>${esc(short(n))}${c.added[n]?' ×'+c.added[n]:''}</button>`;return c.added[n]&&unOk?`<span class="pwrap">${b}${minus('catUnpick',n,n)}</span>`:b};
  const srow=s=>{const ss=PDB.sameSize(s.name),k='s:'+s.id;return `<button type="button" class="phave${c.added[k]?' on':''}" data-a="catPickS" data-v="${s.id}"><span class="phn"><b>${esc(s.name)}</b>${s.pn||ss?`<small>${esc([s.pn,ss&&'same as '+ss].filter(Boolean).join(' · '))}</small>`:''}</span><span class="phq">${s.qty}<small>${esc(plcName(s.place))}</small></span>${c.added[k]?`<span class="phx">×${c.added[k]}</span>`:''}</button>`;};
  const srow0=srow;const srowW=st=>{const k='s:'+st.id,b=srow0(st);return c.added[k]&&unOk?`<span class="pwrap pwide">${b}${minus('catUnpickS',st.id,st.name)}</span>`:b};
@@ -8651,11 +8679,13 @@ function catUnpick(n,sid){const c=ui.cat,t=c&&c.t,ak=sid?'s:'+sid:n;if(!t||!c.ad
   const p=w.parts[i],q=+p.qty||1,tk=+p.took||0,st=p.stock&&S.stock.find(x=>x.id===p.stock),back=m=>{if(st&&m>0){st.qty+=m;invLog(st,{d:m,job:w.id,kind:'return',why:'Taken off in the parts picker'})}};
   if(q<=1){back(tk);w.parts.splice(i,1)}else{if(tk>=q){back(1);p.took=tk-1}p.qty=q-1}}
  else if(t.kind==='qx'){const i=ui.qx.parts.findIndex(p=>p.name===n);if(i<0)return;const p=ui.qx.parts[i];if((p.qty||1)>1)p.qty=(p.qty||1)-1;else ui.qx.parts.splice(i,1)}
+ else if(t.kind==='need'){const sh=activeShift(S.me),nd=sh&&sh.need||[],i=nd.findIndex(p=>p.name===n&&!p.req);if(i<0)return;if((nd[i].qty||1)>1)nd[i].qty--;else nd.splice(i,1)}
  else return;
  c.added[ak]--;if(c.added[ak]<=0)delete c.added[ak];toast('Took one '+n+' off')}
 function catApply(n,sid){const t=ui.cat.t,ak=sid?'s:'+sid:n;ui.cat.added[ak]=(ui.cat.added[ak]||0)+1;notePart(n);let nw=null;
  if(t.kind==='job'){const w=WK(t.id),cu=!!ui.partCust,ex=w.parts.find(p=>p.name===n&&!p.purchase&&!p.fk&&(p.owner==='cust')===cu&&(!p.stock||p.took===(+p.qty||1)&&(S.stock.find(q=>q.id===p.stock)?.qty||0)>0));if(ex){const i=w.parts.indexOf(ex),sid=ex.stock;ex.qty=(ex.qty||1)+1;if(sid){const s=S.stock.find(q=>q.id===sid);if(s&&s.qty>0){s.qty--;invLog(s,{d:-1,job:w.id,kind:'use'});ex.took=(+ex.took||0)+1}}}else{w.parts.push(cu?{name:n,qty:1,unit:t.unit||undefined,owner:'cust',cost:0}:{name:n,qty:1,unit:t.unit||undefined});if(sid&&!cu&&S.stock.some(q=>q.id===sid&&q.qty>0))pfSet(w,w.parts.length-1,sid);else pfAuto(w,w.parts.length-1)}if(!cu)nw=invEnsure(n,w.id)}
  else if(t.kind==='qx'){const ex=ui.qx.parts.find(p=>p.name===n);if(ex)ex.qty=(ex.qty||1)+1;else ui.qx.parts.push({name:n,qty:1})}
+ else if(t.kind==='need'){const sh=activeShift(S.me);if(!sh)return;const nd=sh.need=sh.need||[],st=sid&&S.stock.find(q=>q.id===sid),pn=(st&&st.pn)||(S.stock.find(q=>invKey(q.name)===invKey(n))||{}).pn||PDB.pnOf(n)||'',ex=nd.find(p=>p.name===n&&!p.req);if(ex)ex.qty=(ex.qty||1)+1;else nd.push(pn?{name:n,qty:1,pn}:{name:n,qty:1})}
  else{if(t.kind==='diag'){const x=ui.dg.comp[t.key];if(x)x.part=n}else if(t.kind==='req')ui.pr.item=n;else if(t.kind==='stock')ui.st.name=n;else if(t.kind==='pur'){ui.pu.lines.push({desc:n,qty:1,amt:'',mine:false})}else if(t.kind==='rv'){ui.rv.name=n}
   sheet=ui.catBack;ui.catBack=null;if(sheet)sheet.fresh=0;return}
  if(!t.many){sheet=ui.catBack;ui.catBack=null;if(sheet)sheet.fresh=0}toast(nw?'Added '+n+'. It is new, so it is on the inventory list now.':'Added '+n)}
@@ -8675,7 +8705,7 @@ function catClick(a,v){
   }
  }
  switch(a){
- case 'catOpen':{const[k,id,un]=v.split('|');const T={job:{kind:'job',id,unit:un||(WK(id)?.units.length===1?WK(id).units[0]:''),many:true,label:'Adds to '+(WK(id)?.title||'the job')},qx:{kind:'qx',many:true,label:'Adds to this order',unit:Object.keys(ui.qx?.units||{})[0]},diag:{kind:'diag',key:id,unit:ui.dg?.u,label:'For the diagnosis'},req:{kind:'req',unit:ui.pr?.unit,label:'For the request'},stock:{kind:'stock',label:'For inventory'},rv:{kind:'rv',label:'Receiving into stock'},pur:{kind:'pur',label:'Adds a line'}}[k];
+ case 'catOpen':{const[k,id,un]=v.split('|');const T={job:{kind:'job',id,unit:un||(WK(id)?.units.length===1?WK(id).units[0]:''),many:true,label:'Adds to '+(WK(id)?.title||'the job')},qx:{kind:'qx',many:true,label:'Adds to this order',unit:Object.keys(ui.qx?.units||{})[0]},diag:{kind:'diag',key:id,unit:ui.dg?.u,label:'For the diagnosis'},req:{kind:'req',unit:ui.pr?.unit,label:'For the request'},stock:{kind:'stock',label:'For inventory'},rv:{kind:'rv',label:'Receiving into stock'},pur:{kind:'pur',label:'Adds a line'},need:{kind:'need',many:true,label:'Parts to order for next time'}}[k];
   if(k==='diag'){const[si,ci]=[id,un],[sn,list]=dgSysD()[+si];T.key=sn+'::'+list[+ci]}catOpen(T);return 1}
  case 'catC':ui.cat.c=ui.cat.c===v?null:v;ui.cat.g=null;return 1;
  case 'catG':ui.cat.g=v;return 1;
@@ -9805,6 +9835,14 @@ if(a==='chatLeave'){if(viewing())return;if(!confirm('Leave this chat? You will s
   case 'clockIn':clockInPick();return;
   case 'clockOut':clockOutFlow();return;
   case 'coGo':if(ui.coBusy)return;ui.coBusy=1;Promise.resolve(clockOutFlow(v)).finally(()=>{ui.coBusy=0});return;
+  case 'coNeedQ':{const sh=activeShift(S.me),[i,d]=v.split('|'),x=sh&&(sh.need||[])[+i];if(!x||viewing()||x.req)return;x.qty=(+x.qty||1)+(+d);if(x.qty<1)sh.need.splice(+i,1);break}
+  case 'coAddBrk':{const sh=activeShift(S.me);if(!sh||viewing())return;const[k,m]=v.split('|'),now=Date.now(),st=Math.max(+new Date(sh.start),now-(+m)*6e4);(sh.breaks=sh.breaks||[]).push({s:new Date(st).toISOString(),e:new Date(now).toISOString(),k,added:1});toast((PZK[k]||'Break')+' added');break}
+  case 'coRmBrk':{const sh=activeShift(S.me),b=sh&&(sh.breaks||[])[+v];if(!b||!b.added||viewing())return;sh.breaks.splice(+v,1);break}
+  case 'coFix':{const sh=activeShift(S.me);if(!sh||viewing())return;const raw=ui.coLeft||val('coLeft'),t=raw?new Date(raw):null;ui.coLeftMsg='';
+   if(!t||isNaN(t)){ui.coLeftMsg='Pick the day and time you left.';break}
+   if(t<=new Date(sh.start)||t>new Date()){ui.coLeftMsg='Pick a time after you clocked in and before now.';break}
+   const tk=clkTicket(sh),iso=t.toISOString();coKeep(sh,tk);(sh.breaks||[]).forEach(b=>{if(!b.e||new Date(b.e)>t)b.e=iso});sh.breaks=(sh.breaks||[]).filter(b=>new Date(b.s)<t);sh.end=iso;sh.outFix={at:new Date().toISOString(),by:S.me};ui.coLeft='';
+   save();stack=[{v:home()}];anim=true;scrollTo(0,0);toast('Clocked out at '+fmtT(iso)+'. The office sees that you set the time.');break}
   case 'coNoParts':{const w=WK(v);if(!w||viewing())return;w.noParts=!w.noParts;break}
   case 'clockReport':goReport(v);return;
   case 'clockPage':sheet=null;ui.clkDay=null;if(cur().v!=='clock')go('clock');break;
@@ -9813,7 +9851,7 @@ if(a==='chatLeave'){if(viewing())return;if(!confirm('Leave this chat? You will s
   case 'clockAdd':clockAdd(v);return;
   case 'clkPin':clkPin(v);return;
   case 'clkPinRm':setSite(v,{pin:null});return;
-  case 'breakStart':{const sh=activeShift(S.me);if(!sh||sh.breaks?.some(b=>!b.e))break;(sh.breaks=sh.breaks||[]).push({s:new Date().toISOString()});break}
+  case 'breakStart':{const sh=activeShift(S.me);if(!sh||sh.breaks?.some(b=>!b.e))break;if(!PZK[v]){clkBox(`<h2>Pause the clock</h2><div class="meta">Your time stops until you tap Back to work.</div><div class="mlist">${Object.entries(PZK).map(([k,n])=>`<button type="button" class="mrow" data-x="p" data-k="${k}"><span><b>${n}</b></span></button>`).join('')}</div>${clkBtn('no','Cancel','ghost')}`,{p:(b,d)=>{d.close();const s2=activeShift(S.me);if(!s2||pauseOn(s2))return;(s2.breaks=s2.breaks||[]).push({s:new Date().toISOString(),k:b.dataset.k});save();render();toast((PZK[b.dataset.k]||'Break')+' started')}});return}(sh.breaks=sh.breaks||[]).push({s:new Date().toISOString(),k:v});break}
   case 'breakEnd':{const sh=activeShift(S.me);if(!sh)break;const b=sh.breaks?.find(x=>!x.e);if(b)b.e=new Date().toISOString();break}
   case 'task':draft={title:'',loc:'',units:[],date:cur().v==='sched'?ui.day:today(),who:S.me,urgent:false};(ui.upt=ui.upt||{}).task='';msg='';sheet={k:'task',fresh:1};break;
   case 'tunrm':draft.units=draft.units.filter(i=>i!==v);break;
@@ -10029,6 +10067,7 @@ document.addEventListener('input',e=>{
  else if(t.dataset.payrate){const pay=(S.price.pay=S.price.pay||{}),nv=+t.value||0;if(nv>0)pay[t.dataset.payrate]=nv;else delete pay[t.dataset.payrate]}
  else if(t.dataset.lf){const[l,k]=t.dataset.lf.split('|');L(l)[k]=k==='flat'?+t.value||0:t.value}
  else if(t.dataset.note){const[w,u]=t.dataset.note.split('|');ck(WK(w),u).note=t.value}
+ else if(t.dataset.coleft){ui.coLeft=t.value;return}
  else if(t.dataset.cosh){const sh=activeShift(S.me);if(sh&&!viewing())sh.nextNote=t.value.slice(0,1000)}
  else if(t.dataset.w){const[w,k]=t.dataset.w.split('|');WK(w)[k]=t.value}
  else if(t.dataset.us){const[u,k]=t.dataset.us.split('|'),x=U(u);(x.specs=x.specs||{})[k]=t.value}
