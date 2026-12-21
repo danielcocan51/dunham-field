@@ -12,7 +12,7 @@ self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.
 const timeout=(p,ms)=>Promise.race([p,new Promise((_,no)=>setTimeout(()=>no(new Error('slow')),ms))]);
 self.addEventListener('fetch',e=>{
  const r=e.request,u=new URL(r.url);
- if(r.method!=='GET'||u.hostname.endsWith('supabase.co')||u.hostname.includes('arcgisonline')||u.hostname.includes('nominatim')||/\/(privacy|eula|inventory)(\.html)?$/.test(u.pathname))return;
+ if(r.method!=='GET'||u.hostname.endsWith('supabase.co')||u.hostname.includes('arcgisonline')||u.hostname.includes('nominatim')||/\/(privacy|eula|inventory|afv-climate)(\.html)?$/.test(u.pathname))return;
  if(r.mode==='navigate'||(u.origin===location.origin&&/\/(index\.html)?$/.test(u.pathname))){
   e.respondWith(timeout(fetch(r.url,{cache:'no-cache',credentials:'same-origin'}),6000).then(res=>{if(res.ok){const c=res.clone();caches.open(V).then(x=>x.put('index.html',c))}return res}).catch(()=>caches.match('index.html').then(m=>m||caches.match('./'))));return}
  if(u.origin===location.origin||/cdn\.jsdelivr\.net|cdnjs\.cloudflare\.com|fonts\.(googleapis|gstatic)\.com|tessdata/.test(u.hostname)){
