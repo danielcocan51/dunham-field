@@ -899,6 +899,25 @@ label.f,div.f,.grid2,.srcjob,.repgrid>.card,.chmain,.chtop,.crowmain>span:not(.a
  .sheet>.utabs .chip{white-space:normal;line-height:1.25;font-size:13px}
  .people:has(.person){grid-template-columns:minmax(0,1fr)}
 }
+/* ===== Look: Rounded (default) or Square, per person. Corner overrides are generated in JS (lookCss) ===== */
+:root[data-look="square"]{--r:4px;--shadow:0 1px 2px rgba(0,0,0,.08)}
+:root[data-look="square"] .card{padding:12px;gap:8px;border-color:var(--line2)}
+:root[data-look="square"] .wcard,:root[data-look="square"] .mrow,:root[data-look="square"] .stat div,:root[data-look="square"] .stat>button{border-color:var(--line2)}
+:root[data-look="square"] [style*="border-radius"]{border-radius:4px!important}
+:root[data-look="square"] :is(.leaflet-bar,.leaflet-bar a,.leaflet-popup-content-wrapper,.leaflet-control-layers,.leaflet-touch .leaflet-bar){border-radius:4px!important}
+.lkpick{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px;margin:12px 0}
+.lkopt{display:flex;flex-direction:column;align-items:stretch;gap:6px;text-align:left;font-weight:400;padding:12px;min-height:0;border:2px solid var(--line2);background:var(--surface);color:var(--ink)}
+.lkopt.on{border-color:var(--btn);box-shadow:0 0 0 1px var(--btn)}.lkopt>b{font-size:18px;color:var(--navy)}.lkopt .lkon{display:inline-block;margin-left:8px;font-size:13px;font-weight:700;color:#fff;background:var(--btn);padding:2px 8px;vertical-align:2px}
+.lkprev{display:flex;flex-direction:column;gap:8px;padding:12px;background:var(--bg);border:1px solid var(--line)}
+.lkprev .lk-c{display:flex;flex-direction:column;gap:6px;background:var(--surface);border:1px solid var(--line);padding:10px;box-shadow:var(--shadow)}
+.lkprev .lk-t{display:flex;align-items:center;justify-content:space-between;gap:6px;font-weight:700;font-size:15px;color:var(--navy)}
+.lkprev .lk-p{font-size:12px;font-weight:700;padding:2px 8px;background:var(--good-soft);color:var(--good)}
+.lkprev .lk-m{font-size:13px;color:var(--muted)}
+.lkprev .lk-i{display:block;border:1px solid var(--line2);background:var(--surface);padding:6px 8px;font-size:13px;color:var(--muted)}
+.lkprev .lk-r{display:flex;gap:6px}.lkprev .lk-b{flex:1;text-align:center;font-size:13px;font-weight:600;padding:7px 4px;border:1px solid var(--line2);background:var(--surface);color:var(--ink)}.lkprev .lk-b.pri{background:var(--btn);border-color:var(--btn);color:#fff}
+.lkprev.lk-round{border-radius:18px}.lk-round .lk-c{border-radius:18px}.lk-round .lk-p{border-radius:99px}.lk-round .lk-i,.lk-round .lk-b{border-radius:12px}
+.lkprev.lk-square{border-radius:4px}.lk-square .lk-c{border-radius:4px;border-color:var(--line2);box-shadow:0 1px 2px rgba(0,0,0,.08);padding:8px;gap:5px}.lk-square .lk-p,.lk-square .lk-i,.lk-square .lk-b{border-radius:3px}
+:root[data-look="square"] .lkopt .lkon{border-radius:3px}:root:not([data-look="square"]) .lkopt .lkon{border-radius:99px}
 </style>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
@@ -1822,7 +1841,7 @@ function equipmentPanel(){
 }
 const tabsFor=()=>role()==='customer'?customerTabs():role()==='office'?[['reports','Orders','bill'],...(canSched()?[['board','Board','board'],['sched','Schedule','cal']]:[]),['parts','Parts','box'],['places','Locations','pin']]:role()==='admin'||role()==='foreman'?[['board','Board','board'],['sched','Schedule','cal'],['places','Locations','pin'],['parts','Parts','box'],['reports','Orders','bill']]
  :[['mine','My day','check'],['sched','Schedule','cal'],['places','Locations','pin'],['parts','Parts','box']];
-const NAMES={plan:'Map',parts:'Parts',walk:'Walk-through',team:'Team',edits:'Edit history',board:'Board',sched:'Schedule',places:'Locations',bills:'Invoices',mine:'My day',day:'Orders',reports:'Orders',quotes:'Quotes',quote:'Quote',work:'Job',survey:'Site survey',labels:'Labels',cut:'Cut calculator',tools:'Calculators',calc:'Calculator',duct:'Duct calculator',train:'Training',ureport:'Report',chat:'Messages',perms:'Who can do what',clock:'Time clock',clockout:'Clock out',eod:'End-of-day report'};
+const NAMES={plan:'Map',parts:'Parts',walk:'Walk-through',team:'Team',edits:'Edit history',board:'Board',sched:'Schedule',places:'Locations',bills:'Invoices',mine:'My day',day:'Orders',reports:'Orders',quotes:'Quotes',quote:'Quote',work:'Job',survey:'Site survey',labels:'Labels',cut:'Cut calculator',tools:'Calculators',calc:'Calculator',duct:'Duct calculator',train:'Training',ureport:'Report',chat:'Messages',perms:'Who can do what',clock:'Time clock',clockout:'Clock out',eod:'End-of-day report',look:'Look'};
 /* Read marks are per person: r.readBy={[personId]:time}. An order with the old shared r.read true still reads as read for everyone. */
 const isRead=r=>!!(r&&(r.read===true||(r.readBy&&typeof r.readBy==='object'&&r.readBy[S.me])));
 let readT=null;
@@ -7444,11 +7463,18 @@ function shMenu(){const real=P(S.real),it=real&&real.it,md=!it&&canMode(real);le
  const row=(a,ic,t,sub,v='')=>`<button type="button" class="mrow" data-a="${a}" data-v="${esc(v)}"><span class="mic" aria-hidden="true">${ic}</span><span><b>${t}</b>${sub?`<br><span class="meta">${sub}</span>`:''}</span></button>`;
  if(isCust())return `<div class="wtop"><div><h1>Menu</h1><div class="meta">${esc(me().name)}${custSite(me())?' · '+esc(custSite(me())):''}</div></div>${B('close','Close','ghost')}</div><div class="meta">You can message the Dunham HVAC team here. Only the people in each chat see it.</div>
  <div class="f" style="margin-top:12px">Screen</div><div class="segsm" role="tablist">${[['auto','Auto'],['light','Light'],['dark','Dark']].map(([k,t])=>B('theme',t,th===k?'on':'',k)).join('')}</div>
+ <div class="f" style="margin-top:12px">Corners</div><div class="segsm" role="tablist">${[['round','Rounded'],['square','Square']].map(([k,t])=>B('look',t,(window.getLook&&window.getLook()===k)?'on':'',k)).join('')}</div>
  <div class="row" style="margin-top:16px">${S.demo?B('viewas','Back to me','grow',S.real):viewing()?B('backme','Back to me','grow'):B('pwChange','Change password','grow')+B('signout','Sign out','grow')}</div>`;
  return `<div class="wtop"><div><h1>Menu</h1><div class="meta">${esc(me().name)} · ${esc(pTitle(me()))}</div></div>${B('close','Close','ghost')}</div>
- ${reviewBox()}<div class="mlist">${row('train','<b>?</b>','Training','How to use the app')}${row('tcHub','<b>±</b>','Calculators','Charge, belts, wire, gas and more')}${row('contacts',I.phone,'Phone list','Call or text the team')}${acctAdmin()&&clockOn()?row('clockPage','<b>⏱</b>','Time clock','Who is on, bypass codes, fix times'):''}${it?row('viewpick',I.board,S.me!==S.real?(S.demo?'Acting as ':'Viewing as ')+esc(me().name.split(' ')[0]):'Mode: '+esc(roleLabel()),'See the app the way each person does'):''}${md?row('viewpick',I.board,'Mode: '+esc(roleLabel()),'Work as a tech or foreman on your own jobs'):''}${qbOwner()?row('qblink',I.clip,'QuickBooks link','Only you can see this'):''}${acctAdmin()&&!S.demo?row('emGo',I.clip,'Customer emails',emCfg().on?'On for '+Object.keys(emCfg().locs).length+' customers':'Off. Nothing is sent'):''}${acctAdmin()&&!S.demo?row('paiGo','<b>⌗</b>','Nameplate reader',paiCfg().on?(ui.paiSt&&ui.paiSt.ready?'On, up to '+money(paiCfg().cap)+' a month':'On, but not set up yet'):'Off. The phone reads plates'):''}${role()==='admin'&&!viewing()?row('team',I.clip,'Team','People and sign-ins')+row('permsGo',I.check,'Who can do what','Pick what each person is allowed to do'):''}</div>
+ ${reviewBox()}<div class="mlist">${row('train','<b>?</b>','Training','How to use the app')}${row('lookPage','<b>◧</b>','Look','Rounded or square, light or dark')}${row('tcHub','<b>±</b>','Calculators','Charge, belts, wire, gas and more')}${row('contacts',I.phone,'Phone list','Call or text the team')}${acctAdmin()&&clockOn()?row('clockPage','<b>⏱</b>','Time clock','Who is on, bypass codes, fix times'):''}${it?row('viewpick',I.board,S.me!==S.real?(S.demo?'Acting as ':'Viewing as ')+esc(me().name.split(' ')[0]):'Mode: '+esc(roleLabel()),'See the app the way each person does'):''}${md?row('viewpick',I.board,'Mode: '+esc(roleLabel()),'Work as a tech or foreman on your own jobs'):''}${qbOwner()?row('qblink',I.clip,'QuickBooks link','Only you can see this'):''}${acctAdmin()&&!S.demo?row('emGo',I.clip,'Customer emails',emCfg().on?'On for '+Object.keys(emCfg().locs).length+' customers':'Off. Nothing is sent'):''}${acctAdmin()&&!S.demo?row('paiGo','<b>⌗</b>','Nameplate reader',paiCfg().on?(ui.paiSt&&ui.paiSt.ready?'On, up to '+money(paiCfg().cap)+' a month':'On, but not set up yet'):'Off. The phone reads plates'):''}${role()==='admin'&&!viewing()?row('team',I.clip,'Team','People and sign-ins')+row('permsGo',I.check,'Who can do what','Pick what each person is allowed to do'):''}</div>
  <div class="f" style="margin-top:12px">Screen</div><div class="segsm" role="tablist">${[['auto','Auto'],['light','Light'],['dark','Dark']].map(([k,t])=>B('theme',t,th===k?'on':'',k)).join('')}</div>
  <div class="row" style="margin-top:16px">${S.demo?B('exitdemo','Exit demo','grow'):viewing()?B('backme','Back to me','grow'):B('pwChange','Change password','grow')+B('signout','Sign out','grow')}</div>`}
+function vLook(){const cur=window.getLook?window.getLook():'round';let th='auto';try{const t=localStorage.getItem('dunham-theme');if(t==='light'||t==='dark')th=t}catch(_){}
+ const prev=k=>`<span class="lkprev lk-${k}" aria-hidden="true"><span class="lk-c"><span class="lk-t">Rooftop unit 3<span class="lk-p">All good</span></span><span class="lk-m">Filters changed · Next check Jan 12</span><span class="lk-i">Add a note</span><span class="lk-r"><span class="lk-b">Photos</span><span class="lk-b pri">Diagnose</span></span></span></span>`;
+ const opts=[['round','Rounded','Soft corners and roomy spacing. The app’s usual look.'],['square','Square','Sharp corners, crisper lines and a little tighter, so things are easier to spot.']];
+ return `<h1>Look</h1><div class="meta">Pick the style you like. It only changes your own screens.${S.demo?' In the demo it is kept on this device.':' It follows you to any phone or computer you sign in on.'}</div>
+ <div class="lkpick" role="radiogroup" aria-label="Look">${opts.map(([k,t,d])=>`<button type="button" class="lkopt${cur===k?' on':''}" data-a="look" data-v="${k}" role="radio" aria-checked="${cur===k}">${prev(k)}<b>${t}${cur===k?'<span class="lkon">In use</span>':''}</b><span class="meta">${d}</span></button>`).join('')}</div>
+ <div class="card"><h2>Light or dark</h2><div class="segsm" role="tablist">${[['auto','Auto'],['light','Light'],['dark','Dark']].map(([k,t])=>B('theme',t,th===k?'on':'',k)).join('')}</div><div class="meta">Auto follows your phone or computer. This one is kept on this device.</div></div>`}
 function teamEdit(p){const foremen=S.people.filter(f=>f.role==='foreman'&&f.id!==p.id),self=p.id===S.me,rv=p.role==='office'&&p.acct_admin?'office-admin':p.role;
  return `<div class="card"><h2>Edit ${esc(p.name)}</h2><label class="f">Full name<input id="ten" value="${esc(p.name)}" autocomplete="off"></label><label class="f">Phone<input id="tep" type="tel" inputmode="tel" value="${esc(p.phone||'')}"></label>
  <div class="meta">Signs in with ${esc(p.email)}</div>
@@ -7971,6 +7997,31 @@ document.addEventListener('click',e=>{const b=e.target&&e.target.closest&&e.targ
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.querySelector('.thmenu')){e.stopImmediatePropagation();close()}},true);
  addEventListener('resize',close);
 })();
+/* ===== Look: Rounded or Square. Each person picks; saved on the device and in their sign-in so it follows them ===== */
+(()=>{const R=document.documentElement,KEY='dunham-look',SQ=':root[data-look="square"]',CORN=['border-top-left-radius','border-top-right-radius','border-bottom-right-radius','border-bottom-left-radius'];
+ const get=()=>{try{return localStorage.getItem(KEY)==='square'?'square':'round'}catch(_){return 'round'}};
+ const sq=v=>{v=String(v||'').trim();if(!v||v==='0'||v==='0px'||/^(initial|inherit|unset|revert)/.test(v))return null;
+  const parts=v.split(/\s+/).filter(x=>x&&x!=='/');if(parts.some(x=>/%$/.test(x)&&parseFloat(x)>=50))return null;
+  return parts.map(x=>{const m=/^([\d.]+)px$/.exec(x);return m&&+m[1]<=4?x:/^0(px|%)?$/.test(x)?'0':'4px'}).join(' ')};
+ const splitSel=t=>{const out=[];let d=0,b='';for(const c of t){if(c==='('||c==='[')d++;else if(c===')'||c===']')d--;if(c===','&&!d){out.push(b);b=''}else b+=c}out.push(b);return out.map(x=>x.trim()).filter(Boolean)};
+ const pre=x=>x.startsWith(':root')?SQ+x.slice(5):/^html(?![\w-])/.test(x)?SQ+x.slice(4):SQ+' '+x;
+ const walk=(rules,out)=>{for(const r of rules){
+  if(r.cssRules&&(r.media||r.conditionText!=null)&&!(r instanceof CSSStyleRule)){const inner=[];walk(r.cssRules,inner);if(inner.length)out.push((r.media?'@media '+r.media.mediaText:'@supports '+r.conditionText)+'{'+inner.join('')+'}');continue}
+  if(!(r instanceof CSSStyleRule)||!r.style)continue;const t=r.selectorText||'';if(!t||/lkprev|\.lk-/.test(t))continue;
+  const decl=CORN.map(k=>{const v=sq(r.style.getPropertyValue(k));return v?`${k}:${v}!important`:''}).filter(Boolean);
+  if(decl.length)out.push(splitSel(t).map(pre).join(',')+'{'+decl.join(';')+'}')}};
+ let built=0;const build=()=>{const out=[];for(const sh of document.styleSheets){if(sh.ownerNode&&sh.ownerNode.id==='lookcss')continue;let rs;try{rs=sh.cssRules}catch(_){continue}if(rs)walk(rs,out)}
+  let el=document.getElementById('lookcss');if(!el){el=document.createElement('style');el.id='lookcss';document.head.appendChild(el)}el.textContent=out.join('\n');built=document.styleSheets.length};
+ const need=()=>R.dataset.look==='square'&&(!document.getElementById('lookcss')||built!==document.styleSheets.length);
+ const apply=l=>{l=l==='square'?'square':'round';if(l==='square'){R.dataset.look='square';build()}else delete R.dataset.look;try{l==='square'?localStorage.setItem(KEY,l):localStorage.removeItem(KEY)}catch(_){}return l};
+ window.lookCss=build;window.getLook=()=>R.dataset.look==='square'?'square':'round';
+ window.setLook=(l,o)=>{l=apply(l);if(o&&o.save===false)return;if(typeof sb==='undefined'||!sb||S.demo)return;
+  sb.auth.getSession().then(r=>{if(!r.data.session)return;return sb.auth.updateUser({data:{look:l}}).then(({error})=>{if(error)toast('Saved on this device. It could not be saved to your sign-in, so other devices keep their look.')})}).catch(()=>{})};
+ window.lookFromAccount=()=>{if(typeof sb==='undefined'||!sb||S.demo)return;sb.auth.getUser().then(r=>{const m=r&&r.data&&r.data.user&&r.data.user.user_metadata&&r.data.user.user_metadata.look;if((m==='square'||m==='round')&&m!==window.getLook()){apply(m);if(typeof render==='function'&&S.me)render()}}).catch(()=>{})};
+ apply(get());addEventListener('load',()=>{if(window.getLook()==='square')build()});
+ new MutationObserver(()=>{if(need())setTimeout(()=>{if(need())build()},50)}).observe(document.head,{childList:true});
+ document.addEventListener('load',e=>{if(e.target&&e.target.tagName==='LINK'&&window.getLook()==='square')build()},true);
+})();
 /* Refresh keeps your place. Each browser tab remembers its own screen; a new tab starts on the home screen. */
 const PLACE_KEY='dunham-place-v1',PLACE_SHEETS=['unit','person','assign','pqd','bchk','std','contacts','search'];
 let savePlaceT=0;
@@ -8006,7 +8057,7 @@ async function boot(){
  if(st==='notlisted'){await sb.auth.signOut();return showLogin('That email is not on the Dunham team list. Ask Mark or Daniel to add you.')}
  if(st!=='ok')return showLogin();
  if(S.me===S.real&&equipmentAccess()&&new URLSearchParams(location.search).get('view')!=='messages'){location.replace('inventory.html?from=field');return}
- const qr=qbReturn();stack=[{v:home()}];anim=true;restorePlace();if(qr==='connect'&&acctAdmin()){stack=[{v:'reports'}];ui.ot='books'}render();live();cacheSoon();booting=false;hashUnit();hashRq();chatLoad();setTimeout(photoMove,8000);
+ const qr=qbReturn();stack=[{v:home()}];anim=true;restorePlace();if(qr==='connect'&&acctAdmin()){stack=[{v:'reports'}];ui.ot='books'}render();live();cacheSoon();booting=false;hashUnit();hashRq();chatLoad();setTimeout(photoMove,8000);window.lookFromAccount&&window.lookFromAccount();
 }
 function shViewAs(){if(S.demo)return demoAccountList();
  const modes=[['admin','Admin','Board, schedule, invoices, team. Everything.'],['foreman','Foreman','Assign work, run the schedule, make reports.'],['tech','Tech','Your jobs, check units, send reports.'],['office','Accounting','Verify invoices and change prices.']];
@@ -10197,7 +10248,7 @@ function render_(){
  {const rk=S.me+'|'+role()+'|'+(me().acct_admin?1:0)+(me().it?1:0)+'|'+(viewing()?1:0);if(ui.rk&&ui.rk!==rk){ui.wsel=[];ui.bkDel=false;if(sheet&&sheet.k==='bulk')sheet=null}ui.rk=rk}
  if(!isCust()&&Date.now()-(ui.autoT||0)>6e4){ui.autoT=Date.now();try{track();if(autoSched())track(1)}catch(e){console.error(e)}}
  const tabs=tabsFor();
- if(![...tabs.map(t=>t[0]),'work','place','plan','team','day','walk','quotes','quote','parts','edits','survey','labels','cut','duct','train','ureport','chat','perms','tools','calc','clock','clockout','eod'].includes(cur().v)||!tabs.some(t=>t[0]===stack[0].v))stack=[{v:home()}];
+ if(![...tabs.map(t=>t[0]),'work','place','plan','team','day','walk','quotes','quote','parts','edits','survey','labels','cut','duct','train','ureport','chat','perms','tools','calc','clock','clockout','eod','look'].includes(cur().v)||!tabs.some(t=>t[0]===stack[0].v))stack=[{v:home()}];
  const c=cur();
  if(sheet&&sheet.k==='unit'&&!S.units.some(o=>o.id===sheet.id))sheet=null;
  /* Full-screen map: hide the app header and tabs. Leaving it puts the inline designer back the way it was. */
@@ -10209,7 +10260,7 @@ function render_(){
  const sy=document.getElementById('sync');if(S.demo)sy.innerHTML=`<div class="hint" style="margin-top:6px;background:var(--warn-soft);color:var(--warn)">${B('viewpick','Demo accounts','ghost sm')} · Sample data only${S.me!==S.real?' · acting as '+esc(me().name.split(' ')[0]):''}</div>`;else if(viewing())sy.innerHTML=`<div class="hint" style="margin-top:6px">Viewing as ${esc(me().name)} (${roleName(me().role)}). View only: nothing you tap is saved. <button type="button" class="ghost" data-a="backme">Back to me</button></div>`;else if(sy.querySelector('[data-a=backme]'))sy.innerHTML='';
  patch(navEl,'<div class="tabsin">'+tabs.map(([k,t,i])=>`<button type="button" class="tab${stack[0].v===k?' on':''}" data-a="tab" data-v="${k}"${stack[0].v===k?' aria-current="page"':''}>${I[i]}${t}${navBadge(k)}</button>`).join('')+'</div>');
  const prev=stack[stack.length-2];
- const body={equipment:equipmentPanel,parts:vParts,quotes:vQuotes,quote:()=>vQuote(c.a)+edLink('quotes',c.a),walk:()=>vWalk(c.a),team:vTeam,edits:()=>vEdits(c.a),reports:vReports,board:vBoard,sched:vSched,places:vPlaces,bills:vBills,mine:vMine,day:vDay,work:()=>vWork(c.a)+edLink('work',c.a),place:()=>vPlace(c.a)+edLink('locs',c.a),survey:()=>vSurvey(c.a),labels:()=>vLabels(c.a),cut:()=>vCut(c.a),tools:()=>vTools(),calc:()=>vCalc(c.a),duct:()=>vDuct(),train:()=>vTrain(),ureport:()=>vReport(c.a),chat:()=>vChat(c.a),perms:()=>vPerms(c.a),plan:()=>vPlan(c.a),clock:vClock,clockout:vClockOut,eod:vEod}[c.v]();
+ const body={equipment:equipmentPanel,parts:vParts,quotes:vQuotes,quote:()=>vQuote(c.a)+edLink('quotes',c.a),walk:()=>vWalk(c.a),team:vTeam,edits:()=>vEdits(c.a),reports:vReports,board:vBoard,sched:vSched,places:vPlaces,bills:vBills,mine:vMine,day:vDay,work:()=>vWork(c.a)+edLink('work',c.a),place:()=>vPlace(c.a)+edLink('locs',c.a),survey:()=>vSurvey(c.a),labels:()=>vLabels(c.a),cut:()=>vCut(c.a),tools:()=>vTools(),calc:()=>vCalc(c.a),duct:()=>vDuct(),train:()=>vTrain(),ureport:()=>vReport(c.a),chat:()=>vChat(c.a),perms:()=>vPerms(c.a),plan:()=>vPlan(c.a),clock:vClock,clockout:vClockOut,eod:vEod,look:vLook}[c.v]();
  patch(pageEl,(prev&&c.v!=='plan'?`<button type="button" class="backbtn" data-a="back">${I.back}${prev.v==='place'?esc(L(prev.a).name):NAMES[prev.v]}</button>`:'')+locBar()+body);
  for(const btn of pageEl.querySelectorAll('.segrow [data-a=ot],.segsm [data-a=bmode],[data-a=range]'))btn.setAttribute('aria-pressed',String(btn.classList.contains('on')));
  mountMap();fsMount();
@@ -10240,6 +10291,8 @@ document.addEventListener('click',e=>{
  if(a==='permsGo'){sheet=null;ui.permP=ui.permP||'';go('perms','');scrollTo(0,0);render();return}
  if(a==='permP'){ui.permP=v;render();return}
  if(a==='theme'){window.setTheme&&window.setTheme(v);render();return}
+ if(a==='look'){window.setLook&&window.setLook(v);render();return}
+ if(a==='lookPage'){sheet=null;if(cur().v!=='look')go('look','');scrollTo(0,0);render();return}
  if(a==='chats'){sheet=null;ui.chNew=null;ui.chEdit=null;ui.chAdd=[];if(cur().v==='chat'&&!cur().a){render();return}go('chat','');render();return}
  if(a==='chatOpen'){chGo(v);return}
  if(a==='chatNew'){ui.chNew={sel:[],name:''};render();return}
