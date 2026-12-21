@@ -4411,13 +4411,14 @@ function vClockOut(){
 
 /* ===== End-of-day report: for days with no schedule. The tech puts in when they got there and left, the work they did and the units they did it on, and the parts.
    Sending it makes one finished job per kind of work, so the office can put each line on its own invoice. The draft is kept on this phone until it is sent. ===== */
-const EOW=[['Preventive maintenance','PM'],['Filter change','Filter change'],['Coil cleaning','Coil cleaning'],['Belt change','Belt change'],['Repair','Repair'],['Other','Other']];
-const EOW_MORE=['Service call','Cleared drain','Greased bearings','Washed filters','Cleaned pads','Replaced pads','Checked refrigerant','Added refrigerant','Replaced capacitor','Replaced contactor','Replaced motor','Startup','Shutdown for the season','Inspection'];
+/* Quick picks are only work we track for upkeep and invoices. Anything else, the tech types. */
+const EOW=[['Power washing','Power washing'],['Filter change','Filter change'],['Filter cleaning','Filter cleaning'],['Coil cleaning','Coil cleaning'],['Other','Something else']];
+const EOW_MORE=['Repair','Belt change','Cleared drain','Greased bearings','Replaced pads','Added refrigerant','Replaced capacitor','Replaced contactor','Replaced motor','Startup for the season','Shutdown for the season'];
 /* The rest of the work list, from the unit types at the site, filtered by what they type. */
-function eodMore(loc,q){const types=[...new Set(eodUnits(loc).map(u=>u.type).filter(Boolean))],seen=new Set(EOW.map(x=>nk(x[0]))),out=[];[...types.flatMap(t=>tdList(t)),...EOW_MORE].forEach(t=>{const k=nk(t);if(!t||seen.has(k))return;seen.add(k);out.push(t)});const qq=nk(q||'');return qq?out.filter(t=>nk(t).includes(qq)):out}
+function eodMore(loc,q){const seen=new Set(EOW.map(x=>nk(x[0]))),out=[];EOW_MORE.forEach(t=>{const k=nk(t);if(!t||seen.has(k))return;seen.add(k);out.push(t)});const qq=nk(q||'');return qq?out.filter(t=>nk(t).includes(qq)):out}
 /* Upkeep that this work counts for on a unit, so filter and coil dates move on their own. */
-const EOU={'Filter change':/filter|media/i,'Washed filters':/filter/i,'Coil cleaning':/coil/i,'Belt change':/belt/i};
-function eodUp(u,work,day){const its=upItems(u);if(!its.length)return [];if(work==='Preventive maintenance')return its.filter(i=>i.next&&i.next<=addD(day,14)).map(i=>i.done);
+const EOU={'Filter change':/filter|media/i,'Filter cleaning':/filter/i,'Coil cleaning':/coil/i,'Power washing':/wash|pad|power/i,'Belt change':/belt/i,'Replaced pads':/pad/i};
+function eodUp(u,work,day){const its=upItems(u);if(!its.length)return [];
  const rx=EOU[work]||(/coil/i.test(work)?/coil/i:/filter/i.test(work)?/filter/i:/belt/i.test(work)?/belt/i:/drain/i.test(work)?/drain/i:/bearing|grease/i.test(work)?/bearing|grease/i:/pad/i.test(work)?/pad/i:null);
  return rx?its.filter(i=>rx.test(i.what)||rx.test(i.done)).map(i=>i.done):[]}
 const EODK='dunEod:';
@@ -4438,8 +4439,8 @@ function eodGrid(ln,i,us,wk,day){
  return `<div class="eucount" role="status"><div class="eucn"><b>${n} of ${us.length}</b> units ticked</div><div class="eubar"><i style="width:${us.length?Math.round(n/us.length*100):0}%"></i></div><div class="row">${all?'':B('eodAll',`Tick all ${us.length}`,'sm',i+'|all')}${n?B('eodAll','Clear','ghost sm',i+'|none'):''}</div>${upTxt?`<div class="meta">${upTxt}</div>`:''}</div>
  ${gs.length>1?gs.map(([g,list])=>{const k=list.filter(u=>on.has(u.id)).length,full=k===list.length;return `<div class="eugrp"><div class="eugh"><b>${esc(g)}</b><span class="meta">${k} of ${list.length}</span>${B('eodGrp',full?'Clear '+esc(g):'All '+esc(g),'chip sm'+(full?' on':''),i+'|'+g)}</div><div class="eodunits">${list.map(tile).join('')}</div></div>`}).join(''):`<div class="eodunits">${us.map(tile).join('')}</div>`}`;
 }
-const eodUpWord=w=>/filter/i.test(w)?'filter':/coil/i.test(w)?'coil cleaning':/belt/i.test(w)?'belt':/drain/i.test(w)?'drain':/bearing|grease/i.test(w)?'grease':/pad/i.test(w)?'pad':w==='Preventive maintenance'?'upkeep':'upkeep';
-const eodNeedU=(r,l)=>eodUnits(r.loc).length&&!['Service call','Other','Inspection'].includes(l.work);
+const eodUpWord=w=>/filter clean/i.test(w)?'filter cleaning':/filter/i.test(w)?'filter':/coil/i.test(w)?'coil cleaning':/power wash/i.test(w)?'power washing':/belt/i.test(w)?'belt':/drain/i.test(w)?'drain':/bearing|grease/i.test(w)?'grease':/pad/i.test(w)?'pad':'upkeep';
+const eodNeedU=(r,l)=>eodUnits(r.loc).length&&l.work!=='Other';
 function eodCheck(r){const e=[];if(!r.loc)e.push('Pick the site.');if(eodMin(r.arr)==null||eodMin(r.left)==null)e.push('Put in when you got there and when you left.');else if(eodMins(r)==null)e.push('The time you left has to be after the time you got there.');
  const ls=r.lines.filter(l=>eodWork(l));if(!ls.length)e.push('Add at least one kind of work you did.');
  const us=eodUnits(r.loc);ls.forEach(l=>{if(us.length&&!l.units.length&&eodNeedU(r,l))e.push(eodWork(l)+': tick the units you did it on.')});return e}
@@ -4450,9 +4451,9 @@ function vEod(){
   if(!ln.open&&wk)return `<div class="eodline eodsum"><div class="eodsumr"><span class="eodok" aria-hidden="true">✓</span><span class="eodst"><b>${esc(wk)}</b><span class="meta">${ln.units.length?esc(tags(ln.units)):'No units'}${ln.parts.length?' · '+ln.parts.reduce((a,p)=>a+(+p.qty||1),0)+' part'+(ln.parts.reduce((a,p)=>a+(+p.qty||1),0)>1?'s':''):''}${upN?' · updates upkeep on '+upN+' unit'+(upN>1?'s':''):''}</span></span>${lock?'':B('eodEdit','Edit','ghost sm',String(i))}</div></div>`;
   const pre=EOW.some(x=>x[0]===ln.work)||!ln.work,more=ln.more||(!pre&&ln.work!=='Other');
   return `<div class="eodline"><div class="row between"><b>${wk?esc(wk):'What did you do?'}</b>${r.lines.length>1?B('eodRm','Remove','ghost sm',String(i)):''}</div>
-  <div class="eodchips">${EOW.map(([k,n])=>B('eodWk',n,'chip'+(ln.work===k?' on':''),i+'|'+k)).join('')}${B('eodMore',more?'Fewer':'More work','chip'+(more&&!pre?' on':''),String(i))}</div>
-  ${more?`<input id="eodq-${i}" type="search" data-eod="${i}|q" value="${esc(ln.q||'')}" placeholder="Search, like drain or capacitor" aria-label="Search work"><div class="eodchips">${eodMore(r.loc,ln.q).slice(0,10).map(t=>B('eodWk',esc(t),'chip sm'+(ln.work===t?' on':''),i+'|'+t)).join('')}</div>`:''}
-  ${ln.work==='Other'?`<input id="eodo-${i}" data-eod="${i}|other" value="${esc(ln.other||'')}" placeholder="What you did, like Replaced a thermostat" aria-label="What you did">`:''}
+  <div class="eodchips">${EOW.map(([k,n])=>B('eodWk',n,'chip'+(ln.work===k?' on':''),i+'|'+k)).join('')}${B('eodMore',more?'Fewer':'More: repair, belts…','chip'+(more&&!pre?' on':''),String(i))}</div>
+  ${more?`<input id="eodq-${i}" type="search" data-eod="${i}|q" value="${esc(ln.q||'')}" placeholder="Search, like belt or capacitor" aria-label="Search work"><div class="eodchips">${eodMore(r.loc,ln.q).slice(0,10).map(t=>B('eodWk',esc(t),'chip sm'+(ln.work===t?' on':''),i+'|'+t)).join('')}</div>`:''}
+  ${ln.work==='Other'?`<input id="eodo-${i}" data-eod="${i}|other" value="${esc(ln.other||'')}" placeholder="Type what you did, like Replaced a thermostat" aria-label="What you did">`:''}
   ${us.length?eodGrid(ln,i,us,wk,r.day||today()):r.loc?'<div class="meta">No units on file for this site.</div>':''}
 
   ${ln.parts.length?`<ul class="coneed">${ln.parts.map((p,j)=>`<li><span class="cnn"><b>${esc(p.name)}</b><small>${p.cust?'Customer\'s, no charge':p.pn?'Item '+esc(p.pn):'No item number yet'}</small></span><span class="pstep sm"><button type="button" class="pst-m" data-a="eodPq" data-v="${i}|${j}|-1" aria-label="One less ${esc(p.name)}">−</button><span class="pst-n"><b>${+p.qty||1}</b></span><button type="button" class="pst-p" data-a="eodPq" data-v="${i}|${j}|1" aria-label="One more ${esc(p.name)}">+</button></span></li>`).join('')}</ul>`:''}
@@ -4464,7 +4465,7 @@ function vEod(){
  <div class="grid2"><label class="f">Got there<input id="eoda" type="time" data-eod="arr" value="${esc(r.arr)}"></label><label class="f">Left<input id="eodb" type="time" data-eod="left" value="${esc(r.left)}"></label></div>
  <label class="f">Day<input id="eodd" type="date" data-eod="day" value="${esc(r.day)}" max="${today()}"></label>
  ${m!=null?`<div class="hint">On site ${esc(dur(m*6e4))}</div>`:''}</section>
- <section class="card costep"><h2><span class="stepn">2</span>Work and units</h2><div class="meta">Pick what you did, tick the units, then tap Done. Add each kind of work on its own, like Filter change, then Repair.</div>
+ <section class="card costep"><h2><span class="stepn">2</span>Work and units</h2><div class="meta">Pick what you did, tick the units, then tap Done. Add each kind of work on its own, like Filter change, then Coil cleaning. For anything else, tap Something else and type it.</div>
  ${r.lines.map(line).join('')}${r.lines.some(l=>l.open||!eodWork(l))?'':`<div class="row">${B('eodAdd',I.plus+'Add other work','icon grow')}</div>`}</section>
  <section class="card costep"><h2><span class="stepn">3</span>Anything else</h2><textarea id="eodnote" rows="3" data-eod="note" placeholder="Problems, what's left, what to order" aria-label="Notes for the office">${esc(r.note||'')}</textarea></section>
  ${errs.length?`<div class="hint warnh">${errs.map(esc).join('<br>')}</div>`:''}
