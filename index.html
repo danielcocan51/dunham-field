@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="20261221090000">
+<meta name="build" content="20261221093000">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <script>try{var t=localStorage.getItem("dunham-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
@@ -52,6 +52,7 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 .pstep{display:flex;align-items:stretch;border:1px solid var(--btn);border-radius:12px;overflow:hidden;background:var(--blue-soft);min-height:44px}.pgrid .pstep{flex:1 1 calc(50% - 6px)}.pst-m,.pst-p{border:0;border-radius:0;background:transparent;color:var(--btn);font-size:22px;font-weight:600;width:46px;min-height:44px;padding:0;flex:none}.pst-m{border-right:1px solid var(--line2)}.pst-p{border-left:1px solid var(--line2)}.pst-n{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:4px 6px;color:var(--navy);line-height:1.15}.pst-n small{font-size:12px;color:var(--muted)}.pstep.sm{min-height:36px;flex:none}.pstep.sm .pst-m,.pstep.sm .pst-p{width:36px;min-height:36px;font-size:18px}.pstep.sm .pst-n{min-width:30px}.pstep.pst-v{flex-direction:column;flex:none;border-radius:12px}.pstep.pst-v .pst-m,.pstep.pst-v .pst-p{border:0;width:44px;min-height:0;flex:1}.pstep.pst-v .pst-m{border-bottom:1px solid var(--line2)}
 .dparts{margin-top:8px}.dpart{border-top:1px solid var(--line);padding:8px 0}.dprow{display:flex;align-items:center;gap:8px}.dpn{flex:1;display:flex;flex-direction:column;min-width:0}.dpn small{color:var(--muted);font-size:13px}.dpcost summary{cursor:pointer;color:var(--btn);font-size:14px;margin-top:6px}.dpcost[open] summary{margin-bottom:4px}
 .eodcta{display:flex;align-items:center;justify-content:space-between;gap:10px;border:1px dashed var(--line2);border-radius:14px;padding:10px 12px;margin:8px 0}
+.eodphb{display:inline-flex;align-items:center;gap:6px;background:none;border:0;box-shadow:none;color:var(--blue);padding:6px 2px;min-height:36px;font-weight:600}.eodphb svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8}.eodphb small{color:var(--muted);font-weight:400}.eodph{border:1px solid var(--line);border-radius:12px;padding:10px;margin:8px 0;display:grid;gap:8px}.euph{display:grid;grid-template-columns:minmax(56px,auto) 1fr;gap:8px;align-items:center}.euph>b{font-size:14px}.euph .pstrip,.euph .pstrip.sm,.hist .pstrip.sm{margin:0}
 .eodline{border-top:1px solid var(--line);padding-top:12px;margin-top:12px}.eodline:first-of-type{border-top:0;padding-top:4px}.eodchips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.eodunits{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:6px;margin:6px 0}.eu{min-height:44px;border:1px solid var(--line2);border-radius:12px;background:var(--surface);color:var(--ink);font-weight:600}.eu.on{background:var(--btn);border-color:var(--btn);color:#fff}
 .rdinv{display:flex;align-items:center;gap:6px;margin:4px 0 8px;flex-wrap:wrap}
 .rdtech{border-top:1px solid var(--line);margin-top:10px;padding-top:8px}.rddup{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;padding:4px 0}
@@ -4745,6 +4746,15 @@ const eodUnits=loc=>S.units.filter(u=>u.loc===loc&&!u.retired&&!u.gone).sort((a,
 const eodWork=ln=>ln.work==='Other'?String(ln.other||'').trim():ln.work;
 /* Units grouped by their tag letters (SC, EF, RTU), with a live count and one tap to tick a whole group. */
 const eodPre=t=>String(t||'').replace(/[-\s]*\d.*$/,'').replace(/-$/,'')||String(t||'');
+/* Photos on a report line: hidden behind one small button, since most days need none. Once open, one row per ticked unit and one for the whole job.
+   They go on the job and its units when the report is sent, for the team only: customers never see them. */
+const eodPicN=ln=>picsOf(ln).length+Object.values(ln.upics||{}).reduce((a,o)=>a+picsOf(o).length,0);
+function eodPhotos(ln,i,lock,wk){const n=eodPicN(ln);
+ if(!ln.ph&&!n)return lock?'':`<button type="button" class="eodphb" data-a="eodPh" data-v="${i}">${I.cam}<span>Photos</span><small>optional</small></button>`;
+ const us=ln.units.map(U).filter(Boolean);
+ return `<div class="eodph"><div class="row between"><b>Photos</b><span class="meta">Team only, customers don't see them</span></div>
+ ${us.map(u=>`<div class="euph"><b>${esc(u.tag)}</b>${picStrip('eu|'+i+'|'+u.id,(ln.upics||{})[u.id],{lock,label:u.tag,addText:'Add',sm:1})}</div>`).join('')}
+ <div class="euph"><b>${us.length?'Whole job':esc(wk||'This work')}</b>${picStrip('e|'+i,ln,{lock,label:wk||'this work',addText:'Add',sm:1})}</div></div>`}
 function eodGrid(ln,i,us,wk,day){
  const on=new Set(ln.units),grp={};us.forEach(u=>(grp[eodPre(u.tag)]=grp[eodPre(u.tag)]||[]).push(u));const gs=Object.entries(grp),n=ln.units.length,all=n===us.length;
  const upIds=wk?ln.units.filter(u=>eodUp(U(u),wk,day).length):[],noUp=n-upIds.length;
@@ -4761,7 +4771,7 @@ function vEod(){
  const r=eodGet(),lock=viewing(),locs=S.locs.filter(l=>!l.archived&&!l.ghost).sort((a,b)=>String(a.name).localeCompare(String(b.name))),us=r.loc?eodUnits(r.loc):[],m=eodMins(r),errs=ui.eodTry?eodCheck(r):[];
  const tags=ids=>{const t=ids.map(u=>U(u)?.tag).filter(Boolean);return t.length>4?t.slice(0,3).join(', ')+' and '+(t.length-3)+' more':t.join(', ')};
  const line=(ln,i)=>{const wk=eodWork(ln),upN=wk?ln.units.filter(u=>eodUp(U(u),wk,r.day||today()).length).length:0;
-  if(!ln.open&&wk)return `<div class="eodline eodsum"><div class="eodsumr"><span class="eodok" aria-hidden="true">✓</span><span class="eodst"><b>${esc(wk)}</b><span class="meta">${ln.units.length?esc(tags(ln.units)):'No units'}${ln.parts.length?' · '+ln.parts.reduce((a,p)=>a+(+p.qty||1),0)+' part'+(ln.parts.reduce((a,p)=>a+(+p.qty||1),0)>1?'s':''):''}${upN?' · updates upkeep on '+upN+' unit'+(upN>1?'s':''):''}</span></span>${lock?'':B('eodEdit','Edit','ghost sm',String(i))}</div></div>`;
+  if(!ln.open&&wk)return `<div class="eodline eodsum"><div class="eodsumr"><span class="eodok" aria-hidden="true">✓</span><span class="eodst"><b>${esc(wk)}</b><span class="meta">${ln.units.length?esc(tags(ln.units)):'No units'}${ln.parts.length?' · '+ln.parts.reduce((a,p)=>a+(+p.qty||1),0)+' part'+(ln.parts.reduce((a,p)=>a+(+p.qty||1),0)>1?'s':''):''}${upN?' · updates upkeep on '+upN+' unit'+(upN>1?'s':''):''}${eodPicN(ln)?' · '+eodPicN(ln)+' photo'+(eodPicN(ln)>1?'s':''):''}</span></span>${lock?'':B('eodEdit','Edit','ghost sm',String(i))}</div></div>`;
   const pre=EOW.some(x=>x[0]===ln.work)||!ln.work,more=ln.more||(!pre&&ln.work!=='Other');
   return `<div class="eodline"><div class="row between"><b>${wk?esc(wk):'What did you do?'}</b>${r.lines.length>1?B('eodRm','Remove','ghost sm',String(i)):''}</div>
   <div class="eodchips">${EOW.map(([k,n])=>B('eodWk',n,'chip'+(ln.work===k?' on':''),i+'|'+k)).join('')}${B('eodMore',more?'Fewer':'More: repair, belts…','chip'+(more&&!pre?' on':''),String(i))}</div>
@@ -4771,6 +4781,7 @@ function vEod(){
 
   ${ln.parts.length?`<ul class="coneed">${ln.parts.map((p,j)=>`<li><span class="cnn"><b>${esc(p.name)}</b><small>${p.cust?'Customer\'s, no charge':p.pn?'Item '+esc(p.pn):p.u?'By the '+(p.u==='lb'?'pound':p.u==='gal'?'gallon':'foot'):'No item number yet'}</small></span>${p.u?`<span class="pamtin"><input id="eodpa-${i}-${j}" type="number" inputmode="decimal" step="any" min="0" data-eodpa="${i}|${j}" value="${esc(fin(+p.qty||0))}" aria-label="How much ${esc(p.name)}, ${esc(p.u)}"><small>${esc(p.u)}</small></span><button type="button" class="pst-m pamtx" data-a="eodPq" data-v="${i}|${j}|x" aria-label="Take ${esc(p.name)} off">×</button></li>`:`<span class="pstep sm"><button type="button" class="pst-m" data-a="eodPq" data-v="${i}|${j}|-1" aria-label="One less ${esc(p.name)}">−</button><span class="pst-n"><b>${+p.qty||1}</b></span><button type="button" class="pst-p" data-a="eodPq" data-v="${i}|${j}|1" aria-label="One more ${esc(p.name)}">+</button></span></li>`}`).join('')}</ul>`:''}
   <input id="eodn-${i}" data-eod="${i}|note" value="${esc(ln.note||'')}" placeholder="Note for this work (optional)" aria-label="Note for ${esc(wk||'this work')}">
+  ${eodPhotos(ln,i,lock,wk)}
   <div class="row">${B('catOpen',I.plus+(ln.parts.length?'More parts':'Parts used'),'icon ghost grow','eod|'+i)}${lock?'':B('eodDone','Done','primary grow',String(i))}</div></div>`};
  return `<div class="cohead"><div class="cokick">End-of-day report</div><h1>What you did today</h1><div class="meta">Put it all in at once. The office makes the invoices from it.</div></div>
  <section class="card costep"><h2><span class="stepn">1</span>Where and when</h2>
@@ -4791,6 +4802,9 @@ function eodSend(){
   const work=eodWork(ln),units=ln.units.filter(u=>U(u)),w={id:uid(),title:work,loc:r.loc,units,date:day,who:S.me,urgent:false,status:'todo',checks:{},hours:'',parts:[],notes:'',eod:1,...(WT[work]?{wt:work}:{}),
    tasks:[{t:work+(units.length?': '+units.map(u=>U(u).tag).join(', '):''),done:true,by:S.me,...(units.length?{u:units.slice()}:{})}],...(ln.note?{onote:ln.note}:{})};
   units.forEach(u=>{w.checks[u]={workDone:true,done:[...new Set([work,...eodUp(U(u),work,day)])],...(ln.note?{note:ln.note}:{})}});
+  {const up=ln.upics||{};units.forEach(u=>{const ps=picsOf(up[u]);if(ps.length)w.checks[u].pics=ps.map(p=>({...p}))});
+   /* Photos taken on a unit that was later unticked stay with the job rather than being lost. */
+   const jp=[...picsOf(ln),...Object.keys(up).filter(u=>!units.includes(u)).flatMap(u=>picsOf(up[u]))].map(p=>({...p}));if(jp.length)w.pics=jp}
   S.work.push(w);units.forEach(u=>{if(!unitLogged(w,u))w.checks[u].result='Good'});
   const was=ui.cat,pc=ui.partCust;for(const p of ln.parts){ui.partCust=!!p.cust;ui.cat={t:{kind:'job',id:w.id,unit:units.length===1?units[0]:'',many:true},added:{},q:''};if(p.u){if(+p.qty>0)catApply(p.name,p.sid||undefined,+p.qty)}else for(let k=0;k<(+p.qty||1);k++)catApply(p.name,p.sid||undefined);const last=w.parts.filter(x=>x.name===p.name);if(p.pn)last.forEach(x=>{if(!x.pn)x.pn=p.pn})}ui.cat=was;ui.partCust=pc;
   const m=complete(w,true);if(m){S.work.splice(S.work.indexOf(w),1);toast(work+': '+m);return false}
@@ -5152,16 +5166,23 @@ function quickForm(has){
 /* ===== Photos: several per unit, per task and per job ===== */
 const PIC_MAX=8;
 const picsOf=o=>o?[...(o.photo?[{src:o.photo}]:[]),...(Array.isArray(o.pics)?o.pics:[])].filter(p=>p&&p.src):[];
-function picObj(key){const[k,w,x]=String(key).split('|'),j=WK(w);if(!j)return null;if(k==='c')return ck(j,x);if(k==='t')return (j.tasks||[])[+x]||null;if(k==='p')return (j.parts||[])[+x]||null;return j}
+function picObj(key){const[k,w,x]=String(key).split('|');
+ /* End-of-day report draft: e|line for the work, eu|line|unit for one unit. Kept on this phone until the report is sent. */
+ if(k==='e'||k==='eu'){const ln=eodGet().lines[+w];if(!ln)return null;if(k==='e')return ln;ln.upics=ln.upics||{};return ln.upics[x]=ln.upics[x]||{}}
+ const j=WK(w);if(!j)return null;if(k==='c')return ck(j,x);if(k==='t')return (j.tasks||[])[+x]||null;if(k==='p')return (j.parts||[])[+x]||null;return j}
 function picStrip(key,o,opt){opt=opt||{};const ps=picsOf(o),lock=opt.lock,add=!lock&&opt.add!==false&&ps.length<PIC_MAX,lab=opt.label||'this';if(!ps.length&&!add)return '';
  return `<div class="pstrip${opt.sm?' sm':''}">${ps.map((p,i)=>`<div class="pthumb"><img class="ph" src="${th(p.src)}" data-full="${p.src}" alt="Photo ${i+1} of ${esc(lab)}" loading="lazy">${lock?'':`<button type="button" class="prm" data-a="picRm" data-v="${esc(key)}|${i}" aria-label="Remove photo ${i+1} of ${esc(lab)}">×</button>`}</div>`).join('')}${add?`<label class="padd">${I.cam}<span>${ps.length?'Add more':esc(opt.addText||'Add photos')}</span><input type="file" accept="image/*" multiple data-pics="${esc(key)}" aria-label="Add photos of ${esc(lab)}"></label>`:''}</div>`}
 async function addPics(key,files){const o=picObj(key);if(!o)return;{const gj=WK(String(key).split('|')[1]);if(goneJob(gj)){const k_=keptAll()[gj.id];keepEdit(gj.id,'pic:x',((k_&&+k_['pic:x'])||0)+files.length);goneT=0;goneSay(gj);render();return}}const room=PIC_MAX-picsOf(o).length;if(room<=0){toast('Up to '+PIC_MAX+' photos each. Remove one to add another.');return}
  const fs=files.slice(0,room);busy(fs.length>1?'Adding '+fs.length+' photos…':'Adding photo…');let n=0,err=null;
  let left=0;for(const f of fs){try{const src=await imgSmart(f,1000,130000);{const gj=WK(String(key).split('|')[1]);if(goneJob(gj)){left=fs.length-n;break}}(o.pics=o.pics||[]).push({id:uid(),src,by:S.me,at:new Date().toISOString()});n++}catch(e){err=e}}
  if(left){const gj=WK(String(key).split('|')[1]),k_=keptAll()[gj.id];keepEdit(gj.id,'pic:x',((k_&&+k_['pic:x'])||0)+left);if(n)save();goneT=0;goneSay(gj);render();return}
- if(key.startsWith('c|'))o.open=1;if(n){save();render()}
+ if(key.startsWith('c|'))o.open=1;if(/^eu?\|/.test(key))eodSave();if(n){save();render()}
  if(err&&!n){photoErr(err);return}toast((n>1?n+' photos added':'Photo added')+(files.length>room?'. Kept '+room+', up to '+PIC_MAX+' each.':err?'. One could not be added.':''))}
-function picRm(v){const a=String(v).split('|'),i=+a.pop(),o=picObj(a.join('|'));if(!o)return;if(o.photo){if(i===0){delete o.photo;return}o.pics&&o.pics.splice(i-1,1)}else o.pics&&o.pics.splice(i,1);if(o.pics&&!o.pics.length)delete o.pics}
+function picRm(v){const a=String(v).split('|'),i=+a.pop(),o=picObj(a.join('|'));if(!o)return;if(o.photo){if(i===0){delete o.photo;return}o.pics&&o.pics.splice(i-1,1)}else o.pics&&o.pics.splice(i,1);if(o.pics&&!o.pics.length)delete o.pics;if(/^eu?$/.test(a[0]))eodSave()}
+/* Every photo from one service visit that belongs to this unit: the unit's own photos on the job, photos on tasks done on it,
+   and the job's photos when the job was only this unit. Team only: customers never open a unit's history. */
+function histPics(w,uid){if(!w||isCust())return [];const c=(w.checks||{})[uid],one=(w.units||[]).length===1&&w.units[0]===uid,seen=new Set();
+ return [...picsOf(c),...(w.tasks||[]).filter(t=>Array.isArray(t.u)?t.u.includes(uid):one).flatMap(picsOf),...(one?picsOf({pics:w.pics}):[])].filter(p=>!seen.has(p.src)&&seen.add(p.src))}
 function jobPicGroups(w){const g=[];if(!w)return g;
  (w.tasks||[]).forEach(x=>{const ps=picsOf(x);if(ps.length)g.push({cap:x.t,sub:x.done?'':'not done',ps})});
  w.units.forEach(i=>{const c=w.checks[i],ps=picsOf(c);if(ps.length)g.push({cap:U(i)?.tag||'Unit',sub:c.note||'',ps})});
@@ -6000,8 +6021,7 @@ function visitJob(w,out,pv){out.push(billTitle(w)+(xbOf(w)?' (extra work, outsid
 function visitText(b){const ws=(b.jobs||[]).map(WK).filter(Boolean),l=L(b.loc),bl=BL(b.loc),who=[...new Set(ws.map(payWho).filter(Boolean))].map(pName).join(' and ');
  const out=['Dunham HVAC · (951) 312-5767','Visit report for '+(l?.name||'')+(l?.site?', '+l.site:''),longDate(ws[0]?.doneOn||b.date)+(who?' · '+who:''),''];
  ws.forEach(w=>visitJob(w,out));
- const np=ws.reduce((a,w)=>a+(w.tasks||[]).reduce((x,t)=>x+picsOf(t).length,0)+(w.units||[]).reduce((x,i)=>x+picsOf((w.checks||{})[i]||{}).length,0)+picsOf({pics:w.pics}).length,0);
- if(np)out.push(np+' photo'+(np>1?'s':'')+' taken. Ask us if you would like copies.');
+ /* Photos stay with the team: the customer's visit report doesn't mention them. */
  if(bl.bill==='contract'&&ws.length&&ws.every(w=>w.xb))out.push('This work is outside your service agreement, so it is billed on top of your monthly price.');else if(bl.bill==='contract'){const m=(ws[0]?.doneOn||b.date).slice(0,7);out.push('This visit is part of your service agreement'+(agVisits(bl)?' ('+agVisits(bl)+')':'')+'. Visits in '+monName(m)+' so far: '+agDone(b.loc,m)+'.')}
  if(bl.bill==='contract'){const pc=(b.lines||[]).filter(l=>l.pmChg&&+l.price>0);if(pc.length)out.push('The '+[...new Set(pc.map(l=>l.desc))].join(', ')+' we supplied '+(pc.length>1?'are':'is')+' charged on top of your monthly price. The labor to put '+(pc.length>1?'them':'it')+' in is part of your maintenance.')}
  out.push('','Thank you,','Dunham HVAC');return out.join('\n')}
@@ -8112,12 +8132,12 @@ function shUnit(id){
   ${!ed&&!filled?'<div class="empty">No specs yet. Tap Edit specs and copy the nameplate.</div>':''}
   ${ed&&(boss()||u.labeled===false)?`<div class="row"><label class="f grow">Unit number<input id="uf-tag" data-uf="${id}|tag" value="${esc(u.tag)}"></label></div>`:''}${ed?`<label class="f">What the label on the unit says<input id="uf-labTxt" data-uf="${id}|labTxt" value="${esc(u.labTxt||'')}" autocapitalize="characters" placeholder="Like 9, AC9 or A/C - #9"></label><div class="meta">Only if it is written differently. A painted 9 or AC9 both count for A/C-#9.</div>`:''}`;
  }
- if(t==='hist'){const f=ui.uhf||'All',kinds=['All',...new Set(u.history.map(x=>x.kind).filter(Boolean))],list=u.history.filter(x=>f==='All'||x.kind===f);
-  h+=`<div class="row chipscroll">${kinds.map(k=>B('uhf',k,'chip'+(f===k?' on':''),k)).join('')}</div>
+ if(t==='hist'){const hp=x=>histPics(x.job&&WK(x.job),id),nPh=u.history.filter(x=>hp(x).length).length,f=ui.uhf==='photos'&&!nPh?'All':ui.uhf||'All',kinds=['All',...new Set(u.history.map(x=>x.kind).filter(Boolean))],list=u.history.filter(x=>f==='photos'?hp(x).length:f==='All'||x.kind===f);
+  h+=`<div class="row chipscroll">${kinds.map(k=>B('uhf',k,'chip'+(f===k?' on':''),k)).join('')}${nPh?B('uhf',I.cam+'With photos '+nPh,'chip icon'+(f==='photos'?' on':''),'photos'):''}</div>
   ${list.map(x=>{const w=x.job&&WK(x.job),ps=w?w.parts.filter(p=>p.unit===id||(!p.unit&&w.units.length===1)):[],c=w&&w.checks[id];
    return `<div class="hist"><div class="row between" style="flex-wrap:nowrap"><b>${longDate(x.date)}</b>${x.result?pill('p-'+x.result,SW[x.result]||esc(x.result)):''}</div><div class="meta">${esc(x.by)}${x.kind?' · '+esc(x.kind):''}${w&&w.rep&&S.reports.find(r=>r.id===w.rep)?' · order '+esc(S.reports.find(r=>r.id===w.rep).no||''):''}</div>
    ${x.note?`<div>${esc(x.note)}</div>`:''}${c&&dgText(c)&&!(x.note||'').includes(dgText(c))?`<div class="dgsum">${esc(dgText(c))}</div>`:''}${x.lbs?`<div class="meta">Refrigerant added: ${x.lbs} lb ${esc(x.ref||'')}</div>`:''}
-   ${ps.length?`<div class="meta">Parts: ${ps.map(p=>pQty(p)+esc(p.name)).join(', ')}</div>`:''}${c&&picsOf(c).length?`<img class="ph" src="${th(picsOf(c)[0].src)}" data-full="${picsOf(c)[0].src}" alt="Photo from ${longDate(x.date)}">`:''}
+   ${ps.length?`<div class="meta">Parts: ${ps.map(p=>pQty(p)+esc(p.name)).join(', ')}</div>`:''}${(()=>{const ps=hp(x);return ps.length?`<div class="pstrip sm">${ps.map((p,k)=>`<div class="pthumb"><img class="ph" src="${th(p.src)}" data-full="${p.src}" alt="Photo ${k+1} of ${esc(u.tag)} from ${longDate(x.date)}" loading="lazy"></div>`).join('')}</div>`:''})()}
    ${w?`<button type="button" class="linkish meta" data-a="work" data-v="${w.id}" style="color:var(--blue)">Open the job</button>`:''}</div>`}).join('')||'<div class="meta">No visits logged yet.</div>'}`;
  }
  if(t==='parts'){{const ups=upItems(u);if(ups.length)h+=`<h2>Upkeep and the parts it uses</h2>${ups.map(i=>`<div class="upi"><div><b>${esc(i.what)}</b>${i.every?' · '+esc(i.every):''}${i.next?' · next '+short(i.next):''}</div>${i.plan?(i.plan.wash?`<div class="meta">${esc(i.plan.txt)}</div>`:upPlanHtml(i.plan)):'<div class="meta">No part linked.</div>'}</div>`).join('')}${boss()?'<div class="meta">Change these under Overview, Reminders.</div>':''}`}h+=unitParts(id);if(st.parts.length)h+=`<h2>Parts used</h2>${st.parts.map(p=>`<div class="row between"><span>${pQty(p)}${esc(p.name)}</span><span class="meta">${short(p.date)}</span></div>`).join('')}`}
@@ -10372,6 +10392,7 @@ if(a==='chatLeave'){if(viewing())return;if(!confirm('Leave this chat? You will s
   case 'eodWk':{const r=eodGet(),[i,k]=v.split('|'),ln=r.lines[+i];if(!ln)return;ln.work=k;if(EOW.some(x=>x[0]===k))ln.more=0;eodSave();break}
   case 'eodMore':{const ln=eodGet().lines[+v];if(!ln)return;ln.more=!(ln.more||!(EOW.some(x=>x[0]===ln.work)||!ln.work)&&ln.work!=='Other');if(!ln.more&&!EOW.some(x=>x[0]===ln.work))ln.work='';ln.q='';eodSave();break}
   case 'eodDone':{const r=eodGet(),ln=r.lines[+v];if(!ln)return;const wk=eodWork(ln);if(!wk){toast('Pick what you did first.');return}if(eodNeedU(r,ln)&&!ln.units.length){toast('Tick the units you did it on.');return}ln.open=0;ln.more=0;eodSave();break}
+  case 'eodPh':{const ln=eodGet().lines[+v];if(!ln)return;ln.ph=1;eodSave();break}
   case 'eodEdit':{const r=eodGet();r.lines.forEach((l,j)=>{if(j!==+v&&eodWork(l))l.open=0});const ln=r.lines[+v];if(ln)ln.open=1;eodSave();break}
   case 'eodU':{const r=eodGet(),[i,u]=v.split('|'),ln=r.lines[+i];if(!ln)return;ln.units=ln.units.includes(u)?ln.units.filter(x=>x!==u):[...ln.units,u];eodSave();break}
   case 'eodAll':{const r=eodGet(),[i,how]=v.split('|'),ln=r.lines[+i];if(!ln)return;const all=eodUnits(r.loc).map(u=>u.id);ln.units=how==='none'?[]:how==='all'?all:(ln.units.length===all.length?[]:all);eodSave();break}
