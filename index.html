@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="20261221093000">
+<meta name="build" content="20261221081000">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <script>try{var t=localStorage.getItem("dunham-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
@@ -786,6 +786,14 @@ details.toolsFold>summary{display:flex;min-height:48px;padding:8px 12px;gap:8px;
 .week .bookedDay.on b{color:var(--navy)}
 @media(max-width:599px){.week .day:not(.bookedDay) .dw{display:inline;font-size:11px}}
 .daylist .dayassignment{display:block;color:var(--muted);font-size:14px;font-weight:500;line-height:1.35;margin-top:2px;overflow-wrap:anywhere}
+</style>
+<style id="tidy2">
+.pgrid>span.pstep{grid-column:span 2;min-width:0}
+.pgrid>span.pstep .pst-n{min-width:0;overflow:hidden}
+.pgrid>span.pstep .pst-n b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* Buttons in a row keep their label on one line when there is room, and move to the next line instead of squeezing. */
+.row>button.grow,.row>a.grow{min-width:-webkit-fit-content;min-width:fit-content;max-width:100%}
+@media(max-width:560px){.card>.wtop:has(>span.pills>:nth-child(3)){flex-wrap:wrap}.card>.wtop:has(>span.pills>:nth-child(3))>div{flex:1 1 100%;min-width:0}.card>.wtop:has(>span.pills>:nth-child(3))>.pills{flex:1 1 100%;max-width:none;margin-left:0;justify-content:flex-start;flex-wrap:wrap}}
 </style>
 <style id="tidy">
 /* Tidy screens: related things sit together in one box with a small heading */
@@ -4717,8 +4725,7 @@ function eodGrid(ln,i,us,wk,day){
  const upIds=wk?ln.units.filter(u=>eodUp(U(u),wk,day).length):[],noUp=n-upIds.length;
  const tile=u=>`<button type="button" class="eu${on.has(u.id)?' on':''}" data-a="eodU" data-v="${i}|${esc(u.id)}" aria-pressed="${on.has(u.id)}">${on.has(u.id)?'✓ ':''}${esc(u.tag)}</button>`;
  const upTxt=!n?'Tick the units you did this on.':!wk?'':upIds.length===n?`All ${n} get their next ${esc(eodUpWord(wk))} date moved.`:upIds.length?`${upIds.length} get their next ${esc(eodUpWord(wk))} date moved. ${noUp} don't have one on a schedule yet, so they're logged as done.`:`They're logged as done. None of them has a ${esc(eodUpWord(wk))} schedule yet.`;
- return `<div class="eucount" role="status"><div class="eucn"><b>${n} of ${us.length}</b> units ticked</div><div class="eubar"><i style="width:${us.length?Math.round(n/us.length*100):0}%"></i></div><div class="row">${all?'':B('eodAll',`Tick all ${us.length}`,'sm',i+'|all')}${n?B('eodAll','Clear','ghost sm',i+'|none'):''}</div>${upTxt?`<div class="meta">${upTxt}</div>`:''}</div>
- ${gs.length>1?gs.map(([g,list])=>{const k=list.filter(u=>on.has(u.id)).length,full=k===list.length;return `<div class="eugrp"><div class="eugh"><b>${esc(g)}</b><span class="meta">${k} of ${list.length}</span>${B('eodGrp',full?'Clear '+esc(g):'All '+esc(g),'chip sm'+(full?' on':''),i+'|'+g)}</div><div class="eodunits">${list.map(tile).join('')}</div></div>`}).join(''):`<div class="eodunits">${us.map(tile).join('')}</div>`}`;
+ return `${gs.length>1?gs.map(([g,list])=>{const k=list.filter(u=>on.has(u.id)).length,full=k===list.length;return `<div class="eugrp"><div class="eugh"><b>${esc(g)}</b><span class="meta">${k} of ${list.length}</span>${B('eodGrp',full?'Clear '+esc(g):'All '+esc(g),'chip sm'+(full?' on':''),i+'|'+g)}</div><div class="eodunits">${list.map(tile).join('')}</div></div>`}).join(''):`<div class="eodunits">${us.map(tile).join('')}</div>`}`;
 }
 const eodUpWord=w=>/filter clean/i.test(w)?'filter cleaning':/filter/i.test(w)?'filter':/coil/i.test(w)?'coil cleaning':/power wash/i.test(w)?'power washing':/belt/i.test(w)?'belt':/drain/i.test(w)?'drain':/bearing|grease/i.test(w)?'grease':/pad/i.test(w)?'pad':'upkeep';
 const eodNeedU=(r,l)=>eodUnits(r.loc).length&&l.work!=='Other';
@@ -6962,7 +6969,7 @@ function vPayroll(){
   ${r.noH?`<div class="hint warnh">${r.noH===1?'1 finished job has no hours, so it adds':r.noH+' finished jobs have no hours, so they add'} no pay. ${open?'Type the hours to pay next to '+(r.noH===1?'it':'each one')+' below.':B('pjobs','Add the hours','ghost xs',r.p.id)}</div>`:''}
   ${r.rate?'':`<label class="f">Pay an hour<input id="pw-${r.p.id}" type="number" min="0" inputmode="decimal" data-payrate="${r.p.id}" value="" placeholder="Type their hourly pay"></label>`}
   ${o.n?`<details class="pweek"><summary>How their week went</summary><div class="pgrid p6"><div><b>${o.n}</b><span>Jobs done</span></div><div><b>${hrW(o.hpj)}</b><span>Hours a job</span></div><div><b>${money(o.ch)}</b><span>Billed for their jobs</span></div>${o.ag===o.n?'<div><b>Agreement</b><span>Paid by the monthly fee</span></div>':`<div><b>${money(o.pph)}</b><span>${o.ag?'Profit an hour, not counting agreement visits':'Profit an hour'}</span></div>`}<div><b>${pct(o.otr)}</b><span>Done on the planned day</span></div><div><b>${o.rep?o.cb+' of '+o.rep:'None'}</b><span>Repairs that came back</span></div></div></details>`:''}
-  ${open?`<div class="pjobs">${payDayRows(r)}${r.js.map(w=>`<div class="phr"><div>${B('open',short(w.doneOn||w.date)+' · '+esc(L(w.loc)?.name||'To-do')+' · '+esc(w.title),'jlink',w.id)}${w.ot?' (after hours)':''}</div>${canPayDl()?hrsInput(w,'ph-p-'+w.id)+(r.rate&&(!r.useClk||r.xset.has(w.id))?' '+money(jobPay(w,r)):r.useClk?' <span class="meta">clocked day</span>':''):' <b>'+hrW(payH(w))+'</b>'}</div>`).join('')||'<div class="meta">No finished jobs '+wk+' week.</div>'}</div>`:''}
+  ${open?`<div class="pjobs">${payDayRows(r)}${r.js.map(w=>`<div class="phr"><div>${B('work',short(w.doneOn||w.date)+' · '+esc(L(w.loc)?.name||'To-do')+' · '+esc(w.title),'jlink',w.id)}${w.ot?' (after hours)':''}</div>${canPayDl()?hrsInput(w,'ph-p-'+w.id)+(r.rate&&(!r.useClk||r.xset.has(w.id))?' '+money(jobPay(w,r)):r.useClk?' <span class="meta">clocked day</span>':''):' <b>'+hrW(payH(w))+'</b>'}</div>`).join('')||'<div class="meta">No finished jobs '+wk+' week.</div>'}</div>`:''}
   ${fo?`<div class="padj"><b>Add to or take out of ${esc(r.p.name.split(' ')[0])}'s pay</b><div class="row">${Object.entries(ADJK).map(([k,[t]])=>B('pAdjK',t,'chip'+((ui.padjk||'bonus')===k?' on':''),k)).join('')}</div>
    <label class="f">Amount<input id="padj-amt" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00" value="${esc(ui.padjA||'')}"></label>
    <label class="f">What it is for<input id="padj-why" placeholder="${(ui.padjk||'bonus')==='exp'?'Like parts bought for a job':(ui.padjk||'bonus')==='adv'?'Like money paid early':'Like a weekend job'}" value="${esc(ui.padjW||'')}"></label>
@@ -10203,8 +10210,8 @@ if(a==='chatLeave'){if(viewing())return;if(!confirm('Leave this chat? You will s
  if(a==='locOk'){try{localStorage.setItem(LOC_OK,'1')}catch(e){}locSync();render();return}
  if(a==='backme'){ui.toMe=1;location.reload();return}
  if(a==='qxClose'&&quickHasWork(ui.qx)&&!confirm('Discard this unfinished quick order?'))return;
- if(a==='demo'){enterDemo();return}
- if(a==='goDemo'){if(S.demo){toast('You are in the demo now');return}try{history.replaceState(null,'',location.pathname+'#demo')}catch(e){}location.reload();return}
+ if(a==='demo'&&!S.me){enterDemo();return}
+ if(a==='goDemo'||a==='demo'){if(S.demo){toast('You are in the demo now');return}try{history.replaceState(null,'',location.pathname+'#demo')}catch(e){}location.reload();return}
  if(a==='exitdemo'){try{history.replaceState(null,'',location.pathname)}catch(e){}location.reload();return}
  if(a==='mymode'){if(S.demo)return;const was=viewing();S.mode=v==='admin'?null:v;try{v==='admin'?localStorage.removeItem('dunham-mode'):localStorage.setItem('dunham-mode',v)}catch(e){}if(was){location.reload();return}S.me=S.real;sheet=null;stack=[{v:home()}];anim=true;msg='';scrollTo(0,0);toast('Mode: '+roleLabel());render();return}
  if(a==='home'){stack=[{v:home()}];sheet=null;render();return}
