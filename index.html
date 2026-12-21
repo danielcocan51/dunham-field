@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="20261221110000">
+<meta name="build" content="20261221170500">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <script>try{var t=localStorage.getItem("dunham-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
@@ -1607,7 +1607,7 @@ async function sync(){
 }
 /* Redraw after changes from other phones. When many come in at once (a crew all tapping), redraw at most about every 0.7 seconds
    so taps on this phone stay quick, and wait while the app is hidden. */
-let laterT,laterAt=0;function later(){clearTimeout(laterT);const gap=Date.now()-laterAt;laterT=setTimeout(()=>{if(fsGest&&['obj','corner'].includes(fsGest.k)){later();return}if(document.visibilityState==='hidden'){document.addEventListener('visibilitychange',later,{once:true});return}const a=document.activeElement;if(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)&&a.id!=='q'){a.addEventListener('blur',later,{once:true});return}laterAt=Date.now();bgRender=true;try{render()}finally{bgRender=false}},gap<700?Math.max(250,700-gap):250)}
+let laterT,laterAt=0;function later(){clearTimeout(laterT);const gap=Date.now()-laterAt;laterT=setTimeout(()=>{if(fsGest&&['obj','corner'].includes(fsGest.k)){later();return}if(document.visibilityState==='hidden'){document.addEventListener('visibilitychange',later,{once:true});return}const a=document.activeElement;/* Only boxes you type in hold the redraw. A ticked box or a button with focus does not. */if(a&&(/TEXTAREA|SELECT/.test(a.tagName)||a.tagName==='INPUT'&&!/^(checkbox|radio|button|submit|reset|file|range|color)$/.test(a.type))&&a.id!=='q'){a.addEventListener('blur',later,{once:true});return}laterAt=Date.now();bgRender=true;try{render()}finally{bgRender=false}},gap<700?Math.max(250,700-gap):250)}
 /* Two phones changed the same record at once: keep both sets of changes. Lists like photos keep what each side added and drop what each side removed.
    Items with an id (building areas, photos) merge item by item. A spot (x, y, level, size, shape) moves as one group and a number pair like a moved tag is one value, so a spot is never half from each phone.
    When both phones changed the same field to different values, the server copy stays and this phone's value goes into cf (path, mine, theirs) so the caller can keep it for review. A field one side cleared keeps the other side's text. */
@@ -3220,7 +3220,8 @@ function custHist(id){const l=L(id),done=S.work.filter(w=>w.loc===id&&w.status==
  ${repl.length?`<div class="meta">Replaced: ${repl.map(u=>{const h=u.history.find(x=>x.kind==='Replacement');return `<b>${esc(u.tag)}</b> ${md(h.date)}${u.make?' (now '+esc(u.make)+')':''}`}).join(' · ')}</div>`:''}
  <div class="chlist">${list.map(w=>{const r=w.rep&&S.reports.find(x=>x.id===w.rep);return `<button type="button" class="chrow" data-a="work" data-v="${w.id}"><span class="chd">${md(dt(w))}<small>${new Date(dObj(dt(w))).getFullYear()}</small></span><span class="cht"><b>${esc(w.title)}</b><span class="meta">${esc((P(w.who)?.name||'').split(' ')[0])}${w.units.length?' · '+(w.units.length>3?w.units.length+' units':w.units.map(i=>U(i).tag).join(', ')):''}${r?' · order '+esc(r.no):''}</span></span></button>`}).join('')}</div>
  ${done.length>5?B('chAll',all?'Show less':'Show all '+done.length+' visits','ghost sm',id):''}</div>`}
-function vPlace(id){return vPlace_(id)+uselBar(id)}
+/* The customer was removed on another phone while this page was open: say so and offer the way back, rather than an empty page with buttons that make new work for nobody. */
+function vPlace(id){const l=L(id);if(l&&l.ghost&&!S.units.some(u=>u.loc===id)&&!S.work.some(w=>w.loc===id))return `<div class="card"><h1>This customer was removed</h1><div class="meta">Someone removed it on another phone while you had it open. Nothing here was saved.</div>${B('back','Back to Locations','primary')}</div>`;return vPlace_(id)+uselBar(id)}
 function canRenameSite(l){
  return !!(l&&!l.ghost&&!l.archived&&!viewing()&&me()&&!isCust()&&(canLoc()||(!S.demo&&S.me===S.real&&['admin','super'].includes(me().role))))
 }
