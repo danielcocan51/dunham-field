@@ -9,7 +9,7 @@ const w = dom.window, T = w.T;
 let pass=0, fail=0; const ok=(c,m)=>{if(c)pass++;else{fail++;console.log("FAIL",m)}};
 const tick=()=>new Promise(r=>setTimeout(r,20));
 if(!T){console.log("hook missing", errs.slice(0,5)); process.exit(1)}
-T.startDemo(); await tick();
+T.startDemo({role:'admin',it:true}); await tick();
 const S=T.S;
 // make verified invoices like the office would
 const vb=S.bills.filter(b=>b.status!=='draft'&&b.lines&&T.calc(b).charge>0.005);
