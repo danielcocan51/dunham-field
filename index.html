@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="20261221082400">
+<meta name="build" content="20261221090000">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <script>try{var t=localStorage.getItem("dunham-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
@@ -1131,7 +1131,8 @@ let S={custs:[],feed:[],acct:{},qblists:{},emails:{},plateai:{},purchases:[],par
 try{S.dn=JSON.parse(localStorage.getItem('dunham-field-notes'))||{}}catch(e){}
 const snap={settings:{}};TABLES.forEach(t=>snap[t]={});
 const docOf=o=>JSON.stringify(o);
-let saveT=null,syncing=false,again=false;
+/* Saves wait for a short pause in typing, but never more than 1.5 seconds after the first unsaved change, so fast tapping still sends. */
+let saveT=null,syncing=false,again=false,clashN=0,saveFirst=0;
 const mapPerson=p=>({id:p.id,name:p.name,role:p.role,crew:p.crew,email:p.email,phone:p.phone,user_id:p.user_id,it:!!p.it,acct_admin:!!p.acct_admin,can_price:!!p.can_price,can_survey:!!p.can_survey,perms:p.perms&&typeof p.perms==='object'&&!Array.isArray(p.perms)?p.perms:{}});
 /* Customers (role customer) sign in only to message. They are kept apart from the team in S.custs, so they never show in team pickers, schedules or pay. */
 function splitPpl(rows){S.people=rows.filter(p=>p.role!=='customer').map(mapPerson);S.custs=rows.filter(p=>p.role==='customer').map(mapPerson)}
@@ -1219,12 +1220,12 @@ const vendorNames=base=>{const seen=new Map();[...base,...S.purchases.map(p=>p.v
 const notePart=n=>{if(!S.partnames.some(x=>nk(x)===nk(n)))S.partnames.push(n)};
 const roleLabel=()=>role()==='office'&&(me().acct_admin||me().it)?'Accounting admin':roleName(role());
 const viewing=()=>!S.demo&&S.real&&S.me!==S.real;
-const save=()=>{if(S.demo&&!viewing()){clearTimeout(saveT);saveT=setTimeout(()=>{const n=edN;track();if(edN!==n&&(cur().v==='edits'||document.querySelector('[data-a="edits"]')))later()},400);return}if(S.demo||viewing())return;try{localStorage.setItem('dunham-field-notes',JSON.stringify(S.dn))}catch(e){}clearTimeout(saveT);saveT=setTimeout(sync,500)};
+const save=()=>{if(S.demo&&!viewing()){clearTimeout(saveT);saveT=setTimeout(()=>{const n=edN;track();if(edN!==n&&(cur().v==='edits'||document.querySelector('[data-a="edits"]')))later()},400);return}if(S.demo||viewing())return;try{localStorage.setItem('dunham-field-notes',JSON.stringify(S.dn))}catch(e){}const now=Date.now();if(!saveFirst)saveFirst=now;clearTimeout(saveT);saveT=setTimeout(sync,Math.max(0,Math.min(500,saveFirst+1500-now)))};
 function setSync(t){const el=document.getElementById('sync');if(el)el.textContent=t}
 const SUPD={},workVersion=new Map(),reportTimes=new Map(),inflight=new Map();
 function rememberWork(r){if(r.updated_at)workVersion.set(r.id,r.updated_at);else workVersion.delete(r.id)}
 /* Sites and units remember the server copy they were last read at, so two people mapping one site at once never write over each other. A save that finds a newer copy merges it first. */
-const rowVer=new Map(),verTable=t=>t==='locs'||t==='units';
+const rowVer=new Map(),verTable=t=>t==='locs'||t==='units'||t==='bills'||t==='shifts'||t==='quotes'||t==='purchases'||t==='partreq'||t==='stock';
 function rememberRow(t,r){if(!verTable(t)||!r||!r.id)return;const k=t+'|'+r.id;if(!r.updated_at){rowVer.delete(k);return}const o=rowVer.get(k);if(!o||!(Date.parse(o)>Date.parse(r.updated_at)))rowVer.set(k,r.updated_at)}
 /* ===== Edit history: who changed what, when, from what to what ===== */
 const ED_MAX=200,AUD_MAX=3000,ED_SETK=['price','book','billing','prefs','clock','acct','emails','plateai'],ED_SETN={emails:'Customer emails',plateai:'Nameplate reader',acct:'Accounting setup',price:'Prices and rates',book:'Parts price list',billing:'Customer billing',prefs:'Company settings',clock:'Clock rules'};
@@ -1470,14 +1471,14 @@ async function writeChecked(t,id,d,base,ver,person){
    if(t==='work'&&!ver){await refetchRow(t,id);return false}
    const at=new Date(Math.max(Date.now(),ver?Date.parse(ver)+1:0)).toISOString();
    q=sb.from(t).update({data,updated_at:at}).eq('id',id);
-   if(t==='work')q=q.eq('updated_at',ver)
+   if(t==='work'||t==='reports'&&ver)q=q.eq('updated_at',ver)
   }
   r=await q.select('id,updated_at')
  }
  if(!same())return false;
  const row=rowAck(r,id);
  if(!row){
-  if(t==='work'&&!fresh&&(!r?.error||r.error.code==='42501'))await refetchRow(t,id);
+  if((t==='work'||t==='reports'&&ver)&&!fresh&&(!r?.error||r.error.code==='42501')){inflight.delete(t+'|'+id);await refetchRow(t,id);if(!r?.error&&same())return 'clash'}
   if(fresh&&r?.error?.code==='23505'){
    const {data:found,error}=await sb.from(t).select('id,data,updated_at').eq('id',id).maybeSingle();
    if(!same()||error||!found||found.id!==id||!found.updated_at)return false;
@@ -1517,8 +1518,8 @@ async function zeroRow(t,id){const owner=S.uid,fk=t+'|'+id,n=(zeroN.get(fk)||0)+
  if(n>=3){holdRow(t,loc,diff(row.data),'Not saved on the server');const o={...row.data,id};S[t][i]=o;snap[t][id]=docOf(o);lsSet(t,o);zeroN.delete(fk);toast('A change to '+rowTitle(t,loc)+' was not saved on the server. It is kept on this phone under Edits to review.');later();return}
  onChange(t,{eventType:'UPDATE',new:row})}
 async function sync(){
- const denied=[];
- if(!S.me||S.demo||viewing())return;if(refreshing){clearTimeout(saveT);saveT=setTimeout(sync,2000);return}try{track()}catch(e){console.warn(e)}if(S.offline){keepPending(true);if(navigator.onLine)refreshAll('sync');return}if(syncing){again=true;return}syncing=true;let bad=false;const zeroRows=[];
+ saveFirst=0;const denied=[];
+ if(!S.me||S.demo||viewing())return;if(refreshing){clearTimeout(saveT);saveT=setTimeout(sync,2000);return}try{track()}catch(e){console.warn(e)}if(S.offline){keepPending(true);if(navigator.onLine)refreshAll('sync');return}if(syncing){again=true;return}syncing=true;let bad=false,clash=false;const zeroRows=[];
  try{
   await confirmTmpNos();
   for(const t of TABLES){
@@ -1527,12 +1528,12 @@ async function sync(){
    for(const id in cur){const d=docOf(cur[id]);if(snap[t][id]===d)continue;
     const {id:_x,...data}=JSON.parse(d),isNew=!(id in snap[t]);
     if(ackTable(t)){
-     const base=snap[t][id],ver=t==='work'?workVersion.get(id):null,person=S.uid;
-     ops.push(async()=>{const fk=t+'|'+id,cd=canonDoc(data);inflight.set(fk,cd);try{if(!await writeChecked(t,id,d,base,ver,person))bad=true}finally{if(inflight.get(fk)===cd)inflight.delete(fk)}});continue}
+     const base=snap[t][id],ver=t==='work'?workVersion.get(id):t==='reports'?reportTimes.get(id):null,person=S.uid;
+     ops.push(async()=>{const fk=t+'|'+id,cd=canonDoc(data);inflight.set(fk,cd);noteSent(fk,data);try{const w=await writeChecked(t,id,d,base,ver,person);if(w==='clash')clash=true;else if(!w)bad=true}finally{if(inflight.get(fk)===cd)inflight.delete(fk)}});continue}
     const owner=S.uid,prior=snap[t][id];
     ops.push(async()=>{
      if(owner!==S.uid||viewing()||S.demo||snap[t][id]!==prior)return;
-     const fk=t+'|'+id,cd=canonDoc(data);inflight.set(fk,cd);try{
+     const fk=t+'|'+id,cd=canonDoc(data);inflight.set(fk,cd);noteSent(fk,data);try{
      /* Ask for the id back on an update: an update that matched no row on the server is not a save. */
      const ver=!isNew&&verTable(t)?rowVer.get(t+'|'+id):null,at=new Date(Math.max(Date.now(),ver?Date.parse(ver)+1:0)).toISOString();
      if(!isNew&&verTable(t)&&!ver){bad=true;await refetchRow(t,id);return}
@@ -1551,7 +1552,7 @@ async function sync(){
        holdRow(t,cur[id],{draft:JSON.parse(d)},'Record ID already used');
        const remote={...found.data,id};rememberRow(t,found);IXV++;S[t][S[t].findIndex(x=>x.id===id)]=remote;snap[t][id]=docOf(remote);lsSet(t,remote);later();return
       }}bad=true;console.warn(t,r.error.message)}
-     else if(!isNew&&noRows(r,id)){bad=true;if(ver){const f=await fetchRow(t,id);if(owner!==S.uid)return;if(f&&f.data){onChange(t,{eventType:'UPDATE',new:f})}else zeroRows.push([t,id])}else zeroRows.push([t,id])}
+     else if(!isNew&&noRows(r,id)){if(ver){/* The write lost a version race, so the server's copy is not our echo even if it reads the same (two phones taking the same part both send qty 3). */inflight.delete(fk);const f=await fetchRow(t,id);if(owner!==S.uid)return;if(f&&f.data){clash=true;onChange(t,{eventType:'UPDATE',new:f})}else{bad=true;zeroRows.push([t,id])}}else{bad=true;zeroRows.push([t,id])}}
      else{
       if(verTable(t)){
        const got=rowAck(r,id);
@@ -1594,7 +1595,8 @@ async function sync(){
  if(denied.length){denied.forEach(([t,id,isNew])=>{const i=S[t].findIndex(o=>o.id===id);if(isNew){if(i>=0)S[t].splice(i,1);lsDel(t,id)}else if(snap[t][id]){const o={...JSON.parse(snap[t][id]),id};if(i>=0)S[t][i]=o;lsSet(t,o)}});toast('Some changes were not allowed for your role and were undone.');later()}
  syncing=false;const outstanding=Object.keys(pendingRows()).length>0;
  setSync(bad&&outstanding?(zeroRows.length?'Some changes were not saved on the server yet. Keep Field open while it retries.':'Some changes are unconfirmed. Keep Field open while it retries.'):'');keepPending(bad||outstanding);if(!bad)cacheSoon();
- if(bad||outstanding){clearTimeout(saveT);saveT=setTimeout(sync,bad?15000:500)}
+ if(clash&&!bad)clashN++;else if(!bad)clashN=0;
+ if(bad||outstanding){clearTimeout(saveT);saveT=setTimeout(sync,bad?15000:clash?Math.min(1500,120*2**Math.min(clashN,4))+Math.random()*300:500)}
  if(again){again=false;sync()}
 }
 let laterT;function later(){clearTimeout(laterT);laterT=setTimeout(()=>{if(fsGest&&['obj','corner'].includes(fsGest.k)){later();return}const a=document.activeElement;if(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)&&a.id!=='q'){a.addEventListener('blur',later,{once:true});return}render()},250)}
@@ -1620,6 +1622,20 @@ function mergeReported(base,local,remote){
  return holder.reported.sort((a,b)=>String(b?.at||'').localeCompare(String(a?.at||'')))
 }
 const MG_SPOT=['x','y','lv','w','h','vertices'];
+let mgTab='';const MG_ADD={stock:['qty','left']};
+/* What this phone sent lately, per record. Another phone's copy can still carry our own earlier text
+   (it merged our half-typed note before our next save landed); that is our echo, not their edit, so the newer local text wins. */
+const sentHist=new Map();let mgSent=[];
+function noteSent(k,data){try{const now=Date.now(),h=(sentHist.get(k)||[]).filter(x=>now-x.at<120000);h.push({at:now,d:JSON.parse(JSON.stringify(data))});sentHist.set(k,h.slice(-12))}catch(e){}}
+/* Tasks have no ids. Match them by their text instead: keep the order the server has, add this phone's new tasks after, and merge ticks and notes field by field. Returns null when a list has two tasks with the same text. */
+function mgTasksPos(b,l,r,cf,path){const isO=x=>x&&typeof x==='object'&&!Array.isArray(x),J=x=>JSON.stringify(x);b=Array.isArray(b)?b:[];
+ const map=a=>{const m=new Map();for(const x of a){if(!isO(x)||typeof x.t!=='string'||m.has(x.t))return null;m.set(x.t,x)}return m};
+ const bm=map(b),lm=map(l),rm=map(r);if(!bm||!lm||!rm)return null;const out=[];
+ for(const x of r){const k=x.t,bi=bm.get(k),li=lm.get(k);
+  if(!li){if(bi&&J(x)===J(bi))continue;out.push(x);continue}
+  out.push(J(li)===J(x)||bi&&J(li)===J(bi)?x:bi&&J(x)===J(bi)?li:merge3(bi||{},li,x,cf,path+'.'+k.slice(0,40)))}
+ for(const x of l){const k=x.t;if(rm.has(k))continue;const bi=bm.get(k);if(bi&&J(x)===J(bi))continue;out.push(x)}
+ return out}
 function merge3(base,loc,rem,cf,path){const isO=x=>x&&typeof x==='object'&&!Array.isArray(x),J=x=>JSON.stringify(x),out={...rem},blank=x=>x===undefined||x===null||x==='';
  cf=cf||[];path=path||'';base=base||{};
  const keys=new Set([...Object.keys(loc),...Object.keys(rem)]);
@@ -1632,15 +1648,20 @@ function merge3(base,loc,rem,cf,path){const isO=x=>x&&typeof x==='object'&&!Arra
    if(J(gr)===J(gb)){MG_SPOT.forEach(k=>{if(loc[k]===undefined)delete out[k];else out[k]=loc[k]})}
    else cf.push({path:path+'spot',mine:gl,theirs:gr})}
   MG_SPOT.forEach(k=>keys.delete(k))}
- keys.forEach(k=>{const b=base[k],l=loc[k],r=rem[k];if(J(l)===J(b))return;if(J(r)===J(b)||J(r)===J(l)){if(l===undefined)delete out[k];else out[k]=l;return}
+ keys.forEach(k=>{const b=base[k],l=loc[k],r=rem[k];if(J(l)===J(b))return;
+  /* A stock count changed on two phones adds both changes, even when both landed on the same number (4 to 3 twice is 2). */
+  if(!path&&(MG_ADD[mgTab]||[]).includes(k)&&[b,l,r].every(x=>typeof x==='number'&&isFinite(x))){out[k]=Math.round((r+l-b)*1e4)/1e4;return}
+  if(!path&&J(r)!==J(l)&&mgSent.some(x=>x.d&&J(x.d[k])===J(r))){if(l===undefined)delete out[k];else out[k]=l;return}
+if(J(r)===J(b)||J(r)===J(l)){if(l===undefined)delete out[k];else out[k]=l;return}
   // Old tasks have no shared identity. Preserve concurrent revisions for office review.
-  if(k==='tasks' && [b,l,r].every(Array.isArray)){
-   const identified=[b,l,r].every(tasks=>tasks.every(task=>task && task.id) && new Set(tasks.map(task=>task.id)).size===tasks.length);
-   const changedDuringRemoval=identified && b.some(original=>{
+  if(k==='tasks' && (b===undefined||Array.isArray(b)) && Array.isArray(l) && Array.isArray(r)){
+   const identified=[b||[],l,r].every(tasks=>tasks.every(task=>task && task.id) && new Set(tasks.map(task=>task.id)).size===tasks.length);
+   const changedDuringRemoval=identified && (b||[]).some(original=>{
     const mine=l.find(task=>task.id===original.id), theirs=r.find(task=>task.id===original.id);
     return (!mine && theirs && J(theirs)!==J(original)) || (!theirs && mine && J(mine)!==J(original));
    });
    if(!identified || changedDuringRemoval){
+    const pos=!identified&&mgTasksPos(b,l,r,cf,path+k);if(pos){out[k]=pos;return}
     cf.push({path:path+k,mine:l,theirs:r});
     return;
    }
@@ -1678,7 +1699,7 @@ function onChange(t,p){
  if(local&&docOf(local)!==snap.work[id])holdWork(local,JSON.parse(snap.work[id]||'null'),'Job removed');
  if(local?.who===S.me&&!viewing())toast('Removed from your schedule: '+local.title)}S[t]=S[t].filter(o=>o.id!==id);delete snap[t][id];lsDel(t,id)}
  else{if(!p.new||!p.new.id)return;if(!p.new.data||typeof p.new.data!=='object'||!Object.keys(p.new.data).length){refetchRow(t,p.new.id);return}const o={...p.new.data,id:p.new.id},d=docOf(o);rememberRow(t,p.new);if(t==='work'){IXV++;rememberWork(p.new)}if(t==='reports'&&p.new.updated_at)reportTimes.set(o.id,p.new.updated_at);if(snap[t][o.id]===d)return;if(inflight.has(t+'|'+o.id)&&inflight.get(t+'|'+o.id)===canonDoc(p.new.data))return;const i=S[t].findIndex(x=>x.id===o.id);if(i>=0&&o.id in snap[t]&&docOf(S[t][i])!==snap[t][o.id]){let m=S[t][i];try{track()}catch(e){}const base=JSON.parse(snap[t][o.id]),why=t==='work'&&workConflict(base,m,o);
- if(why){holdWork(m,base,why);m=o}else{const cf=[];const m0=m;m=merge3(base,m,o,cf);holdCf(t,m0,cf,'Changed on two phones')}if(t==='work')asgPing(S[t][i],m);S[t][i]=m;snap[t][o.id]=d;lsSet(t,m);save();later();return}if(t==='work')asgPing(i>=0?S[t][i]:null,o);if(i>=0)S[t][i]=o;else S[t].push(o);snap[t][o.id]=d;lsSet(t,o)}
+ if(why){holdWork(m,base,why);m=o}else{const cf=[];const m0=m;mgTab=t;mgSent=sentHist.get(t+'|'+o.id)||[];try{m=merge3(base,m,o,cf)}finally{mgTab='';mgSent=[]}holdCf(t,m0,cf,'Changed on two phones')}if(t==='work')asgPing(S[t][i],m);S[t][i]=m;IXV++;snap[t][o.id]=d;lsSet(t,m);save();later();return}if(t==='work')asgPing(i>=0?S[t][i]:null,o);if(i>=0)S[t][i]=o;else S[t].push(o);/* Look-ups cached before the swap would hand out the old copy, and typing into it would be lost. */IXV++;snap[t][o.id]=d;lsSet(t,o)}
  later();
 }
 async function refetchRow(t,id){const owner=S.uid;try{const{data,error}=await sb.from(t).select('id,data,updated_at').eq('id',id).maybeSingle();if(owner!==S.uid||error||!data||!data.data)return;onChange(t,{eventType:'UPDATE',new:data})}catch(e){}}
@@ -1720,7 +1741,9 @@ function currentUnit(arr,id){
  if(i<0){index.delete(id);return}
  index.set(id,i);return arr[i]
 }
-let IXV=0;const IX={};const ix=(k,arr,id)=>{if(k==='u')return currentUnit(arr,id);if(id==null||id==='')return undefined;let m=IX[k];if(!m||m.arr!==arr||m.v!==IXV)m=IX[k]={arr,v:IXV,map:new Map(arr.map(o=>[o.id,o]))};let o=m.map.get(id);if(!o){o=arr.find(x=>x.id===id);if(o)m.map.set(id,o)}return o};
+/* Fast look-up by id. The cache keeps each record's position and checks it is still the record in the list,
+   so a copy swapped in by a live update is never missed (typing into the old copy would be lost). */
+let IXV=0;const IX={};const ix=(k,arr,id)=>{if(k==='u')return currentUnit(arr,id);if(id==null||id==='')return undefined;let m=IX[k];if(!m||m.arr!==arr||m.v!==IXV)m=IX[k]={arr,v:IXV,map:new Map(arr.map((o,i)=>[o.id,i]))};let i=m.map.get(id),o=i===undefined?undefined:arr[i];if(!o||o.id!==id){i=arr.findIndex(x=>x.id===id);o=i<0?undefined:arr[i];if(o)m.map.set(id,i);else m.map.delete(id)}return o};
 const GH={};const ghost=(k,id,o)=>GH[k+id]||(GH[k+id]={id,ghost:1,...o});
 const P=id=>ix('p',S.people,id)||(S.custs||[]).find(c=>c.id===id)||(id?ghost('p',id,{name:'Former teammate',role:'tech',email:'',phone:''}):undefined),L=id=>ix('l',S.locs,id)||(id?ghost('l',id,{name:'Removed customer',plan:{},addr:'',site:'',access:'',contact:''}):undefined),U=id=>ix('u',S.units,id)||(id?ghost('u',id,{tag:'Removed unit',type:'Other',loc:'',history:[],status:'Unknown',specs:{}}):undefined),WK=id=>ix('w',S.work,id);
 const me=()=>ix('p',S.people,S.me)||(S.custs||[]).find(c=>c.id===S.me),isCust=()=>!!me()&&me().role==='customer',isCustId=id=>(S.custs||[]).some(c=>c.id===id),custSite=p=>p&&p.perms&&p.perms.site&&L(p.perms.site)&&!L(p.perms.site).ghost?L(p.perms.site).name:'',role=()=>{if(S.mode&&S.me===S.real&&canMode(me()))return S.mode;const r=me().role;return r==='super'?'admin':r},boss=()=>role()==='admin'||role()==='foreman';
