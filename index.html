@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="20261221170500">
+<meta name="build" content="20261221173000">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <script>try{var t=localStorage.getItem("dunham-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
@@ -9360,6 +9360,8 @@ function dayClick(a,v){switch(a){
   return 1}
  case 'usel':{const a=ui.usel=ui.usel||[];const i=a.indexOf(v);i>=0?a.splice(i,1):a.push(v);ui.uselSt=false;return 1}
  case 'uselClear':ui.usel=[];ui.uselSt=false;return 1;
+ case 'uselOpen':ui.usel=[];ui.uselSt=false;ui.utab='over';ui.uopen={};ui.uedit=false;ui.uhf='All';sheet={k:'unit',id:v,fresh:1};return 1;
+ case 'uselDg':ui.usel=[];ui.uselSt=false;dgOpenUnit(v);return 1;
  case 'uselAll':{const ids=v.split(',');const a=ui.usel=ui.usel||[];const all=ids.every(x=>a.includes(x));ui.usel=all?a.filter(x=>!ids.includes(x)):[...new Set([...a,...ids])];return 1}
  case 'uselSt':ui.uselSt=!ui.uselSt;return 1;
  case 'uselSet':{const n=ui.usel.length;ui.usel.forEach(id=>{const u=U(id);if(u.status!==v){u.status=v;u.history.unshift({job:null,date:today(),by:me().name,kind:'Inspection',result:v,note:'Status set from the location page'})}});ui.usel=[];ui.uselSt=false;toast(n+' unit'+(n>1?'s':'')+' marked '+SW[v]);return 1}
@@ -9700,9 +9702,12 @@ function setupCard(){let hid=false;try{hid=localStorage.getItem('dunham-setup-do
  ['pointerup','pointercancel','scroll'].forEach(k=>document.addEventListener(k,()=>{if(t)clear()},{passive:true,capture:true}));
  document.addEventListener('click',e=>{if(ui.lpAt&&Date.now()-ui.lpAt<700&&e.target.closest('[data-lp]')){e.stopPropagation();e.preventDefault();ui.lpAt=0}},true);
  document.addEventListener('contextmenu',e=>{const b=e.target.closest('[data-lp]');if(!b)return;e.preventDefault();if(ui.lpType!=='mouse'&&Date.now()-(ui.lpAt||0)<900)return;if(document.querySelector('.peek:not(.out)'))return;if(b.dataset.lp==='unit'){ui.utab='over';sheet={k:'unit',id:b.dataset.v,fresh:1};render()}else peekUnit(b.dataset.v,b)})})();
-function uselBar(lid){const sel=(ui.usel||[]).filter(id=>{const u=ix('u',S.units,id);return u&&u.loc===lid});ui.usel=sel;if(!sel.length)return '';const one=sel.length===1&&U(sel[0]);
+/* Picked units on a location. A unit drops off the pick once a filter hides it (like Needs a check after it's checked),
+   and the bar's buttons let go of the pick once they've done their job, so nothing stays picked by mistake. */
+const uselShown=u=>ui.typeF==='All'||!ui.typeF||(ui.typeF==='nolab'?u.labeled===false:ui.typeF==='nochk'?needChk(u):hasK(u,ui.typeF));
+function uselBar(lid){const sel=(ui.usel||[]).filter(id=>{const u=ix('u',S.units,id);return u&&u.loc===lid&&!u.retired&&uselShown(u)});if(!sel.length)ui.uselSt=false;ui.usel=sel;if(!sel.length)return '';const one=sel.length===1&&U(sel[0]);
  return `<div class="selbar ubar"><div class="ubrow"><b class="ubn">${sel.length===1?esc(one.tag):sel.length+' units'}<small>${sel.length>1?esc(sel.slice(0,4).map(i=>U(i).tag).join(', ')+(sel.length>4?'…':'')):esc(one.type)}</small></b>
- ${one?B('unit','Open','ghost',one.id):''}${role()!=='office'&&one?B('dgUnit','Diagnose','ghost',one.id):''}
+ ${one?B('uselOpen','Open','ghost',one.id):''}${role()!=='office'&&one?B('uselDg','Diagnose','ghost',one.id):''}
  ${canSched()?B('new','New work','primary','us:'+sel.join(',')):role()!=='office'?B('uselTask','Add task','primary',lid):''}
  ${role()!=='office'?B('uselSt',ui.uselSt?'Cancel':'Status','ghost'):''}${B('uselClear','×','ghost x','')}</div>
  ${ui.uselSt?`<div class="ubarst">${['Good','Needs','Down'].map(r=>B('uselSet',SW[r],r,r)).join('')}</div>`:''}</div>`}
@@ -10388,7 +10393,7 @@ if(a==='chatLeave'){if(viewing())return;if(!confirm('Leave this chat? You will s
   case 'del':if(sheet.del){const dw=WK(v);jobGoneNote(dw);if(dw&&dw.auto)dw.units.forEach(i=>{const u=U(i);if(u)(u.autoSkip=u.autoSkip||[]).push(dw.id)});S.work=S.work.filter(w=>w.id!==v);sheet=null;if(cur().v==='work'&&cur().a===v)back();toast('Deleted');break}
    sheet.del=1;b.textContent='Tap again to delete';return;
   case 'new':{const d={title:'',loc:'',units:[],date:cur().v==='sched'?ui.day:today(),who:null,urgent:false};
-   if(v.startsWith('@'))d.loc=v.slice(1);else if(v.startsWith('u:')){const u=U(v.slice(2));d.loc=u.loc;d.units=[u.id]}else if(v.startsWith('us:')){const ids=v.slice(3).split(',').filter(x=>ix('u',S.units,x));d.loc=U(ids[0]).loc;d.units=ids}else if(/^\d{4}-/.test(v))d.date=v;
+   if(v.startsWith('@'))d.loc=v.slice(1);else if(v.startsWith('u:')){const u=U(v.slice(2));d.loc=u.loc;d.units=[u.id]}else if(v.startsWith('us:')){const ids=v.slice(3).split(',').filter(x=>ix('u',S.units,x));d.loc=U(ids[0]).loc;d.units=ids;ui.usel=[];ui.uselSt=false}else if(/^\d{4}-/.test(v))d.date=v;
    draft=d;msg='';sheet={k:'new',fresh:1};break}
   case 'tpl':if(WT[v]){draft.wt=v;if(draft.autoT===undefined)draft.autoT=!String(draft.title||'').trim()||!!WT[String(draft.title).trim()];if(draft.autoT)draft.title=(draft.tasks||[]).length?autoTitle(draft):v}else draft.title=v;break;
   case 'ntAdd':{const i=v.indexOf('|'),k=v.slice(0,i),t=v.slice(i+1),ts=draft.tasks=draft.tasks||[],j=ts.findIndex(x=>x.t===t&&x.k===k);if(j>=0)ts.splice(j,1);else ts.push({t,k,u:[],note:''});retitle();break}
