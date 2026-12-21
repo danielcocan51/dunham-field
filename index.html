@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="20261221093000">
+<meta name="build" content="20261221110000">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <script>try{var t=localStorage.getItem("dunham-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
@@ -906,6 +906,11 @@ label.f,div.f,.grid2,.srcjob,.repgrid>.card,.chmain,.chtop,.crowmain>span:not(.a
 <script src="parts-catalog.js"></script>
 <script>
 const KEY='dunham-board-v2';
+/* Date words are built by the browser's formatter, which is slow to set up on a phone. Keep one formatter per style and reuse it.
+   Same text as before: only calls that name their fields use the cache; anything else goes to the browser as it did. */
+(()=>{const P=Date.prototype,mk=(name,need)=>{const orig=P[name],C=new Map();P[name]=function(loc,o){if(!o||typeof o!=='object'||isNaN(this)||!need.some(k=>k in o))return orig.apply(this,arguments);
+  const k=(Array.isArray(loc)?loc.join(','):String(loc==null?'':loc))+'|'+JSON.stringify(o);let f=C.get(k);if(!f){try{f=new Intl.DateTimeFormat(loc,o)}catch(e){return orig.apply(this,arguments)}if(C.size<200)C.set(k,f)}return f.format(this)}};
+ mk('toLocaleDateString',['weekday','year','month','day']);mk('toLocaleTimeString',['hour','minute','second']);mk('toLocaleString',['weekday','year','month','day','hour','minute','second'])})();
 const D=n=>{const d=new Date();d.setDate(d.getDate()+n);return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
 const today=()=>D(0);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1600,7 +1605,9 @@ async function sync(){
  if(bad||outstanding){clearTimeout(saveT);saveT=setTimeout(sync,bad?15000:clash?Math.min(1500,120*2**Math.min(clashN,4))+Math.random()*300:500)}
  if(again){again=false;sync()}
 }
-let laterT;function later(){clearTimeout(laterT);laterT=setTimeout(()=>{if(fsGest&&['obj','corner'].includes(fsGest.k)){later();return}const a=document.activeElement;if(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)&&a.id!=='q'){a.addEventListener('blur',later,{once:true});return}render()},250)}
+/* Redraw after changes from other phones. When many come in at once (a crew all tapping), redraw at most about every 0.7 seconds
+   so taps on this phone stay quick, and wait while the app is hidden. */
+let laterT,laterAt=0;function later(){clearTimeout(laterT);const gap=Date.now()-laterAt;laterT=setTimeout(()=>{if(fsGest&&['obj','corner'].includes(fsGest.k)){later();return}if(document.visibilityState==='hidden'){document.addEventListener('visibilitychange',later,{once:true});return}const a=document.activeElement;if(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)&&a.id!=='q'){a.addEventListener('blur',later,{once:true});return}laterAt=Date.now();bgRender=true;try{render()}finally{bgRender=false}},gap<700?Math.max(250,700-gap):250)}
 /* Two phones changed the same record at once: keep both sets of changes. Lists like photos keep what each side added and drop what each side removed.
    Items with an id (building areas, photos) merge item by item. A spot (x, y, level, size, shape) moves as one group and a number pair like a moved tag is one value, so a spot is never half from each phone.
    When both phones changed the same field to different values, the server copy stays and this phone's value goes into cf (path, mine, theirs) so the caller can keep it for review. A field one side cleared keeps the other side's text. */
@@ -7896,7 +7903,10 @@ function morphKids(from,to){
  for(const n of ids.values())if(n.parentNode===from&&!n.isConnected)n.remove();
 }
 const TPL=document.createElement('template');
-function patch(el,html){TPL.innerHTML=html;morphKids(el,TPL.content);TPL.innerHTML=''}
+/* A redraw caused by another phone's change skips any part of the screen whose markup came out exactly the same,
+   which is most of it. A redraw from a tap here always runs in full, so boxes the tap must reset are reset. */
+let bgRender=false;
+function patch(el,html){if(bgRender&&el._html===html)return;TPL.innerHTML=html;morphKids(el,TPL.content);TPL.innerHTML='';el._html=html}
 /* ===== Photo picker: on some Android phones the camera app sends the page to the back. While a photo is being picked,
    don't redraw, refresh or update, keep the place in case the phone closes the app, and still take the photo if the
    button was redrawn meanwhile. ===== */
@@ -7962,7 +7972,8 @@ document.addEventListener('click',e=>{const b=e.target&&e.target.closest&&e.targ
 })();
 /* Refresh keeps your place. Each browser tab remembers its own screen; a new tab starts on the home screen. */
 const PLACE_KEY='dunham-place-v1',PLACE_SHEETS=['unit','person','assign','pqd','bchk','std','contacts','search'];
-function savePlace(){if(!S.me)return;try{const sh=sheet&&PLACE_SHEETS.includes(sheet.k)?{k:sheet.k,id:sheet.id||null}:null;const se=sh&&document.querySelector('#sheet .sheet');
+let savePlaceT=0;
+function savePlace(){clearTimeout(savePlaceT);if(!S.me)return;try{const sh=sheet&&PLACE_SHEETS.includes(sheet.k)?{k:sheet.k,id:sheet.id||null}:null;const se=sh&&document.querySelector('#sheet .sheet');
  sessionStorage.setItem(PLACE_KEY,JSON.stringify({demo:!!S.demo,real:S.real,me:ui.toMe?S.real:S.me,mode:S.mode||null,stack:stack.map(x=>({v:x.v,a:typeof x.a==='string'?x.a:undefined,y:x.y||0})),y:scrollY,sheet:sh,sy:se?se.scrollTop:0,
   ui:{utab:ui.utab,ps:ui.ps,typeF:ui.typeF,pv:ui.pv,lv:ui.lv,range:ui.range,ot:ui.ot}}))}catch(e){}}
 function restorePlace(){if(S.demo)return false;let p;try{p=JSON.parse(sessionStorage.getItem(PLACE_KEY)||'null')}catch(e){}
@@ -10154,7 +10165,7 @@ function partsChange(t){
 }
 
 let rendering=false;
-function render(){if(rendering){setTimeout(render,0);return}rendering=true;try{render_();try{lockPaint()}catch(e){console.warn(e)}try{document.querySelectorAll('.chipscroll').forEach(r=>{const c=r.querySelector('.chip.on');if(c&&c.offsetLeft+c.offsetWidth>r.clientWidth)r.scrollLeft=c.offsetLeft-16})}catch(e){}try{sugPrep();document.querySelectorAll('input:not([autocomplete]):not([type=email]):not([type=tel]):not([type=checkbox]):not([type=radio]):not([type=date]):not([type=number]):not([type=file]),textarea:not([autocomplete])').forEach(e=>e.setAttribute('autocomplete','off'));const st=sugId&&document.getElementById(sugId);if(st&&document.activeElement===st)sugShow(st);else sugHide()}catch(_){}syncHist();savePlace();if(ui.scrollNext){ui.scrollNext=0;const nx=[...document.querySelectorAll('main .card.unit')].find(e=>!/\b(Good|Needs|Down)\b/.test(e.className));if(nx){const r=nx.getBoundingClientRect();if(r.top>innerHeight-120)nx.scrollIntoView({behavior:scrollMode(),block:'center'})}}}catch(e){console.error(e);try{sheet=null;sheetEl.innerHTML='';document.body.style.overflow='';pageEl.innerHTML=`<div class="card" style="margin-top:20px"><h2>This screen hit a problem</h2><div class="meta">Check sync status before leaving. If this keeps happening, tell Daniel: ${esc(String(e&&e.message||e))}</div><button type="button" class="primary" data-a="home">Back to home</button></div>`}catch(_){}}finally{rendering=false}}
+function render(){if(rendering){setTimeout(render,0);return}rendering=true;try{render_();try{lockPaint()}catch(e){console.warn(e)}try{document.querySelectorAll('.chipscroll').forEach(r=>{const c=r.querySelector('.chip.on');if(c&&c.offsetLeft+c.offsetWidth>r.clientWidth)r.scrollLeft=c.offsetLeft-16})}catch(e){}try{sugPrep();document.querySelectorAll('input:not([autocomplete]):not([type=email]):not([type=tel]):not([type=checkbox]):not([type=radio]):not([type=date]):not([type=number]):not([type=file]),textarea:not([autocomplete])').forEach(e=>e.setAttribute('autocomplete','off'));const st=sugId&&document.getElementById(sugId);if(st&&document.activeElement===st)sugShow(st);else sugHide()}catch(_){}syncHist();/* Saving the screen position reads the scroll, which makes the phone lay out the page again. Do it once things settle. */clearTimeout(savePlaceT);savePlaceT=setTimeout(savePlace,400);if(ui.scrollNext){ui.scrollNext=0;const nx=[...document.querySelectorAll('main .card.unit')].find(e=>!/\b(Good|Needs|Down)\b/.test(e.className));if(nx){const r=nx.getBoundingClientRect();if(r.top>innerHeight-120)nx.scrollIntoView({behavior:scrollMode(),block:'center'})}}}catch(e){console.error(e);try{sheet=null;sheetEl.innerHTML='';document.body.style.overflow='';pageEl.innerHTML=`<div class="card" style="margin-top:20px"><h2>This screen hit a problem</h2><div class="meta">Check sync status before leaving. If this keeps happening, tell Daniel: ${esc(String(e&&e.message||e))}</div><button type="button" class="primary" data-a="home">Back to home</button></div>`}catch(_){}}finally{rendering=false}}
 // Only animate navigation, never typing, saves or background refreshes.
 let navMotion,lastScreen;
 function screenTransition(c,tabs){
