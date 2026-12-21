@@ -55,6 +55,8 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 .eodline{border-top:1px solid var(--line);padding-top:12px;margin-top:12px}.eodline:first-of-type{border-top:0;padding-top:4px}.eodchips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.eodunits{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:6px;margin:6px 0}.eu{min-height:44px;border:1px solid var(--line2);border-radius:12px;background:var(--surface);color:var(--ink);font-weight:600}.eu.on{background:var(--btn);border-color:var(--btn);color:#fff}
 .rdinv{display:flex;align-items:center;gap:6px;margin:4px 0 8px;flex-wrap:wrap}
 .rdtech{border-top:1px solid var(--line);margin-top:10px;padding-top:8px}.rddup{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;padding:4px 0}
+.pgrid span.pstep{display:flex;flex-direction:row;align-items:stretch;padding:0;color:inherit;font-size:inherit;min-height:46px}.pgrid span.pstep .pst-n{display:flex;flex-direction:row;align-items:center;justify-content:center;gap:6px;color:var(--navy);font-size:inherit}.pgrid span.pstep .pst-n b{font-size:17px}.pgrid span.pstep .pst-n small{font-size:13px;color:var(--btn);font-weight:700;background:var(--surface);border-radius:999px;padding:1px 8px}.pgrid span.pstep button{min-height:44px;height:auto}
+.eodsum{padding-top:10px}.eodsumr{display:flex;align-items:center;gap:10px}.eodok{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--good-soft);color:var(--good);font-weight:700;flex:none}.eodst{flex:1;display:flex;flex-direction:column;min-width:0}
 </style>
 </head>
 <body>
@@ -4407,37 +4409,50 @@ function vClockOut(){
 
 /* ===== End-of-day report: for days with no schedule. The tech puts in when they got there and left, the work they did and the units they did it on, and the parts.
    Sending it makes one finished job per kind of work, so the office can put each line on its own invoice. The draft is kept on this phone until it is sent. ===== */
-const EOW=[['Preventive maintenance','PM'],['Filter change','Filter change'],['Belt change','Belt change'],['Coil cleaning','Coil cleaning'],['Repair','Repair'],['Service call','Service call'],['Other','Other']];
+const EOW=[['Preventive maintenance','PM'],['Filter change','Filter change'],['Coil cleaning','Coil cleaning'],['Belt change','Belt change'],['Repair','Repair'],['Other','Other']];
+const EOW_MORE=['Service call','Cleared drain','Greased bearings','Washed filters','Cleaned pads','Replaced pads','Checked refrigerant','Added refrigerant','Replaced capacitor','Replaced contactor','Replaced motor','Startup','Shutdown for the season','Inspection'];
+/* The rest of the work list, from the unit types at the site, filtered by what they type. */
+function eodMore(loc,q){const types=[...new Set(eodUnits(loc).map(u=>u.type).filter(Boolean))],seen=new Set(EOW.map(x=>nk(x[0]))),out=[];[...types.flatMap(t=>tdList(t)),...EOW_MORE].forEach(t=>{const k=nk(t);if(!t||seen.has(k))return;seen.add(k);out.push(t)});const qq=nk(q||'');return qq?out.filter(t=>nk(t).includes(qq)):out}
+/* Upkeep that this work counts for on a unit, so filter and coil dates move on their own. */
+const EOU={'Filter change':/filter|media/i,'Washed filters':/filter/i,'Coil cleaning':/coil/i,'Belt change':/belt/i};
+function eodUp(u,work,day){const its=upItems(u);if(!its.length)return [];if(work==='Preventive maintenance')return its.filter(i=>i.next&&i.next<=addD(day,14)).map(i=>i.done);
+ const rx=EOU[work]||(/coil/i.test(work)?/coil/i:/filter/i.test(work)?/filter/i:/belt/i.test(work)?/belt/i:/drain/i.test(work)?/drain/i:/bearing|grease/i.test(work)?/bearing|grease/i:/pad/i.test(work)?/pad/i:null);
+ return rx?its.filter(i=>rx.test(i.what)||rx.test(i.done)).map(i=>i.done):[]}
 const EODK='dunEod:';
-const eodNew=()=>{const mine=S.work.find(w=>w.loc&&w.who===S.me&&w.status!=='done'&&w.date<=today()),sh=activeShift(S.me);return {loc:(sh&&sh.loc)||(mine&&mine.loc)||'',day:today(),arr:'',left:'',lunch:30,brk:0,lines:[{work:'',other:'',units:[],parts:[],note:''}],note:''}};
+const eodNew=()=>{const mine=S.work.find(w=>w.loc&&w.who===S.me&&w.status!=='done'&&w.date<=today()),sh=activeShift(S.me);return {loc:(sh&&sh.loc)||(mine&&mine.loc)||'',day:today(),arr:'',left:'',lunch:0,brk:0,lines:[{work:'',other:'',units:[],parts:[],note:'',open:1}],note:''}};
 function eodGet(){if(!ui.eod||ui.eod.me!==S.me){let d=null;try{d=JSON.parse(localStorage.getItem(EODK+S.me)||'null')}catch(e){}ui.eod=d&&Array.isArray(d.lines)?d:eodNew();ui.eod.me=S.me}return ui.eod}
 function eodSave(){try{localStorage.setItem(EODK+S.me,JSON.stringify(ui.eod))}catch(e){}}
 const eodMin=(t)=>{const m=/^(\d{1,2}):(\d{2})$/.exec(t||'');return m?+m[1]*60+ +m[2]:null};
-function eodMins(r){const a=eodMin(r.arr),b=eodMin(r.left);if(a==null||b==null||b<=a)return null;return Math.max(0,b-a-(+r.lunch||0)-(+r.brk||0))}
+function eodMins(r){const a=eodMin(r.arr),b=eodMin(r.left);if(a==null||b==null||b<=a)return null;return b-a}
 const eodUnits=loc=>S.units.filter(u=>u.loc===loc&&!u.retired&&!u.gone).sort((a,b)=>String(a.tag).localeCompare(String(b.tag),undefined,{numeric:true}));
 const eodWork=ln=>ln.work==='Other'?String(ln.other||'').trim():ln.work;
+const eodNeedU=(r,l)=>eodUnits(r.loc).length&&!['Service call','Other','Inspection'].includes(l.work);
 function eodCheck(r){const e=[];if(!r.loc)e.push('Pick the site.');if(eodMin(r.arr)==null||eodMin(r.left)==null)e.push('Put in when you got there and when you left.');else if(eodMins(r)==null)e.push('The time you left has to be after the time you got there.');
  const ls=r.lines.filter(l=>eodWork(l));if(!ls.length)e.push('Add at least one kind of work you did.');
- const us=eodUnits(r.loc);ls.forEach(l=>{if(us.length&&!l.units.length&&!['Service call','Other'].includes(l.work))e.push(eodWork(l)+': tick the units you did it on.')});return e}
+ const us=eodUnits(r.loc);ls.forEach(l=>{if(us.length&&!l.units.length&&eodNeedU(r,l))e.push(eodWork(l)+': tick the units you did it on.')});return e}
 function vEod(){
  const r=eodGet(),lock=viewing(),locs=S.locs.filter(l=>!l.archived&&!l.ghost).sort((a,b)=>String(a.name).localeCompare(String(b.name))),us=r.loc?eodUnits(r.loc):[],m=eodMins(r),errs=ui.eodTry?eodCheck(r):[];
- const line=(ln,i)=>{const wk=eodWork(ln);return `<div class="eodline"><div class="row between"><b>${wk?esc(wk):'What did you do?'}</b>${r.lines.length>1?B('eodRm','Remove','ghost sm',String(i)):''}</div>
-  <div class="eodchips">${EOW.map(([k,n])=>B('eodWk',n,'chip'+(ln.work===k?' on':''),i+'|'+k)).join('')}</div>
+ const tags=ids=>{const t=ids.map(u=>U(u)?.tag).filter(Boolean);return t.length>4?t.slice(0,3).join(', ')+' and '+(t.length-3)+' more':t.join(', ')};
+ const line=(ln,i)=>{const wk=eodWork(ln),upN=wk?ln.units.filter(u=>eodUp(U(u),wk,r.day||today()).length).length:0;
+  if(!ln.open&&wk)return `<div class="eodline eodsum"><div class="eodsumr"><span class="eodok" aria-hidden="true">✓</span><span class="eodst"><b>${esc(wk)}</b><span class="meta">${ln.units.length?esc(tags(ln.units)):'No units'}${ln.parts.length?' · '+ln.parts.reduce((a,p)=>a+(+p.qty||1),0)+' part'+(ln.parts.reduce((a,p)=>a+(+p.qty||1),0)>1?'s':''):''}${upN?' · updates upkeep on '+upN+' unit'+(upN>1?'s':''):''}</span></span>${lock?'':B('eodEdit','Edit','ghost sm',String(i))}</div></div>`;
+  const pre=EOW.some(x=>x[0]===ln.work)||!ln.work,more=ln.more||(!pre&&ln.work!=='Other');
+  return `<div class="eodline"><div class="row between"><b>${wk?esc(wk):'What did you do?'}</b>${r.lines.length>1?B('eodRm','Remove','ghost sm',String(i)):''}</div>
+  <div class="eodchips">${EOW.map(([k,n])=>B('eodWk',n,'chip'+(ln.work===k?' on':''),i+'|'+k)).join('')}${B('eodMore',more?'Fewer':'More work','chip'+(more&&!pre?' on':''),String(i))}</div>
+  ${more?`<input id="eodq-${i}" type="search" data-eod="${i}|q" value="${esc(ln.q||'')}" placeholder="Search, like drain or capacitor" aria-label="Search work"><div class="eodchips">${eodMore(r.loc,ln.q).slice(0,10).map(t=>B('eodWk',esc(t),'chip sm'+(ln.work===t?' on':''),i+'|'+t)).join('')}</div>`:''}
   ${ln.work==='Other'?`<input id="eodo-${i}" data-eod="${i}|other" value="${esc(ln.other||'')}" placeholder="What you did, like Replaced a thermostat" aria-label="What you did">`:''}
   ${us.length?`<div class="row between" style="margin-top:8px"><span class="f" style="margin:0">Units · ${ln.units.length} of ${us.length}</span>${B('eodAll',ln.units.length===us.length?'Clear':'All units','ghost sm',String(i))}</div><div class="eodunits">${us.map(u=>`<button type="button" class="eu${ln.units.includes(u.id)?' on':''}" data-a="eodU" data-v="${i}|${esc(u.id)}" aria-pressed="${ln.units.includes(u.id)}">${ln.units.includes(u.id)?'✓ ':''}${esc(u.tag)}</button>`).join('')}</div>`:r.loc?'<div class="meta">No units on file for this site.</div>':''}
+  ${upN?`<div class="meta">Updates upkeep dates on ${upN} unit${upN>1?'s':''}.</div>`:''}
   ${ln.parts.length?`<ul class="coneed">${ln.parts.map((p,j)=>`<li><span class="cnn"><b>${esc(p.name)}</b><small>${p.cust?'Customer\'s, no charge':p.pn?'Item '+esc(p.pn):'No item number yet'}</small></span><span class="pstep sm"><button type="button" class="pst-m" data-a="eodPq" data-v="${i}|${j}|-1" aria-label="One less ${esc(p.name)}">−</button><span class="pst-n"><b>${+p.qty||1}</b></span><button type="button" class="pst-p" data-a="eodPq" data-v="${i}|${j}|1" aria-label="One more ${esc(p.name)}">+</button></span></li>`).join('')}</ul>`:''}
-  <div class="row">${B('catOpen',I.plus+(ln.parts.length?'Add more parts':'Parts used'),'icon ghost','eod|'+i)}</div>
-  <input id="eodn-${i}" data-eod="${i}|note" value="${esc(ln.note||'')}" placeholder="Note for this work (optional)" aria-label="Note for ${esc(wk||'this work')}"></div>`};
+  <input id="eodn-${i}" data-eod="${i}|note" value="${esc(ln.note||'')}" placeholder="Note for this work (optional)" aria-label="Note for ${esc(wk||'this work')}">
+  <div class="row">${B('catOpen',I.plus+(ln.parts.length?'More parts':'Parts used'),'icon ghost grow','eod|'+i)}${lock?'':B('eodDone','Done','primary grow',String(i))}</div></div>`};
  return `<div class="cohead"><div class="cokick">End-of-day report</div><h1>What you did today</h1><div class="meta">Put it all in at once. The office makes the invoices from it.</div></div>
  <section class="card costep"><h2><span class="stepn">1</span>Where and when</h2>
  <label class="f">Site<select id="eodl" data-eod="loc"><option value="">Pick the site</option>${locs.map(l=>`<option value="${esc(l.id)}"${r.loc===l.id?' selected':''}>${esc(l.name)}${l.site?' · '+esc(l.site):''}</option>`).join('')}</select></label>
  <div class="grid2"><label class="f">Got there<input id="eoda" type="time" data-eod="arr" value="${esc(r.arr)}"></label><label class="f">Left<input id="eodb" type="time" data-eod="left" value="${esc(r.left)}"></label></div>
- <div class="f">Lunch</div><div class="eodchips">${[0,15,30,45,60].map(n=>B('eodLunch',n?n+' min':'None','chip'+((+r.lunch||0)===n?' on':''),String(n))).join('')}</div>
- <label class="f">Other breaks, minutes<input id="eodk" type="number" min="0" step="5" inputmode="numeric" data-eod="brk" value="${esc(String(r.brk||''))}" placeholder="0"></label>
  <label class="f">Day<input id="eodd" type="date" data-eod="day" value="${esc(r.day)}" max="${today()}"></label>
- ${m!=null?`<div class="hint">Worked ${esc(dur(m*6e4))}</div>`:''}</section>
- <section class="card costep"><h2><span class="stepn">2</span>Work and units</h2><div class="meta">Pick what you did, then tick every unit you did it on. Add each kind of work on its own, like Filter change and Repair.</div>
- ${r.lines.map(line).join('')}<div class="row">${B('eodAdd',I.plus+'Add other work','icon grow')}</div></section>
+ ${m!=null?`<div class="hint">On site ${esc(dur(m*6e4))}</div>`:''}</section>
+ <section class="card costep"><h2><span class="stepn">2</span>Work and units</h2><div class="meta">Pick what you did, tick the units, then tap Done. Add each kind of work on its own, like Filter change, then Repair.</div>
+ ${r.lines.map(line).join('')}${r.lines.some(l=>l.open||!eodWork(l))?'':`<div class="row">${B('eodAdd',I.plus+'Add other work','icon grow')}</div>`}</section>
  <section class="card costep"><h2><span class="stepn">3</span>Anything else</h2><textarea id="eodnote" rows="3" data-eod="note" placeholder="Problems, what's left, what to order" aria-label="Notes for the office">${esc(r.note||'')}</textarea></section>
  ${errs.length?`<div class="hint warnh">${errs.map(esc).join('<br>')}</div>`:''}
  ${lock?'':`<div class="cofoot"><button type="button" class="primary" data-a="eodSend">Send the report</button><button type="button" class="ghost" data-a="eodClear">Start over</button></div>`}`;
@@ -4448,14 +4463,13 @@ function eodSend(){
  for(const ln of r.lines.filter(l=>eodWork(l))){
   const work=eodWork(ln),units=ln.units.filter(u=>U(u)),w={id:uid(),title:work,loc:r.loc,units,date:day,who:S.me,urgent:false,status:'todo',checks:{},hours:'',parts:[],notes:'',eod:1,...(WT[work]?{wt:work}:{}),
    tasks:[{t:work+(units.length?': '+units.map(u=>U(u).tag).join(', '):''),done:true,by:S.me,...(units.length?{u:units.slice()}:{})}],...(ln.note?{onote:ln.note}:{})};
-  units.forEach(u=>{w.checks[u]={workDone:true,done:[work],...(ln.note?{note:ln.note}:{})}});
+  units.forEach(u=>{w.checks[u]={workDone:true,done:[...new Set([work,...eodUp(U(u),work,day)])],...(ln.note?{note:ln.note}:{})}});
   S.work.push(w);units.forEach(u=>{if(!unitLogged(w,u))w.checks[u].result='Good'});
   const was=ui.cat,pc=ui.partCust;for(const p of ln.parts){ui.partCust=!!p.cust;ui.cat={t:{kind:'job',id:w.id,unit:units.length===1?units[0]:''},added:{},q:''};for(let k=0;k<(+p.qty||1);k++)catApply(p.name,p.sid||undefined);const last=w.parts.filter(x=>x.name===p.name);if(p.pn)last.forEach(x=>{if(!x.pn)x.pn=p.pn})}ui.cat=was;ui.partCust=pc;
   const m=complete(w,true);if(m){S.work.splice(S.work.indexOf(w),1);toast(work+': '+m);return false}
   w.doneOn=day;units.forEach(u=>{const h=U(u).history[0];if(h&&h.job===w.id)h.date=day});made.push(w)}
  /* Hours: the times they put in, unless the clock already has them at this site that day. */
  if(!myShifts(S.me,day).some(x=>x.loc===r.loc&&!x.eod)){const sh={id:uid(),who:S.me,date:day,start:start.toISOString(),end:end.toISOString(),breaks:[],loc:r.loc,eod:1},mid=new Date((+start+ +end)/2);
-  if(+r.lunch>0)sh.breaks.push({s:mid.toISOString(),e:new Date(+mid+r.lunch*6e4).toISOString(),k:'lunch'});if(+r.brk>0){const b0=new Date(+mid+(+r.lunch||0)*6e4);sh.breaks.push({s:b0.toISOString(),e:new Date(+b0+r.brk*6e4).toISOString(),k:'break'})}
   sh.ticket={at:new Date().toISOString(),jobs:made.map(w=>({id:w.id,title:w.title,st:'Done',units:String(w.units.length),parts:w.parts.map(p=>(p.qty>1?p.qty+' × ':'')+p.name)})),warn:[],next:String(r.note||'').trim()||undefined,eod:1};S.shifts.push(sh)}
  try{localStorage.removeItem(EODK+S.me)}catch(e){}ui.eod=null;ui.eodTry=0;save();toast('Report sent. '+made.length+' line'+(made.length>1?'s':'')+' for the office.');return true;
 }
@@ -8732,7 +8746,7 @@ function shCat(){const c=ui.cat,t=c.t,u=t.unit&&U(t.unit),q=c.q.trim(),job=t.kin
  const cat=CATALOG.find(x=>x[0]===c.c),grp=cat&&(cat[1].find(x=>x[0]===c.g)||cat[1][0]);
  const short=n=>n.replace(/ belt$/,'').replace(/ pleated filter$/,'');
  const unOk=t.kind==='job'||t.kind==='qx'||t.kind==='need'||t.kind==='eod',minus=(a,v,n)=>unOk?`<button type="button" class="pminus" data-a="${a}" data-v="${esc(v)}" aria-label="Take one ${esc(n)} off">−</button>`:'';
- const chip=n=>{const ss=PDB.sameSize(n);if(c.added[n]&&unOk)return `<span class="pstep"><button type="button" class="pst-m" data-a="catUnpick" data-v="${esc(n)}" aria-label="Take one ${esc(n)} off">−</button><span class="pst-n"><b>${esc(short(n))}</b><small>${c.added[n]} picked</small></span><button type="button" class="pst-p" data-a="catPick" data-v="${esc(n)}" aria-label="One more ${esc(n)}">+</button></span>`;return `<button type="button" class="pchip${c.added[n]?' on':''}" data-a="catPick" data-v="${esc(n)}"${ss?` title="Same size as ${esc(ss)}"`:''}>${esc(short(n))}${c.added[n]?' ×'+c.added[n]:''}</button>`};
+ const chip=n=>{const ss=PDB.sameSize(n);if(c.added[n]&&unOk)return `<span class="pstep"><button type="button" class="pst-m" data-a="catUnpick" data-v="${esc(n)}" aria-label="Take one ${esc(n)} off">−</button><span class="pst-n"><b>${esc(short(n))}</b><small>×${c.added[n]}</small></span><button type="button" class="pst-p" data-a="catPick" data-v="${esc(n)}" aria-label="One more ${esc(n)}">+</button></span>`;return `<button type="button" class="pchip${c.added[n]?' on':''}" data-a="catPick" data-v="${esc(n)}"${ss?` title="Same size as ${esc(ss)}"`:''}>${esc(short(n))}${c.added[n]?' ×'+c.added[n]:''}</button>`};
  const srow=s=>{const ss=PDB.sameSize(s.name),k='s:'+s.id;return `<button type="button" class="phave${c.added[k]?' on':''}" data-a="catPickS" data-v="${s.id}"><span class="phn"><b>${esc(s.name)}</b>${s.pn||ss?`<small>${esc([s.pn,ss&&'same as '+ss].filter(Boolean).join(' · '))}</small>`:''}</span><span class="phq">${s.qty}<small>${esc(plcName(s.place))}</small></span>${c.added[k]?`<span class="phx">×${c.added[k]}</span>`:''}</button>`;};
  const srow0=srow;const srowW=st=>{const k='s:'+st.id,b=srow0(st);return c.added[k]&&unOk?`<span class="pwrap pwide">${b}<span class="pstep pst-v"><button type="button" class="pst-m" data-a="catUnpickS" data-v="${esc(st.id)}" aria-label="Take one ${esc(st.name)} off">−</button><button type="button" class="pst-p" data-a="catPickS" data-v="${esc(st.id)}" aria-label="One more ${esc(st.name)}">+</button></span></span>`:b};
  let body='';
@@ -9918,11 +9932,14 @@ if(a==='chatLeave'){if(viewing())return;if(!confirm('Leave this chat? You will s
   case 'clockOut':clockOutFlow();return;
   case 'coGo':if(ui.coBusy)return;ui.coBusy=1;Promise.resolve(clockOutFlow(v)).finally(()=>{ui.coBusy=0});return;
   case 'eodOpen':sheet=null;ui.eodTry=0;if(cur().v!=='eod')go('eod');break;
-  case 'eodWk':{const r=eodGet(),[i,k]=v.split('|'),ln=r.lines[+i];if(!ln)return;ln.work=k;eodSave();break}
+  case 'eodWk':{const r=eodGet(),[i,k]=v.split('|'),ln=r.lines[+i];if(!ln)return;ln.work=k;if(EOW.some(x=>x[0]===k))ln.more=0;eodSave();break}
+  case 'eodMore':{const ln=eodGet().lines[+v];if(!ln)return;ln.more=!(ln.more||!(EOW.some(x=>x[0]===ln.work)||!ln.work)&&ln.work!=='Other');if(!ln.more&&!EOW.some(x=>x[0]===ln.work))ln.work='';ln.q='';eodSave();break}
+  case 'eodDone':{const r=eodGet(),ln=r.lines[+v];if(!ln)return;const wk=eodWork(ln);if(!wk){toast('Pick what you did first.');return}if(eodNeedU(r,ln)&&!ln.units.length){toast('Tick the units you did it on.');return}ln.open=0;ln.more=0;eodSave();break}
+  case 'eodEdit':{const r=eodGet();r.lines.forEach((l,j)=>{if(j!==+v&&eodWork(l))l.open=0});const ln=r.lines[+v];if(ln)ln.open=1;eodSave();break}
   case 'eodU':{const r=eodGet(),[i,u]=v.split('|'),ln=r.lines[+i];if(!ln)return;ln.units=ln.units.includes(u)?ln.units.filter(x=>x!==u):[...ln.units,u];eodSave();break}
   case 'eodAll':{const r=eodGet(),ln=r.lines[+v];if(!ln)return;const all=eodUnits(r.loc).map(u=>u.id);ln.units=ln.units.length===all.length?[]:all;eodSave();break}
-  case 'eodAdd':{const r=eodGet();r.lines.push({work:'',other:'',units:[],parts:[],note:''});eodSave();break}
-  case 'eodRm':{const r=eodGet();r.lines.splice(+v,1);if(!r.lines.length)r.lines.push({work:'',other:'',units:[],parts:[],note:''});eodSave();break}
+  case 'eodAdd':{const r=eodGet();r.lines.forEach(l=>{if(eodWork(l))l.open=0});r.lines.push({work:'',other:'',units:[],parts:[],note:'',open:1});eodSave();break}
+  case 'eodRm':{const r=eodGet();r.lines.splice(+v,1);if(!r.lines.length)r.lines.push({work:'',other:'',units:[],parts:[],note:'',open:1});eodSave();break}
   case 'eodLunch':{const r=eodGet();r.lunch=+v||0;eodSave();break}
   case 'eodPq':{const r=eodGet(),[i,j,d]=v.split('|'),ln=r.lines[+i],p=ln&&ln.parts[+j];if(!p)return;p.qty=(+p.qty||1)+(+d);if(p.qty<1)ln.parts.splice(+j,1);eodSave();break}
   case 'eodClear':{try{localStorage.removeItem(EODK+S.me)}catch(e){}ui.eod=null;ui.eodTry=0;break}
@@ -10166,7 +10183,7 @@ document.addEventListener('input',e=>{
  else if(t.dataset.lf){const[l,k]=t.dataset.lf.split('|');L(l)[k]=k==='flat'?+t.value||0:t.value}
  else if(t.dataset.note){const[w,u]=t.dataset.note.split('|');ck(WK(w),u).note=t.value}
  else if(t.dataset.coleft){ui.coLeft=t.value;return}
- else if(t.dataset.eod){const r=eodGet(),k=t.dataset.eod;if(k.includes('|')){const[i,f]=k.split('|'),ln=r.lines[+i];if(ln)ln[f]=String(t.value).slice(0,300)}else if(k==='lunch'||k==='brk')r[k]=Math.max(0,parseInt(t.value)||0);else{const old=r[k];r[k]=t.value;if(k==='loc'&&old!==t.value)r.lines.forEach(l=>l.units=[])}eodSave();if(k==='loc'||k==='arr'||k==='left'||k==='brk')render();return}
+ else if(t.dataset.eod){const r=eodGet(),k=t.dataset.eod;if(k.includes('|')){const[i,f]=k.split('|'),ln=r.lines[+i];if(ln)ln[f]=String(t.value).slice(0,300);if(f==='q'){eodSave();render();return}}else if(k==='lunch'||k==='brk')r[k]=Math.max(0,parseInt(t.value)||0);else{const old=r[k];r[k]=t.value;if(k==='loc'&&old!==t.value)r.lines.forEach(l=>l.units=[])}eodSave();if(k==='loc'||k==='arr'||k==='left'||k==='brk')render();return}
  else if(t.dataset.pcost){const[wid,i]=t.dataset.pcost.split('|'),p=(WK(wid)||{parts:[]}).parts[+i];if(p&&!viewing()&&!onOrder(wid)){if(t.value==='')delete p.cost;else p.cost=Math.max(0,+t.value||0)}}
  else if(t.dataset.cosh){const sh=activeShift(S.me);if(sh&&!viewing())sh.nextNote=t.value.slice(0,1000)}
  else if(t.dataset.w){const[w,k]=t.dataset.w.split('|');WK(w)[k]=t.value}
