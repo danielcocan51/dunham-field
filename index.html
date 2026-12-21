@@ -121,7 +121,7 @@ img.ph{max-width:160px;border-radius:10px}
 .stopacc{margin:0 12px 10px;padding-top:8px;border-top:1px solid var(--line);font-size:15px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.stopacc b{color:var(--muted)}
 .asg{border-left:4px solid var(--warn);gap:0;padding-bottom:6px}.asg.urgent{border-left-color:var(--red)}.asg h2{margin-bottom:2px}.asgi{display:flex;align-items:center;gap:8px;border-top:1px solid var(--line);padding:6px 0}.asg h2+.asgi{border-top:0}
 .asgm{flex:1;min-width:0;border:0;border-radius:0;background:transparent;text-align:left;padding:4px 0;display:flex;flex-direction:column;gap:2px;font-weight:400}
-.unseen{color:var(--warn)}.asgst{font-size:15px;color:var(--muted)}.asgst.open b{color:var(--warn)}.asgnote{display:flex;align-items:center;justify-content:space-between;gap:8px}.asgi.offi{flex-wrap:wrap}.asgi.offi>.asgm{flex:1 1 100%}.offbtns{flex:1 1 100%;gap:8px}.offbtns>button{flex:1}.offno{flex:1 1 100%;display:flex;flex-direction:column;gap:6px;margin:4px 0}.offno .row{gap:8px}.sheet .person[disabled]{opacity:.45}.givelist{flex:none;min-height:3em;display:flex;flex-direction:column;gap:2px;max-height:42vh;overflow:auto;border:1px solid var(--line);border-radius:12px;padding:4px 10px}.givej{flex:none;padding:6px 0;border-top:1px solid var(--line)}.givej:first-child{border-top:0}.offlist{margin:4px 0 0;padding-left:18px}.offlist li{margin:2px 0}.offlist .meta{display:block}.daylrow{align-items:center}.daylrow .daylabel{margin-bottom:0}.offnote{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}.offnote>span:first-child{flex:1 1 200px}.offnote .row{gap:6px;flex:none}.asgnote>button,.asgi>button:last-child{flex:none;white-space:nowrap}.asgnote.urgent{background:var(--red-soft);color:var(--red)}
+.unseen{color:var(--warn)}.asgst{font-size:15px;color:var(--muted)}.asgst.open b{color:var(--warn)}.asgnote{display:flex;align-items:center;justify-content:space-between;gap:8px}.asgi.offi{flex-wrap:wrap}.asgi.offi>.asgm{flex:1 1 100%}.offbtns{flex:1 1 100%;gap:8px}.offbtns>button{flex:1}.offno{flex:1 1 100%;display:flex;flex-direction:column;gap:6px;margin:4px 0}.offno .row{gap:8px}.sheet .person[disabled]{opacity:.45}.givelist{flex:none;min-height:3em;display:flex;flex-direction:column;gap:2px;max-height:42vh;overflow:auto;border:1px solid var(--line);border-radius:12px;padding:4px 10px}.givetks{margin:0 0 6px 34px;display:flex;flex-direction:column;gap:2px}.givetks .check{padding:4px 0}.givej>.linkish{margin:0 0 6px 34px}.givej{flex:none;padding:6px 0;border-top:1px solid var(--line)}.givej:first-child{border-top:0}.offlist{margin:4px 0 0;padding-left:18px}.offlist li{margin:2px 0}.offlist .meta{display:block}.daylrow{align-items:center}.daylrow .daylabel{margin-bottom:0}.offnote{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}.offnote>span:first-child{flex:1 1 200px}.offnote .row{gap:6px;flex:none}.asgnote>button,.asgi>button:last-child{flex:none;white-space:nowrap}.asgnote.urgent{background:var(--red-soft);color:var(--red)}
 .wmain{border:0;border-radius:0;text-align:left;padding:12px;background:transparent;display:flex;flex-direction:column;gap:4px;font-weight:400;width:100%}
 .wtop{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}.wcard .wtop{flex-wrap:wrap;row-gap:4px}.wcard .wtop .wtitle{flex:1 1 150px;min-width:0}
 main .wtop.chhead{flex-wrap:nowrap}details.edmore{margin-top:6px}details.edmore>summary{cursor:pointer;color:var(--blue);font-weight:600;font-size:14px;padding:6px 0}details.addrem,details.umore{margin:8px 0}details.addrem>summary svg{width:18px;height:18px;margin-right:4px}details.umore>summary{color:var(--muted,#9ab)}details.addrem>summary,details.umore>summary,details.pweek>summary,details.lsec>summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center;gap:6px;list-style:none;color:var(--blue)}details.addrem>summary::-webkit-details-marker,details.umore>summary::-webkit-details-marker,details.pweek>summary::-webkit-details-marker,details.lsec>summary::-webkit-details-marker{display:none}details.addrem>summary::after,details.umore>summary::after,details.pweek>summary::after,details.lsec>summary::after{content:'';width:8px;height:8px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg) translateY(-2px);margin-left:auto;margin-right:4px;flex:none;transition:transform .15s}details[open]>summary::after{transform:rotate(-135deg) translateY(-2px)}details.lsec>summary h2{margin:0;color:var(--ink,inherit)}details.lsec[open]>summary{margin-bottom:6px}details.umore>summary{color:var(--muted,#9ab)}main .wtop.chhead>div:first-child{flex:1 1 auto}main .wtop.chhead>.btn,main .wtop.chhead>button{flex:none}.wcard .wtop .pills{margin-left:auto}
@@ -1797,7 +1797,7 @@ function dayCheck(key,checked){
 function dayCard(w,on){
  const l=w.loc&&L(w.loc),url=dirUrl(l),t=w.tasks||[],lock=w.status==='done'||w.who!==S.me||viewing();
  const n=t.length+w.units.length,c=t.filter(x=>x.done).length+w.units.filter(id=>unitLogged(w,id)).length;
- const bits=[l?l.name+(l.site?' · '+l.site:''):'',w.date<today()?dayLabel(w.date):'',partWait(w)?'Part pending':'',w.crew&&crewNames(w).length?'With '+crewNames(w).join(', '):'',giveLive(w)&&w.who===S.me?'Waiting for '+fName(P(w.offer.to))+' to take it':''].filter(Boolean);
+ const bits=[l?l.name+(l.site?' · '+l.site:''):'',w.date<today()?dayLabel(w.date):'',partWait(w)?'Part pending':'',w.crew&&crewNames(w).length?'With '+crewNames(w).join(', '):'',giveLive(w)&&w.who===S.me?'Waiting for '+fName(P(w.offer.to))+' to take it':'',toffLive(w)&&w.who===S.me?tkWord(toffTasks(w).length)+' waiting for '+fName(P(w.toff.to)):''].filter(Boolean);
  const taskRows=t.map((x,i)=>{
   const tags=tkTags(x,w).filter(tag=>!x.t.includes(tag)),label=[x.t,...tags].join(' · ');
   return dayRow(w,'task|'+i,label,x.done,`data-wt="${esc(w.id)}|${i}"`,x.note||picsOf(x).length?'<span class="meta">Details</span>':'',()=>`${x.note?`<div>${esc(x.note)}</div>`:''}${picStrip('t|'+w.id+'|'+i,x,{lock,label:x.t,addText:'Photos',sm:1})}
@@ -1906,56 +1906,107 @@ function vGone(w){const x=goneLast(w),kp=keptAll()[w.id],rows=kp?keptRows(w,kp):
  ${rows?`<h2>What you typed after it left</h2><div class="meta">This was not saved to the job. It is only on this phone. If the office needs it, tell them.</div><ul class="keptl">${rows}</ul>`:''}
  <div class="row">${offMine(w)?B('offAck','Got it','primary grow',w.id):''}${rows?B('keptClr','Clear it from this phone','grow',w.id):''}</div></div>`}
 const asgNow=w=>{if(w&&!viewing()&&asgMark(w,(lsnap.work||{})[w.id]))save()};
-/* ===== Give a job to a teammate =====
-   The sender puts w.offer {to,by,at,note} on their own job. It stays on their list until the other person takes it.
-   Taking it: who becomes them, the sender gets a "took it" note in _off. Saying no: w.offerNo {by,at,why} for the sender.
-   Both answers go in w.moves. On the server the answer goes through work_offer_answer, since a tech cannot save a job that is not theirs yet. */
+/* ===== Give jobs or tasks to a teammate =====
+   A whole job: the sender puts w.offer {to,by,at,note,g,n} on their own job. Some of its tasks: w.toff {to,by,at,note,ids,g,n}.
+   Either way it stays with the sender until the other person takes it. Jobs and tasks sent together share g, so the
+   other person sees one offer with Take all / Say no. Taking a job: who becomes them. Taking tasks: those open tasks move
+   to the taker's part of the same crew (made if needed). A no comes back as offerNo / toffNo. Every answer goes in w.moves.
+   On the server the answers go through work_offer_answer and work_task_offer_answer, since a tech cannot save a job that is not theirs yet. */
 const giveLive=w=>!!(w&&w.offer&&w.offer.to&&w.offer.by===w.who&&w.status!=='done');
+const toffLive=w=>!!(w&&w.toff&&w.toff.to&&w.toff.by===w.who&&w.status!=='done'&&Array.isArray(w.toff.ids)&&w.toff.ids.length);
 const giveToMe=w=>giveLive(w)&&w.offer.to===S.me;
+const toffToMe=w=>toffLive(w)&&w.toff.to===S.me;
 const giveCan=w=>!!w&&!viewing()&&!!S.me&&w.who===S.me&&w.status!=='done'&&!w.walk;
 const givePeople=w=>S.people.filter(p=>worksJobs(p)&&p.id!==S.me&&p.active!==false&&!(w&&w.crew&&crewOf(w).some(x=>x!==w&&x.who===p.id)));
-function giveOffer(w,to,note,g,cnt){if(!giveCan(w)||!to||to===S.me||!P(to))return 0;if(w.crew&&crewOf(w).some(x=>x!==w&&x.who===to))return 0;w.offer={to,by:S.me,at:new Date().toISOString()};const n=String(note||'').trim().slice(0,300);if(n)w.offer.note=n;if(g&&cnt>1){w.offer.g=g;w.offer.n=cnt}delete w.offerNo;return 1}
-/* Jobs you can hand over now: yours, open, not already offered. */
-const giveList=()=>S.work.filter(w=>giveCan(w)&&!giveLive(w)).sort((a,b)=>(b.status==='doing')-(a.status==='doing')||a.date.localeCompare(b.date)||String(a.title).localeCompare(String(b.title)));
-/* Offers to me, grouped: jobs sent together in one offer share offer.g. */
-const offerGroups=()=>{const m=new Map();S.work.filter(giveToMe).forEach(w=>{const k=w.offer.g?w.offer.by+'~'+w.offer.g:w.id;if(!m.has(k))m.set(k,[]);m.get(k).push(w)});return [...m.entries()].map(([k,ws])=>({k,ws:ws.sort((a,b)=>a.date.localeCompare(b.date)),o:ws[0].offer})).sort((a,b)=>String(b.o.at).localeCompare(String(a.o.at)))};
-const gn1=w=>{if(!giveLive(w)||!w.offer.g)return 0;const n=offerGroup(w.offer.by+'~'+w.offer.g).length;return n>1?n:0};
-const offerGroup=k=>(offerGroups().find(x=>x.k===k)||{ws:[]}).ws;
-function giveBack(w){if(!w||w.who!==S.me||!w.offer)return 0;delete w.offer;return 1}
+const openTks=w=>(w.tasks||[]).map((t,i)=>({t,i})).filter(o=>o.t&&!o.t.done);
+const toffTasks=w=>toffLive(w)?(w.tasks||[]).filter(t=>t.id&&w.toff.ids.includes(t.id)&&!t.done):[];
+const tkWord=n=>n===1?'1 task':n+' tasks';
+function giveOffer(w,to,note,g,cnt){if(!giveCan(w)||!to||to===S.me||!P(to))return 0;if(w.crew&&crewOf(w).some(x=>x!==w&&x.who===to))return 0;w.offer={to,by:S.me,at:new Date().toISOString()};const n=String(note||'').trim().slice(0,300);if(n)w.offer.note=n;if(g&&cnt>1){w.offer.g=g;w.offer.n=cnt}delete w.offerNo;delete w.toff;return 1}
+function giveTasks(w,idxs,to,note,g,cnt){if(!giveCan(w)||!to||to===S.me||!P(to))return 0;const ts=(idxs||[]).map(i=>(w.tasks||[])[i]).filter(t=>t&&!t.done);if(!ts.length)return 0;
+ ts.forEach(t=>{if(!t.id)t.id=tkId()});w.toff={to,by:S.me,at:new Date().toISOString(),ids:ts.map(t=>t.id)};const n=String(note||'').trim().slice(0,300);if(n)w.toff.note=n;if(g&&cnt>1){w.toff.g=g;w.toff.n=cnt}delete w.toffNo;return ts.length}
+/* Jobs you can hand over now: yours, open, nothing already offered from them. */
+const giveList=()=>S.work.filter(w=>giveCan(w)&&!giveLive(w)&&!toffLive(w)).sort((a,b)=>(b.status==='doing')-(a.status==='doing')||a.date.localeCompare(b.date)||String(a.title).localeCompare(String(b.title)));
+/* Offers to me, grouped: what was sent together shares g. Each item is {w,kind:'job'|'tasks'}. */
+const offerGroups=()=>{const m=new Map(),add=(w,kind)=>{const o=kind==='job'?w.offer:w.toff,k=o.g?o.by+'~'+o.g:kind+'~'+w.id;if(!m.has(k))m.set(k,[]);m.get(k).push({w,kind,o})};
+ S.work.forEach(w=>{if(giveToMe(w))add(w,'job');if(toffToMe(w))add(w,'tasks')});
+ return [...m.entries()].map(([k,its])=>({k,its:its.sort((a,b)=>(a.kind>b.kind)-(a.kind<b.kind)||a.w.date.localeCompare(b.w.date)),o:its[0].o})).sort((a,b)=>String(b.o.at).localeCompare(String(a.o.at)))};
+const offerGroup=k=>(offerGroups().find(x=>x.k===k)||{its:[]}).its;
+const offerKey=(w,kind)=>{const o=kind==='job'?w.offer:w.toff;return o.g?o.by+'~'+o.g:kind+'~'+w.id};
+const offerSum=its=>{const j=its.filter(x=>x.kind==='job').length,t=its.filter(x=>x.kind==='tasks').reduce((a,x)=>a+toffTasks(x.w).length,0);return [j?(j===1?'1 job':j+' jobs'):'',t?tkWord(t):''].filter(Boolean).join(' and ')};
+function giveBack(w){if(!w||w.who!==S.me||(!w.offer&&!w.toff))return 0;delete w.offer;delete w.toff;return 1}
 function offerApply(w,pid,take,why){
  if(!giveLive(w)||w.offer.to!==pid)return 'gone';
  if(take&&w.crew&&crewOf(w).some(x=>x!==w&&x.who===pid))return 'crew';
  const at=new Date().toISOString(),from=w.who||'';delete w.offer;
- if(take){w.who=pid;delete w._asg;w._off=[...(Array.isArray(w._off)?w._off:[]).filter(x=>x&&x.who!==from),{who:from,at,by:pid,to:pid,took:1}].slice(-5)}
+ if(take){w.who=pid;delete w._asg;delete w.toff;w._off=[...(Array.isArray(w._off)?w._off:[]).filter(x=>x&&x.who!==from),{who:from,at,by:pid,to:pid,took:1}].slice(-5)}
  else w.offerNo={by:pid,at,why:String(why||'').trim().slice(0,300)};
  w.moves=[...(w.moves||[]),{at,by:pid,what:'the job',from,to:pid,k:take?'take':'no'}].slice(-20);return 'ok'}
+/* The same change work_task_offer_answer makes, for the demo. */
+function toffApply(w,pid,take,why){
+ if(!toffLive(w)||w.toff.to!==pid)return 'gone';
+ const at=new Date().toISOString(),from=w.who||'',ids=w.toff.ids;delete w.toff;
+ if(!take){const n=ids.length;w.toffNo={by:pid,at,why:String(why||'').trim().slice(0,300),n};w.moves=[...(w.moves||[]),{at,by:pid,what:n===1?'a task':n+' tasks',from,to:pid,k:'no'}].slice(-20);return 'ok'}
+ const moved=(w.tasks||[]).filter(t=>t.id&&ids.includes(t.id)&&!t.done);if(!moved.length)return 'gone';
+ const what=moved.length===1?'"'+String(moved[0].t||'').slice(0,80)+'"':moved.length+' tasks',e={at,by:pid,what,from,to:pid,k:'take'};
+ let mine=w.crew?crewOf(w).find(x=>x!==w&&x.who===pid&&x.status!=='done'):null;if(!mine)mine=crewAdd(w,pid);if(!mine)return 'gone';
+ w.tasks=(w.tasks||[]).filter(t=>!moved.includes(t));(mine.tasks=mine.tasks||[]).push(...moved);
+ [w,mine].forEach(x=>x.moves=[...(x.moves||[]),e].slice(-20));return 'ok'}
+const OFFER_ERR=m=>/on_crew/.test(m)?'crew':/\bgone\b|not_allowed|bad_id/.test(m)?'gone':/work_(task_)?offer_answer|PGRST202|42883/.test(m)?'nofn':'net';
 async function offerAnswer(w,take,why){
  if(!w||viewing())return 'gone';
  if(S.demo){const r=offerApply(w,S.me,take,why);if(r==='ok')save();return r}
  let res;try{res=await sb.rpc('work_offer_answer',{p_id:w.id,p_take:!!take,p_why:String(why||'').slice(0,300)})}catch(e){res={error:e}}
- if(res.error){const m=String((res.error.message||'')+' '+(res.error.code||''));return /on_crew/.test(m)?'crew':/\bgone\b|not_allowed/.test(m)?'gone':/work_offer_answer|PGRST202|42883/.test(m)?'nofn':'net'}
+ if(res.error)return OFFER_ERR(String((res.error.message||'')+' '+(res.error.code||'')));
  const row=Array.isArray(res.data)?res.data[0]:res.data;if(row&&row.id&&row.data)onChange('work',{eventType:'UPDATE',new:row});else await refetchRow('work',w.id);return 'ok'}
-async function offerAll(ws,take,why){let ok=0,bad=0,last='';for(const w of ws){const r=await offerAnswer(w,take,why);if(r==='ok')ok++;else{bad++;last=r;if(r==='nofn'||r==='net')break}}return [ok,ws.length-ok,last]}
-const OFFER_SAY={gone:'That offer is no longer open. It may have been taken back.',crew:'You are already on this crew, so it stays where it is.',nofn:'Taking jobs from a teammate is not switched on yet. Ask the office.',net:'Could not send your answer. Check your signal and try again.'};
+async function taskOfferAnswer(w,take,why){
+ if(!w||viewing())return 'gone';
+ if(S.demo){const r=toffApply(w,S.me,take,why);if(r==='ok')save();return r}
+ let res;try{res=await sb.rpc('work_task_offer_answer',{p_id:w.id,p_take:!!take,p_why:String(why||'').slice(0,300),p_new_id:uid()})}catch(e){res={error:e}}
+ if(res.error)return OFFER_ERR(String((res.error.message||'')+' '+(res.error.code||'')));
+ const rows=Array.isArray(res.data)?res.data:res.data?[res.data]:[];if(!rows.length){await refetchRow('work',w.id);return 'ok'}
+ rows.forEach(row=>{if(row&&row.id&&row.data)onChange('work',{eventType:'UPDATE',new:row})});return 'ok'}
+async function offerAll(its,take,why){let ok=0,last='';for(const x of its){const r=await (x.kind==='job'?offerAnswer:taskOfferAnswer)(x.w,take,why);if(r==='ok')ok++;else{last=r;if(r==='nofn'||r==='net')break}}return [ok,its.length-ok,last]}
+const OFFER_SAY={gone:'That offer is no longer open. It may have been taken back.',crew:'You are already on this crew, so it stays where it is.',nofn:'Taking work from a teammate is not switched on yet. Ask the office.',net:'Could not send your answer. Check your signal and try again.'};
+const gn1=(w,kind)=>{const k=offerKey(w,kind),n=offerGroup(k).length;return n>1?n:0};
+function offerAskNo(k){return `<div class="offno"><input id="offwhy-${esc(k)}" placeholder="Why not? (they will see this)" aria-label="Why you are saying no" maxlength="300"><div class="row">${B('offNoSend','Send no','grow',k)}${B('offNoCancel','Cancel','ghost grow',k)}</div></div>`}
 function offerRows(){
- const nos=S.work.filter(w=>w.who===S.me&&w.offerNo&&w.status!=='done');
- return offerGroups().map(({k,ws,o})=>{const asking=ui.offNo===k,many=ws.length>1,kk=esc(k);
-  const items=many?`<ul class="offlist">${ws.map(w=>{const l=w.loc&&L(w.loc);return `<li>${B('work',esc(w.title),'linkish',w.id)}<span class="meta">${[l&&esc(l.name),esc(dayLabel(w.date))].filter(Boolean).join(' · ')}</span></li>`}).join('')}</ul>`:'';
-  const w=ws[0],l=w.loc&&L(w.loc);
-  return `<div class="asgi offi">${many?`<div class="asgm"><span class="stopk">${esc(fName(P(o.by))||'Someone')} wants to give you ${ws.length} jobs</span><span class="meta">${esc(asgT(o.at))}</span>${o.note?`<span class="meta">"${esc(o.note)}"</span>`:''}${items}</div>`:`<button type="button" class="asgm" data-a="work" data-v="${esc(w.id)}"><span class="stopk">${esc(fName(P(o.by))||'Someone')} wants to give you a job</span><span class="wtitle">${esc(w.title)}</span><span class="meta">${[l&&esc(l.name),esc(dayLabel(w.date)),esc(asgT(o.at))].filter(Boolean).join(' · ')}</span>${o.note?`<span class="meta">"${esc(o.note)}"</span>`:''}</button>`}
-  ${asking?`<div class="offno"><input id="offwhy-${kk}" placeholder="Why not? (they will see this)" aria-label="Why you are saying no" maxlength="300"><div class="row">${B('offNoSend','Send no','grow',k)}${B('offNoCancel','Cancel','ghost grow',k)}</div></div>`:`<div class="row offbtns">${B('offTake',many?'Take all '+ws.length:'Take it','primary',k)}${B('offNo','Say no','',k)}</div>`}</div>`}).join('')
- +nos.map(w=>{const n=w.offerNo;return `<div class="asgi"><div class="asgm"><span class="stopk">${esc(fName(P(n.by))||'They')} said no</span><span class="wtitle">${esc(w.title)}</span><span class="meta">It is still on your list · ${esc(asgT(n.at))}</span>${n.why?`<span class="meta">"${esc(n.why)}"</span>`:''}</div>${B('offNoAck','Got it','',w.id)}</div>`}).join('')}
+ const nos=S.work.filter(w=>w.who===S.me&&(w.offerNo||w.toffNo)&&w.status!=='done');
+ return offerGroups().map(({k,its,o})=>{const asking=ui.offNo===k,one=its.length===1&&its[0].kind==='job';
+  const line=x=>{const l=x.w.loc&&L(x.w.loc),where=[l&&esc(l.name),esc(dayLabel(x.w.date))].filter(Boolean).join(' · ');
+   if(x.kind==='job')return `<li>${B('work',esc(x.w.title),'linkish',x.w.id)}<span class="meta">${where}</span></li>`;
+   const ts=toffTasks(x.w);return `<li><b>${esc(tkWord(ts.length))}</b> from ${B('work',esc(x.w.title),'linkish',x.w.id)}<span class="meta">${ts.map(t=>esc(t.t)).join(', ')}</span><span class="meta">${where}</span></li>`};
+  const w=its[0].w,l=w.loc&&L(w.loc),sum=offerSum(its),btn=one?'Take it':its.length===1&&toffTasks(w).length===1?'Take it':'Take all';
+  return `<div class="asgi offi">${one?`<button type="button" class="asgm" data-a="work" data-v="${esc(w.id)}"><span class="stopk">${esc(fName(P(o.by))||'Someone')} wants to give you a job</span><span class="wtitle">${esc(w.title)}</span><span class="meta">${[l&&esc(l.name),esc(dayLabel(w.date)),esc(asgT(o.at))].filter(Boolean).join(' · ')}</span>${o.note?`<span class="meta">"${esc(o.note)}"</span>`:''}</button>`
+   :`<div class="asgm"><span class="stopk">${esc(fName(P(o.by))||'Someone')} wants to give you ${esc(sum)}</span><span class="meta">${esc(asgT(o.at))}</span>${o.note?`<span class="meta">"${esc(o.note)}"</span>`:''}<ul class="offlist">${its.map(line).join('')}</ul></div>`}
+  ${asking?offerAskNo(k):`<div class="row offbtns">${B('offTake',btn,'primary',k)}${B('offNo','Say no','',k)}</div>`}</div>`}).join('')
+ +nos.map(w=>{const n=w.toffNo||w.offerNo,what=w.toffNo?tkWord(w.toffNo.n||1)+' from this job':'it';return `<div class="asgi"><div class="asgm"><span class="stopk">${esc(fName(P(n.by))||'They')} said no${w.toffNo?' to '+esc(tkWord(w.toffNo.n||1)):''}</span><span class="wtitle">${esc(w.title)}</span><span class="meta">${w.toffNo?'The tasks are':'It is'} still on your list · ${esc(asgT(n.at))}</span>${n.why?`<span class="meta">"${esc(n.why)}"</span>`:''}</div>${B('offNoAck','Got it','',w.id)}</div>`}).join('')}
+function jobOfferHints(w,done){if(viewing()||done)return '';let h='';
+ const ask=(kind,txt)=>{const k=offerKey(w,kind),n=offerGroup(k).length,more=n>1;return `<div class="hint offnote"><span>${txt}${more?' It came with more. Take all takes everything sent with it.':''}</span><span class="row">${B('offTake',more?'Take all':'Take it','primary sm',k)}${B('offNo','Say no','sm',k)}</span></div>${ui.offNo===k?offerAskNo(k):''}`};
+ if(giveToMe(w))h+=ask('job',`${esc(fName(P(w.offer.by))||'Someone')} wants to give you this job${w.offer.note?': "'+esc(w.offer.note)+'"':'.'} It moves to your list when you take it.`);
+ if(toffToMe(w)){const ts=toffTasks(w);h+=ask('tasks',`${esc(fName(P(w.toff.by))||'Someone')} wants to give you ${esc(tkWord(ts.length))} from this job: ${ts.map(t=>esc(t.t)).join(', ')}${w.toff.note?'. "'+esc(w.toff.note)+'"':'.'}`)}
+ if(w.who===S.me&&giveLive(w))h+=`<div class="hint offnote"><span>Waiting for ${esc(fName(P(w.offer.to))||'them')} to take it. It stays on your list until they do.</span>${B('giveBack','Take it back','sm',w.id)}</div>`;
+ if(w.who===S.me&&toffLive(w)){const ts=toffTasks(w);h+=`<div class="hint offnote"><span>Waiting for ${esc(fName(P(w.toff.to))||'them')} to take ${esc(tkWord(ts.length))}: ${ts.map(t=>esc(t.t)).join(', ')}. They stay here until they do.</span>${B('giveBack','Take back','sm',w.id)}</div>`}
+ const no=w.who===S.me&&(w.toffNo||w.offerNo);if(no)h+=`<div class="hint offnote"><span>${esc(fName(P(no.by))||'They')} said no${w.toffNo?' to '+esc(tkWord(w.toffNo.n||1)):''}${no.why?': "'+esc(no.why)+'"':'.'} ${w.toffNo?'The tasks are':'It is'} still yours.</span>${B('offNoAck','Got it','sm',w.id)}</div>`;
+ return h}
 const offerBox=()=>{const r=viewing()?'':offerRows();return r?`<section class="card asg" aria-label="Jobs offered to you"><h2>For you</h2>${r}</section>`:''};
-function shGive(id){const list=giveList();if(!Array.isArray(ui.giveSel))ui.giveSel=id&&list.some(w=>w.id===id)?[id]:[];const sel=ui.giveSel.filter(x=>list.some(w=>w.id===x));ui.giveSel=sel;
- const picked=list.filter(w=>sel.includes(w.id)),ps=S.people.filter(p=>worksJobs(p)&&p.id!==S.me&&p.active!==false),onCrew=p=>picked.some(w=>w.crew&&crewOf(w).some(x=>x!==w&&x.who===p.id));
- if(!list.length)return `<h1>Give jobs to someone</h1><div class="empty">You have no open jobs to give right now.</div><div class="row">${B('close','Close','grow')}</div>`;
- return `<h1>Give jobs to someone</h1>
- <div class="hint">Tick one or more of your jobs and pick who gets them. They get a message to take them. The jobs stay on your list until they say yes.${picked.some(w=>w.status==='doing')?' What you already did on a started job stays in that job.':''}</div>
- <div class="f">Your jobs · ${sel.length} of ${list.length} ticked</div><div class="givelist">${list.map(w=>{const l=w.loc&&L(w.loc);return `<label class="check givej"><input type="checkbox" id="gsel-${esc(w.id)}" data-givesel="${esc(w.id)}"${sel.includes(w.id)?' checked':''}><span><b>${esc(w.title)}</b><span class="meta" style="display:block">${[l&&esc(l.name),esc(dayLabel(w.date)),w.status==='doing'?'Started':''].filter(Boolean).join(' · ')}</span></span></label>`}).join('')}</div>
- ${list.length>1?`<div class="row">${B('giveAll',sel.length===list.length?'Untick all':'Tick all','ghost sm')}</div>`:''}
+/* The pick: ui.giveSel = whole jobs, ui.giveTk = {jobId:[task index]} for some of a job's tasks. */
+const giveTkSel=id=>((ui.giveTk||{})[id]||[]);
+function givePicked(){const list=giveList(),sel=(ui.giveSel||[]).filter(x=>list.some(w=>w.id===x));
+ const jobs=list.filter(w=>sel.includes(w.id)),tks=list.filter(w=>!sel.includes(w.id)&&giveTkSel(w.id).some(i=>w.tasks&&w.tasks[i]&&!w.tasks[i].done)).map(w=>({w,idx:giveTkSel(w.id).filter(i=>w.tasks&&w.tasks[i]&&!w.tasks[i].done)}));
+ return {list,jobs,tks,n:jobs.length+tks.length,tn:tks.reduce((a,x)=>a+x.idx.length,0)}}
+function shGive(id){if(!Array.isArray(ui.giveSel))ui.giveSel=id?[id]:[];if(!ui.giveTk)ui.giveTk={};const {list,jobs,tks,n,tn}=givePicked();
+ const all=[...jobs,...tks.map(x=>x.w)],ps=S.people.filter(p=>worksJobs(p)&&p.id!==S.me&&p.active!==false),onCrew=p=>all.some(w=>w.crew&&crewOf(w).some(x=>x!==w&&x.who===p.id));
+ if(!list.length)return `<h1>Give jobs or tasks to someone</h1><div class="empty">You have nothing open to give right now.</div><div class="row">${B('close','Close','grow')}</div>`;
+ const sum=[jobs.length?(jobs.length===1?'1 job':jobs.length+' jobs'):'',tn?tkWord(tn):''].filter(Boolean).join(' and ');
+ return `<h1>Give jobs or tasks to someone</h1>
+ <div class="hint">Tick whole jobs, or open a job to pick some of its tasks. They get a message to take it all. Nothing leaves your list until they say yes.${jobs.some(w=>w.status==='doing')?' What you already did on a started job stays in that job.':''}</div>
+ <div class="f">Your jobs · ${sum?esc(sum)+' ticked':'nothing ticked yet'}</div><div class="givelist">${list.map(w=>{const l=w.loc&&L(w.loc),on=jobs.includes(w),ot=openTks(w),ts=giveTkSel(w.id),op=(ui.giveOpen===w.id||ts.length)&&!on;
+  return `<div class="givej"><label class="check"><input type="checkbox" id="gsel-${esc(w.id)}" data-givesel="${esc(w.id)}"${on?' checked':''}><span><b>${esc(w.title)}</b><span class="meta" style="display:block">${[l&&esc(l.name),esc(dayLabel(w.date)),w.status==='doing'?'Started':'',ot.length?tkWord(ot.length)+' open':''].filter(Boolean).join(' · ')}</span></span></label>
+  ${ot.length&&!on?(op?`<div class="givetks"><div class="meta">Only these tasks:</div>${ot.map(({t,i})=>`<label class="check"><input type="checkbox" id="gtk-${esc(w.id)}-${i}" data-givetk="${esc(w.id)}|${i}"${ts.includes(i)?' checked':''}><span>${esc(t.t)}${t.u&&t.u.length?` <span class="meta">${t.u.map(q=>esc(U(q)?.tag||'')).join(', ')}</span>`:''}</span></label>`).join('')}</div>`:B('giveOpen','Pick tasks from this job','linkish sm',w.id)):''}</div>`}).join('')}</div>
+ ${list.length>1?`<div class="row">${B('giveAll',jobs.length===list.length?'Untick all':'Tick all jobs','ghost sm')}</div>`:''}
  <label class="f">Note for them (optional)<input id="giveNote" maxlength="300" placeholder="Like: I can't make it Friday"></label>
- <div class="f">${sel.length>1?'Who should get these '+sel.length+' jobs':'Who should get it'}</div>${ps.length?`<div class="people">${ps.map(p=>{const no=onCrew(p);return `<button type="button" class="person" data-a="giveTo" data-v="${esc(p.id)}"${no||!sel.length?' disabled':''}><b>${esc(p.name)}</b><span class="meta">${no?'Already on that crew':esc(p.it?'Admin, also works jobs':roleName(p.role))+' · '+openLoad(p.id)+' open'}</span></button>`}).join('')}</div>`:'<div class="empty">Nobody else on the team works jobs yet.</div>'}
- ${sel.length?'':'<div class="meta">Tick at least one job first.</div>'}
+ <div class="f">${n?'Who should get '+esc(sum):'Who should get it'}</div>${ps.length?`<div class="people">${ps.map(p=>{const no=onCrew(p);return `<button type="button" class="person" data-a="giveTo" data-v="${esc(p.id)}"${no||!n?' disabled':''}><b>${esc(p.name)}</b><span class="meta">${no?'Already on that crew':esc(p.it?'Admin, also works jobs':roleName(p.role))+' · '+openLoad(p.id)+' open'}</span></button>`}).join('')}</div>`:'<div class="empty">Nobody else on the team works jobs yet.</div>'}
+ ${n?'':'<div class="meta">Tick a job or some tasks first.</div>'}
  <div class="row">${B('close','Cancel','grow')}</div>`}
 const asgWhat=w=>{const a=w._asg;return a.k==='new'?'New job':a.d0!==w.date?(a.urg&&!a.urg0?'Moved and now urgent':'Moved'):'Now urgent'};
 const asgWhen=w=>{const a=w._asg;return a.k==='move'&&a.d0&&a.d0!==w.date?`${esc(dayLabel(a.d0))} → <b>${esc(dayLabel(w.date))}</b>`:`<b>${esc(dayLabel(w.date))}</b>`};
@@ -1970,7 +2021,10 @@ function asgBox(todayOnly=false){
 function asgPing(p,w){
  if(w&&!S.demo&&!viewing()){const x=offMine(w),px=p&&Array.isArray(p._off)&&p._off.find(y=>y.who===S.me);if(x&&(!px||px.at!==x.at)){toast(x.took?`${fName(P(x.by))||'Someone'} took ${w.title}`:`${fName(P(x.by))||'Dispatch'}: taken off your list, ${w.title}`);return}
   if(giveToMe(w)&&!(p&&p.offer&&p.offer.at===w.offer.at)){toast(`${fName(P(w.offer.by))||'Someone'} wants to give you ${w.title}`);try{navigator.vibrate&&navigator.vibrate([30,60,30])}catch(e){}return}
-  if(w.who===S.me&&w.offerNo&&!(p&&p.offerNo&&p.offerNo.at===w.offerNo.at)){toast(`${fName(P(w.offerNo.by))||'They'} said no to ${w.title}`);return}}
+  if(toffToMe(w)&&!(p&&p.toff&&p.toff.at===w.toff.at)){toast(`${fName(P(w.toff.by))||'Someone'} wants to give you ${tkWord(toffTasks(w).length)} from ${w.title}`);try{navigator.vibrate&&navigator.vibrate([30,60,30])}catch(e){}return}
+  if(w.who===S.me&&w.offerNo&&!(p&&p.offerNo&&p.offerNo.at===w.offerNo.at)){toast(`${fName(P(w.offerNo.by))||'They'} said no to ${w.title}`);return}
+  if(w.who===S.me&&w.toffNo&&!(p&&p.toffNo&&p.toffNo.at===w.toffNo.at)){toast(`${fName(P(w.toffNo.by))||'They'} said no to ${tkWord(w.toffNo.n||1)} from ${w.title}`);return}
+  if(w.who===S.me&&p&&p.toff&&!w.toff&&(w.moves||[]).length&&w.moves[w.moves.length-1].k==='take'){const e=w.moves[w.moves.length-1];toast(`${fName(P(e.by))||'Someone'} took ${e.what} from ${w.title}`);return}}
  if(!w||S.demo||viewing()||w.who!==S.me||!asgOpen(w)||w._asg.by===S.me||(p&&p._asg&&p._asg.at===w._asg.at))return;
  toast(`${fName(P(w._asg.by))||'Dispatch'}: ${asgWhat(w).toLowerCase()}, ${w.title}, ${dayLabel(w.date).toLowerCase()}`);
  try{navigator.vibrate&&navigator.vibrate(w.urgent?[40,60,40]:20)}catch(e){}
@@ -4236,9 +4290,7 @@ function vWork(id){
  let h=`<div class="card"><div class="wtop"><h1>${esc(w.title)}</h1><span class="pills">${stPill(w)}</span></div>
  <dl><dt>Where</dt><dd>${l?[l.name,l.site].filter(Boolean).map(esc).join(', ')+(l.addr?`<br><a href="https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(l.addr)}" target="_blank" rel="noopener">${esc(l.addr)} · Directions</a>`:''):'No location'}</dd><dt>Day</dt><dd>${dayLabel(w.date,done)}</dd><dt>Assigned</dt><dd>${w.who?`<button type="button" class="linkish clink" data-a="person" data-v="${w.who}">${esc(P(w.who).name)}</button>`:'Nobody yet'}${!w.crew&&(w.moves||[]).length?` <span class="meta">· ${esc(moveLine(w.moves[w.moves.length-1]))}</span>`:''}${boss()&&w.who!==S.me&&!done&&asgSeen(w)?` <span class="meta">· ${esc(asgSeen(w))}</span>`:''}</dd>${w.ot?'<dt>Rate</dt><dd>After hours / emergency</dd>':''}</dl>
  ${w.who===S.me&&asgOpen(w)?`<div class="hint asgnote${w.urgent?' urgent':''}"><span>${asgWhat(w)}: ${asgWhen(w)} · ${esc(fName(P(w._asg.by))||'Dispatch')}, ${esc(asgT(w._asg.at))}</span>${B('asgAck','Got it',w.urgent?'primary sm':'sm',w.id)}</div>`:''}
- ${giveToMe(w)&&!viewing()?`<div class="hint offnote"><span>${esc(fName(P(w.offer.by))||'Someone')} wants to give you this job${w.offer.note?': "'+esc(w.offer.note)+'"':'.'} It moves to your list when you take it.</span><span class="row">${(()=>{const gk=w.offer.g?w.offer.by+'~'+w.offer.g:w.id,gn=offerGroup(gk).length;return B('offTake',gn>1?'Take all '+gn:'Take it','primary sm',gk)+B('offNo','Say no','sm',gk)})()}</span></div>${gn1(w)?`<div class="meta">Sent with ${gn1(w)-1} more ${gn1(w)>2?'jobs':'job'}. Take it takes them all.</div>`:''}${ui.offNo===(w.offer.g?w.offer.by+'~'+w.offer.g:w.id)?`<div class="offno"><input id="offwhy-${esc(w.offer.g?w.offer.by+'~'+w.offer.g:w.id)}" placeholder="Why not? (they will see this)" aria-label="Why you are saying no" maxlength="300"><div class="row">${B('offNoSend','Send no','grow',w.offer.g?w.offer.by+'~'+w.offer.g:w.id)}${B('offNoCancel','Cancel','ghost grow',w.id)}</div></div>`:''}`:''}
- ${giveLive(w)&&w.who===S.me&&!viewing()?`<div class="hint offnote"><span>Waiting for ${esc(fName(P(w.offer.to))||'them')} to take it. It stays on your list until they do.</span>${B('giveBack','Take it back','sm',w.id)}</div>`:''}
- ${w.who===S.me&&w.offerNo&&!done&&!viewing()?`<div class="hint offnote"><span>${esc(fName(P(w.offerNo.by))||'They')} said no${w.offerNo.why?': "'+esc(w.offerNo.why)+'"':'.'} It is still on your list.</span>${B('offNoAck','Got it','sm',w.id)}</div>`:''}
+ ${jobOfferHints(w,done)}
  ${pjQ(w)?`<div class="hint">Part of the install: ${esc(pjQ(w).title||'project')}. Report every buy here so the budget stays right. ${B('projBuy','Report a buy','primary sm',w.proj)}</div>`:''}
  ${offNote(w)?`<div class="hint">Team note, the customer does not see it: ${esc(offNote(w))}</div>`:''}${w.instr?`<div class="hint">Details for this order: ${esc(w.instr)}</div>`:''}
  ${l&&(l.access||l.contact)?`<div class="hint">Before you go: ${esc(l.access)}${l.contact?' Contact: '+esc(l.contact)+'.'+` <button type="button" class="linkish clink" data-a="person" data-v="loc:${l.id}">Call or text</button>`:''}</div>`:''}
@@ -4246,7 +4298,7 @@ function vWork(id){
  ${w.tasks&&w.tasks.length?`<h2>Tasks · ${w.tasks.filter(x=>x.done).length} of ${w.tasks.length} done</h2>${w.tasks.map((x,i)=>`<label class="check task${x.done?' done':''}"><input type="checkbox" id="wt-${i}" data-wt="${id}|${i}"${x.done?' checked':''}${lock?' disabled':''}><span>${esc(x.t)}${x.k&&new Set(w.tasks.map(q=>q.k)).size>1?` <span class="meta">${esc(x.k)}</span>`:''}${x.note?`<span class="meta" style="display:block">${esc(x.note)}</span>`:''}${x.extra?` <span class="meta">Added on site${tkBy(x)&&P(tkBy(x))?' by '+esc(fName(P(tkBy(x)))):''}</span>`:''}${x.u&&x.u.length&&w.units.length>1&&!x.u.every(q=>x.t.includes(U(q)?.tag))?` <span class="meta">${x.u.map(q=>esc(U(q)?.tag||'')).join(', ')}</span>`:''}</span></label>${picStrip('t|'+id+'|'+i,x,{lock,label:x.t,addText:'Photos',sm:1})}`).join('')}`:''}
  ${(w.left||[]).length?`<div class="hint">${leftLines(w).map(esc).join('<br>')}${w.carry&&WK(w.carry)?' '+B('work','Open the catch-up job','sm',w.carry):''}</div>`:''}${!lock?(w.tasks&&w.tasks.length||ui.wtShow===id?`${wtExtra(w)}<div class="wladd" style="padding:0"><input id="wta-${id}" placeholder="${onSiteW(w)?'Did something extra? Type it here':'Add a task to this job'}" aria-label="New task">${w.units.length>1?`<select id="wtu-${id}" aria-label="Unit"><option value="">All units</option>${w.units.map(u=>`<option value="${u}">${esc(U(u)?.tag||'')}</option>`).join('')}</select>`:''}${onSiteW(w)?B('wtAdd','I did it','',id)+B('wtAdd','Still to do','ghost',id+'|0'):B('wtAdd','Add','',id+'|0')}</div>`:''):''}
  ${!lock||picsOf(w).length?`<div class="f">${w.tasks&&w.tasks.length?'Other photos for this job':'Photos for this job'}</div>${picStrip('j|'+id,w,{lock,label:w.title})}`:''}
- ${!lock&&w.status==='todo'?B('start','Start job','primary',id):''}${(()=>{const g=x=>'<span class="tgs">'+x+'</span>',t=[];if(canSched()&&!done)t.push(B('assign','Assign or move'+g('Change the person or day'),'tg',id));if(!lock&&!(w.tasks&&w.tasks.length)&&ui.wtShow!==id)t.push(B('wtNew','Split into tasks'+g('A short list to check off'),'tg',id));if(priceRead()&&w.loc)t.push(B('mkquote','Make a quote'+g('Price it for the customer'),'tg','w:'+id));if(chatOn()&&!viewing())t.push(B('chatAbout','Talk about it'+g(chTalkSub('work',id,'Chat about this job')),'tg','work|'+id));const assign=(canSched()&&!done?t.shift():'')+(giveCan(w)&&!giveLive(w)?B('give','Give to someone'+g('They take it before it moves'),'tg',id):'');const tools=t.length>1?toolsFold('work-'+id,'Job tools','<div class="toolgrid">'+t.join('')+'</div>'):t.join('');
+ ${!lock&&w.status==='todo'?B('start','Start job','primary',id):''}${(()=>{const g=x=>'<span class="tgs">'+x+'</span>',t=[];if(canSched()&&!done)t.push(B('assign','Assign or move'+g('Change the person or day'),'tg',id));if(!lock&&!(w.tasks&&w.tasks.length)&&ui.wtShow!==id)t.push(B('wtNew','Split into tasks'+g('A short list to check off'),'tg',id));if(priceRead()&&w.loc)t.push(B('mkquote','Make a quote'+g('Price it for the customer'),'tg','w:'+id));if(chatOn()&&!viewing())t.push(B('chatAbout','Talk about it'+g(chTalkSub('work',id,'Chat about this job')),'tg','work|'+id));const assign=(canSched()&&!done?t.shift():'')+(giveCan(w)&&!giveLive(w)&&!toffLive(w)?B('give','Give to someone'+g(openTks(w).length?'The job or some tasks':'They take it before it moves'),'tg',id):'');const tools=t.length>1?toolsFold('work-'+id,'Job tools','<div class="toolgrid">'+t.join('')+'</div>'):t.join('');
  return assign||tools?'<div class="siteActions">'+assign+tools+'</div>':''})()}</div>${w.crew?crewCard(w):''}`;
  const planH=(()=>{const x=(w.crew?'':crewCard(w))+invPlanCard(w);return x?'<div class="sech">Crew and billing</div>'+x:''})();
  if(w.units.length){
@@ -4719,7 +4771,7 @@ function vMine(){
  const done=S.work.filter(w=>w.status==='done'&&w.doneOn===d&&(w.doneBy||w.who)===S.me);
  return `<div class="row between daytitle"><div><h1>My day</h1><div class="meta">${short(d)} · ${now.length} left · ${done.length} done</div></div>${B('task',I.plus+'New task','icon ghost')}</div>
  ${clockCard(true)}${viewing()?'':`<div class="eodcta"><span><b>Not on a schedule today?</b><span class="meta" style="display:block">Put in everything you did at once.</span></span>${B('eodOpen','End-of-day report','sm')}</div>`}${retBox()}${asgBox(true)}${reviewBox()}${pendBox('home')}
- ${now.length?'<div class="row between daylrow"><h2 class="daylabel">Checklist</h2>'+(viewing()||!giveList().length?'':B('give','Give jobs to someone','ghost sm',''))+'</div>'+now.map(w=>w.walk?`<div class="hint">${B('wopen','Continue walk-through','primary',w.id)} ${esc(L(w.loc).name)} · ${w.units.length} checked</div>`:dayCard(w,w.status==='doing')).join(''):`<div class="empty">${done.length?'All caught up for today.':'No jobs assigned for today.'}</div>`}
+ ${now.length?'<div class="row between daylrow"><h2 class="daylabel">Checklist</h2>'+(viewing()||!giveList().length?'':B('give','Give jobs or tasks','ghost sm',''))+'</div>'+now.map(w=>w.walk?`<div class="hint">${B('wopen','Continue walk-through','primary',w.id)} ${esc(L(w.loc).name)} · ${w.units.length} checked</div>`:dayCard(w,w.status==='doing')).join(''):`<div class="empty">${done.length?'All caught up for today.':'No jobs assigned for today.'}</div>`}
  ${done.length?'<h2 class="daylabel">Done today</h2>'+done.map(dayFinished).join(''):''}`;
 }
 
@@ -10045,17 +10097,18 @@ if(a==='chatLeave'){if(viewing())return;if(!confirm('Leave this chat? You will s
   case 'work':sheet=null;go('work',v);break;
   case 'asgGo':{const w=WK(v);if(w&&!w.urgent&&asgAck(w))save();sheet=null;go('work',v);break}
   case 'offAck':{const w=WK(v);if(offAck(w))toast('Got it.');break}
-  case 'give':{if(v&&!giveCan(WK(v)))break;ui.giveSel=v?[v]:[];sheet={k:'give',id:v||'',fresh:1};break}
+  case 'give':{if(v&&!giveCan(WK(v)))break;ui.giveSel=v?[v]:[];ui.giveTk={};ui.giveOpen=v||null;sheet={k:'give',id:v||'',fresh:1};break}
+  case 'giveOpen':ui.giveOpen=v;break;
   case 'giveAll':{const l=giveList().map(w=>w.id);ui.giveSel=(ui.giveSel||[]).length===l.length?[]:l;break}
-  case 'giveTo':{const p=P(v);if(!p||!sheet||sheet.k!=='give')break;const ws=giveList().filter(w=>(ui.giveSel||[]).includes(w.id));if(!ws.length){toast('Tick at least one job first.');break}
-   const note=(document.getElementById('giveNote')||{}).value||'',g=ws.length>1?uid():'';let n=0;ws.forEach(w=>{if(giveOffer(w,v,note,g,ws.length))n++});
-   if(n){ui.giveSel=null;sheet=null;save();toast((n>1?n+' jobs sent to ':'Sent to ')+fName(p)+'. '+(n>1?'They stay':'It stays')+' on your list until '+fName(p)+' takes '+(n>1?'them':'it')+'.')}else toast('Could not send that. Check the jobs are still yours.');break}
+  case 'giveTo':{const p=P(v);if(!p||!sheet||sheet.k!=='give')break;const {jobs,tks,n,tn}=givePicked();if(!n){toast('Tick a job or some tasks first.');break}
+   const note=(document.getElementById('giveNote')||{}).value||'',g=n>1?uid():'';let j=0,t=0;jobs.forEach(w=>{if(giveOffer(w,v,note,g,n))j++});tks.forEach(x=>{t+=giveTasks(x.w,x.idx,v,note,g,n)});
+   if(j||t){ui.giveSel=null;ui.giveTk={};ui.giveOpen=null;sheet=null;save();const what=[j?(j===1?'1 job':j+' jobs'):'',t?tkWord(t):''].filter(Boolean).join(' and ');toast(j===1&&!t?'Sent to '+fName(p)+'. It stays on your list until '+fName(p)+' takes it.':'Sent '+what+' to '+fName(p)+'. Nothing moves until '+fName(p)+' takes it.')}else toast('Could not send that. Check the jobs are still yours.');break}
   case 'giveBack':{const w=WK(v);if(giveBack(w)){save();toast('Taken back. It is still yours.')}break}
-  case 'offTake':{const ws=offerGroup(v);if(!ws.length)break;b.disabled=true;offerAll(ws,true).then(([ok,bad,r])=>{ui.offNo=null;toast(!bad?(ok>1?'All '+ok+' jobs are on your list now.':'It is on your list now.'):ok?ok+' of '+(ok+bad)+' jobs are on your list. '+(OFFER_SAY[r]||OFFER_SAY.net):OFFER_SAY[r]||OFFER_SAY.net);render()});return}
+  case 'offTake':{const its=offerGroup(v);if(!its.length)break;b.disabled=true;const what=offerSum(its);offerAll(its,true).then(([ok,bad,r])=>{ui.offNo=null;toast(!bad?(its.length>1?'All of it is on your list now: '+what+'.':'It is on your list now.'):ok?ok+' of '+its.length+' went through. '+(OFFER_SAY[r]||OFFER_SAY.net):OFFER_SAY[r]||OFFER_SAY.net);render()});return}
   case 'offNo':ui.offNo=v;break;
   case 'offNoCancel':ui.offNo=null;break;
-  case 'offNoSend':{const ws=offerGroup(v);if(!ws.length)break;const by=ws[0].who,why=(document.getElementById('offwhy-'+v)||{}).value||'';b.disabled=true;offerAll(ws,false,why).then(([ok,bad,r])=>{if(!bad){ui.offNo=null;toast('Sent. '+(ok>1?'They stay':'It stays')+' with '+(fName(P(by))||'them')+'.')}else toast(OFFER_SAY[r]||OFFER_SAY.net);render()});return}
-  case 'offNoAck':{const w=WK(v);if(w&&w.who===S.me&&w.offerNo){delete w.offerNo;save()}break}
+  case 'offNoSend':{const its=offerGroup(v);if(!its.length)break;const by=its[0].w.who,why=(document.getElementById('offwhy-'+v)||{}).value||'';b.disabled=true;offerAll(its,false,why).then(([ok,bad,r])=>{if(!bad){ui.offNo=null;toast('Sent. It stays with '+(fName(P(by))||'them')+'.')}else toast(OFFER_SAY[r]||OFFER_SAY.net);render()});return}
+  case 'offNoAck':{const w=WK(v);if(w&&w.who===S.me&&(w.offerNo||w.toffNo)){delete w.offerNo;delete w.toffNo;save()}break}
   case 'retAsk':{const b=S.bills.find(x=>x.id===v);if(!canSendBack(b)){toast(viewing()?'View only. Tap Back to me to make changes.':'Only an accounting admin can send an order back.');break}ui.retAsk=v;ui.retMsg='';setTimeout(()=>document.getElementById('retWhy')?.focus(),60);break}
   case 'retNo':ui.retAsk=null;ui.retMsg='';break;
   case 'reqAsk':ui.reqAsk=v;ui.reqMsg='';ui.reqFor=v;setTimeout(()=>document.getElementById('reqWhy-'+v)?.focus(),60);break;
@@ -10078,7 +10131,7 @@ if(a==='chatLeave'){if(viewing())return;if(!confirm('Leave this chat? You will s
   case 'crwHas':{const hx=WK(x);if(hx)toast('That is already with '+fName(P(hx.who))+'. Pick someone else above, then tap it.');break}
   case 'crwU':case 'crwT':{const from=WK(x),to=WK(z);if(!crewCan()||!from||!to)break;const fx=a==='crwT'&&from.tasks&&from.tasks[+y],chk=a==='crwU'&&from.checks&&from.checks[y]&&from.checks[y].result,ok=a==='crwU'?crewMoveUnit(from,y,to,true):crewMoveTask(from,+y,to);if(ok){ui.crwSel=ui.crwSel||{};if(to.crew)ui.crwSel[to.crew]=to.id;crewLog(from,to,a==='crwU'?(U(y)?.tag||'a unit'):'"'+(fx&&fx.t||'a fix')+'"');if(to.who&&to.who!==S.me)asgNow(to);save();toast((a==='crwU'?(U(y)?.tag||'Unit'):'Fix')+' now with '+(to.who?fName(P(to.who)):'nobody yet')+(chk&&from.who?'. The check '+fName(P(from.who))+' already did stays in their name.':''))}else toast('That one is already started or done, so it stays.');break}
   case 'crwEven':{const ew=WK(v);if(!ew||!crewCan())break;if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Tap again to split';return}const n=crewEven(ew);if(n){crewOf(ew).forEach(q=>{if(q.who&&q.who!==S.me)asgNow(q)});save();toast(n+' unit'+(n>1?'s':'')+' moved so everyone has about the same.')}else toast('Nothing to move. The units left are started or done.');break}
-  case 'setWho':{const sw=WK(sheet.id);if(v&&sw.crew&&crewOf(sw).some(x=>x!==sw&&x.who===v)){toast(fName(P(v))+' is already on this crew.');break}const ow=sw.who||null;sw.who=v||null;if(ow!==sw.who){delete sw.offer;delete sw.offerNo}if(ow!==sw.who&&sw.status!=='todo'&&!viewing())crewLog(null,sw,'the job',ow);asgNow(sw);sheet=null;toast(v?'Assigned to '+P(v).name:'Moved to Unassigned');break}
+  case 'setWho':{const sw=WK(sheet.id);if(v&&sw.crew&&crewOf(sw).some(x=>x!==sw&&x.who===v)){toast(fName(P(v))+' is already on this crew.');break}const ow=sw.who||null;sw.who=v||null;if(ow!==sw.who){delete sw.offer;delete sw.offerNo;delete sw.toff;delete sw.toffNo}if(ow!==sw.who&&sw.status!=='todo'&&!viewing())crewLog(null,sw,'the job',ow);asgNow(sw);sheet=null;toast(v?'Assigned to '+P(v).name:'Moved to Unassigned');break}
   case 'del':if(sheet.del){const dw=WK(v);jobGoneNote(dw);if(dw&&dw.auto)dw.units.forEach(i=>{const u=U(i);if(u)(u.autoSkip=u.autoSkip||[]).push(dw.id)});S.work=S.work.filter(w=>w.id!==v);sheet=null;if(cur().v==='work'&&cur().a===v)back();toast('Deleted');break}
    sheet.del=1;b.textContent='Tap again to delete';return;
   case 'new':{const d={title:'',loc:'',units:[],date:cur().v==='sched'?ui.day:today(),who:null,urgent:false};
@@ -10375,7 +10428,7 @@ document.addEventListener('input',e=>{
  save();
 });
 document.addEventListener('change',e=>{
- {const t=e.target;if(t&&t.dataset&&t.dataset.givesel){const id=t.dataset.givesel,a=(ui.giveSel||[]).filter(x=>x!==id);if(t.checked)a.push(id);ui.giveSel=a;render();return}}
+ {const t=e.target;if(t&&t.dataset&&t.dataset.givetk){const[wid,i]=t.dataset.givetk.split('|');ui.giveTk=ui.giveTk||{};const a=(ui.giveTk[wid]||[]).filter(x=>x!==+i);if(t.checked)a.push(+i);ui.giveTk[wid]=a;render();return}if(t&&t.dataset&&t.dataset.givesel){const id=t.dataset.givesel,a=(ui.giveSel||[]).filter(x=>x!==id);if(t.checked)a.push(id);ui.giveSel=a;render();return}}
  const t=e.target;
  if((t.dataset.uf||t.dataset.us)&&['us-installed','us-warranty','us-mfg'].includes(t.id)){
   if(!viewing()&&t.isConnected&&!t.validity.badInput&&t.value!==t._specInput)t.dispatchEvent(new Event('input',{bubbles:true}));
