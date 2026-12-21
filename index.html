@@ -49,6 +49,12 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 .cobreak{margin:8px 2px 0;font-size:14px;color:var(--ink)}.cobreak div{padding:2px 0}.coadd{margin:10px 2px 0}.coadd .row{margin-top:6px;gap:6px}
 .cowarn{border-left:5px solid var(--warn)}.cowarn h2{color:var(--warn)}
 .coneed{list-style:none;margin:8px 0;padding:0}.coneed li{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}.cnn{flex:1;display:flex;flex-direction:column}.cnn small{color:var(--muted);font-size:13px}.cnq{display:flex;align-items:center;gap:8px}.cnq b{min-width:18px;text-align:center}
+.pstep{display:flex;align-items:stretch;border:1px solid var(--btn);border-radius:12px;overflow:hidden;background:var(--blue-soft);min-height:44px}.pgrid .pstep{flex:1 1 calc(50% - 6px)}.pst-m,.pst-p{border:0;border-radius:0;background:transparent;color:var(--btn);font-size:22px;font-weight:600;width:46px;min-height:44px;padding:0;flex:none}.pst-m{border-right:1px solid var(--line2)}.pst-p{border-left:1px solid var(--line2)}.pst-n{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:4px 6px;color:var(--navy);line-height:1.15}.pst-n small{font-size:12px;color:var(--muted)}.pstep.sm{min-height:36px;flex:none}.pstep.sm .pst-m,.pstep.sm .pst-p{width:36px;min-height:36px;font-size:18px}.pstep.sm .pst-n{min-width:30px}.pstep.pst-v{flex-direction:column;flex:none;border-radius:12px}.pstep.pst-v .pst-m,.pstep.pst-v .pst-p{border:0;width:44px;min-height:0;flex:1}.pstep.pst-v .pst-m{border-bottom:1px solid var(--line2)}
+.dparts{margin-top:8px}.dpart{border-top:1px solid var(--line);padding:8px 0}.dprow{display:flex;align-items:center;gap:8px}.dpn{flex:1;display:flex;flex-direction:column;min-width:0}.dpn small{color:var(--muted);font-size:13px}.dpcost summary{cursor:pointer;color:var(--btn);font-size:14px;margin-top:6px}.dpcost[open] summary{margin-bottom:4px}
+.eodcta{display:flex;align-items:center;justify-content:space-between;gap:10px;border:1px dashed var(--line2);border-radius:14px;padding:10px 12px;margin:8px 0}
+.eodline{border-top:1px solid var(--line);padding-top:12px;margin-top:12px}.eodline:first-of-type{border-top:0;padding-top:4px}.eodchips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.eodunits{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:6px;margin:6px 0}.eu{min-height:44px;border:1px solid var(--line2);border-radius:12px;background:var(--surface);color:var(--ink);font-weight:600}.eu.on{background:var(--btn);border-color:var(--btn);color:#fff}
+.rdinv{display:flex;align-items:center;gap:6px;margin:4px 0 8px;flex-wrap:wrap}
+.rdtech{border-top:1px solid var(--line);margin-top:10px;padding-top:8px}.rddup{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;padding:4px 0}
 </style>
 </head>
 <body>
@@ -1609,7 +1615,7 @@ function equipmentPanel(){
 }
 const tabsFor=()=>role()==='customer'?customerTabs():role()==='office'?[['reports','Orders','bill'],...(canSched()?[['board','Board','board'],['sched','Schedule','cal']]:[]),['parts','Parts','box'],['places','Locations','pin']]:role()==='admin'||role()==='foreman'?[['board','Board','board'],['sched','Schedule','cal'],['places','Locations','pin'],['parts','Parts','box'],['reports','Orders','bill']]
  :[['mine','My day','check'],['sched','Schedule','cal'],['places','Locations','pin'],['parts','Parts','box']];
-const NAMES={plan:'Map',parts:'Parts',walk:'Walk-through',team:'Team',edits:'Edit history',board:'Board',sched:'Schedule',places:'Locations',bills:'Invoices',mine:'My day',day:'Orders',reports:'Orders',quotes:'Quotes',quote:'Quote',work:'Job',survey:'Site survey',labels:'Labels',cut:'Cut calculator',tools:'Calculators',calc:'Calculator',duct:'Duct calculator',train:'Training',ureport:'Report',chat:'Messages',perms:'Who can do what',clock:'Time clock',clockout:'Clock out'};
+const NAMES={plan:'Map',parts:'Parts',walk:'Walk-through',team:'Team',edits:'Edit history',board:'Board',sched:'Schedule',places:'Locations',bills:'Invoices',mine:'My day',day:'Orders',reports:'Orders',quotes:'Quotes',quote:'Quote',work:'Job',survey:'Site survey',labels:'Labels',cut:'Cut calculator',tools:'Calculators',calc:'Calculator',duct:'Duct calculator',train:'Training',ureport:'Report',chat:'Messages',perms:'Who can do what',clock:'Time clock',clockout:'Clock out',eod:'End-of-day report'};
 /* Read marks are per person: r.readBy={[personId]:time}. An order with the old shared r.read true still reads as read for everyone. */
 const isRead=r=>!!(r&&(r.read===true||(r.readBy&&typeof r.readBy==='object'&&r.readBy[S.me])));
 let readT=null;
@@ -4398,6 +4404,61 @@ function vClockOut(){
  <div class="meta">The office gets the parts as requests when you clock out, and sees your note with it.</div></section>
  ${lock?'':`<div class="cofoot">${left?`<div class="meta">${esc(tk.warn.slice(0,2).join(' '))}${left>2?' And '+(left-2)+' more above.':''}</div>`:''}<button type="button" class="primary" data-a="coGo" data-v="drive">Clock out · driving to next job</button><button type="button" data-a="coGo" data-v="done">Clock out · done for today</button></div>`}`;
 }
+
+/* ===== End-of-day report: for days with no schedule. The tech puts in when they got there and left, the work they did and the units they did it on, and the parts.
+   Sending it makes one finished job per kind of work, so the office can put each line on its own invoice. The draft is kept on this phone until it is sent. ===== */
+const EOW=[['Preventive maintenance','PM'],['Filter change','Filter change'],['Belt change','Belt change'],['Coil cleaning','Coil cleaning'],['Repair','Repair'],['Service call','Service call'],['Other','Other']];
+const EODK='dunEod:';
+const eodNew=()=>{const mine=S.work.find(w=>w.loc&&w.who===S.me&&w.status!=='done'&&w.date<=today()),sh=activeShift(S.me);return {loc:(sh&&sh.loc)||(mine&&mine.loc)||'',day:today(),arr:'',left:'',lunch:30,brk:0,lines:[{work:'',other:'',units:[],parts:[],note:''}],note:''}};
+function eodGet(){if(!ui.eod||ui.eod.me!==S.me){let d=null;try{d=JSON.parse(localStorage.getItem(EODK+S.me)||'null')}catch(e){}ui.eod=d&&Array.isArray(d.lines)?d:eodNew();ui.eod.me=S.me}return ui.eod}
+function eodSave(){try{localStorage.setItem(EODK+S.me,JSON.stringify(ui.eod))}catch(e){}}
+const eodMin=(t)=>{const m=/^(\d{1,2}):(\d{2})$/.exec(t||'');return m?+m[1]*60+ +m[2]:null};
+function eodMins(r){const a=eodMin(r.arr),b=eodMin(r.left);if(a==null||b==null||b<=a)return null;return Math.max(0,b-a-(+r.lunch||0)-(+r.brk||0))}
+const eodUnits=loc=>S.units.filter(u=>u.loc===loc&&!u.retired&&!u.gone).sort((a,b)=>String(a.tag).localeCompare(String(b.tag),undefined,{numeric:true}));
+const eodWork=ln=>ln.work==='Other'?String(ln.other||'').trim():ln.work;
+function eodCheck(r){const e=[];if(!r.loc)e.push('Pick the site.');if(eodMin(r.arr)==null||eodMin(r.left)==null)e.push('Put in when you got there and when you left.');else if(eodMins(r)==null)e.push('The time you left has to be after the time you got there.');
+ const ls=r.lines.filter(l=>eodWork(l));if(!ls.length)e.push('Add at least one kind of work you did.');
+ const us=eodUnits(r.loc);ls.forEach(l=>{if(us.length&&!l.units.length&&!['Service call','Other'].includes(l.work))e.push(eodWork(l)+': tick the units you did it on.')});return e}
+function vEod(){
+ const r=eodGet(),lock=viewing(),locs=S.locs.filter(l=>!l.archived&&!l.ghost).sort((a,b)=>String(a.name).localeCompare(String(b.name))),us=r.loc?eodUnits(r.loc):[],m=eodMins(r),errs=ui.eodTry?eodCheck(r):[];
+ const line=(ln,i)=>{const wk=eodWork(ln);return `<div class="eodline"><div class="row between"><b>${wk?esc(wk):'What did you do?'}</b>${r.lines.length>1?B('eodRm','Remove','ghost sm',String(i)):''}</div>
+  <div class="eodchips">${EOW.map(([k,n])=>B('eodWk',n,'chip'+(ln.work===k?' on':''),i+'|'+k)).join('')}</div>
+  ${ln.work==='Other'?`<input id="eodo-${i}" data-eod="${i}|other" value="${esc(ln.other||'')}" placeholder="What you did, like Replaced a thermostat" aria-label="What you did">`:''}
+  ${us.length?`<div class="row between" style="margin-top:8px"><span class="f" style="margin:0">Units · ${ln.units.length} of ${us.length}</span>${B('eodAll',ln.units.length===us.length?'Clear':'All units','ghost sm',String(i))}</div><div class="eodunits">${us.map(u=>`<button type="button" class="eu${ln.units.includes(u.id)?' on':''}" data-a="eodU" data-v="${i}|${esc(u.id)}" aria-pressed="${ln.units.includes(u.id)}">${ln.units.includes(u.id)?'✓ ':''}${esc(u.tag)}</button>`).join('')}</div>`:r.loc?'<div class="meta">No units on file for this site.</div>':''}
+  ${ln.parts.length?`<ul class="coneed">${ln.parts.map((p,j)=>`<li><span class="cnn"><b>${esc(p.name)}</b><small>${p.cust?'Customer\'s, no charge':p.pn?'Item '+esc(p.pn):'No item number yet'}</small></span><span class="pstep sm"><button type="button" class="pst-m" data-a="eodPq" data-v="${i}|${j}|-1" aria-label="One less ${esc(p.name)}">−</button><span class="pst-n"><b>${+p.qty||1}</b></span><button type="button" class="pst-p" data-a="eodPq" data-v="${i}|${j}|1" aria-label="One more ${esc(p.name)}">+</button></span></li>`).join('')}</ul>`:''}
+  <div class="row">${B('catOpen',I.plus+(ln.parts.length?'Add more parts':'Parts used'),'icon ghost','eod|'+i)}</div>
+  <input id="eodn-${i}" data-eod="${i}|note" value="${esc(ln.note||'')}" placeholder="Note for this work (optional)" aria-label="Note for ${esc(wk||'this work')}"></div>`};
+ return `<div class="cohead"><div class="cokick">End-of-day report</div><h1>What you did today</h1><div class="meta">Put it all in at once. The office makes the invoices from it.</div></div>
+ <section class="card costep"><h2><span class="stepn">1</span>Where and when</h2>
+ <label class="f">Site<select id="eodl" data-eod="loc"><option value="">Pick the site</option>${locs.map(l=>`<option value="${esc(l.id)}"${r.loc===l.id?' selected':''}>${esc(l.name)}${l.site?' · '+esc(l.site):''}</option>`).join('')}</select></label>
+ <div class="grid2"><label class="f">Got there<input id="eoda" type="time" data-eod="arr" value="${esc(r.arr)}"></label><label class="f">Left<input id="eodb" type="time" data-eod="left" value="${esc(r.left)}"></label></div>
+ <div class="f">Lunch</div><div class="eodchips">${[0,15,30,45,60].map(n=>B('eodLunch',n?n+' min':'None','chip'+((+r.lunch||0)===n?' on':''),String(n))).join('')}</div>
+ <label class="f">Other breaks, minutes<input id="eodk" type="number" min="0" step="5" inputmode="numeric" data-eod="brk" value="${esc(String(r.brk||''))}" placeholder="0"></label>
+ <label class="f">Day<input id="eodd" type="date" data-eod="day" value="${esc(r.day)}" max="${today()}"></label>
+ ${m!=null?`<div class="hint">Worked ${esc(dur(m*6e4))}</div>`:''}</section>
+ <section class="card costep"><h2><span class="stepn">2</span>Work and units</h2><div class="meta">Pick what you did, then tick every unit you did it on. Add each kind of work on its own, like Filter change and Repair.</div>
+ ${r.lines.map(line).join('')}<div class="row">${B('eodAdd',I.plus+'Add other work','icon grow')}</div></section>
+ <section class="card costep"><h2><span class="stepn">3</span>Anything else</h2><textarea id="eodnote" rows="3" data-eod="note" placeholder="Problems, what's left, what to order" aria-label="Notes for the office">${esc(r.note||'')}</textarea></section>
+ ${errs.length?`<div class="hint warnh">${errs.map(esc).join('<br>')}</div>`:''}
+ ${lock?'':`<div class="cofoot"><button type="button" class="primary" data-a="eodSend">Send the report</button><button type="button" class="ghost" data-a="eodClear">Start over</button></div>`}`;
+}
+function eodSend(){
+ const r=eodGet();ui.eodTry=1;const errs=eodCheck(r);if(errs.length){toast(errs[0]);return false}
+ const day=r.day||today(),start=new Date(day+'T'+r.arr),end=new Date(day+'T'+r.left),made=[];
+ for(const ln of r.lines.filter(l=>eodWork(l))){
+  const work=eodWork(ln),units=ln.units.filter(u=>U(u)),w={id:uid(),title:work,loc:r.loc,units,date:day,who:S.me,urgent:false,status:'todo',checks:{},hours:'',parts:[],notes:'',eod:1,...(WT[work]?{wt:work}:{}),
+   tasks:[{t:work+(units.length?': '+units.map(u=>U(u).tag).join(', '):''),done:true,by:S.me,...(units.length?{u:units.slice()}:{})}],...(ln.note?{onote:ln.note}:{})};
+  units.forEach(u=>{w.checks[u]={workDone:true,done:[work],...(ln.note?{note:ln.note}:{})}});
+  S.work.push(w);units.forEach(u=>{if(!unitLogged(w,u))w.checks[u].result='Good'});
+  const was=ui.cat,pc=ui.partCust;for(const p of ln.parts){ui.partCust=!!p.cust;ui.cat={t:{kind:'job',id:w.id,unit:units.length===1?units[0]:''},added:{},q:''};for(let k=0;k<(+p.qty||1);k++)catApply(p.name,p.sid||undefined);const last=w.parts.filter(x=>x.name===p.name);if(p.pn)last.forEach(x=>{if(!x.pn)x.pn=p.pn})}ui.cat=was;ui.partCust=pc;
+  const m=complete(w,true);if(m){S.work.splice(S.work.indexOf(w),1);toast(work+': '+m);return false}
+  w.doneOn=day;units.forEach(u=>{const h=U(u).history[0];if(h&&h.job===w.id)h.date=day});made.push(w)}
+ /* Hours: the times they put in, unless the clock already has them at this site that day. */
+ if(!myShifts(S.me,day).some(x=>x.loc===r.loc&&!x.eod)){const sh={id:uid(),who:S.me,date:day,start:start.toISOString(),end:end.toISOString(),breaks:[],loc:r.loc,eod:1},mid=new Date((+start+ +end)/2);
+  if(+r.lunch>0)sh.breaks.push({s:mid.toISOString(),e:new Date(+mid+r.lunch*6e4).toISOString(),k:'lunch'});if(+r.brk>0){const b0=new Date(+mid+(+r.lunch||0)*6e4);sh.breaks.push({s:b0.toISOString(),e:new Date(+b0+r.brk*6e4).toISOString(),k:'break'})}
+  sh.ticket={at:new Date().toISOString(),jobs:made.map(w=>({id:w.id,title:w.title,st:'Done',units:String(w.units.length),parts:w.parts.map(p=>(p.qty>1?p.qty+' × ':'')+p.name)})),warn:[],next:String(r.note||'').trim()||undefined,eod:1};S.shifts.push(sh)}
+ try{localStorage.removeItem(EODK+S.me)}catch(e){}ui.eod=null;ui.eodTry=0;save();toast('Report sent. '+made.length+' line'+(made.length>1?'s':'')+' for the office.');return true;
+}
 /* ----- Clock dialogs ----- */
 const clkBtn=(x,t,cls='')=>`<button type="button" class="${cls}" data-x="${x}">${t}</button>`;
 function clkBox(html,acts){const d=pwBox(html);d.querySelectorAll('[data-x]').forEach(b=>b.onclick=()=>{const f=(acts||{})[b.dataset.x];f?f(b,d):d.close()});return d}
@@ -4543,6 +4604,9 @@ function unfinishedOrders(office){
 function dayParts(w){
  const parts=(w.parts||[]).filter(p=>p.name&&Number(p.qty??1)>0);
  if(!parts.length)return '';
+ const ed=!viewing()&&!onOrder(w.id)&&!w.rep&&(boss()||w.who===S.me||w.doneBy===S.me);
+ if(ed)return `<div class="dparts"><div class="f">${parts.some(p=>p.req)?'Parts logged':'Parts used'}</div>${w.parts.map((p,i)=>!p.name||Number(p.qty??1)<=0?'':`<div class="dpart"><div class="dprow"><span class="dpn"><b>${esc(p.name)}</b>${p.owner==='cust'?'<small>Customer\'s, no charge</small>':p.req?'<small>Linked request</small>':''}</span>${p.fk||p.req?`<span class="meta">× ${esc(String(p.qty??1))}</span>`:`<span class="pstep sm"><button type="button" class="pst-m" data-a="ptQty" data-v="${esc(w.id)}|${i}|-1" aria-label="One less ${esc(p.name)}">−</button><span class="pst-n"><b>${esc(String(p.qty??1))}</b></span><button type="button" class="pst-p" data-a="ptQty" data-v="${esc(w.id)}|${i}|1" aria-label="One more ${esc(p.name)}">+</button></span>`}${B('rmPart','Remove','ghost sm',w.id+'|'+i)}</div>
+  ${p.owner==='cust'||p.fk?'':`<details class="dpcost"${(p.cost!=null&&p.cost!=='')||picsOf(p).length?' open':''}><summary>${p.cost!=null&&p.cost!==''?'Cost '+esc(money(p.cost))+' each':'Add cost or receipt'}${picsOf(p).length?' · receipt added':''}</summary><label class="f">What it cost, each<input id="pc-${esc(w.id)}-${i}" type="number" inputmode="decimal" step="0.01" min="0" data-pcost="${esc(w.id)}|${i}" value="${esc(p.cost??'')}" placeholder="$"></label>${picStrip('p|'+w.id+'|'+i,p,{label:p.name+' receipt',addText:'Add receipt photo',sm:1})}</details>`}</div>`).join('')}</div>`;
  return `<div class="meta"><b>${parts.some(p=>p.req)?'Parts logged':'Parts used'}</b> · ${parts.map(p=>esc(String(p.qty??1))+' × '+esc(p.name)+(p.req?' (linked request)':'')).join(', ')}</div>`
 }
 function dayFinished(w){
@@ -4554,7 +4618,7 @@ function vMine(){
  const d=today(),now=S.work.filter(w=>w.who===S.me&&w.status!=='done'&&(w.date<=d||w.status==='doing')).sort((a,b)=>(b.status==='doing')-(a.status==='doing')||Number(!!b.urgent)-Number(!!a.urgent)||a.date.localeCompare(b.date));
  const done=S.work.filter(w=>w.status==='done'&&w.doneOn===d&&(w.doneBy||w.who)===S.me);
  return `<div class="row between daytitle"><div><h1>My day</h1><div class="meta">${short(d)} · ${now.length} left · ${done.length} done</div></div>${B('task',I.plus+'New task','icon ghost')}</div>
- ${clockCard(true)}${retBox()}${asgBox(true)}${reviewBox()}${pendBox('home')}
+ ${clockCard(true)}${viewing()?'':`<div class="eodcta"><span><b>Not on a schedule today?</b><span class="meta" style="display:block">Put in everything you did at once.</span></span>${B('eodOpen','End-of-day report','sm')}</div>`}${retBox()}${asgBox(true)}${reviewBox()}${pendBox('home')}
  ${now.length?'<h2 class="daylabel">Checklist</h2>'+now.map(w=>w.walk?`<div class="hint">${B('wopen','Continue walk-through','primary',w.id)} ${esc(L(w.loc).name)} · ${w.units.length} checked</div>`:dayCard(w,w.status==='doing')).join(''):`<div class="empty">${done.length?'All caught up for today.':'No jobs assigned for today.'}</div>`}
  ${done.length?'<h2 class="daylabel">Done today</h2>'+done.map(dayFinished).join(''):''}`;
 }
@@ -4747,7 +4811,7 @@ function quickForm(has){
 /* ===== Photos: several per unit, per task and per job ===== */
 const PIC_MAX=8;
 const picsOf=o=>o?[...(o.photo?[{src:o.photo}]:[]),...(Array.isArray(o.pics)?o.pics:[])].filter(p=>p&&p.src):[];
-function picObj(key){const[k,w,x]=String(key).split('|'),j=WK(w);if(!j)return null;if(k==='c')return ck(j,x);if(k==='t')return (j.tasks||[])[+x]||null;return j}
+function picObj(key){const[k,w,x]=String(key).split('|'),j=WK(w);if(!j)return null;if(k==='c')return ck(j,x);if(k==='t')return (j.tasks||[])[+x]||null;if(k==='p')return (j.parts||[])[+x]||null;return j}
 function picStrip(key,o,opt){opt=opt||{};const ps=picsOf(o),lock=opt.lock,add=!lock&&opt.add!==false&&ps.length<PIC_MAX,lab=opt.label||'this';if(!ps.length&&!add)return '';
  return `<div class="pstrip${opt.sm?' sm':''}">${ps.map((p,i)=>`<div class="pthumb"><img class="ph" src="${th(p.src)}" data-full="${p.src}" alt="Photo ${i+1} of ${esc(lab)}" loading="lazy">${lock?'':`<button type="button" class="prm" data-a="picRm" data-v="${esc(key)}|${i}" aria-label="Remove photo ${i+1} of ${esc(lab)}">×</button>`}</div>`).join('')}${add?`<label class="padd">${I.cam}<span>${ps.length?'Add more':esc(opt.addText||'Add photos')}</span><input type="file" accept="image/*" multiple data-pics="${esc(key)}" aria-label="Add photos of ${esc(lab)}"></label>`:''}</div>`}
 async function addPics(key,files){const o=picObj(key);if(!o)return;{const gj=WK(String(key).split('|')[1]);if(goneJob(gj)){const k_=keptAll()[gj.id];keepEdit(gj.id,'pic:x',((k_&&+k_['pic:x'])||0)+files.length);goneT=0;goneSay(gj);render();return}}const room=PIC_MAX-picsOf(o).length;if(room<=0){toast('Up to '+PIC_MAX+' photos each. Remove one to add another.');return}
@@ -5271,25 +5335,37 @@ async function makeOrders(o){
 /* ===== Ready for orders: what techs marked done, grouped the way it gets invoiced (tech, customer, day), for the office to turn into orders ===== */
 const canMakeOrders=()=>(role()==='admin'||role()==='office')&&canSched()&&!viewing();
 // Hours for a tech's day at one site, from the clock: time clocked in at that site, or time on the clock with no site when it was the only site that day. Otherwise the office types them.
-const clkHoursFor=(who,day,loc,multi)=>{if(!clockOn())return '';const all=myShifts(who,day),at=all.filter(x=>x.loc&&x.loc===loc),use=at.length?at:multi?[]:all.filter(x=>!x.loc&&x.kind!=='drive'),ms=use.length?totMs(use):0;return ms>0?String(Math.ceil(ms/18e5)/2):''};
+const clkHoursFor=(who,day,loc,multi)=>{if(!clockOn()&&!myShifts(who,day).some(x=>x.eod&&x.loc===loc))return '';const all=myShifts(who,day),at=all.filter(x=>x.loc&&x.loc===loc),use=at.length?at:multi?[]:all.filter(x=>!x.loc&&x.kind!=='drive'),ms=use.length?totMs(use):0;return ms>0?String(Math.ceil(ms/18e5)/2):''};
+/* One card per site visit: every tech who finished work at that site that day, so a crew's work can go on one invoice. */
 function readyGroups(){
  const g={};
- S.work.filter(w=>w.loc&&w.status==='done'&&!w.rep&&!onOrder(w.id)&&!w.planOf).forEach(w=>{const who=w.doneBy||w.who||'',k=who+'|'+w.loc+'|'+(w.doneOn||'');(g[k]=g[k]||{k,who,loc:w.loc,day:w.doneOn||today(),jobs:[]}).jobs.push(w)});
- return Object.values(g).map(x=>{const sites=new Set(S.work.filter(w=>(w.doneBy||w.who)===x.who&&w.doneOn===x.day&&w.loc).map(w=>w.loc));x.clk=clkHoursFor(x.who,x.day,x.loc,sites.size>1);x.known=x.jobs.reduce((a,w)=>a+(+w.hours||0),0);return x}).sort((a,b)=>String(a.day).localeCompare(String(b.day))||String(L(a.loc).name).localeCompare(String(L(b.loc).name)));
+ S.work.filter(w=>w.loc&&w.status==='done'&&!w.rep&&!onOrder(w.id)&&!w.planOf).forEach(w=>{const who=w.doneBy||w.who||'',day=w.doneOn||today(),k=w.loc+'|'+day;const x=g[k]=g[k]||{k,loc:w.loc,day,jobs:[],by:{}};x.jobs.push(w);(x.by[who]=x.by[who]||[]).push(w)});
+ return Object.values(g).map(x=>{x.techs=Object.entries(x.by).map(([who,jobs])=>{const sites=new Set(S.work.filter(w=>(w.doneBy||w.who)===who&&w.doneOn===x.day&&w.loc).map(w=>w.loc));return {who,jobs,clk:clkHoursFor(who,x.day,x.loc,sites.size>1),known:jobs.reduce((a,w)=>a+(+w.hours||0),0)}});
+  x.who=x.techs[0].who;x.clk=x.techs.length===1?x.techs[0].clk:'';x.known=x.jobs.reduce((a,w)=>a+(+w.hours||0),0);x.dup=rdyDups(x);return x}).sort((a,b)=>String(a.day).localeCompare(String(b.day))||String(L(a.loc).name).localeCompare(String(L(b.loc).name)));
 }
+/* The same unit and work, or the same part, put in by more than one tech at one visit. */
+const wkKey=w=>nk(w.wt||String(w.title||'').replace(/\s*\(.*\)$/,''));
+function rdyDups(x){if(x.techs.length<2)return {u:[],p:[]};const U_={},P_={};
+ x.jobs.forEach(w=>{const who=w.doneBy||w.who||'';w.units.forEach(u=>{const k=u+'|'+wkKey(w);(U_[k]=U_[k]||[]).push({w,who})});(w.parts||[]).forEach((p,i)=>{if(!p.name||p.fk||Number(p.qty??1)<=0)return;const k=nk(p.name)+'|'+(p.owner==='cust'?'c':'');(P_[k]=P_[k]||[]).push({w,who,i,p})})});
+ const multi=a=>new Set(a.map(y=>y.who)).size>1;
+ return {u:Object.entries(U_).filter(([,a])=>multi(a)).map(([k,a])=>({u:k.split('|')[0],list:a})),p:Object.values(P_).filter(multi).map(a=>({name:a[0].p.name,list:a}))}}
 // The tech's clock-out ticket for that site and day, if they clocked out with one.
-const rdyTicket=x=>{const ts=myShifts(x.who,x.day).filter(sh=>sh.loc===x.loc&&sh.ticket);if(!ts.length)return '<div class="meta">No clock-out ticket for this visit.</div>';const t=ts[ts.length-1].ticket,nx=(t.need&&t.need.length?`<div class="meta"><b>Parts to order:</b> ${t.need.map(x=>esc((x.qty>1?x.qty+' × ':'')+x.name+(x.pn?' (item '+x.pn+')':''))).join(', ')}</div>`:'')+(t.next?`<div class="meta"><b>For next time:</b> ${esc(t.next)}</div>`:'');return nx+(t.warn&&t.warn.length?`<div class="hint warnh"><b>Clock-out ticket ${esc(fmtT(t.at))}</b>${t.warn.slice(0,4).map(w=>`<div>${esc(w)}</div>`).join('')}${t.warn.length>4?'<div>and '+(t.warn.length-4)+' more</div>':''}</div>`:`<div class="meta">Clock-out ticket ${esc(fmtT(t.at))}: everything marked.</div>`)};
-const rdyHrs=x=>(ui.rdh||{})[x.k]??(x.clk||(x.known?String(x.known):''));
+const rdyTicket=(x,who)=>{const ts=myShifts(who||x.who,x.day).filter(sh=>sh.loc===x.loc&&sh.ticket);if(!ts.length)return clockOn()?'<div class="meta">No clock-out ticket for this visit.</div>':'';const t=ts[ts.length-1].ticket,nx=(t.need&&t.need.length?`<div class="meta"><b>Parts to order:</b> ${t.need.map(x=>esc((x.qty>1?x.qty+' × ':'')+x.name+(x.pn?' (item '+x.pn+')':''))).join(', ')}</div>`:'')+(t.next?`<div class="meta"><b>For next time:</b> ${esc(t.next)}</div>`:'');return nx+(t.warn&&t.warn.length?`<div class="hint warnh"><b>Clock-out ticket ${esc(fmtT(t.at))}</b>${t.warn.slice(0,4).map(w=>`<div>${esc(w)}</div>`).join('')}${t.warn.length>4?'<div>and '+(t.warn.length-4)+' more</div>':''}</div>`:`<div class="meta">Clock-out ticket ${esc(fmtT(t.at))}: everything marked.</div>`)};
+const rdyHrsT=(x,t)=>(ui.rdh||{})[x.k+'|'+t.who]??(x.techs.length===1?(ui.rdh||{})[x.k]:undefined)??(t.clk||(t.known?String(t.known):''));
+const rdyHrs=x=>{if(x.techs.length===1)return rdyHrsT(x,x.techs[0]);const n=x.techs.reduce((a,t)=>a+(+rdyHrsT(x,t)||0),0);return n?String(n):''};
 function readyCard(){
  if(!canMakeOrders())return '';const gs=readyGroups();if(!gs.length)return '';
  const lim=ui.rdAll?999:8;
  const one=x=>{const l=L(x.loc),isAg=BL(x.loc).bill==='contract',n=Object.keys(submissionGroups(planSplit(x.jobs))).length,ph=picCount(x.jobs.map(w=>w.id)),h=rdyHrs(x),parts=x.jobs.flatMap(w=>w.parts||[]);
   const jl=w=>{const t=w.tasks||[],u=w.units.map(i=>U(i)?.tag+': '+(visitFinding(w.checks[i])));return `<div class="osub"><b>${esc(w.title)}</b>${t.length?`<span class="meta" style="display:block">${t.filter(q=>q.done).length} of ${t.length} tasks done${t.some(q=>!q.done)?' · the rest carried over':''}</span>`:''}${u.length?`<span class="meta" style="display:block">${esc(u.slice(0,6).join(' · '))}${u.length>6?' and '+(u.length-6)+' more':''}</span>`:''}${w.onote?`<span class="meta" style="display:block">Tech note: ${esc(w.onote)}</span>`:''}${isAg?`<label class="check"><input id="rx-${w.id}" type="checkbox" data-oxb="${w.id}"${w.xb?' checked':''}>Extra work, not covered by the agreement</label>${w.xb?`<input id="rxh-${w.id}" type="number" inputmode="decimal" step="0.25" min="0" data-oxh="${w.id}" value="${esc(String(w.hours||''))}" aria-label="Hours on this extra work" placeholder="Hours on this extra work">`:''}`:''}</div>`};
-  return `<div class="ocard rdy" id="rdy-${esc(x.k)}"><div class="ohead"><span><span class="wtitle">${esc(l.name)}${l.site?' · '+esc(l.site):''}</span><span class="meta" style="display:block">${esc(fName(P(x.who))||'Tech')} · ${esc(dayLabel(x.day,true))} · ${x.jobs.length} job${x.jobs.length>1?'s':''}${ph?' · '+ph+' photo'+(ph>1?'s':''):''}${parts.length?' · parts: '+esc(parts.map(p=>(p.qty>1?p.qty+' × ':'')+p.name+(p.owner==='cust'?' (customer\'s, no charge)':'')).join(', ')):''}</span></span></div>
-  ${x.jobs.map(jl).join('')}${rdyTicket(x)}
-  <label class="f" for="rdh-${esc(x.k)}">Hours${x.clk?' · from the clock':x.known?' · from the jobs':''}</label><input id="rdh-${esc(x.k)}" type="number" inputmode="decimal" step="0.25" min="0" data-rdh="${esc(x.k)}" value="${esc(h)}" placeholder="Hours on site">${!x.clk&&!x.known?'<div class="meta">No clock time at this site that day. Type the hours.</div>':''}
+  const many=x.techs.length>1,inv=w=>x.jobs.length>1&&!w.planOf?`<div class="rdinv"><span class="meta">Invoice</span>${['A','B','C','D'].map(k=>B('rdyInv',k,'chip sm'+((w.inv||'A')===k?' on':''),w.id+'|'+k)).join('')}</div>`:'';
+  const tn=who=>fName(P(who))||'Tech',dup=x.dup.u.length||x.dup.p.length?`<div class="hint warnh"><b>Put in by more than one tech</b><div class="meta">Check these so they aren't billed twice.</div>${x.dup.u.map(d=>`<div class="rddup"><span>${esc(U(d.u)?.tag||'Unit')} · ${esc(d.list[0].w.title)}: ${esc(andJoin([...new Set(d.list.map(y=>tn(y.who)))]))}</span>${d.list.slice(1).map(y=>B('rdyDropU','Take off '+esc(tn(y.who))+"'s",'ghost sm',y.w.id+'|'+d.u)).join('')}</div>`).join('')}${x.dup.p.map(d=>`<div class="rddup"><span>${esc(d.name)}: ${d.list.map(y=>esc(tn(y.who))+' '+esc(String(y.p.qty??1))).join(', ')}</span>${d.list.slice(1).map(y=>B('rdyDropP','Take off '+esc(tn(y.who))+"'s",'ghost sm',y.w.id+'|'+y.i)).join('')}</div>`).join('')}</div>`:'';
+  const hrsIn=(t,id,key)=>`<label class="f" for="${id}">${many?esc(tn(t.who))+' · hours':'Hours'}${t.clk?' · from the clock':t.known?' · from the jobs':''}</label><input id="${id}" type="number" inputmode="decimal" step="0.25" min="0" data-rdh="${esc(key)}" value="${esc(rdyHrsT(x,t))}" placeholder="Hours on site">${!t.clk&&!t.known?'<div class="meta">No clock or report time at this site that day. Type the hours.</div>':''}`;
+  return `<div class="ocard rdy" id="rdy-${esc(x.k)}"><div class="ohead"><span><span class="wtitle">${esc(l.name)}${l.site?' · '+esc(l.site):''}</span><span class="meta" style="display:block">${esc(andJoin(x.techs.map(t=>tn(t.who))))} · ${esc(dayLabel(x.day,true))} · ${x.jobs.length} job${x.jobs.length>1?'s':''}${ph?' · '+ph+' photo'+(ph>1?'s':''):''}${parts.length?' · parts: '+esc(parts.map(p=>(p.qty>1?p.qty+' × ':'')+p.name+(p.owner==='cust'?' (customer\'s, no charge)':'')).join(', ')):''}</span></span></div>
+  ${x.jobs.length>1?`<div class="meta">Each line goes on invoice A unless you pick another letter. Lines with the same letter share one invoice${many?', even from different techs':''}.</div>`:''}${dup}
+  ${many?x.techs.map((t,ti)=>`<div class="rdtech"><div class="f">${esc(tn(t.who))}</div>${t.jobs.map(w=>jl(w)+inv(w)).join('')}${rdyTicket(x,t.who)}${hrsIn(t,'rdh-'+x.k+'-'+ti,x.k+'|'+t.who)}</div>`).join(''):x.jobs.map(w=>jl(w)+inv(w)).join('')+rdyTicket(x)+hrsIn(x.techs[0],'rdh-'+x.k,x.k)}
   <div class="row">${B('rdyMake',n>1?'Make the '+n+' orders':'Make the order','primary grow',x.k)}${x.jobs.length===1?B('work','Open job','ghost',x.jobs[0].id):''}</div></div>`};
- return `<div class="card nextcard rdycard"><h2>Ready for orders · ${gs.length}</h2><div class="meta">What techs marked done, grouped by tech, customer and day. Check the hours, then make the order. Each one gets its draft invoice the usual way.</div>
+ return `<div class="card nextcard rdycard"><h2>Ready for orders · ${gs.length}</h2><div class="meta">What techs marked done, one card per site and day with everyone who worked there. Check the hours, then make the order. Each one gets its draft invoice the usual way.</div>
  ${gs.slice(0,lim).map(one).join('')}${gs.length>lim?B('rdAll','Show all '+gs.length,'ghost sm'):''}${gs.length>1?`<div class="row">${B('rdyAll','Make all '+gs.length,'ghost grow')}</div>`:''}</div>`;
 }
 async function rdyMake(keys,btn){
@@ -5297,8 +5373,12 @@ async function rdyMake(keys,btn){
  const made=[];
  try{for(const k of keys){const x=readyGroups().find(g=>g.k===k);if(!x)continue;
   if(x.jobs.some(w=>w.status!=='done'||w.rep||onOrder(w.id)))continue;
-  made.push(...await makeOrders({ids:x.jobs.map(w=>w.id),by:x.who,day:x.day,hrs:rdyHrs(x),notes:'',fu:[],title:'',office:true}));
-  if(ui.rdh)delete ui.rdh[k]}}
+  let hrs=rdyHrs(x),notes='';
+  if(x.techs.length>1){/* each tech's hours go on their own lines, so pay and the invoice add up */
+   x.techs.forEach(t=>{const h=+rdyHrsT(x,t)||0,known=t.jobs.reduce((a,w)=>a+(+w.hours||0),0),open=t.jobs.filter(w=>!(+w.hours>0));if(h>known&&open.length){const c=Math.round((h-known)*100),each=Math.floor(c/open.length);open.forEach((w,i)=>w.hours=String((each+(i<c-each*open.length?1:0))/100))}});
+   notes='Crew: '+x.techs.map(t=>(fName(P(t.who))||'Tech')+' '+(rdyHrsT(x,t)||'?')+' hr').join(', ');hrs=''}
+  made.push(...await makeOrders({ids:x.jobs.map(w=>w.id),by:x.who,day:x.day,hrs,notes,fu:[],title:'',office:true}));
+  if(ui.rdh)Object.keys(ui.rdh).forEach(q=>{if(q===k||q.startsWith(k+'|'))delete ui.rdh[q]})}}
  finally{ui.rdBusy=false}
  toast(made.length?(made.length>1?'Orders ':'Order ')+made.map(r=>r.no).join(', ')+' made. The draft invoices are in the list.':'Nothing new to make. Those jobs are already on an order.');save();render();
 }
@@ -8651,10 +8731,10 @@ function shCat(){const c=ui.cat,t=c.t,u=t.unit&&U(t.unit),q=c.q.trim(),job=t.kin
  const quick=unitQuick(u),hits=q?partFind(q,60):[],hk=new Set(hits.map(nk));
  const cat=CATALOG.find(x=>x[0]===c.c),grp=cat&&(cat[1].find(x=>x[0]===c.g)||cat[1][0]);
  const short=n=>n.replace(/ belt$/,'').replace(/ pleated filter$/,'');
- const unOk=t.kind==='job'||t.kind==='qx'||t.kind==='need',minus=(a,v,n)=>unOk?`<button type="button" class="pminus" data-a="${a}" data-v="${esc(v)}" aria-label="Take one ${esc(n)} off">−</button>`:'';
- const chip=n=>{const ss=PDB.sameSize(n),b=`<button type="button" class="pchip${c.added[n]?' on':''}" data-a="catPick" data-v="${esc(n)}"${ss?` title="Same size as ${esc(ss)}"`:''}>${esc(short(n))}${c.added[n]?' ×'+c.added[n]:''}</button>`;return c.added[n]&&unOk?`<span class="pwrap">${b}${minus('catUnpick',n,n)}</span>`:b};
+ const unOk=t.kind==='job'||t.kind==='qx'||t.kind==='need'||t.kind==='eod',minus=(a,v,n)=>unOk?`<button type="button" class="pminus" data-a="${a}" data-v="${esc(v)}" aria-label="Take one ${esc(n)} off">−</button>`:'';
+ const chip=n=>{const ss=PDB.sameSize(n);if(c.added[n]&&unOk)return `<span class="pstep"><button type="button" class="pst-m" data-a="catUnpick" data-v="${esc(n)}" aria-label="Take one ${esc(n)} off">−</button><span class="pst-n"><b>${esc(short(n))}</b><small>${c.added[n]} picked</small></span><button type="button" class="pst-p" data-a="catPick" data-v="${esc(n)}" aria-label="One more ${esc(n)}">+</button></span>`;return `<button type="button" class="pchip${c.added[n]?' on':''}" data-a="catPick" data-v="${esc(n)}"${ss?` title="Same size as ${esc(ss)}"`:''}>${esc(short(n))}${c.added[n]?' ×'+c.added[n]:''}</button>`};
  const srow=s=>{const ss=PDB.sameSize(s.name),k='s:'+s.id;return `<button type="button" class="phave${c.added[k]?' on':''}" data-a="catPickS" data-v="${s.id}"><span class="phn"><b>${esc(s.name)}</b>${s.pn||ss?`<small>${esc([s.pn,ss&&'same as '+ss].filter(Boolean).join(' · '))}</small>`:''}</span><span class="phq">${s.qty}<small>${esc(plcName(s.place))}</small></span>${c.added[k]?`<span class="phx">×${c.added[k]}</span>`:''}</button>`;};
- const srow0=srow;const srowW=st=>{const k='s:'+st.id,b=srow0(st);return c.added[k]&&unOk?`<span class="pwrap pwide">${b}${minus('catUnpickS',st.id,st.name)}</span>`:b};
+ const srow0=srow;const srowW=st=>{const k='s:'+st.id,b=srow0(st);return c.added[k]&&unOk?`<span class="pwrap pwide">${b}<span class="pstep pst-v"><button type="button" class="pst-m" data-a="catUnpickS" data-v="${esc(st.id)}" aria-label="Take one ${esc(st.name)} off">−</button><button type="button" class="pst-p" data-a="catPickS" data-v="${esc(st.id)}" aria-label="One more ${esc(st.name)}">+</button></span></span>`:b};
  let body='';
  if(q){const have=catHave(hits).sort((a,b)=>hits.findIndex(n=>nk(n)===nk(a.name))-hits.findIndex(n=>nk(n)===nk(b.name))||plcRank(a.place)-plcRank(b.place)).slice(0,24),hn=new Set(have.map(s=>nk(s.name))),rest=hits.filter(n=>!hn.has(nk(n)));
   const known=PDB.same(q,[partPool()]),typed=canonPart(q),bare=/^[0-9.\/x+ -]+$/i.test(q);
@@ -8668,7 +8748,7 @@ function shCat(){const c=ui.cat,t=c.t,u=t.unit&&U(t.unit),q=c.q.trim(),job=t.kin
   ${shop.length?`<h2>In the shop</h2><div class="plist">${shop.slice(0,12).map(srowW).join('')}</div>${more?`<div class="meta">Search to find the other ${more}.</div>`:''}`:''}
   <h2>Browse the catalog</h2><div class="row">${CATALOG.map(([n])=>B('catC',n,'chip'+(c.c===n?' on':''),n)).join('')}</div>
   ${cat?`${cat[1].length>1?`<div class="row">${cat[1].map(([g])=>B('catG',g,'chip sm'+(grp[0]===g?' on':''),g)).join('')}</div>`:''}<div class="pgrid${c.c==='Belts'?' belts':''}">${grp[1].map(chip).join('')}</div>`:''}`}
- return `<div class="wtop"><div><h1>Pick a part</h1><div class="meta">${t.label?esc(t.label):''}${t.many?' · tap more than one, then Done. Tap − to take one off':''}</div></div>${B('catDone',t.many?'Done':'Close','ghost')}</div>${job?`<div class="segsm">${B('catOwn','Ours',ui.partCust?'':'on','')}${B('catOwn','Customer\'s',ui.partCust?'on':'','c')}</div>`:''}
+ return `<div class="wtop"><div><h1>Pick a part</h1><div class="meta">${t.label?esc(t.label):''}${t.many?' · tap more than one, then Done. Tap − to take one off':''}</div></div>${B('catDone',t.many?'Done':'Close','ghost')}</div>${job||t.kind==='eod'?`<div class="segsm">${B('catOwn','Ours',ui.partCust?'':'on','')}${B('catOwn','Customer\'s',ui.partCust?'on':'','c')}</div>`:''}
  <input id="catq" type="search" placeholder="Search, like 240, 45/5, 20x25 or A42" value="${esc(c.q)}" data-catq="1" aria-label="Search parts">
  ${body}`}
 /* A part used on a job that is not on the inventory list yet: add it (none on hand, kept at the shop) so the office can check it. */
@@ -8679,12 +8759,14 @@ function catUnpick(n,sid){const c=ui.cat,t=c&&c.t,ak=sid?'s:'+sid:n;if(!t||!c.ad
   const p=w.parts[i],q=+p.qty||1,tk=+p.took||0,st=p.stock&&S.stock.find(x=>x.id===p.stock),back=m=>{if(st&&m>0){st.qty+=m;invLog(st,{d:m,job:w.id,kind:'return',why:'Taken off in the parts picker'})}};
   if(q<=1){back(tk);w.parts.splice(i,1)}else{if(tk>=q){back(1);p.took=tk-1}p.qty=q-1}}
  else if(t.kind==='qx'){const i=ui.qx.parts.findIndex(p=>p.name===n);if(i<0)return;const p=ui.qx.parts[i];if((p.qty||1)>1)p.qty=(p.qty||1)-1;else ui.qx.parts.splice(i,1)}
+ else if(t.kind==='eod'){const ln=eodGet().lines[+t.line],i=ln?ln.parts.findIndex(p=>p.name===n&&(p.sid||'')===(sid||'')):-1;if(i<0)return;if((ln.parts[i].qty||1)>1)ln.parts[i].qty--;else ln.parts.splice(i,1);eodSave()}
  else if(t.kind==='need'){const sh=activeShift(S.me),nd=sh&&sh.need||[],i=nd.findIndex(p=>p.name===n&&!p.req);if(i<0)return;if((nd[i].qty||1)>1)nd[i].qty--;else nd.splice(i,1)}
  else return;
  c.added[ak]--;if(c.added[ak]<=0)delete c.added[ak];toast('Took one '+n+' off')}
 function catApply(n,sid){const t=ui.cat.t,ak=sid?'s:'+sid:n;ui.cat.added[ak]=(ui.cat.added[ak]||0)+1;notePart(n);let nw=null;
  if(t.kind==='job'){const w=WK(t.id),cu=!!ui.partCust,ex=w.parts.find(p=>p.name===n&&!p.purchase&&!p.fk&&(p.owner==='cust')===cu&&(!p.stock||p.took===(+p.qty||1)&&(S.stock.find(q=>q.id===p.stock)?.qty||0)>0));if(ex){const i=w.parts.indexOf(ex),sid=ex.stock;ex.qty=(ex.qty||1)+1;if(sid){const s=S.stock.find(q=>q.id===sid);if(s&&s.qty>0){s.qty--;invLog(s,{d:-1,job:w.id,kind:'use'});ex.took=(+ex.took||0)+1}}}else{w.parts.push(cu?{name:n,qty:1,unit:t.unit||undefined,owner:'cust',cost:0}:{name:n,qty:1,unit:t.unit||undefined});if(sid&&!cu&&S.stock.some(q=>q.id===sid&&q.qty>0))pfSet(w,w.parts.length-1,sid);else pfAuto(w,w.parts.length-1)}if(!cu)nw=invEnsure(n,w.id)}
  else if(t.kind==='qx'){const ex=ui.qx.parts.find(p=>p.name===n);if(ex)ex.qty=(ex.qty||1)+1;else ui.qx.parts.push({name:n,qty:1})}
+ else if(t.kind==='eod'){const ln=eodGet().lines[+t.line];if(!ln)return;const st=sid&&S.stock.find(q=>q.id===sid),pn=(st&&st.pn)||PDB.pnOf(n)||'',cu=!!ui.partCust,ex=ln.parts.find(p=>p.name===n&&(p.sid||'')===(sid||'')&&!!p.cust===cu);if(ex)ex.qty=(ex.qty||1)+1;else ln.parts.push({name:n,qty:1,...(sid?{sid}:{}),...(pn?{pn}:{}),...(cu?{cust:1}:{})});eodSave()}
  else if(t.kind==='need'){const sh=activeShift(S.me);if(!sh)return;const nd=sh.need=sh.need||[],st=sid&&S.stock.find(q=>q.id===sid),pn=(st&&st.pn)||(S.stock.find(q=>invKey(q.name)===invKey(n))||{}).pn||PDB.pnOf(n)||'',ex=nd.find(p=>p.name===n&&!p.req);if(ex)ex.qty=(ex.qty||1)+1;else nd.push(pn?{name:n,qty:1,pn}:{name:n,qty:1})}
  else{if(t.kind==='diag'){const x=ui.dg.comp[t.key];if(x)x.part=n}else if(t.kind==='req')ui.pr.item=n;else if(t.kind==='stock')ui.st.name=n;else if(t.kind==='pur'){ui.pu.lines.push({desc:n,qty:1,amt:'',mine:false})}else if(t.kind==='rv'){ui.rv.name=n}
   sheet=ui.catBack;ui.catBack=null;if(sheet)sheet.fresh=0;return}
@@ -8705,7 +8787,7 @@ function catClick(a,v){
   }
  }
  switch(a){
- case 'catOpen':{const[k,id,un]=v.split('|');const T={job:{kind:'job',id,unit:un||(WK(id)?.units.length===1?WK(id).units[0]:''),many:true,label:'Adds to '+(WK(id)?.title||'the job')},qx:{kind:'qx',many:true,label:'Adds to this order',unit:Object.keys(ui.qx?.units||{})[0]},diag:{kind:'diag',key:id,unit:ui.dg?.u,label:'For the diagnosis'},req:{kind:'req',unit:ui.pr?.unit,label:'For the request'},stock:{kind:'stock',label:'For inventory'},rv:{kind:'rv',label:'Receiving into stock'},pur:{kind:'pur',label:'Adds a line'},need:{kind:'need',many:true,label:'Parts to order for next time'}}[k];
+ case 'catOpen':{const[k,id,un]=v.split('|');const T={job:{kind:'job',id,unit:un||(WK(id)?.units.length===1?WK(id).units[0]:''),many:true,label:'Adds to '+(WK(id)?.title||'the job')},qx:{kind:'qx',many:true,label:'Adds to this order',unit:Object.keys(ui.qx?.units||{})[0]},diag:{kind:'diag',key:id,unit:ui.dg?.u,label:'For the diagnosis'},req:{kind:'req',unit:ui.pr?.unit,label:'For the request'},stock:{kind:'stock',label:'For inventory'},rv:{kind:'rv',label:'Receiving into stock'},pur:{kind:'pur',label:'Adds a line'},need:{kind:'need',many:true,label:'Parts to order for next time'},eod:{kind:'eod',line:id,many:true,label:'Parts for '+((eodGet().lines[+id]||{}).work||'this work')}}[k];
   if(k==='diag'){const[si,ci]=[id,un],[sn,list]=dgSysD()[+si];T.key=sn+'::'+list[+ci]}catOpen(T);return 1}
  case 'catC':ui.cat.c=ui.cat.c===v?null:v;ui.cat.g=null;return 1;
  case 'catG':ui.cat.g=v;return 1;
@@ -9639,7 +9721,7 @@ function render_(){
  {const rk=S.me+'|'+role()+'|'+(me().acct_admin?1:0)+(me().it?1:0)+'|'+(viewing()?1:0);if(ui.rk&&ui.rk!==rk){ui.wsel=[];ui.bkDel=false;if(sheet&&sheet.k==='bulk')sheet=null}ui.rk=rk}
  if(!isCust()&&Date.now()-(ui.autoT||0)>6e4){ui.autoT=Date.now();try{track();if(autoSched())track(1)}catch(e){console.error(e)}}
  const tabs=tabsFor();
- if(![...tabs.map(t=>t[0]),'work','place','plan','team','day','walk','quotes','quote','parts','edits','survey','labels','cut','duct','train','ureport','chat','perms','tools','calc','clock','clockout'].includes(cur().v)||!tabs.some(t=>t[0]===stack[0].v))stack=[{v:home()}];
+ if(![...tabs.map(t=>t[0]),'work','place','plan','team','day','walk','quotes','quote','parts','edits','survey','labels','cut','duct','train','ureport','chat','perms','tools','calc','clock','clockout','eod'].includes(cur().v)||!tabs.some(t=>t[0]===stack[0].v))stack=[{v:home()}];
  const c=cur();
  if(sheet&&sheet.k==='unit'&&!S.units.some(o=>o.id===sheet.id))sheet=null;
  /* Full-screen map: hide the app header and tabs. Leaving it puts the inline designer back the way it was. */
@@ -9651,7 +9733,7 @@ function render_(){
  const sy=document.getElementById('sync');if(S.demo)sy.innerHTML=`<div class="hint" style="margin-top:6px;background:var(--warn-soft);color:var(--warn)">${B('viewpick','Demo accounts','ghost sm')} · Sample data only${S.me!==S.real?' · acting as '+esc(me().name.split(' ')[0]):''}</div>`;else if(viewing())sy.innerHTML=`<div class="hint" style="margin-top:6px">Viewing as ${esc(me().name)} (${roleName(me().role)}). View only: nothing you tap is saved. <button type="button" class="ghost" data-a="backme">Back to me</button></div>`;else if(sy.querySelector('[data-a=backme]'))sy.innerHTML='';
  patch(navEl,'<div class="tabsin">'+tabs.map(([k,t,i])=>`<button type="button" class="tab${stack[0].v===k?' on':''}" data-a="tab" data-v="${k}"${stack[0].v===k?' aria-current="page"':''}>${I[i]}${t}${navBadge(k)}</button>`).join('')+'</div>');
  const prev=stack[stack.length-2];
- const body={equipment:equipmentPanel,parts:vParts,quotes:vQuotes,quote:()=>vQuote(c.a)+edLink('quotes',c.a),walk:()=>vWalk(c.a),team:vTeam,edits:()=>vEdits(c.a),reports:vReports,board:vBoard,sched:vSched,places:vPlaces,bills:vBills,mine:vMine,day:vDay,work:()=>vWork(c.a)+edLink('work',c.a),place:()=>vPlace(c.a)+edLink('locs',c.a),survey:()=>vSurvey(c.a),labels:()=>vLabels(c.a),cut:()=>vCut(c.a),tools:()=>vTools(),calc:()=>vCalc(c.a),duct:()=>vDuct(),train:()=>vTrain(),ureport:()=>vReport(c.a),chat:()=>vChat(c.a),perms:()=>vPerms(c.a),plan:()=>vPlan(c.a),clock:vClock,clockout:vClockOut}[c.v]();
+ const body={equipment:equipmentPanel,parts:vParts,quotes:vQuotes,quote:()=>vQuote(c.a)+edLink('quotes',c.a),walk:()=>vWalk(c.a),team:vTeam,edits:()=>vEdits(c.a),reports:vReports,board:vBoard,sched:vSched,places:vPlaces,bills:vBills,mine:vMine,day:vDay,work:()=>vWork(c.a)+edLink('work',c.a),place:()=>vPlace(c.a)+edLink('locs',c.a),survey:()=>vSurvey(c.a),labels:()=>vLabels(c.a),cut:()=>vCut(c.a),tools:()=>vTools(),calc:()=>vCalc(c.a),duct:()=>vDuct(),train:()=>vTrain(),ureport:()=>vReport(c.a),chat:()=>vChat(c.a),perms:()=>vPerms(c.a),plan:()=>vPlan(c.a),clock:vClock,clockout:vClockOut,eod:vEod}[c.v]();
  patch(pageEl,(prev&&c.v!=='plan'?`<button type="button" class="backbtn" data-a="back">${I.back}${prev.v==='place'?esc(L(prev.a).name):NAMES[prev.v]}</button>`:'')+locBar()+body);
  for(const btn of pageEl.querySelectorAll('.segrow [data-a=ot],.segsm [data-a=bmode],[data-a=range]'))btn.setAttribute('aria-pressed',String(btn.classList.contains('on')));
  mountMap();fsMount();
@@ -9835,6 +9917,22 @@ if(a==='chatLeave'){if(viewing())return;if(!confirm('Leave this chat? You will s
   case 'clockIn':clockInPick();return;
   case 'clockOut':clockOutFlow();return;
   case 'coGo':if(ui.coBusy)return;ui.coBusy=1;Promise.resolve(clockOutFlow(v)).finally(()=>{ui.coBusy=0});return;
+  case 'eodOpen':sheet=null;ui.eodTry=0;if(cur().v!=='eod')go('eod');break;
+  case 'eodWk':{const r=eodGet(),[i,k]=v.split('|'),ln=r.lines[+i];if(!ln)return;ln.work=k;eodSave();break}
+  case 'eodU':{const r=eodGet(),[i,u]=v.split('|'),ln=r.lines[+i];if(!ln)return;ln.units=ln.units.includes(u)?ln.units.filter(x=>x!==u):[...ln.units,u];eodSave();break}
+  case 'eodAll':{const r=eodGet(),ln=r.lines[+v];if(!ln)return;const all=eodUnits(r.loc).map(u=>u.id);ln.units=ln.units.length===all.length?[]:all;eodSave();break}
+  case 'eodAdd':{const r=eodGet();r.lines.push({work:'',other:'',units:[],parts:[],note:''});eodSave();break}
+  case 'eodRm':{const r=eodGet();r.lines.splice(+v,1);if(!r.lines.length)r.lines.push({work:'',other:'',units:[],parts:[],note:''});eodSave();break}
+  case 'eodLunch':{const r=eodGet();r.lunch=+v||0;eodSave();break}
+  case 'eodPq':{const r=eodGet(),[i,j,d]=v.split('|'),ln=r.lines[+i],p=ln&&ln.parts[+j];if(!p)return;p.qty=(+p.qty||1)+(+d);if(p.qty<1)ln.parts.splice(+j,1);eodSave();break}
+  case 'eodClear':{try{localStorage.removeItem(EODK+S.me)}catch(e){}ui.eod=null;ui.eodTry=0;break}
+  case 'eodSend':{if(viewing())return;if(eodSend()){stack=[{v:home()}];anim=true;scrollTo(0,0)}break}
+  case 'ptQty':{const[wid,i,d]=v.split('|'),w=WK(wid),p=w&&w.parts[+i];if(!p||viewing()||onOrder(wid)||p.fk||p.req)return;const q=+p.qty||1,st=p.stock&&S.stock.find(x=>x.id===p.stock);
+   if(+d>0){p.qty=q+1;if(st&&st.qty>0){st.qty--;invLog(st,{d:-1,job:w.id,kind:'use'});p.took=(+p.took||0)+1}}
+   else{if(q<=1){const tk=+p.took||0;if(st&&tk>0){st.qty+=tk;invLog(st,{d:tk,job:w.id,kind:'return',why:'Removed from the job'})}w.parts.splice(+i,1)}else{if(st&&(+p.took||0)>=q){st.qty++;invLog(st,{d:1,job:w.id,kind:'return',why:'One less on the job'});p.took=(+p.took||0)-1}p.qty=q-1}}break}
+  case 'rdyDropU':{const[wid,u]=v.split('|'),w=WK(wid);if(!w||!canMakeOrders()||onOrder(wid))return;w.units=w.units.filter(x=>x!==u);delete w.checks[u];(w.tasks||[]).forEach(t=>{if(t.u)t.u=t.u.filter(x=>x!==u)});toast((U(u)?.tag||'Unit')+' taken off '+(fName(P(w.doneBy||w.who))||'that tech')+"'s line");break}
+  case 'rdyDropP':{const[wid,i]=v.split('|'),w=WK(wid),p=w&&w.parts[+i];if(!p||!canMakeOrders()||onOrder(wid))return;const st=p.stock&&S.stock.find(x=>x.id===p.stock),tk=+p.took||0;if(st&&tk>0){st.qty+=tk;invLog(st,{d:tk,job:w.id,kind:'return',why:'Same part put in by another tech'})}w.parts.splice(+i,1);toast(p.name+' taken off '+(fName(P(w.doneBy||w.who))||'that tech')+"'s report");break}
+  case 'rdyInv':{const[wid,k]=v.split('|'),w=WK(wid);if(!w||!canMakeOrders()||onOrder(wid)||w.planOf)return;if(k==='A')delete w.inv;else w.inv=k;break}
   case 'coNeedQ':{const sh=activeShift(S.me),[i,d]=v.split('|'),x=sh&&(sh.need||[])[+i];if(!x||viewing()||x.req)return;x.qty=(+x.qty||1)+(+d);if(x.qty<1)sh.need.splice(+i,1);break}
   case 'coAddBrk':{const sh=activeShift(S.me);if(!sh||viewing())return;const[k,m]=v.split('|'),now=Date.now(),st=Math.max(+new Date(sh.start),now-(+m)*6e4);(sh.breaks=sh.breaks||[]).push({s:new Date(st).toISOString(),e:new Date(now).toISOString(),k,added:1});toast((PZK[k]||'Break')+' added');break}
   case 'coRmBrk':{const sh=activeShift(S.me),b=sh&&(sh.breaks||[])[+v];if(!b||!b.added||viewing())return;sh.breaks.splice(+v,1);break}
@@ -10068,6 +10166,8 @@ document.addEventListener('input',e=>{
  else if(t.dataset.lf){const[l,k]=t.dataset.lf.split('|');L(l)[k]=k==='flat'?+t.value||0:t.value}
  else if(t.dataset.note){const[w,u]=t.dataset.note.split('|');ck(WK(w),u).note=t.value}
  else if(t.dataset.coleft){ui.coLeft=t.value;return}
+ else if(t.dataset.eod){const r=eodGet(),k=t.dataset.eod;if(k.includes('|')){const[i,f]=k.split('|'),ln=r.lines[+i];if(ln)ln[f]=String(t.value).slice(0,300)}else if(k==='lunch'||k==='brk')r[k]=Math.max(0,parseInt(t.value)||0);else{const old=r[k];r[k]=t.value;if(k==='loc'&&old!==t.value)r.lines.forEach(l=>l.units=[])}eodSave();if(k==='loc'||k==='arr'||k==='left'||k==='brk')render();return}
+ else if(t.dataset.pcost){const[wid,i]=t.dataset.pcost.split('|'),p=(WK(wid)||{parts:[]}).parts[+i];if(p&&!viewing()&&!onOrder(wid)){if(t.value==='')delete p.cost;else p.cost=Math.max(0,+t.value||0)}}
  else if(t.dataset.cosh){const sh=activeShift(S.me);if(sh&&!viewing())sh.nextNote=t.value.slice(0,1000)}
  else if(t.dataset.w){const[w,k]=t.dataset.w.split('|');WK(w)[k]=t.value}
  else if(t.dataset.us){const[u,k]=t.dataset.us.split('|'),x=U(u);(x.specs=x.specs||{})[k]=t.value}
