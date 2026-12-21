@@ -57,6 +57,8 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 .rdtech{border-top:1px solid var(--line);margin-top:10px;padding-top:8px}.rddup{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;padding:4px 0}
 .pgrid span.pstep{display:flex;flex-direction:row;align-items:stretch;padding:0;color:inherit;font-size:inherit;min-height:46px}.pgrid span.pstep .pst-n{display:flex;flex-direction:row;align-items:center;justify-content:center;gap:6px;color:var(--navy);font-size:inherit}.pgrid span.pstep .pst-n b{font-size:17px}.pgrid span.pstep .pst-n small{font-size:13px;color:var(--btn);font-weight:700;background:var(--surface);border-radius:999px;padding:1px 8px}.pgrid span.pstep button{min-height:44px;height:auto}
 .eodsum{padding-top:10px}.eodsumr{display:flex;align-items:center;gap:10px}.eodok{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--good-soft);color:var(--good);font-weight:700;flex:none}.eodst{flex:1;display:flex;flex-direction:column;min-width:0}
+.eucount{position:sticky;top:calc(var(--top-h,60px) + 4px);z-index:2;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin:10px 0 6px;box-shadow:var(--shadow)}.eucn{font-size:15px}.eucn b{font-size:18px;color:var(--navy)}.eubar{height:6px;border-radius:6px;background:var(--line);overflow:hidden;margin:6px 0}.eubar i{display:block;height:100%;background:var(--btn);transition:width .15s}.eucount .row{gap:6px;margin:4px 0}
+.eugrp{margin-top:10px}.eugh{display:flex;align-items:center;gap:8px}.eugh .meta{flex:1}
 </style>
 </head>
 <body>
@@ -4426,6 +4428,17 @@ const eodMin=(t)=>{const m=/^(\d{1,2}):(\d{2})$/.exec(t||'');return m?+m[1]*60+ 
 function eodMins(r){const a=eodMin(r.arr),b=eodMin(r.left);if(a==null||b==null||b<=a)return null;return b-a}
 const eodUnits=loc=>S.units.filter(u=>u.loc===loc&&!u.retired&&!u.gone).sort((a,b)=>String(a.tag).localeCompare(String(b.tag),undefined,{numeric:true}));
 const eodWork=ln=>ln.work==='Other'?String(ln.other||'').trim():ln.work;
+/* Units grouped by their tag letters (SC, EF, RTU), with a live count and one tap to tick a whole group. */
+const eodPre=t=>String(t||'').replace(/[-\s]*\d.*$/,'').replace(/-$/,'')||String(t||'');
+function eodGrid(ln,i,us,wk,day){
+ const on=new Set(ln.units),grp={};us.forEach(u=>(grp[eodPre(u.tag)]=grp[eodPre(u.tag)]||[]).push(u));const gs=Object.entries(grp),n=ln.units.length,all=n===us.length;
+ const upIds=wk?ln.units.filter(u=>eodUp(U(u),wk,day).length):[],noUp=n-upIds.length;
+ const tile=u=>`<button type="button" class="eu${on.has(u.id)?' on':''}" data-a="eodU" data-v="${i}|${esc(u.id)}" aria-pressed="${on.has(u.id)}">${on.has(u.id)?'✓ ':''}${esc(u.tag)}</button>`;
+ const upTxt=!n?'Tick the units you did this on.':!wk?'':upIds.length===n?`All ${n} get their next ${esc(eodUpWord(wk))} date moved.`:upIds.length?`${upIds.length} get their next ${esc(eodUpWord(wk))} date moved. ${noUp} don't have one on a schedule yet, so they're logged as done.`:`They're logged as done. None of them has a ${esc(eodUpWord(wk))} schedule yet.`;
+ return `<div class="eucount" role="status"><div class="eucn"><b>${n} of ${us.length}</b> units ticked</div><div class="eubar"><i style="width:${us.length?Math.round(n/us.length*100):0}%"></i></div><div class="row">${all?'':B('eodAll',`Tick all ${us.length}`,'sm',i+'|all')}${n?B('eodAll','Clear','ghost sm',i+'|none'):''}</div>${upTxt?`<div class="meta">${upTxt}</div>`:''}</div>
+ ${gs.length>1?gs.map(([g,list])=>{const k=list.filter(u=>on.has(u.id)).length,full=k===list.length;return `<div class="eugrp"><div class="eugh"><b>${esc(g)}</b><span class="meta">${k} of ${list.length}</span>${B('eodGrp',full?'Clear '+esc(g):'All '+esc(g),'chip sm'+(full?' on':''),i+'|'+g)}</div><div class="eodunits">${list.map(tile).join('')}</div></div>`}).join(''):`<div class="eodunits">${us.map(tile).join('')}</div>`}`;
+}
+const eodUpWord=w=>/filter/i.test(w)?'filter':/coil/i.test(w)?'coil cleaning':/belt/i.test(w)?'belt':/drain/i.test(w)?'drain':/bearing|grease/i.test(w)?'grease':/pad/i.test(w)?'pad':w==='Preventive maintenance'?'upkeep':'upkeep';
 const eodNeedU=(r,l)=>eodUnits(r.loc).length&&!['Service call','Other','Inspection'].includes(l.work);
 function eodCheck(r){const e=[];if(!r.loc)e.push('Pick the site.');if(eodMin(r.arr)==null||eodMin(r.left)==null)e.push('Put in when you got there and when you left.');else if(eodMins(r)==null)e.push('The time you left has to be after the time you got there.');
  const ls=r.lines.filter(l=>eodWork(l));if(!ls.length)e.push('Add at least one kind of work you did.');
@@ -4440,8 +4453,8 @@ function vEod(){
   <div class="eodchips">${EOW.map(([k,n])=>B('eodWk',n,'chip'+(ln.work===k?' on':''),i+'|'+k)).join('')}${B('eodMore',more?'Fewer':'More work','chip'+(more&&!pre?' on':''),String(i))}</div>
   ${more?`<input id="eodq-${i}" type="search" data-eod="${i}|q" value="${esc(ln.q||'')}" placeholder="Search, like drain or capacitor" aria-label="Search work"><div class="eodchips">${eodMore(r.loc,ln.q).slice(0,10).map(t=>B('eodWk',esc(t),'chip sm'+(ln.work===t?' on':''),i+'|'+t)).join('')}</div>`:''}
   ${ln.work==='Other'?`<input id="eodo-${i}" data-eod="${i}|other" value="${esc(ln.other||'')}" placeholder="What you did, like Replaced a thermostat" aria-label="What you did">`:''}
-  ${us.length?`<div class="row between" style="margin-top:8px"><span class="f" style="margin:0">Units · ${ln.units.length} of ${us.length}</span>${B('eodAll',ln.units.length===us.length?'Clear':'All units','ghost sm',String(i))}</div><div class="eodunits">${us.map(u=>`<button type="button" class="eu${ln.units.includes(u.id)?' on':''}" data-a="eodU" data-v="${i}|${esc(u.id)}" aria-pressed="${ln.units.includes(u.id)}">${ln.units.includes(u.id)?'✓ ':''}${esc(u.tag)}</button>`).join('')}</div>`:r.loc?'<div class="meta">No units on file for this site.</div>':''}
-  ${upN?`<div class="meta">Updates upkeep dates on ${upN} unit${upN>1?'s':''}.</div>`:''}
+  ${us.length?eodGrid(ln,i,us,wk,r.day||today()):r.loc?'<div class="meta">No units on file for this site.</div>':''}
+
   ${ln.parts.length?`<ul class="coneed">${ln.parts.map((p,j)=>`<li><span class="cnn"><b>${esc(p.name)}</b><small>${p.cust?'Customer\'s, no charge':p.pn?'Item '+esc(p.pn):'No item number yet'}</small></span><span class="pstep sm"><button type="button" class="pst-m" data-a="eodPq" data-v="${i}|${j}|-1" aria-label="One less ${esc(p.name)}">−</button><span class="pst-n"><b>${+p.qty||1}</b></span><button type="button" class="pst-p" data-a="eodPq" data-v="${i}|${j}|1" aria-label="One more ${esc(p.name)}">+</button></span></li>`).join('')}</ul>`:''}
   <input id="eodn-${i}" data-eod="${i}|note" value="${esc(ln.note||'')}" placeholder="Note for this work (optional)" aria-label="Note for ${esc(wk||'this work')}">
   <div class="row">${B('catOpen',I.plus+(ln.parts.length?'More parts':'Parts used'),'icon ghost grow','eod|'+i)}${lock?'':B('eodDone','Done','primary grow',String(i))}</div></div>`};
@@ -9937,7 +9950,8 @@ if(a==='chatLeave'){if(viewing())return;if(!confirm('Leave this chat? You will s
   case 'eodDone':{const r=eodGet(),ln=r.lines[+v];if(!ln)return;const wk=eodWork(ln);if(!wk){toast('Pick what you did first.');return}if(eodNeedU(r,ln)&&!ln.units.length){toast('Tick the units you did it on.');return}ln.open=0;ln.more=0;eodSave();break}
   case 'eodEdit':{const r=eodGet();r.lines.forEach((l,j)=>{if(j!==+v&&eodWork(l))l.open=0});const ln=r.lines[+v];if(ln)ln.open=1;eodSave();break}
   case 'eodU':{const r=eodGet(),[i,u]=v.split('|'),ln=r.lines[+i];if(!ln)return;ln.units=ln.units.includes(u)?ln.units.filter(x=>x!==u):[...ln.units,u];eodSave();break}
-  case 'eodAll':{const r=eodGet(),ln=r.lines[+v];if(!ln)return;const all=eodUnits(r.loc).map(u=>u.id);ln.units=ln.units.length===all.length?[]:all;eodSave();break}
+  case 'eodAll':{const r=eodGet(),[i,how]=v.split('|'),ln=r.lines[+i];if(!ln)return;const all=eodUnits(r.loc).map(u=>u.id);ln.units=how==='none'?[]:how==='all'?all:(ln.units.length===all.length?[]:all);eodSave();break}
+  case 'eodGrp':{const r=eodGet(),[i,g]=v.split('|'),ln=r.lines[+i];if(!ln)return;const ids=eodUnits(r.loc).filter(u=>eodPre(u.tag)===g).map(u=>u.id),full=ids.every(x=>ln.units.includes(x));ln.units=full?ln.units.filter(x=>!ids.includes(x)):[...new Set([...ln.units,...ids])];eodSave();break}
   case 'eodAdd':{const r=eodGet();r.lines.forEach(l=>{if(eodWork(l))l.open=0});r.lines.push({work:'',other:'',units:[],parts:[],note:'',open:1});eodSave();break}
   case 'eodRm':{const r=eodGet();r.lines.splice(+v,1);if(!r.lines.length)r.lines.push({work:'',other:'',units:[],parts:[],note:'',open:1});eodSave();break}
   case 'eodLunch':{const r=eodGet();r.lunch=+v||0;eodSave();break}
