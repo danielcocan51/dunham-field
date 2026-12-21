@@ -1,0 +1,39 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Climate · Dunham Field</title>
+<style>*{box-sizing:border-box}body{margin:0;background:#f3f6f9;color:#162f4d;font:16px/1.5 system-ui}header{background:white;border-bottom:1px solid #dae3eb}main,header div{width:min(1040px,92%);margin:auto}header div,.row{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}header div{padding:18px 0}img{width:152px}a{color:#164d98}h1{font-size:clamp(24px,4vw,36px);line-height:1.15;letter-spacing:-.04em;margin:6px 0}h2{font-size:20px;margin:0 0 8px}p{color:#52667b;margin:5px 0 14px}.row{margin:32px 0 22px}article{background:white;padding:22px;border:1px solid #dce3ea;border-radius:16px}button,select{background:#163d66;color:white;font:inherit;font-weight:600;padding:10px 16px;border:0;border-radius:9px;cursor:pointer}button:disabled{opacity:.55}select{background:#eef4fa;color:inherit;width:100%;margin:6px 0 12px}small{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:#46648a}#cards{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(310px,100%),1fr));margin-bottom:32px}strong{font-size:32px}code{overflow-wrap:anywhere}li{margin:10px 0}article{min-width:0;overflow-wrap:anywhere}</style>
+<header><div><img src="logo-light.svg" alt="Dunham HVAC"><a href="/">Back to Field</a></div></header>
+<main><div class="row"><div><small>Climate · Read only</small><h1 id="heading">Pelican connection</h1></div><button id="refresh">Refresh</button></div>
+<p id="note" role="status">Checking access…</p><div id="cards"></div>
+<article hidden id="setup"><h2>Connect the shelter’s Pelican account</h2><p>Use an approved account with access to the Wildomar site. No thermostat settings will be changed.</p><ol><li>Open <a href="https://supabase.com/dashboard/project/ewhfdyasrnvrcicnorcv/functions/secrets" target="_blank" rel="noopener">Dunham’s Edge Function secrets</a> and add these three values.</li><li><code>AFV_PELICAN_HOST</code> — the shelter’s site hostname ending in .officeclimatecontrol.net, without https:// or a path.</li><li><code>AFV_PELICAN_EMAIL</code> and <code>AFV_PELICAN_PASSWORD</code> — the authorized site login.</li><li>Save, then return here and press Refresh. Match thermostats to surveyed units as they become available.</li></ol></article></main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script><script>
+const SB_URL='https://ewhfdyasrnvrcicnorcv.supabase.co',SB_KEY='sb_publishable_vx0Izu2julNawJcc4gj6Rg_YotZfk7y';
+const sb=supabase.createClient(SB_URL,SB_KEY),el=id=>document.getElementById(id),cards=el('cards'),note=el('note');
+function add(parent,tag,value){const item=document.createElement(tag);item.textContent=value;parent.append(item);return item}
+async function load(body={}){
+ el('refresh').disabled=true;cards.replaceChildren();el('setup').hidden=true;note.textContent='Checking connection…';
+ try{
+ const {data:{session}}=await sb.auth.getSession();
+ if(!session){note.textContent='Sign in to Field as Daniel, then return here. ';add(note,'a','Sign in').href='/';return}
+ const {data:d,error}=await sb.functions.invoke('afv-climate',{body});
+ if(error)throw error;
+ el('heading').textContent='Animal Friends of the Valleys';
+ if(d.state!=='ready'){
+ note.textContent=({pending:'Not connected · Waiting for site credentials',host:'Check the site hostname.',invalid:'That match is no longer available.'})[d.state]||'Could not verify readings. Check the site and account before retrying.';
+ el('setup').hidden=false;return}
+ note.textContent=d.devices.length+' thermostats · Retrieved '+new Date(d.at).toLocaleString()+(d.units.length?'':' · No units surveyed yet');
+ for(const t of d.devices){
+ const c=add(cards,'article',''),deg=t.temperatureFormat==='Celsius'?'°C':t.temperatureFormat==='Fahrenheit'?'°F':'°';
+ add(c,'small',t.groupName||'Thermostat');add(c,'h2',t.name||t.serialNo);add(c,'strong',t.temperature?t.temperature+deg:'—');
+ add(c,'p',[t.runStatus,t.system&&'Mode '+t.system,t.humidity&&t.humidity+'% RH'].filter(Boolean).join(' · '));
+ add(c,'p','Heat '+(t.heatSetting?t.heatSetting+deg:'—')+' / Cool '+(t.coolSetting?t.coolSetting+deg:'—'));
+ add(c,'p','Serial '+t.serialNo);
+ if(!d.units.length)continue;
+ const label=add(c,'label','Field unit'),select=add(label,'select','');select.add(new Option('Unassigned',''));
+ for(const u of d.units)select.add(new Option(u.tag||u.id,u.id));
+ select.value=d.links.find(l=>l.serial===t.serialNo)?.unit_id||'';
+ const save=add(c,'button','Save match');save.disabled=true;select.onchange=()=>save.disabled=false;save.onclick=()=>load({serial:t.serialNo,unit:select.value||null})
+ }
+ }catch{note.textContent='Cannot reach the connection. Check your administrator sign-in and network.'}
+ finally{el('refresh').disabled=false}
+}
+el('refresh').onclick=()=>load();sb.auth.onAuthStateChange(e=>{if(e==='SIGNED_OUT')location.reload()});load()
+</script></html>
