@@ -1,0 +1,3 @@
+/* Transitions: length follows the scroll speed (set by polish.js); nothing stays hidden without scripts */
+.reveal{transition-duration:var(--rv,.55s)}
+@media (scripting:none){.reveal{opacity:1!important;transform:none!important}}
