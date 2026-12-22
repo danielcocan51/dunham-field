@@ -10,6 +10,7 @@
 //   { action: "read", photos: [{media, data}], skip: [] }  up to 8 photos of the same unit
 //   { action: "specs", make, model }                       the maker's spec for that model, cached per model
 //   { action: "compare", make, model }                     accounting admins: the same lookup on both models, not cached
+//   trial: true on read or specs lets an accounting admin try it while it is still switched off
 import { createClient } from "npm:@supabase/supabase-js@2";
 import Anthropic from "npm:@anthropic-ai/sdk@1";
 import { cfgOf, readPlate, lookupSpecs, monthStart, MODELS, SCHEMA, PROMPT, LOOK_TOOL, lookPrompt, LIMITS } from "./logic.mjs";
@@ -135,8 +136,13 @@ Deno.serve(async (req) => {
   const { data: pid } = await user.rpc("my_pid");
   let b: any = {};
   try { b = await req.json(); } catch { return j({ error: "bad json" }, 400); }
-  const c = await cfg();
+  let c = await cfg();
   const who = String(pid || "");
+  // Accounting admins can try the reader on their own phone while it is still off for everyone else.
+  if (b.trial && (!c.on || !c.look) && ["read", "specs"].includes(b.action)) {
+    const { data: acct } = await user.rpc("my_acct_admin");
+    if (acct) c = { ...c, on: true, look: true };
+  }
 
   if (b.action === "status") {
     return j({ ready: !!KEY, on: c.on, look: c.look, cap: c.cap, spent: Math.round((await db.spentThisMonth()) * 10000) / 10000, month: monthStart() });
@@ -153,7 +159,7 @@ Deno.serve(async (req) => {
     const { data: acct } = await user.rpc("my_acct_admin");
     if (!acct) return j({ error: "not allowed" }, 403);
     const out: any = {};
-    for (const m of [MODELS.first, MODELS.second]) out[m] = await lookupSpecs({ cfg: c, ready: !!KEY, make: b.make, model: b.model, pid: who, db, call: callLook, force: m });
+    for (const m of [MODELS.first, MODELS.second]) out[m] = await lookupSpecs({ cfg: { ...c, on: true, look: true }, ready: !!KEY, make: b.make, model: b.model, pid: who, db, call: callLook, force: m });
     return j(out);
   }
   return j({ error: "unknown action" }, 400);

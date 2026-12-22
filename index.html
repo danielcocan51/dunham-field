@@ -3670,7 +3670,7 @@ document.addEventListener('input',e=>{
 });
 /* Survey: take every photo of a unit at once, in any order. With the AI reader on, Sort and read puts each photo in its
    place, adds captions and reads the plates (equip-review.js). Without it, the photos land as unit photos and the tech sorts them. */
-function svAllBox(d){if(!S.demo&&ui.paiSt===undefined)setTimeout(()=>paiCheck(),0);const ai=!!(ui.paiSt&&ui.paiSt.ready&&ui.paiSt.on),n=phAll(d).length,w=(d._ph||{}).pic||0;
+function svAllBox(d){if(!S.demo&&ui.paiSt===undefined)setTimeout(()=>paiCheck(),0);const ai=paiOnForMe(),n=phAll(d).length,w=(d._ph||{}).pic||0;
  return `<div class="phbox"><b>Take every photo at once</b><div class="meta">In any order: the front, every nameplate and motor plate, the belt, the filters and the wiring diagram.${ai?' Then tap Sort and read. The AI puts each photo in its place, adds captions and fills in what the plates show. You check it all before you save.':' The AI reader is off, so move nameplate photos into the nameplate box below yourself.'}</div>
  <label class="phadd">${I.plus}Take or pick photos<input id="sv-all" type="file" accept="image/*" multiple data-svph="all"></label>${camBtn('sv-all')}
  ${ai&&n&&!w?`<div class="row" style="margin-top:6px">${B('svSort',ui.plate&&ui.plate.who==='sv'&&ui.plate.busy?'Sorting\u2026':'Sort and read the photos','primary grow','sv')}</div>`:''}</div>`}
@@ -7648,19 +7648,22 @@ async function paiCall(body){if(!sb)throw new Error('offline');const tok=(await 
  const r=await fetch(SB_URL+'/functions/v1/plate-read',{method:'POST',headers:{'Content-Type':'application/json',apikey:SB_KEY,Authorization:'Bearer '+tok},body:JSON.stringify(body)});
  const d=await r.json().catch(()=>({}));return {status:r.status,d}}
 /* Asked once per session, and again when the settings sheet opens. A missing function counts as not set up. */
-async function paiCheck(force){if(S.demo||!sb||!S.me||!navigator.onLine)return null;if(ui.paiSt!==undefined&&!force)return ui.paiSt;
+async function paiCheck(force){if(S.demo||!sb||!S.me||!navigator.onLine)return null;if(ui.paiSt!==undefined&&!force)return paiMine(ui.paiSt);
  let st={ready:false,on:false,look:false};try{const {status,d}=await paiCall({action:'status'});if(status===200)st={ready:d.ready===true,on:d.on===true,look:d.look!==false,cap:d.cap,spent:d.spent,month:d.month}}catch(e){}
  ui.paiSt=st;if(acctAdmin()&&force){try{const {data,error}=await sb.from('plate_log').select('created_at,pid,kind,model,cost,ok,why').order('id',{ascending:false}).limit(20);ui.paiLog=error?null:(data||[])}catch(e){ui.paiLog=null}}
- later();return st}
+ later();return paiMine(st)}
+/* For an accounting admin testing it while it is off for everyone else, it counts as on for them alone. */
+const paiMine=st=>st&&st.ready&&!st.on&&ui.paiTry&&acctAdmin()?{...st,on:true,look:true,trial:true}:st;
+const paiOnForMe=()=>{const st=paiMine(ui.paiSt);return !!(st&&st.ready&&st.on)};
 /* One photo, shrunk to 1568 px on the long side, as base64 JPEG. */
 function paiPhoto(src){return new Promise((ok,no)=>{const im=new Image();if(isR2(src))im.crossOrigin='anonymous';im.onload=()=>{try{const W=im.naturalWidth,H=im.naturalHeight,k=Math.min(1,1568/Math.max(W,H)),c=document.createElement('canvas');c.width=Math.round(W*k);c.height=Math.round(H*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);ok({media:'image/jpeg',data:c.toDataURL('image/jpeg',.85).split(',')[1]})}catch(e){no(e)}};im.onerror=()=>no(new Error('photo'));im.src=src})}
 const paiGone=d=>{if(d.error==='not_set_up'||d.error==='off')ui.paiSt=Object.assign({},ui.paiSt||{},{ready:d.error!=='not_set_up',on:d.error!=='off'})};
 /* Used by the equipment review. Every photo of the unit in one read (up to 8). Returns {photos, fields, need} or {error}; never throws. */
 async function paiRead(srcs,skip){try{const photos=[];for(const s of srcs.slice(0,8))photos.push(await paiPhoto(s));
- const {status,d}=await paiCall({action:'read',photos,skip:skip||[]});if(status===200&&d.ok)return {photos:d.photos||[],fields:d.fields||[],need:d.need||[],model:d.model};
+ const {status,d}=await paiCall({action:'read',photos,skip:skip||[],trial:!!ui.paiTry});if(status===200&&d.ok)return {photos:d.photos||[],fields:d.fields||[],need:d.need||[],model:d.model};
  paiGone(d);return {error:d.error||'failed'}}catch(e){return {error:'failed'}}}
 /* The maker's spec for one model, from the web. Returns {specs, found, cached} or {error}; never throws. */
-async function paiSpecs(make,model){try{const {status,d}=await paiCall({action:'specs',make:make||'',model});if(status===200&&d.ok)return {specs:d.specs||[],found:d.found,cached:d.cached};paiGone(d);return {error:d.error||'failed'}}catch(e){return {error:'failed'}}}
+async function paiSpecs(make,model){try{const {status,d}=await paiCall({action:'specs',make:make||'',model,trial:!!ui.paiTry});if(status===200&&d.ok)return {specs:d.specs||[],found:d.found,cached:d.cached};paiGone(d);return {error:d.error||'failed'}}catch(e){return {error:'failed'}}}
 const PAI_KIND={read:'Read photos',specs:'Looked up a spec',compare:'Compared lookups'};
 function shPlateAI(){
  if(!acctAdmin())return '';if(ui.paiSt===undefined)setTimeout(()=>paiCheck(true),0);
@@ -7670,6 +7673,7 @@ function shPlateAI(){
  const cmp=ui.paiCmp;
  return `<div class="wtop"><h1>Nameplate reader</h1>${B('close','Close','ghost')}</div>
  <div class="card"><div class="row between"><div><b>${c.on?'The AI reader is on':'The AI reader is off'}</b><div class="meta">${c.on?'Read the plate sends every photo of the unit to the AI service. It says what each photo shows, reads the plates, and asks for any photo it still needs. The tech checks each line and taps Use before anything is saved.':'Read the plate reads the nameplate photo on the phone, like today.'}</div></div>${tg('paiOn',c.on)}</div><div class="hint">${svc}</div>${spent}</div>
+ ${st&&st.ready&&!c.on&&!ro?`<div class="card"><div class="row between"><div><b>Try it yourself first</b><div class="meta">Only for you, until you close the app. Read the plate and Sort and read use the AI reader on your phone while it stays off for everyone else. Nothing saves unless you tap Use. It counts in the monthly limit.</div></div>${B('paiTry',ui.paiTry?'On':'Off','chip'+(ui.paiTry?' on':''))}</div></div>`:''}
  <div class="card"><h2>Monthly limit</h2><div class="meta">When a month's reads and lookups reach this amount, the AI reader stops until the next month and the phone reads plates instead. Reading a unit's photos costs well under a cent. A new model's spec lookup costs about 2 to 5 cents, or 10 to 30 cents with the careful lookup, and a model that was looked up before costs nothing.</div>
  <label class="f">Most to spend in a month (US dollars)<input id="paicap" type="number" inputmode="decimal" min="1" max="100" step="1" value="${c.cap}"${ro?' disabled':''}></label>${ro?'':B('paiSave','Save limit','grow')}</div>
  <div class="card"><div class="row between"><div><b>Look up the maker's spec</b><div class="meta">After the photos are read, search the web for that exact model and fill in blank fields like MCA, charge, belt and filters. Each looked-up line says where it came from. It never replaces something someone typed.</div></div>${tg('paiLook',c.look)}</div>
@@ -7696,6 +7700,7 @@ function paiClick(a,v){
  case 'paiGo':sheet={k:'plateai',fresh:1};paiCheck(true);return 1;
  case 'paiOn':paiEdit(e=>{e.on=!(e.on===true)});ui.paiSt=ui.paiSt&&Object.assign({},ui.paiSt,{on:paiCfg().on});toast(paiCfg().on?(ui.paiSt&&ui.paiSt.ready?'The AI reader is on.':'Switched on. Nothing changes until the AI service is set up.'):'The AI reader is off.');return 1;
  case 'paiTwo':paiEdit(e=>{e.second=!(e.second!==false)});return 1;
+ case 'paiTry':if(acctAdmin()&&!viewing()){ui.paiTry=!ui.paiTry;toast(ui.paiTry?'The AI reader is on for you only. Open a unit and tap Read the plate.':'Back to off for you too.')}return 1;
  case 'paiLook':paiEdit(e=>{e.look=!(e.look!==false)});ui.paiSt=ui.paiSt&&Object.assign({},ui.paiSt,{look:paiCfg().look});return 1;
  case 'paiLm':paiEdit(e=>{e.lookModel=v==='careful'?'careful':'quick'});return 1;
  case 'paiCmp':if(!(ui.paiCmp&&ui.paiCmp.busy))paiCompare();return 1;
@@ -9893,7 +9898,7 @@ async function plateRead(who){const o=plTarget(who);if(!o)return;if(who==='sv'&&
  if(!got.model&&!got.serial)m=srcs.some(isBlurry)?'The nameplate photo looks blurry, so it could not be read. Take a sharper one, or tap Check against the photo and type the details in.':'Could not read the model or serial from the photos. Tap Check against the photo to see the plate and type them in. A close, straight photo of just the plate reads best.';
  else{m=put.length?'Filled in the '+put.map(k=>nm[k]).join(', ').replace(/, ([^,]*)$/,' and $1')+' from the plate. Check each letter and number against the photo.':'';if(diff.length)m+=(m?' ':'')+diff.map(k=>'The plate seems to read '+nm[k]+' '+got[k]+', but it says '+o[k]+' here.').join(' ')+' Tap Check against the photo to see which is right.';if(weak.length)m+=(m?' ':'')+'The phone could not read the '+weak.map(k=>nm[k]).join(' or ')+' clearly, so what is here stays as it is. Check by eye with Check against the photo.';if(!m)m='The plate matches what is already filled in.';const miss=['model','serial'].filter(k=>!got[k]);if(miss.length){const have=miss.filter(k=>String(o[k]||'').trim()),none=miss.filter(k=>!String(o[k]||'').trim());if(none.length)m+=' Could not read the '+none.join(' or ')+', so type it in.';if(have.length)m+=' Could not read the '+have.join(' or ')+' from the photo, so what is here stays as it is.'}}
  ui.plate={who,d:o,msg:m};plcSync();render();toast(put.length?'Filled in from the plate':'Done reading the plate')}
-function plBtns(who,o){const st=ui.plate&&ui.plate.who===who&&ui.plate.d===o?ui.plate:null;return `<div class="row" style="margin:6px 0">${B('plRead',st&&st.busy?'Reading…':'Read the plate','sm primary',who)}${B('plcOpen','Check against the photo','sm',who)}</div>${st?`<div class="hint">${esc(st.msg)}</div>`:'<div class="meta">'+(ui.paiSt&&ui.paiSt.ready&&ui.paiSt.on?'Read the plate reads every photo of this unit, fills in what the plates show, looks up the maker\u2019s spec, and asks for any photo it still needs.':'Read the plate fills in the make, model and serial from your nameplate photos.')+' Check against the photo puts the photo and the boxes on one screen.</div>'}${window.EQR?EQR.panel(who,o):''}`}
+function plBtns(who,o){const st=ui.plate&&ui.plate.who===who&&ui.plate.d===o?ui.plate:null;return `<div class="row" style="margin:6px 0">${B('plRead',st&&st.busy?'Reading…':'Read the plate','sm primary',who)}${B('plcOpen','Check against the photo','sm',who)}</div>${st?`<div class="hint">${esc(st.msg)}</div>`:'<div class="meta">'+(paiOnForMe()?'Read the plate reads every photo of this unit, fills in what the plates show, looks up the maker\u2019s spec, and asks for any photo it still needs.':'Read the plate fills in the make, model and serial from your nameplate photos.')+' Check against the photo puts the photo and the boxes on one screen.</div>'}${window.EQR?EQR.panel(who,o):''}`}
 let plc=null;
 const PLC_F=[['make','Make'],['model','Model'],['serial','Serial'],['size','Size'],['ref','Refrigerant']];
 function plcOpen(who){const o=plTarget(who);if(!o)return;if(who!=='sv'&&viewing()){toast('View only. Tap Back to me to make changes.');return}document.querySelectorAll('.plc').forEach(x=>x.remove());plc={who,o,i:0,z:1,rot:0,el:document.createElement('div')};const el=plc.el;el.className='plc';el.setAttribute('role','dialog');el.setAttribute('aria-label','Check the nameplate');document.body.appendChild(el);document.body.style.overflow='hidden';el.addEventListener('click',plcClick);onSwipe(el,e=>!!plc&&plc.z===1&&!!e.target.closest('.plcimg'),d=>{if(!plc)return;const n=plSrcs(plc.o).length;if(n<2)return;plc.i=(plc.i+d+n)%n;plc.z=1;plc.rot=0;plcDraw()});plcDraw()}
