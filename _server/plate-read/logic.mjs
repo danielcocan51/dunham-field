@@ -48,7 +48,7 @@ export const lookFieldsFor = (kind) => (NO_REF.has(kind) ? LOOK_FIELDS.filter((k
 export function kindNote(kind) {
   if (!kind) return "";
   let s = `This equipment is a ${kind.toLowerCase()}.`;
-  if (NO_REF.has(kind)) s += " It has no refrigerant circuit, so don't ask for compressor, indoor unit or condenser fan photos, and don't report refrigerant, charge, tons or compressor values unless a plate in these photos prints them.";
+  if (NO_REF.has(kind)) s += " It has no refrigerant circuit, so don't ask for compressor, indoor unit or condenser fan photos, and don't report refrigerant, charge, tons or compressor values unless a plate in these photos prints them. A BTU figure on a heating plate is heat input or heat output, never cooling capacity.";
   else if (NO_COMP.has(kind)) s += " It has no compressor of its own, so don't ask for a compressor or condenser fan photo.";
   if (FANS.has(kind)) s += " For its fan, the fan or blower motor plate (HP, RPM, volts, phase, FLA, frame, motor model) and, if it is belt driven, the belt and both pulleys matter most; report a fan motor as the blower motor fields.";
   return s;
