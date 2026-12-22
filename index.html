@@ -7649,7 +7649,7 @@ async function paiCall(body){if(!sb)throw new Error('offline');const tok=(await 
  const d=await r.json().catch(()=>({}));return {status:r.status,d}}
 /* Asked once per session, and again when the settings sheet opens. A missing function counts as not set up. */
 async function paiCheck(force){if(S.demo||!sb||!S.me||!navigator.onLine)return null;if(ui.paiSt!==undefined&&!force)return paiMine(ui.paiSt);
- let st={ready:false,on:false,look:false};try{const {status,d}=await paiCall({action:'status'});if(status===200)st={ready:d.ready===true,on:d.on===true,look:d.look!==false,cap:d.cap,spent:d.spent,month:d.month}}catch(e){}
+ let st={ready:false,on:false,look:false};try{const {status,d}=await paiCall({action:'status'});if(status===200)st={ready:d.ready===true,key:String(d.key||''),on:d.on===true,look:d.look!==false,cap:d.cap,spent:d.spent,month:d.month}}catch(e){}
  ui.paiSt=st;if(acctAdmin()&&force){try{const {data,error}=await sb.from('plate_log').select('created_at,pid,kind,model,cost,ok,why').order('id',{ascending:false}).limit(20);ui.paiLog=error?null:(data||[])}catch(e){ui.paiLog=null}}
  later();return paiMine(st)}
 /* For an accounting admin testing it while it is off for everyone else, it counts as on for them alone. */
