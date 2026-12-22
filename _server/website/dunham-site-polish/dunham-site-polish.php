@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Dunham Site Polish
  * Description: Small speed, layout and readability fixes for the public Dunham HVAC pages. The site's own files are not changed: turn this off and every page is exactly as it was.
- * Version: 0.2.1
+ * Version: 0.3.0
  * Author: Dunham HVAC
  * Requires PHP: 7.4
  */
@@ -24,18 +24,18 @@ function dsp_add($html) {
   $html = dsp_swap($html, 'return (rank[x.properties.severity] || 4) - (rank[y.properties.severity] || 4);', 'var ra = rank[x.properties.severity], rb = rank[y.properties.severity]; return (ra === undefined ? 4 : ra) - (rb === undefined ? 4 : rb);');
   $html = dsp_swap($html, 'if (alerts === null) { var u =', 'if (alerts === undefined) { al.appendChild(el("div", "calm", "Checking for weather alerts\u2026")); } else if (alerts === false) { al.appendChild(el("div", "calm", "We couldn\u2019t check for weather alerts just now. Please see weather.gov for official alerts.")); } else if (alerts === null) { var u =');
   $html = dsp_swap($html, ': "No active alerts");', ': alerts === undefined ? "Checking for alerts\u2026" : alerts ? "No active alerts" : "Alerts not available right now");');
-  $html = dsp_swap($html, 'Promise.all([fetchForecast(loc), fetchAlerts(loc), fetchDiscussion(loc)])', 'var ff = fetchForecast(loc); if (!lastOk && loc.name) ff.then(function (f) { if (app) renderFull(f, undefined, null); if (mini) renderMini(f, undefined, null); }).catch(function () {}); Promise.all([ff, fetchAlerts(loc), app || !loc.name ? fetchDiscussion(loc) : null])');
-  $html = dsp_swap($html, 'if (!retried) { retried = true; setTimeout(refresh, 4000); }', 'clearTimeout(window.dspWx); window.dspWx = setTimeout(refresh, retried ? 60000 : 4000); retried = true;');
+  $html = dsp_swap($html, 'Promise.all([fetchForecast(loc), fetchAlerts(loc), fetchDiscussion(loc)])', 'var ff = fetchForecast(loc); var al1 = fetchAlerts(loc), dd1 = app || !loc.name ? fetchDiscussion(loc) : null, all1 = false; if (!lastOk && loc.name) ff.then(function (f) { setTimeout(function () { if (all1 || lastOk) return; if (app) renderFull(f, undefined, null); if (mini) renderMini(f, undefined, null); }, 1200); }).catch(function () {}); Promise.all([ff, al1, dd1]).then(function () { all1 = true; }, function () { all1 = true; }); Promise.all([ff, al1, dd1])');
+  $html = dsp_swap($html, 'if (!retried) { retried = true; setTimeout(refresh, 4000); }', 'document.documentElement.classList.add("dsp-wx-off"); clearTimeout(window.dspWx); window.dspWx = setTimeout(refresh, retried ? 60000 : 4000); retried = true;');
   $html = dsp_swap($html, 'if (mini) { clear(mini); var sp =', 'if (mini && !lastOk) { clear(mini); var sp =');
   // Headlines: a time limit, and it really does try again soon after a failure.
   $html = dsp_swap($html, 'fetch("api/news").then(', 'dspFetch("api/news", 15000).then(');
-  $html = dsp_swap($html, '.catch(function () { if (full && !data) status(', '.catch(function () { clearTimeout(window.dspNews); window.dspNews = setTimeout(load, data ? 120000 : 15000); if (full && !data) status(');
+  $html = dsp_swap($html, '.catch(function () { if (full && !data) status(', '.catch(function () { document.documentElement.classList.add("dsp-news-off"); clearTimeout(window.dspNews); window.dspNews = setTimeout(load, data ? 120000 : 15000); if (full && !data) status(');
   // Forms: on a dead connection "Sending" gives up after 30 seconds and offers the email instead.
   $html = dsp_swap($html, 'fetch("/__c", {', 'dspFetch("/__c", 30000, {');
   // The two boxes that fill in later keep their size while they load.
   $html = preg_replace('~(<div[^>]*\bid="(wxMini|newsMini)"[^>]*>\s*<span)(?![^>]*\bclass=)~', '$1 class="dsp-sk $2-sk"', $html, 2) ?: $html;
   $css = @file_get_contents(__DIR__ . '/polish.css'); $js = @file_get_contents(__DIR__ . '/polish.js');
-  $head = '<script>window.dspFetch=function(u,ms,o){o=o||{};if(window.AbortController){var c=new AbortController();o.signal=c.signal;setTimeout(function(){c.abort()},ms)}return fetch(u,o)};</script><style id="dsp-css">' . $css . '</style></head>';
+  $head = '<script>document.documentElement.classList.add("dsp-wait");window.dspFetch=function(u,ms,o){o=o||{};if(window.AbortController){var c=new AbortController();o.signal=c.signal;setTimeout(function(){c.abort()},ms)}return fetch(u,o)};</script><style id="dsp-css">' . $css . '</style></head>';
   $html = preg_replace_callback('#</head>#i', function () use ($head) { return $head; }, $html, 1);
   $at = strripos($html, '</body>');
   $html = substr($html, 0, $at) . '<script id="dsp-js">' . $js . '</script>' . substr($html, $at);

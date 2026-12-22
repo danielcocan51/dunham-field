@@ -1,7 +1,8 @@
 /* Dunham Site Polish. Runs after the site's own script and only adds to it. */
 (function () {
   "use strict";
-  var root = document.documentElement, reduce = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  document.documentElement.classList.remove("dsp-wait"); // the site's own script has run by now
+  var reduce = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   /* 1. Transitions that keep up with any scroll speed.
      Slow: a block fades in as it comes into view, as before. Fast: it is brought in ahead of time and quicker, so nobody lands on empty space. */

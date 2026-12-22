@@ -10,6 +10,22 @@
 @keyframes dspIn{from{opacity:0}}
 #wxMini>:not(.dsp-sk),#newsMini>:not(.dsp-sk){animation:dspIn .4s ease}
 
+/* The Weather and News pages hold their shape while they load, so nothing jumps under a thumb */
+#wxNow:not(:has(*)),#wxImpact:not(:has(*)){min-height:270px}
+#wxHourly:not(:has(*)){min-height:120px}
+#newsList:not(:has(*)){min-height:80vh}
+#wxNow:not(:has(*))::after,#wxImpact:not(:has(*))::after,#wxHourly:not(:has(*))::after,#newsList:not(:has(*))::after{content:"";display:block;width:100%;height:210px;border-radius:12px;opacity:.75;background:repeating-linear-gradient(180deg,var(--line) 0 16px,transparent 16px 42px);animation:dspPulse 1.3s ease-in-out infinite alternate}
+#wxHourly:not(:has(*))::after{height:100px}
+#newsList:not(:has(*))::after{height:70vh}
+#wxNow>*,#wxImpact>*,#wxHourly>*,#newsList>*{animation:dspIn .4s ease}
+.dsp-wx-off :is(#wxNow,#wxImpact,#wxHourly):not(:has(*)),.dsp-news-off #newsList:not(:has(*)){min-height:0}
+.dsp-wx-off :is(#wxNow,#wxImpact,#wxHourly):not(:has(*))::after,.dsp-news-off #newsList:not(:has(*))::after{display:none}
+#newsFilters{min-height:48px}
+
+/* The quote form opens on its first question right away */
+.dsp-wait #quoteForm .q-step:not(.is-active){display:none}
+.dsp-wait #quoteForm .q-step.is-active~*{visibility:hidden}
+
 /* Easier to tap */
 .dhvp-footer-links a,.dhvp-footer-links button{display:inline-flex;align-items:center;min-height:36px;opacity:1}
 .card-head .btn{flex:none;white-space:nowrap}
@@ -42,9 +58,12 @@
   .foot-grid ul{gap:.15rem}
   .foot-grid li a{display:inline-block;padding:.35rem 0}
 
+  .wx-status{min-height:42px;align-items:flex-start}
+  #newsStatus{min-height:63px}
+
   /* Weather search: the box gets the room, the buttons line up */
   .wx-bar{align-items:stretch}
   .wx-bar form .btn{flex:none}
   .wx-bar>.btn{white-space:nowrap;padding-inline:.8rem}
 }
-@media (prefers-reduced-motion:reduce){.dsp-sk::after,#wxMini>*,#newsMini>*{animation:none!important}}
+@media (prefers-reduced-motion:reduce){.dsp-sk::after,#wxMini>*,#newsMini>*,#wxNow *,#newsList *,#wxNow::after,#wxImpact::after,#wxHourly::after,#newsList::after{animation:none!important}}
