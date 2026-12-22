@@ -1,16 +1,18 @@
 // Dunham Field: AI nameplate reader (server side). NOT DEPLOYED. Built switched off.
-// Reads the photos of one equipment nameplate with Claude and sends back the printed fields.
-// The tech still checks every field in the app and taps Use before anything is saved.
-// Nothing is read unless ALL of these are true:
+// Reads every photo of one unit together with Claude, and looks up the maker's spec for that exact model on the web.
+// The tech still checks every line in the app and taps Use before anything is saved.
+// Nothing runs unless ALL of these are true:
 //   - this function is deployed and the secret ANTHROPIC_API_KEY is set (otherwise the app shows "Not set up")
-//   - the settings row "plateai" has on: true
-//   - this month's spend in plate_log plus the most one read could cost stays under the monthly cap
+//   - the settings row "plateai" has on: true (and look not false, for the lookup)
+//   - this month's spend in plate_log plus the most one call could cost stays under the monthly cap
 // Actions (POST JSON, signed-in staff only, never customers):
-//   { action: "status" }                       { ready, on, cap, spent, month }
-//   { action: "read", photos: [{media, data}] } up to 3 base64 photos of the same plate
+//   { action: "status" }                                   { ready, on, look, cap, spent, month }
+//   { action: "read", photos: [{media, data}], skip: [] }  up to 8 photos of the same unit
+//   { action: "specs", make, model }                       the maker's spec for that model, cached per model
+//   { action: "compare", make, model }                     accounting admins: the same lookup on both models, not cached
 import { createClient } from "npm:@supabase/supabase-js@2";
 import Anthropic from "npm:@anthropic-ai/sdk@1";
-import { cfgOf, readPlate, monthStart, MODELS, SCHEMA, PROMPT } from "./logic.mjs";
+import { cfgOf, readPlate, lookupSpecs, monthStart, MODELS, SCHEMA, PROMPT, LOOK_TOOL, lookPrompt, LIMITS } from "./logic.mjs";
 
 const SB_URL = Deno.env.get("SUPABASE_URL")!;
 const ANON = Deno.env.get("SUPABASE_ANON_KEY")!;
@@ -18,7 +20,7 @@ const SRV = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const KEY = Deno.env.get("ANTHROPIC_API_KEY") || "";
 const ORIGIN = "https://field.dunhamhvac.com";
 const admin = createClient(SB_URL, SRV, { auth: { persistSession: false } });
-const ai = KEY ? new Anthropic({ apiKey: KEY, maxRetries: 1, timeout: 45_000 }) : null;
+const ai = KEY ? new Anthropic({ apiKey: KEY, maxRetries: 1, timeout: 120_000 }) : null;
 
 const cors = () => ({
   "Access-Control-Allow-Origin": ORIGIN,
@@ -35,46 +37,92 @@ const db = {
     const { data } = await admin.from("plate_log").select("cost").eq("month", monthStart());
     return (data || []).reduce((a: number, r: any) => a + Number(r.cost || 0), 0);
   },
-  async readsToday(pid: string) {
+  async countToday(pid: string, kind: string) {
     const since = new Date(Date.now() - 864e5).toISOString();
-    const { count } = await admin.from("plate_log").select("id", { count: "exact", head: true }).eq("pid", pid).gte("created_at", since);
+    const q = admin.from("plate_log").select("id", { count: "exact", head: true }).eq("pid", pid).gte("created_at", since);
+    const { count } = await (kind === "read" ? q.eq("kind", "read") : q.in("kind", ["specs", "compare"]));
     return count || 0;
   },
   async log(r: any) {
-    await admin.from("plate_log").insert({ pid: r.pid, model: r.model, cost: r.cost, ok: r.ok, why: r.why || null, month: monthStart(new Date(r.at)) });
+    await admin.from("plate_log").insert({ pid: r.pid, kind: r.kind, model: r.model, cost: r.cost, ok: r.ok, why: r.why || null, month: monthStart(new Date(r.at)) });
   },
+  async cached(key: string) { const { data } = await admin.from("plate_specs").select("specs,model_used,created_at").eq("key", key).maybeSingle(); return data; },
+  async store(key: string, r: any) { await admin.from("plate_specs").upsert({ key, make: r.make, model: r.model, specs: r.specs, model_used: r.model_used, created_at: new Date().toISOString() }); },
 };
 
-// One request to Claude. Returns { json, usage, refused } and never throws for a refusal.
-async function call(model: string, photos: { media: string; data: string }[]) {
+const ERR = (e: unknown) => {
+  if (e instanceof Anthropic.AuthenticationError) return new Error("key refused");
+  if (e instanceof Anthropic.RateLimitError) return new Error("busy");
+  if (e instanceof Anthropic.BadRequestError) return new Error("bad request: " + String((e as any).message).slice(0, 160));
+  if (e instanceof Anthropic.APIError) return new Error("api error " + (e as any).status);
+  return e as Error;
+};
+// Sonnet 5.6: if its safety check declines, the API retries once on a fallback model it picks.
+async function create(body: any) {
   if (!ai) throw new Error("not set up");
-  const content: any[] = photos.map((p) => ({ type: "image", source: { type: "base64", media_type: p.media, data: p.data } }));
-  content.push({ type: "text", text: "Read this nameplate and fill in the fields." });
-  const body: any = {
-    model,
-    max_tokens: 2000,
-    system: PROMPT,
-    output_config: { effort: "low", format: { type: "json_schema", schema: SCHEMA } },
-    messages: [{ role: "user", content }],
-  };
-  let msg: any;
   try {
-    msg = model === MODELS.second
-      // Sonnet 5.5: if its safety check declines, the API retries once on a fallback model it picks.
+    return body.model === MODELS.second
       ? await ai.beta.messages.create({ ...body, betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" })
       : await ai.messages.create(body);
-  } catch (e) {
-    if (e instanceof Anthropic.AuthenticationError) throw new Error("key refused");
-    if (e instanceof Anthropic.RateLimitError) throw new Error("busy");
-    if (e instanceof Anthropic.BadRequestError) throw new Error("bad request: " + String(e.message).slice(0, 120));
-    if (e instanceof Anthropic.APIError) throw new Error("api error " + e.status);
-    throw e;
-  }
+  } catch (e) { throw ERR(e); }
+}
+
+// Job 1: one request with every photo, numbered.
+async function callRead(model: string, photos: { media: string; data: string }[], skip: string[]) {
+  const content: any[] = [];
+  photos.forEach((p, i) => {
+    content.push({ type: "text", text: `Photo ${i + 1}:` });
+    content.push({ type: "image", source: { type: "base64", media_type: p.media, data: p.data } });
+  });
+  content.push({ type: "text", text: "Read these photos of one unit." + (skip.length ? " The tech can't get these photos, so don't ask for them: " + skip.join(", ") + "." : "") });
+  const msg: any = await create({
+    model, max_tokens: 6000, system: PROMPT,
+    output_config: { effort: "low", format: { type: "json_schema", schema: SCHEMA } },
+    messages: [{ role: "user", content }],
+  });
   const usage = msg.usage;
   if (msg.stop_reason === "refusal") return { usage, refused: true };
-  if (msg.stop_reason === "max_tokens") return { usage, failed: "cut off" };
-  const text = (msg.content || []).find((b: any) => b.type === "text")?.text || "";
+  if (msg.stop_reason === "max_tokens" || msg.stop_reason === "schema_enforcement_failed") return { usage, failed: msg.stop_reason };
+  const text = [...(msg.content || [])].reverse().find((b: any) => b.type === "text")?.text || "";
   try { return { json: JSON.parse(text), usage }; } catch { return { usage, failed: "no answer" }; }
+}
+
+// Every URL that a search or fetch result in this answer contained.
+function urlsIn(blocks: any[], seen: Set<string>) {
+  const walk = (x: any) => {
+    if (!x || typeof x !== "object") return;
+    if (Array.isArray(x)) return x.forEach(walk);
+    if (typeof x.url === "string") seen.add(x.url);
+    for (const k of Object.keys(x)) if (k !== "encrypted_content" && typeof x[k] === "object") walk(x[k]);
+  };
+  for (const b of blocks || []) if (typeof b?.type === "string" && b.type.endsWith("_tool_result")) walk(b);
+}
+
+// Job 2: web search and fetch on Anthropic's servers, then the answer through the report_specs tool.
+async function callLook(model: string, make: string, modelNo: string) {
+  const messages: any[] = [{ role: "user", content: lookPrompt(make, modelNo) }];
+  const usages: any[] = [], seen = new Set<string>();
+  const tools: any[] = [
+    { type: "web_search_20260318", name: "web_search", max_uses: LIMITS.searches, user_location: { type: "approximate", country: "US", region: "California", timezone: "America/Los_Angeles" } },
+    { type: "web_fetch_20260318", name: "web_fetch", max_uses: LIMITS.fetches, max_content_tokens: LIMITS.fetchTokens },
+    LOOK_TOOL,
+  ];
+  for (let turn = 0; turn < 4; turn++) {
+    const msg: any = await create({ model, max_tokens: 8000, output_config: { effort: "medium" }, tools, tool_choice: { type: "auto" }, messages });
+    usages.push(msg.usage);
+    urlsIn(msg.content, seen);
+    if (msg.stop_reason === "refusal") return { usages, seen, refused: true };
+    const rep = (msg.content || []).find((b: any) => b.type === "tool_use" && b.name === "report_specs");
+    if (rep) return { usages, seen, json: rep.input };
+    if (msg.stop_reason === "pause_turn") { messages.push({ role: "assistant", content: msg.content }); continue; }
+    if (msg.stop_reason === "end_turn") {
+      // It answered in words. Ask once for the report.
+      messages.push({ role: "assistant", content: msg.content }, { role: "user", content: "Now call report_specs with what you found." });
+      continue;
+    }
+    return { usages, seen, failed: String(msg.stop_reason) };
+  }
+  return { usages, seen, failed: "no answer" };
 }
 
 Deno.serve(async (req) => {
@@ -88,13 +136,25 @@ Deno.serve(async (req) => {
   let b: any = {};
   try { b = await req.json(); } catch { return j({ error: "bad json" }, 400); }
   const c = await cfg();
+  const who = String(pid || "");
 
   if (b.action === "status") {
-    return j({ ready: !!KEY, on: c.on, cap: c.cap, spent: Math.round((await db.spentThisMonth()) * 10000) / 10000, month: monthStart() });
+    return j({ ready: !!KEY, on: c.on, look: c.look, cap: c.cap, spent: Math.round((await db.spentThisMonth()) * 10000) / 10000, month: monthStart() });
   }
   if (b.action === "read") {
-    const r = await readPlate({ cfg: c, ready: !!KEY, photos: b.photos, pid: String(pid || ""), db, call });
+    const r = await readPlate({ cfg: c, ready: !!KEY, photos: b.photos, skip: b.skip, pid: who, db, call: callRead });
     return j(r, r.error === "not_set_up" || r.error === "off" ? 409 : 200);
+  }
+  if (b.action === "specs") {
+    const r = await lookupSpecs({ cfg: c, ready: !!KEY, make: b.make, model: b.model, pid: who, db, call: callLook });
+    return j(r, r.error === "not_set_up" || r.error === "off" ? 409 : 200);
+  }
+  if (b.action === "compare") {
+    const { data: acct } = await user.rpc("my_acct_admin");
+    if (!acct) return j({ error: "not allowed" }, 403);
+    const out: any = {};
+    for (const m of [MODELS.first, MODELS.second]) out[m] = await lookupSpecs({ cfg: c, ready: !!KEY, make: b.make, model: b.model, pid: who, db, call: callLook, force: m });
+    return j(out);
   }
   return j({ error: "unknown action" }, 400);
 });
