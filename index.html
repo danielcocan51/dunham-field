@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="20261222090000">
+<meta name="build" content="20261222093000">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <script>try{var t=localStorage.getItem("dunham-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
@@ -852,6 +852,7 @@ details.toolsFold>summary{display:flex;min-height:48px;padding:8px 12px;gap:8px;
 .shtypes{margin-top:6px}
 .shparts{padding:0 0 6px 34px;display:flex;flex-direction:column;gap:2px;font-size:14px}
 .drlist{display:flex;flex-direction:column;gap:6px}
+.drwrap{display:flex;align-items:center;gap:6px}.drwrap>.drrow{flex:1;min-width:0}
 .drrow{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:var(--r,12px);padding:10px 12px;color:var(--ink);font:inherit;box-shadow:none;min-height:52px}
 .drrow>span{display:flex;flex-direction:column;min-width:0;overflow-wrap:anywhere}
 .oall{margin-top:16px}
@@ -6147,6 +6148,14 @@ function partFrom(p){
    Opened, each unit is a line with all of that tech's work on it and its own box.
    Ticked lines from any techs and days at one site go on one invoice. Hours come from the times the techs put in.
    ui.tpk: {jobId: ['*'] for the whole job, or unit ids}. ui.tph: {jobId: billed hours typed for some units of a job}. ui.shx: open shift rows. ===== */
+/* A tech's order whose invoice was undone (Daniel, Dec 22): the order stays as the tech sent it, and its work waits on Shifts Completed for a new invoice. */
+const repOfW=w=>S.reports.find(r=>(r.jobs||[]).includes(w.id))||(w.rep&&S.reports.find(r=>r.id===w.rep));
+const repFree=w=>{const r=repOfW(w);return !!(r&&r.unbilled)};
+/* Picked work on such an order gets its draft first, made from the order the usual way, so the rest of the picking works as for any draft. */
+function tpkFreeBills(){const by=new Map();
+ for(const id of tpkJobs()){const w=WK(id);if(!w||tpkBill(id)||!repFree(w))continue;const r=repOfW(w);by.set(r.id+'|'+w.loc,{r,loc:w.loc})}
+ for(const {r,loc} of by.values()){const ws=(r.jobs||[]).map(WK).filter(w=>w&&w.loc===loc&&w.status==='done'&&!tpkBill(w.id)&&!pjQ(w));if(!ws.length)continue;
+  const b=makeBill(loc,ws,r);b.id=uid();S.bills.unshift(b);if(!(r.jobs||[]).map(WK).some(w=>w&&w.status==='done'&&!tpkBill(w.id)))delete r.unbilled}}
 const tpkBill=id=>S.bills.find(b=>!b.kind&&!b.proj&&(b.jobs||[]).includes(id));
 const tpkUnits=w=>(w.units||[]).filter(u=>U(u)&&!U(u).ghost);
 /* Why a job can't be picked, in plain words. '' when it can. A job not on an order yet can be picked: it gets its order when the invoice is made. */
@@ -6158,7 +6167,7 @@ function tpkState(w){
  if(!w||w.status!=='done')return 'Not finished yet.';
  if(pjQ(w))return 'Part of an install. Bill it from Installs.';
  const b=tpkBill(w.id);
- if(!b){if(w.rep||onOrder(w.id))return 'Its invoice is still being made. Open it again in a moment.';if(w.planOf)return 'Planned as its own invoice. Make it from the visit first.';return ''}
+ if(!b){if(repFree(w))return '';if(w.rep||onOrder(w.id))return 'Its invoice is still being made. Open it again in a moment.';if(w.planOf)return 'Planned as its own invoice. Make it from the visit first.';return ''}
  if(b.status!=='draft')return 'Invoiced on '+invNo(b)+(b.sent?', sent':', verified')+'.';
  if(b.picked)return 'On invoice '+invNo(b)+', waiting to verify.';
  if(b.sent||b.qbInv||(b.pays||[]).length)return 'Invoiced on '+invNo(b)+', sent.';
@@ -6272,7 +6281,7 @@ function tpkPreview(){
  const v=tpkPreview_();tpkPvC={k:ck,at:Date.now(),v};return v}
 function tpkPreview_(){
  const keep=S,u0=JSON.stringify({tpk:ui.tpk||{},tph:ui.tph||{}});let out;
- try{S=JSON.parse(JSON.stringify(keep));IXV++;tpkShiftsToOrder().forEach(tpkOrderDry);IXV++;const r=tpkSplit();
+ try{S=JSON.parse(JSON.stringify(keep));IXV++;tpkShiftsToOrder().forEach(tpkOrderDry);IXV++;tpkFreeBills();IXV++;const r=tpkSplit();
   if(r.error)out=r;else{const t=r.full?r.full.b:tpkNewDry(r.moves[0].b,r.moves[0].ids);tpkGather(t,r.moves,r.full||r.moves[0],r.autoK);const cw=custWork(t);out={charge:calc(t).charge,techs:tpkTechs(t),loc:t.loc,n:r.what.length,isNew:!r.full,one:r.full&&r.moves.length===1&&!tpkShiftsToOrder.n?r.full.b.id:null,merged:cw.filter(u=>u.multi).length}}}
  catch(e){console.warn(e);out={error:'That could not be worked out. Check the hours you typed.'}}
  finally{S=keep;IXV++;const u=JSON.parse(u0);ui.tpk=u.tpk;ui.tph=u.tph}
@@ -6285,6 +6294,7 @@ async function tpkMake(btn){
   /* Work with no order yet gets its orders first, one per tech's shift, the same as Make the order. */
   for(const {x,t} of tpkShiftsToOrder()){if(t.jobs.some(w=>w.status!=='done'||w.rep||onOrder(w.id)))continue;await makeOrders({ids:t.jobs.map(w=>w.id),by:t.who,day:x.day,hrs:rdyHrsT(x,t),notes:'',fu:[],title:'',office:true})}
   if(S.bills.some(b=>b.priced===false))priceBills();
+  tpkFreeBills();IXV++;
   const r=tpkSplit();if(r.error){save();render();toast(r.error);return}
   let t;
   if(r.full)t=tpkGather(r.full.b,r.moves,r.full,r.autoK);
@@ -6330,12 +6340,15 @@ function undoOld(t){const lg=(t.splitLog||[]).slice(-1)[0];if(!t.picked||!lg)ret
  return {rs,bs,js}}
 const undoSent=b=>b.sent||b.qbInv||qbMade(b)||(b.pays||[]).length;
 /* Why this invoice can't be undone, in plain words. '' when it can. */
+/* An invoice from a tech's own order: undo takes off only the invoice. The order stays, and its work goes back on Shifts Completed. */
+const undoPlain=t=>!!(t&&!t.undo&&!undoOld(t)&&!t.kind&&!t.proj&&(t.jobs||[]).length&&repsOf(t).some(id=>S.reports.some(r=>r.id===id)));
 function undoWhy(t){
- if(!t||!(t.undo||undoOld(t)))return 'This invoice was not made from Shifts Completed, so there is nothing to undo.';
+ if(!t||!(t.undo||undoOld(t)||undoPlain(t)))return 'This invoice has no order behind it, so there is nothing to undo.';
  if(viewing())return 'View only: you are viewing as someone else.';
  if(!acctAdmin())return 'Only an accounting admin can undo an invoice.';
  if(undoSent(t))return 'It was sent to the customer or put in QuickBooks, so it can\u2019t be undone here.';
  if(t.status!=='draft')return 'It is verified. Reopen it first, then undo it.';
+ if(undoPlain(t))return (t.jobs||[]).some(j=>{const w=WK(j);return w&&pjQ(w)})?'It has install work on it. Change it from Installs.':'';
  if(!t.undo){const o=undoOld(t);return o.bs.some(b=>b!==t&&(b.status!=='draft'||undoSent(b)||b.picked))?'Another invoice made with it was verified or sent since, so it can\u2019t be undone here.':''}
  const u=t.undo;
  for(const k of UNDO_T){
@@ -6347,10 +6360,11 @@ function undoWhy(t){
    if(e.sig&&unSig(x,e.keys)!==e.sig)return (k==='bills'?'Invoice '+invNo(x):k==='reports'?'Order '+(x.no||x.title):billTitle(x))+' was changed since, so undo would lose that change.'}}
  return ''}
 /* What undo takes off, for the confirm step. */
-function undoPlan(t){if(t.undo){const u=t.undo,get=(k,id)=>S[k].find(x=>x.id===id);
+function undoPlan(t){if(undoPlain(t))return {orders:[],bills:[],back:0,jobs:(t.jobs||[]).length,keep:repsOf(t).map(ordNo).filter(Boolean)};if(t.undo){const u=t.undo,get=(k,id)=>S[k].find(x=>x.id===id);
   return {orders:u.made.reports.map(m=>get('reports',m.id)).filter(Boolean),bills:u.made.bills.map(m=>get('bills',m.id)).filter(b=>b&&b!==t),back:u.was.bills.filter(e=>e.id!==t.id).length,jobs:(t.jobs||[]).length}}
  const o=undoOld(t);return o?{orders:o.rs,bills:o.bs.filter(b=>b!==t),back:0,jobs:o.js.length}:null}
 function undoDo(t){if(undoWhy(t))return false;
+ if(undoPlain(t)){const ids=repsOf(t);S.bills.splice(S.bills.indexOf(t),1);S.reports.forEach(r=>{if(ids.includes(r.id))r.unbilled=1});IXV++;return true}
  if(!t.undo){const o=undoOld(t);
   o.bs.forEach(b=>{const i=S.bills.indexOf(b);if(i>=0)S.bills.splice(i,1)});
   o.rs.forEach(r=>{const i=S.reports.indexOf(r);if(i>=0)S.reports.splice(i,1)});
@@ -6366,11 +6380,11 @@ function undoDo(t){if(undoWhy(t))return false;
  const tt=S.bills.find(b=>b.id===t.id);if(tt)delete tt.undo;
  IXV++;return true}
 /* On the review sheet: the button, then one confirm step. */
-function undoBox(b){if(!b||b.kind||!(b.undo||undoOld(b)))return '';const why=undoWhy(b);
+function undoBox(b){if(!b||b.kind||!(b.undo||undoOld(b)||undoPlain(b)))return '';const why=undoWhy(b);
  if(why)return `<div class="meta undoln">${esc(why)}</div>`;
  if(ui.undoAsk!==b.id)return `<div class="row">${B('undoAsk','Undo this invoice','ghost',b.id)}</div>`;
  const p=undoPlan(b),os=p.orders.map(r=>r.no||r.title);
- return `<div class="hint warnh undobox"><b>Undo invoice ${esc(invNo(b))}?</b> Its ${p.jobs} ${p.jobs===1?'job goes':'jobs go'} back to Shifts Completed as they were, with the same tasks, hours and parts.${os.length?' '+(os.length===1?'Order ':'Orders ')+esc(andJoin(os))+(os.length===1?' was':' were')+' made with it and '+(os.length===1?'comes':'come')+' off too.':''}${p.bills.length?' So '+(p.bills.length===1?'does draft ':'do drafts ')+esc(andJoin(p.bills.map(invNo)))+'.':''}${p.back?' The '+(p.back===1?'invoice':p.back+' invoices')+' the work came from '+(p.back===1?'goes':'go')+' back as '+(p.back===1?'it was':'they were')+'.':''} Prices typed on this invoice are lost. Stock is not changed.
+ return `<div class="hint warnh undobox"><b>Undo invoice ${esc(invNo(b))}?</b> ${p.jobs===1?'Its job goes back to Shifts Completed as it was':'Its '+p.jobs+' jobs go back to Shifts Completed as they were'}, with the same tasks, hours and parts.${p.keep&&p.keep.length?' '+(p.keep.length===1?'Order ':'Orders ')+esc(andJoin(p.keep))+' '+(p.keep.length===1?'stays':'stay')+' as the tech sent '+(p.keep.length===1?'it':'them')+'.':''}${os.length?' '+(os.length===1?'Order ':'Orders ')+esc(andJoin(os))+(os.length===1?' was':' were')+' made with it and '+(os.length===1?'comes':'come')+' off too.':''}${p.bills.length?' So '+(p.bills.length===1?'does draft ':'do drafts ')+esc(andJoin(p.bills.map(invNo)))+'.':''}${p.back?' The '+(p.back===1?'invoice':p.back+' invoices')+' the work came from '+(p.back===1?'goes':'go')+' back as '+(p.back===1?'it was':'they were')+'.':''} Prices typed on this invoice are lost. Stock is not changed.
  <div class="row">${B('undoGo','Yes, undo it','danger sm',b.id)}${B('undoNo','Keep it','ghost sm',b.id)}</div></div>`}
 
 /* ===== What the customer sees on a combined invoice (Daniel, Dec 22): each unit once with its work, near-same wording merged,
@@ -6465,7 +6479,7 @@ function vShifts(){const f=ui.shf||'open',all=shiftList(),open=x=>shiftLines(x).
  ${cut?B('shAll','Show older shifts','ghost'):''}`}
 /* Drafts waiting to verify, short: customer, number, total. */
 function draftList(){const ds=S.bills.filter(b=>b.status==='draft'&&!b.kind&&(b.jobs||[]).length).sort((a,b)=>String(b.date).localeCompare(String(a.date)));if(!ds.length)return '';
- return `<h2>Invoices to verify · ${ds.length}</h2><div class="drlist">${ds.map(b=>{const n=billIssues(b),who=tpkTechs(b).map(id=>fName(P(id))).filter(Boolean);return `<button type="button" class="drrow" data-a="bchk" data-v="${esc(b.id)}"><span><b>${esc(L(b.loc).name)}</b><span class="meta">${esc(invNo(b))} · ${esc(short(b.date))}${who.length?' · '+esc(andJoin(who)):''}${n?' · '+n+' to check':''}</span></span><b>${money(calc(b).charge)}</b></button>`}).join('')}</div>`}
+ return `<h2>Invoices to verify · ${ds.length}</h2><div class="drlist">${ds.map(b=>{const n=billIssues(b),who=tpkTechs(b).map(id=>fName(P(id))).filter(Boolean);return `<div class="drwrap"><button type="button" class="drrow" data-a="bchk" data-v="${esc(b.id)}"><span><b>${esc(L(b.loc).name)}</b><span class="meta">${esc(invNo(b))} · ${esc(short(b.date))}${who.length?' · '+esc(andJoin(who)):''}${n?' · '+n+' to check':''}</span></span><b>${money(calc(b).charge)}</b></button>${undoWhy(b)?'':B('undoRow','Undo','ghost sm',b.id)}</div>`}).join('')}</div>`}
 /* The bar that shows what is picked and makes the invoice. */
 function tpkBar(){
  const jobs=tpkJobs();if(!jobs.length)return '';
@@ -11246,6 +11260,7 @@ if(a==='chatLeave'){if(viewing())return;if(!confirm('Leave this chat? You will s
   case 'sbList':ui.range='all';sheet={k:'blist',id:v,fresh:1};break;
   case 'tpkDoneX':ui.tpkDone=null;break;
   case 'undoAsk':ui.undoAsk=v;break;
+  case 'undoRow':ui.undoAsk=v;ui.bchkAll=false;sheet={k:'bchk',id:v,fresh:1};break;
   case 'undoNo':ui.undoAsk=null;break;
   case 'undoGo':{const t=S.bills.find(x=>x.id===v);const why=undoWhy(t);ui.undoAsk=null;if(why){toast(why);break}const no=invNo(t),n=(t.jobs||[]).length;if(!undoDo(t)){toast('That could not be undone. Nothing changed.');break}if(ui.tpkDone===v)ui.tpkDone=null;if(sheet&&sheet.k==='bchk')sheet=null;save();toast('Invoice '+no+' is undone. '+n+(n===1?' job is':' jobs are')+' back on Shifts Completed.');break}
   case 'tpkMake':if(!v){toast(tpkPreview().error||'Check what you picked.');return}tpkMake(b);return;

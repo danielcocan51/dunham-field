@@ -2,7 +2,7 @@
    Pages: try the network first, fall back to the saved copy.
    Libraries and fonts: use the saved copy, refresh it in the background.
    Server data (supabase.co) is never cached here; the app keeps its own copy. */
-const V='field-v54';
+const V='field-v55';
 const SHELL=['./','index.html','manifest.webmanifest','favicon.svg','favicon-96.png','apple-touch-icon.png','logo-512.png','logo-light.svg','logo-dark.svg','equip-review.js','equip-review.css','survey-location.js','survey-location.css','email-templates.js','parts-catalog.js','sales-tools.js','sales.js',
  'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js',
  'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js',
