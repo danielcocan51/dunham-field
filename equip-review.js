@@ -8,6 +8,9 @@
    What the photos show wins over the lookup. A motor or compressor plate counts as what is installed; when the
    unit's own plate or the maker's spec says something else, both are shown and both are kept.
    Lookups only fill blank fields; a value someone typed is never replaced by one.
+   Daniel, Dec 22: units get modified (refrigerant changed, parts swapped), so a value already on a unit is never
+   replaced by the reader, the photos or the lookup. A different reading is shown beside it, and can be saved beside it.
+   Refrigerant and charge are never looked up, and a different refrigerant or charge is a note only.
    Without the AI reader, the phone reads the nameplate photos as before (loadTess, plPrep, parsePlate). */
 (function(){
  'use strict';
@@ -16,6 +19,9 @@
  const SHOW={unit_plate:'Unit nameplate',indoor_unit_plate:'Indoor unit nameplate',blower_motor_plate:'Blower motor plate',condenser_fan_motor_plate:'Condenser fan motor plate',compressor_plate:'Compressor plate',wiring_diagram:'Wiring diagram',belt_and_pulleys:'Belt and pulleys',filter_rack:'Filters',control_box:'Control box',whole_unit:'Whole unit',other:'Other',unreadable:'Too blurry to read'};
  const ASK={closer_unit_plate:'A closer, straight photo of the unit nameplate',indoor_unit_plate:'The indoor unit\u2019s nameplate',blower_motor_plate:'The blower motor\u2019s nameplate',condenser_fan_motor_plate:'The condenser fan motor\u2019s nameplate',compressor_plate:'The compressor\u2019s nameplate',wiring_diagram:'The wiring diagram',belt_and_pulleys:'The belt and pulleys, with the numbers showing',filter_rack:'The filters, with the size showing'};
  const PLATEISH=new Set(['unit_plate','indoor_unit_plate','other','unreadable']);
+ const NOTE_ONLY=new Set(['ref','charge']),NO_LOOK=new Set(['ref','charge']);
+ // A value already on the unit stays. What the photo says goes beside it, or is only a note.
+ const beside=(who,k,v,now,src,shows,unsure)=>({kind:'mk',val:v,was:now,src,plate:1,unsure:!!unsure,note:who==='sv'||NOTE_ONLY.has(k),maker:{v,from:shows&&!PLATEISH.has(shows)?SHOW[shows]:'the photo of the plate'}});
  const MATCH={exact:'this exact model',base:'the base model',family:'this model family'};
  let seq=0;
  const norm=v=>String(v||'').replace(/[^A-Z0-9]/gi,'').toUpperCase();
@@ -45,13 +51,14 @@
    const now=getV(who,cur,k),src=inst.photo?srcs[inst.photo-1]:null;
    const maker=mk?{v:mk.v,from:SHOW[mk.shows]||'the unit nameplate',photo:mk.photo?srcs[mk.photo-1]:null}:null;
    if(norm(now)===norm(inst.v)){if(maker)prop[k]={kind:'mk',val:maker.v,was:now,maker,src:maker.photo};return}
-   prop[k]={kind:'photo',val:inst.v,was:now,src,shows:inst.shows,unsure:!!inst.unsure,maker,weak:!!now&&(k==='model'||k==='serial')&&plSim(norm(now),norm(inst.v))<.6};
+   if(now){prop[k]=beside(who,k,inst.v,now,src,inst.shows,inst.unsure);return}
+   prop[k]={kind:'photo',val:inst.v,was:now,src,shows:inst.shows,unsure:!!inst.unsure,maker};
   });
   return prop}
 
  // Lookup lines: plate values win, blank fields get filled, typed values stay and the maker's value is offered beside them.
  function addLook(who,cur,st,specs){let n=0;
-  (specs||[]).forEach(s=>{const k=s.k;if(!NM[k]||!can(who,k))return;const look={v:s.v,from:s.host,url:s.url,match:s.match};
+  (specs||[]).forEach(s=>{const k=s.k;if(!NM[k]||!can(who,k)||NO_LOOK.has(k))return;const look={v:s.v,from:s.host,url:s.url,match:s.match};
    const p=st.prop[k];
    if(p&&p.kind==='photo'){if(norm(p.val)===norm(s.v)){p.agrees=s.host;n++}else if(!p.maker){p.maker={v:s.v,from:s.host,url:s.url,match:s.match};n++}return}
    if(p)return;const now=getV(who,cur,k);
@@ -148,7 +155,7 @@
   if(!ui.plate||ui.plate.tok!==tok)return;
   if(!sameTarget(ui.plate,who)){ui.plate=null;render();return}
   const cur=live(who),prop={};
-  KEYS.forEach(k=>{if(!got[k])return;const now=getV(who,cur,k);if(norm(now)===norm(got[k]))return;prop[k]={kind:'photo',val:got[k],was:now,src:from[k],weak:!!now&&k!=='make'&&plSim(norm(now),norm(got[k]))<.6}});
+  KEYS.forEach(k=>{if(!got[k])return;const now=getV(who,cur,k);if(norm(now)===norm(got[k]))return;prop[k]=now?beside(who,k,got[k],now,from[k],'unit_plate',0):{kind:'photo',val:got[k],was:now,src:from[k]}});
   const n=Object.keys(prop).length;let m;
   if(!got.model&&!got.serial&&!got.make)m=srcs.some(isBlurry)?'The nameplate photo looks blurry, so it could not be read. Nothing was changed. Take a sharper one, or type the details in.':'Could not read the plate from the photos. Nothing was changed. A close, straight photo of just the plate reads best.';
   else if(!n)m='The plate matches what is already filled in.';
@@ -159,7 +166,7 @@
 
  function stop(who){if(!ui.plate||ui.plate.who!==who)return;seq++;ui.plate={who,d:ui.plate.d,id:ui.plate.id,msg:'Stopped. Nothing was changed.'};plcSync();render()}
  function apply(who,k,quiet){const st=ui.plate,p=st.prop[k],o=live(who);
-  if(p.kind==='mk'){setMaker(who,o,k,p.maker);delete st.prop[k];return NM[k]+': kept '+(p.was||'blank')+', saved the maker\u2019s '+p.val}
+  if(p.kind==='mk'){if(p.note){delete st.prop[k];return ''}setMaker(who,o,k,p.maker);delete st.prop[k];return NM[k]+': kept '+(p.was||'blank')+', saved the '+(p.plate?'plate\u2019s ':'maker\u2019s ')+p.val+' beside it'}
   const now=getV(who,o,k);
   if(norm(now)!==norm(p.was)){p.was=now;if(norm(now)===norm(p.val)){delete st.prop[k];return quiet?'':NM[k]+' already says '+now+'.'}return quiet?'':'The '+NM[k].toLowerCase()+' was changed to '+(now||'blank')+' while you were checking. Look again before you tap Use.'}
   setV(who,o,k,p.val);
@@ -184,10 +191,11 @@
  const host=u=>{try{const x=new URL(u);return x.protocol==='https:'?x.href:''}catch(e){return ''}};
  const srcLink=(from,url)=>{const h=host(url);return h?`<a href="${esc(h)}" target="_blank" rel="noopener noreferrer">${esc(from)}</a>`:esc(from)};
  function row(who,k,p){
-  const what=p.kind==='mk'?`<div class="eqrval">Maker\u2019s spec: <span class="mono">${esc(p.val)}</span></div><div class="meta">From ${p.maker&&p.maker.url?srcLink(p.maker.from,p.maker.url):esc((p.maker&&p.maker.from)||'')}${p.maker&&p.maker.match?' for '+MATCH[p.maker.match]:''}. Now: <span class="mono">${esc(p.was)}</span>. Use keeps what you have and saves the maker\u2019s value beside it.</div>`
+  const what=p.kind==='mk'&&p.plate?`<div class="eqrval">Photo says: <span class="mono">${esc(p.val)}</span></div><div class="meta">Kept what the unit has now: <span class="mono">${esc(p.was)}</span>, since units can be changed${p.unsure?' \u00b7 hard to read':''}. ${p.note?'Nothing here changes it.':'Save it keeps that and saves the photo\u2019s value beside it.'}</div>`
+   :p.kind==='mk'?`<div class="eqrval">Maker\u2019s spec: <span class="mono">${esc(p.val)}</span></div><div class="meta">From ${p.maker&&p.maker.url?srcLink(p.maker.from,p.maker.url):esc((p.maker&&p.maker.from)||'')}${p.maker&&p.maker.match?' for '+MATCH[p.maker.match]:''}. Now: <span class="mono">${esc(p.was)}</span>. Use keeps what you have and saves the maker\u2019s value beside it.</div>`
    :p.kind==='look'?`<div class="eqrval">Looked up: <span class="mono">${esc(p.val)}</span></div><div class="meta">From ${srcLink(p.look.from,p.look.url)} for ${MATCH[p.look.match]||'this model'}. Not on the photos, so check it if you can.</div>`
    :`<div class="eqrval">${p.shows&&!PLATEISH.has(p.shows)?esc(SHOW[p.shows]):'Plate'}: <span class="mono">${esc(p.val)}</span></div><div class="meta">Now: ${p.was?'<span class="mono">'+esc(p.was)+'</span>':'blank'}${p.weak?' \u00b7 very different, check closely':''}${p.unsure?' \u00b7 hard to read, check each letter':''}${p.agrees?' \u00b7 matches the maker\u2019s spec from '+esc(p.agrees):''}</div>${p.maker?`<div class="meta"><b>Doesn\u2019t match:</b> ${p.maker.url?srcLink(p.maker.from,p.maker.url):esc(p.maker.from)} says <span class="mono">${esc(p.maker.v)}</span>. The part may have been replaced. Use saves <span class="mono">${esc(p.val)}</span> as installed and keeps the other as the maker\u2019s spec.</div>`:''}`;
-  return `<div class="eqrrow"><div><b>${esc(NM[k])}</b>${what}</div><div class="row">${B('eqrUse',p.kind==='mk'?'Save it':'Use','sm primary',who+'|'+k)}${B('eqrKeep',p.kind==='mk'||!p.was?'Skip':'Keep','sm',who+'|'+k)}</div></div>`}
+  return `<div class="eqrrow"><div><b>${esc(NM[k])}</b>${what}</div><div class="row">${p.note?B('eqrKeep','OK','sm',who+'|'+k):B('eqrUse',p.kind==='mk'?'Save it':'Use','sm primary',who+'|'+k)+B('eqrKeep',p.kind==='mk'||!p.was?'Skip':'Keep','sm',who+'|'+k)}</div></div>`}
  function panel(who,o){const st=ui.plate;if(!st||st.who!==who)return '';if(who==='sv'?st.d!==o:(o&&st.id!==o.id))return '';
   if(st.busy)return `<div class="eqr" role="status"><div class="meta">${esc(st.msg)}</div><div class="row">${B('eqrStop','Stop reading','sm ghost',who)}</div></div>`;
   const ks=ORDER.filter(k=>st.prop&&st.prop[k]),need=st.need||[],shows=st.shows||[];

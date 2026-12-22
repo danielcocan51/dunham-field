@@ -34,7 +34,7 @@ await g.EQR.read("u1"); await tick();
 let p = g.st().prop;
 ok(g.calls.read.length === 1 && g.calls.read[0].s.join() === "p1.jpg,m.jpg,w.jpg", "one read, nameplate photos first, then the others");
 ok(g.calls.tess === 0, "phone reader not used");
-ok(p.model.val === "48TC" && p.model.was === "OLD123", "model proposed with what is there now");
+ok(p.model.val === "48TC" && p.model.was === "OLD123" && p.model.kind === "mk" && p.model.plate, "a model already on the unit is kept; the photo's is offered beside it");
 ok(p.size.val === "5 ton", "size made from tons");
 ok(p.fla.val === "6.0" && p.fla.maker.v === "4.9", "motor plate is installed, unit plate kept as maker's spec");
 ok(p.serial.unsure === true, "hard-to-read serial flagged");
@@ -57,6 +57,8 @@ g.EQR.useAll("u1");
 ok(g.unit.size === "5 ton" && g.unit.specs.mocp === "40" && g.unit.make === "Carrier", "Use plain lines fills blanks");
 ok(g.unit.serial === "" && g.unit.model === "OLD123" && g.st().prop.serial && g.st().prop.model, "hard-to-read and changed lines left for one by one");
 ok(g.unit.maker.mocp.v === "40", "looked-up value also kept as maker's spec");
+g.EQR.use("u1|model");
+ok(g.unit.model === "OLD123" && g.unit.maker.model.v === "48TC", "Save it on a different model keeps the unit's and saves the photo's beside it");
 g.EQR.skip("u1|belt_and_pulleys");
 ok(!g.st().need.length && g.ctx.ui.plSkip.u1.includes("belt_and_pulleys"), "skip removes the ask");
 g.EQR.read("u1"); await tick(); await tick();
@@ -149,4 +151,30 @@ ok(!/javascript:/.test(g.EQR.panel("u1", g.unit)), "no unsafe link");
   ok(g.st().prop.model.src === "p9.jpg", "the line points at the right photo");
 }
 
+// Daniel, Dec 22: units get modified, so what a unit has is kept; refrigerant and charge are never replaced or looked up
+{
+  const unit = { id: "u9", tag: "RTU-9", make: "Carrier", model: "M1000", serial: "S1", size: "", ref: "R-22", belt: "", specs: { charge: "10 lb" }, plate: "p.jpg" };
+  const g = app({ ai: AI, unit,
+    read: { photos: [{ n: 1, shows: "unit_plate" }], fields: [F("ref", "R-410A"), F("charge", "7 lb"), F("tons", "5"), F("model", "M1000")], need: [] },
+    specs: { specs: [{ k: "ref", v: "R-454B", url: "https://x.com/a", host: "x.com", match: "exact" }, { k: "charge", v: "9 lb", url: "https://x.com/a", host: "x.com", match: "exact" }, { k: "mca", v: "20", url: "https://x.com/a", host: "x.com", match: "exact" }] } });
+  await g.EQR.read("u9"); await tick();
+  const p = g.st().prop;
+  ok(p.ref && p.ref.note && p.charge && p.charge.note, "a different refrigerant or charge is a note only");
+  const html = g.EQR.panel("u9", g.unit);
+  ok(!/eqrUse:[^\]]*:u9\|ref/.test(html) && /eqrKeep:OK:u9\|ref/.test(html), "no Use or Save on refrigerant, only OK");
+  g.EQR.use("u9|ref"); g.EQR.useAll("u9"); g.EQR.keep("u9|ref"); g.EQR.keep("u9|charge");
+  ok(g.unit.ref === "R-22" && g.unit.specs.charge === "10 lb" && !(g.unit.maker || {}).ref, "refrigerant and charge stay as they were");
+  ok(g.unit.specs.mca === "20" && g.unit.size === "5 ton", "other blanks still fill from the photo and the lookup");
+  const u2 = { id: "u8", tag: "RTU-8", make: "", model: "M2000", serial: "", size: "", ref: "", belt: "", specs: {}, plate: "p.jpg" };
+  const g2 = app({ ai: AI, unit: u2, read: { photos: [{ n: 1, shows: "unit_plate" }], fields: [F("model", "M2000")], need: [] },
+    specs: { specs: [{ k: "ref", v: "R-410A", url: "https://x.com/a", host: "x.com", match: "exact" }, { k: "charge", v: "9 lb", url: "https://x.com/a", host: "x.com", match: "exact" }] } });
+  await g2.EQR.read("u8"); await tick();
+  ok(!g2.st().prop.ref && !g2.st().prop.charge, "a blank refrigerant or charge is never filled from the lookup");
+  const u3 = { id: "u7", tag: "RTU-7", make: "", model: "M3", serial: "", size: "", ref: "", belt: "", specs: {}, plate: "p.jpg" };
+  const g3 = app({ ai: AI, unit: u3, read: { photos: [{ n: 1, shows: "unit_plate" }], fields: [F("model", "M3"), F("ref", "R-410A")], need: [] } });
+  await g3.EQR.read("u7"); await tick();
+  ok(g3.st().prop.ref.kind === "photo" && g3.unit.ref === "", "a blank refrigerant from the plate waits for the tech");
+  g3.EQR.useAll("u7");
+  ok(g3.unit.ref === "R-410A", "the tech's Use fills a blank refrigerant");
+}
 console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

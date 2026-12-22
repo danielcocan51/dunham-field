@@ -127,7 +127,8 @@ let sp = cleanSpecs({ found: true, specs: [
   { field: "rla", value: "14", source_url: "https://www.trane.com/spec.pdf", model_on_source: "4TTR4048L1000AA" },
   { field: "serial", value: "x", source_url: "https://www.trane.com/spec.pdf", model_on_source: "4TTR4036L1000AA" },
 ] }, "4TTR4036L1000AA", seen);
-eq(sp.map((s) => [s.k, s.v, s.host, s.match]), [["mca", "21", "trane.com", "exact"], ["charge", "6 lb 2 oz", "parts.example.com", "base"]], "only values from pages the search really returned, for this model");
+eq(sp.map((s) => [s.k, s.v, s.host, s.match]), [["mca", "21", "trane.com", "exact"]], "only values from pages the search really returned, for this model, never a refrigerant charge");
+eq([LOOK_FIELDS.includes("ref"), LOOK_FIELDS.includes("charge")], [false, false], "refrigerant and charge are never looked up");
 
 // lookupSpecs
 const look = { json: { found: true, specs: [{ field: "mca", value: "21", source_url: "https://www.trane.com/spec.pdf", model_on_source: "4TTR4036L1000AA" }] }, seen: ["https://www.trane.com/spec.pdf"], usages: [{ input_tokens: 30000, output_tokens: 2000, server_tool_use: { web_search_requests: 2 } }] };

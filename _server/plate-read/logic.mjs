@@ -24,7 +24,8 @@ export const ASKS = ["closer_unit_plate", "indoor_unit_plate", "blower_motor_pla
 // Fields that can be read from photos, with the app's own field keys.
 export const READ_FIELDS = ["make", "model", "serial", "tons", "btu", "heatIn", "heatOut", "eff", "ref", "charge", "volts", "phase", "mfg", "mca", "mocp", "rla", "lra", "fla", "comp", "bmHp", "bmRpm", "bmFrame", "bmModel", "cfmHp", "cfmRpm", "cfmModel", "belt", "mPulley", "bPulley", "filters"];
 // Fields the web lookup may fill. Serial, dates and anything only true of one machine are never looked up.
-export const LOOK_FIELDS = ["tons", "btu", "heatIn", "heatOut", "eff", "ref", "charge", "volts", "phase", "mca", "mocp", "rla", "lra", "fla", "compType", "ncomp", "comp", "cfm", "drive", "bmHp", "bmRpm", "cfmHp", "belt", "filters", "gasType", "stages", "meter"];
+// Refrigerant and charge are never looked up: units get converted, so only the tech says what is in one (Daniel, Dec 22).
+export const LOOK_FIELDS = ["tons", "btu", "heatIn", "heatOut", "eff", "volts", "phase", "mca", "mocp", "rla", "lra", "fla", "compType", "ncomp", "comp", "cfm", "drive", "bmHp", "bmRpm", "cfmHp", "belt", "filters", "gasType", "stages", "meter"];
 const HINT = {
   tons: "nominal cooling tons", btu: "cooling capacity BTU/h", heatIn: "gas heat input BTU/h", heatOut: "heat output BTU/h",
   eff: "efficiency like 14 SEER, 11 EER, 80% AFUE", ref: "refrigerant like R-410A", charge: "factory refrigerant charge with units, like 7 lb 4 oz",
