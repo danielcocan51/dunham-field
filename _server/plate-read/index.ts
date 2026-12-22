@@ -20,13 +20,17 @@ const ANON = Deno.env.get("SUPABASE_ANON_KEY")!;
 const SRV = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 // A key pasted with a line break, a space or quotes around it fails every call, so those are taken off.
 const RAW = Deno.env.get("ANTHROPIC_API_KEY") || "";
-const KEY = RAW.replace(/\s+/g, "").replace(/^["']+|["']+$/g, "");
+const KEY0 = RAW.replace(/\s+/g, "").replace(/^["']+|["']+$/g, "");
+// A key pasted with other text around it (a line from a page or a command): use the one Claude API key inside, if there is exactly one.
+const API_RE = /sk-ant-api[0-9]*-[A-Za-z0-9_-]{20,}/g;
+const INSIDE = /^sk-ant-/.test(KEY0) ? [] : (RAW.match(API_RE) || []).length ? RAW.match(API_RE)! : KEY0.match(API_RE) || [];
+const KEY = INSIDE.length === 1 ? INSIDE[0] : KEY0;
 // Only says whether the key looks right, never any part of it.
 const KEY_NOTE = !KEY ? "" : !/^sk-ant-[A-Za-z0-9_-]+$/.test(KEY) ? "odd" : KEY !== RAW ? "cleaned" : "ok";
 // The kind of key by its fixed start (api, oat, admin), and its length. Never the key itself.
 // When it isn't a Claude key, a hint at what was pasted instead, from public formats only (never any of its characters).
-const KEY_HINT = /^sk-ant-/.test(KEY) ? "" : /^eyJ[\w-]*\.[\w-]+\.[\w-]*$/.test(KEY) ? ", looks like a sign-in token (JWT)"
-  : /^sb_/.test(KEY) ? ", looks like a Supabase key" : KEY.includes("sk-ant-") ? ", has a Claude key inside with extra text around it"
+const KEY_HINT = INSIDE.length === 1 ? ", taken from the extra text saved around it" : /^sk-ant-/.test(KEY) ? "" : /^eyJ[\w-]*\.[\w-]+\.[\w-]*$/.test(KEY) ? ", looks like a sign-in token (JWT)"
+  : /^sb_/.test(KEY) ? ", looks like a Supabase key" : INSIDE.length > 1 ? ", has more than one Claude key inside" : KEY.includes("sk-ant-") ? ", has a Claude key inside with extra text around it"
   : /^sk-/.test(KEY) ? ", looks like another company's key" : "";
 const KEY_KIND = (KEY.match(/^sk-ant-([a-z]+)/) || [, "other"])[1] + ", " + KEY.length + " long, " + KEY_NOTE + KEY_HINT;
 const ORIGIN = "https://field.dunhamhvac.com";
