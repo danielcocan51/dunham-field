@@ -30,7 +30,7 @@ const KEY_NOTE = !KEY ? "" : !/^sk-ant-[A-Za-z0-9_-]+$/.test(KEY) ? "odd" : KEY 
 // The kind of key by its fixed start (api, oat, admin), and its length. Never the key itself.
 // When it isn't a Claude key, a hint at what was pasted instead, from public formats only (never any of its characters).
 const KEY_HINT = INSIDE.length === 1 ? ", taken from the extra text saved around it" : /^sk-ant-/.test(KEY) ? "" : /^eyJ[\w-]*\.[\w-]+\.[\w-]*$/.test(KEY) ? ", looks like a sign-in token (JWT)"
-  : /^sb_/.test(KEY) ? ", looks like a Supabase key" : INSIDE.length > 1 ? ", has more than one Claude key inside" : KEY.includes("sk-ant-") ? ", has a Claude key inside with extra text around it"
+  : /^sb_/.test(KEY) ? ", looks like a Supabase key" : INSIDE.length > 1 ? ", has more than one Claude key inside" : KEY.includes("sk-ant-") ? ", has a Claude " + [...new Set((KEY.match(/sk-ant-[a-z]+/g) || []).map((x: string) => x.slice(7)))].join(" and ") + " key inside with extra text around it"
   : /^sk-/.test(KEY) ? ", looks like another company's key" : "";
 const KEY_KIND = (KEY.match(/^sk-ant-([a-z]+)/) || [, "other"])[1] + ", " + KEY.length + " long, " + KEY_NOTE + KEY_HINT;
 const ORIGIN = "https://field.dunhamhvac.com";
