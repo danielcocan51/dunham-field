@@ -16,6 +16,7 @@ create table if not exists public.trash (
   updated_by uuid default auth.uid()
 );
 alter table public.trash enable row level security;
+grant select, insert, update, delete on public.trash to authenticated;
 create policy trash_office on public.trash for all to authenticated
   using (public.my_role() = any (array['super','admin','office']))
   with check (public.my_role() = any (array['super','admin','office']));
