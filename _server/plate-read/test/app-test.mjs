@@ -190,4 +190,12 @@ ok(!/javascript:/.test(g.EQR.panel("u1", g.unit)), "no unsafe link");
   const html = g.EQR.panel("u6", g.unit);
   ok(/Fan motor HP/.test(html) && /fan motor\u2019s nameplate|fan motor’s nameplate/.test(html), "a fan's motor is called the fan motor");
 }
+// The same value written another way is no change: 24.9 and 24.9A, 1/5 and 1/5Hp, 3.96 lb and 1.8kg (3.96LBS), Cook and Loren Cook Company
+{
+  const unit = { id: "u5", tag: "MS-1", type: "Mini split", make: "Loren Cook Company", model: "M5", serial: "", size: "", ref: "", belt: "", specs: { mca: "24.9", cfmHp: "1/5", charge: "3.96 lb" }, plate: "p.jpg" };
+  const g = app({ ai: AI, unit, read: { photos: [{ n: 1, shows: "unit_plate" }], fields: [F("make", "COOK"), F("model", "M5"), F("mca", "24.9A"), F("cfmHp", "1/5Hp"), F("charge", "1.8kg(63.49oz) (3.96LBS)"), F("mocp", "25.0A")], need: [] } });
+  await g.EQR.read("u5"); await tick();
+  const pr = g.st().prop;
+  ok(!pr.make && !pr.mca && !pr.cfmHp && !pr.charge && pr.mocp && pr.mocp.kind === "photo", "a value written another way shows no line; a blank still fills");
+}
 console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

@@ -29,6 +29,13 @@
  const MATCH={exact:'this exact model',base:'the base model',family:'this model family'};
  let seq=0;
  const norm=v=>String(v||'').replace(/[^A-Z0-9]/gi,'').toUpperCase();
+ // The same value written another way: 24.9 and 24.9A, 25 and 25.0A, 1/5 and 1/5Hp, 3.96 lb and 1.8kg (3.96LBS), Cook and Loren Cook Company.
+ const CODES=new Set(['model','serial','comp','bmModel','cfmModel']);
+ const nums=v=>{const out=[];String(v||'').replace(/(\d+(?:\.\d+)?)(?:\s*\/\s*(\d+(?:\.\d+)?))?/g,(m,a,b)=>{if(b&&+b>0&&+b<=16&&!/\./.test(a))out.push(+a/+b);else{out.push(+a);if(b)out.push(+b)}return m});return out};
+ const same=(k,a,b)=>{const x=norm(a),y=norm(b);if(x===y)return true;if(!x||!y||CODES.has(k))return false;
+  if(k==='make')return Math.min(x.length,y.length)>=3&&(x.includes(y)||y.includes(x));
+  const p=nums(a),q=nums(b);if(!p.length||!q.length)return false;const [s1,l1]=p.length<=q.length?[p,q]:[q,p];
+  return s1.every(n=>l1.some(m=>Math.abs(m-n)<0.006))};
  const idOf=(who,o)=>who==='sv'?'sv':(o&&o.id)||who;
  const live=who=>plTarget(who);
  const top=()=>typeof TOPK!=='undefined'?TOPK:['size','belt','filters','ref','make','model','serial','installed','warranty','where'];
@@ -54,7 +61,7 @@
    const inst=comp[0]||plate[0],mk=comp.length&&plate.length&&norm(comp[0].v)!==norm(plate[0].v)?plate[0]:null;
    const now=getV(who,cur,k),src=inst.photo?srcs[inst.photo-1]:null;
    const maker=mk?{v:mk.v,from:SHOW[mk.shows]||'the unit nameplate',photo:mk.photo?srcs[mk.photo-1]:null}:null;
-   if(norm(now)===norm(inst.v)){if(maker)prop[k]={kind:'mk',val:maker.v,was:now,maker,src:maker.photo};return}
+   if(same(k,now,inst.v)){if(maker)prop[k]={kind:'mk',val:maker.v,was:now,maker,src:maker.photo};return}
    if(now){prop[k]=beside(who,k,inst.v,now,src,inst.shows,inst.unsure);return}
    prop[k]={kind:'photo',val:inst.v,was:now,src,shows:inst.shows,unsure:!!inst.unsure,maker};
   });
@@ -64,10 +71,10 @@
  function addLook(who,cur,st,specs){let n=0;
   (specs||[]).forEach(s=>{const k=s.k;if(!NM[k]||!can(who,k)||NO_LOOK.has(k))return;const look={v:s.v,from:s.host,url:s.url,match:s.match};
    const p=st.prop[k];
-   if(p&&p.kind==='photo'){if(norm(p.val)===norm(s.v)){p.agrees=s.host;n++}else if(!p.maker){p.maker={v:s.v,from:s.host,url:s.url,match:s.match};n++}return}
+   if(p&&p.kind==='photo'){if(same(k,p.val,s.v)){p.agrees=s.host;n++}else if(!p.maker){p.maker={v:s.v,from:s.host,url:s.url,match:s.match};n++}return}
    if(p)return;const now=getV(who,cur,k);
    if(!now){st.prop[k]={kind:'look',val:s.v,was:'',look};n++}
-   else if(norm(now)!==norm(s.v)&&who!=='sv'){st.prop[k]={kind:'mk',val:s.v,was:now,maker:{v:s.v,from:s.host,url:s.url,match:s.match}};n++}
+   else if(!same(k,now,s.v)&&who!=='sv'){st.prop[k]={kind:'mk',val:s.v,was:now,maker:{v:s.v,from:s.host,url:s.url,match:s.match}};n++}
   });return n}
 
  async function read(who){
@@ -159,7 +166,7 @@
   if(!ui.plate||ui.plate.tok!==tok)return;
   if(!sameTarget(ui.plate,who)){ui.plate=null;render();return}
   const cur=live(who),prop={};
-  KEYS.forEach(k=>{if(!got[k])return;const now=getV(who,cur,k);if(norm(now)===norm(got[k]))return;prop[k]=now?beside(who,k,got[k],now,from[k],'unit_plate',0):{kind:'photo',val:got[k],was:now,src:from[k]}});
+  KEYS.forEach(k=>{if(!got[k])return;const now=getV(who,cur,k);if(same(k,now,got[k]))return;prop[k]=now?beside(who,k,got[k],now,from[k],'unit_plate',0):{kind:'photo',val:got[k],was:now,src:from[k]}});
   const n=Object.keys(prop).length;let m;
   if(!got.model&&!got.serial&&!got.make)m=srcs.some(isBlurry)?'The nameplate photo looks blurry, so it could not be read. Nothing was changed. Take a sharper one, or type the details in.':'Could not read the plate from the photos. Nothing was changed. A close, straight photo of just the plate reads best.';
   else if(!n)m='The plate matches what is already filled in.';

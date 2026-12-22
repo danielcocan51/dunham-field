@@ -104,6 +104,7 @@ export const PROMPT =
   "First say what each photo shows. Then copy what the plates and tags print, field by field, naming the photo each value came from. " +
   "Copy model and serial numbers character by character, keeping dashes, and do not fix them. Watch for look-alikes such as 0 and O, 1 and I, " +
   "5 and S, 8 and B, and mark a value unsure when any character was hard to read. Copy only what is printed: do not work anything out from a model number. " +
+  "When one printed value covers two parts, like a fan and compressor current printed as 1.3A/15.0A, give each part its own field and never put both in one. " +
   "A motor or compressor plate shows what is installed now, which can differ from the unit's data plate when a part was replaced: list both values, each with its photo. " +
   "If a photo seems to show a different unit than the rest, such as a second model or serial plate that does not belong, mark it. " +
   "Then list the photos that would settle what is still missing, unreadable or in disagreement, with a short reason in plain words. " +
