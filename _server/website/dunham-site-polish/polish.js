@@ -39,6 +39,10 @@
     ask();
   }
 
+  /* The row of service buttons opens with the current page's button in view */
+  var row = document.querySelector(".subnav"), cur = row && row.querySelector(".pill.active");
+  if (cur && row.scrollWidth > row.clientWidth) row.scrollLeft = Math.max(0, cur.offsetLeft - row.offsetLeft - (row.clientWidth - cur.offsetWidth) / 2);
+
   /* 2. The Call and Get a Quote bar steps aside while the same two buttons are already on the screen. */
   if ("IntersectionObserver" in window && document.querySelector(".sticky-call")) {
     var pairs = [].slice.call(document.querySelectorAll('main a.btn[href^="tel:"], section a.btn[href^="tel:"], div a.btn[href^="tel:"]')).filter(function (a) {

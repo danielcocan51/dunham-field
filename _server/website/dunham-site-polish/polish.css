@@ -29,6 +29,7 @@
 
 /* Easier to tap */
 .dhvp-footer-links a,.dhvp-footer-links button{display:inline-flex;align-items:center;min-height:36px;opacity:1}
+.tick-list a{padding-block:.3rem;margin-block:-.3rem}
 .card-head .btn{flex:none;white-space:nowrap}
 
 @media (max-width:760px){
