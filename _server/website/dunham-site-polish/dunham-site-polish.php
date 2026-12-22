@@ -2,12 +2,11 @@
 /**
  * Plugin Name: Dunham Site Polish
  * Description: Small speed, layout and readability fixes for the public Dunham HVAC pages. The site's own files are not changed: turn this off and every page is exactly as it was.
- * Version: 0.3.6
+ * Version: 1.0.0
  * Author: Dunham HVAC
  * Requires PHP: 7.4
  */
 if (!defined('ABSPATH')) { exit; }
-const DSP_LIVE = false; // false: only a page opened with ?dsp=1 is changed
 // Requests with a time limit. A forecast fetched in the last 5 minutes is reused from page to page; one from the last 20 minutes stands in if the weather service is busy.
 const DSP_FETCH = <<<'JS'
 window.dspFetch=function(u,ms,o){o=o||{};if(window.AbortController){var c=new AbortController();o.signal=c.signal;setTimeout(function(){c.abort()},ms)}
@@ -24,7 +23,7 @@ function dsp_swap($html, $from, $to) {
   return $new === null ? $html : $new;
 }
 function dsp_add($html) {
-  $html = (string) $html;
+  $html = (string) $html; $orig = $html;
   if (stripos($html, '</head>') === false || stripos($html, '</body>') === false) { return $html; }
   // Weather: every request has a time limit, the forecast shows without waiting for the slower alerts, a failed check never reads as "no alerts", and the most severe alert comes first.
   $html = dsp_swap($html, 'function getJSON(url) { return fetch(url).then(', 'function getJSON(url) { return dspFetch(url, /open-meteo/.test(url) ? 12000 : 7000).then(');
@@ -50,13 +49,8 @@ function dsp_add($html) {
   $html = preg_replace_callback('#</head>#i', function () use ($head) { return $head; }, $html, 1);
   $at = strripos($html, '</body>');
   $html = substr($html, 0, $at) . '<script id="dsp-js">' . $js . '</script>' . substr($html, $at);
+  if (strlen($html) < strlen($orig)) { return $orig; } // anything unexpected: send the page as it was
   if (!headers_sent()) { header_remove('Content-Length'); header_remove('ETag'); }
   return $html;
 }
-if ((DSP_LIVE || isset($_GET['dsp'])) && isset($_SERVER['REQUEST_METHOD']) && $_SERVER['REQUEST_METHOD'] === 'GET' && preg_match('#^/(?:[a-z0-9-]+\.html)?$#i', dsp_path())) { ob_start('dsp_add'); }
-// Test page: shows the site's own public pages side by side at phone size. Only with the key, never listed.
-add_action('plugins_loaded', function () {
-  if (!isset($_GET['dsp-lab']) || !is_string($_GET['dsp-lab']) || !hash_equals('bed3be00db820382eb2054b387e64e65c38255013b5d956dc8fb52288d782cd0', hash('sha256', $_GET['dsp-lab']))) { return; }
-  nocache_headers(); header('Content-Type: text/html; charset=utf-8'); header('X-Robots-Tag: noindex, nofollow');
-  echo '<!doctype html><meta name="robots" content="noindex"><title>Test page</title><style>body{margin:0;font:12px monospace;background:#888}#f{display:flex;gap:6px;align-items:flex-start;flex-wrap:wrap}iframe,object{border:0;background:#fff;flex:none}pre{white-space:pre-wrap;word-break:break-all;background:#fff;margin:0;padding:6px}</style><div id="f"></div><pre id="o"></pre><script>' . file_get_contents(__DIR__ . '/lab.js') . '</script>'; exit;
-}, -100);
+if (isset($_SERVER['REQUEST_METHOD']) && $_SERVER['REQUEST_METHOD'] === 'GET' && preg_match('#^/(?:[a-z0-9-]+\.html)?$#i', dsp_path())) { ob_start('dsp_add'); }
