@@ -51,8 +51,8 @@ const PARTS = {
     // Power dialer
     await T.sql(`update sales_settings set data=data||'{"dial_start":0,"dial_end":24}'`);
     await p.go('scalls'); await p.tap('clk', 'mine'); await p.full('t-calls'); await p.tap('clmake', undefined, 1500); await p.full('t-dial'); await has(p, 'left', 'dialer opens'); let seen = [];
-    for (let i = 0; i < 6; i++) { const h = await p.page.evaluate(() => document.querySelector('#salesDesk [data-sale="dsave"]') ? document.querySelector('#salesDesk').innerText.slice(0, 160) : ''); if (!h) break; seen.push(h); await p.tap('dsave', i ? 'talked' : 'no_answer', 900); }
-    ok(seen.length >= 3 && new Set(seen).size === seen.length, 'moves to the next person each time: ' + seen.length); await has(p, 'How it went', 'the list ends with a summary'); await p.full('t-dialend');
+    for (let i = 0; i < 6; i++) { const h = await p.page.evaluate(() => document.querySelector('#salesDesk [data-sale="dsave"]') ? document.querySelector('#salesDesk').innerText.slice(0, 160) : ''); if (!h) break; seen.push(h); await p.page.evaluate((v) => { const b = document.querySelector(`#salesDesk [data-sale="dsave"][data-key="${v}"]`); b.click(); b.click(); }, i ? 'talked' : 'no_answer'); await p.page.waitForFunction((h) => { const d = document.querySelector('#salesDesk'); return !d || (d.innerText.slice(0, 160) !== h && !d.querySelector('[data-sale="dsave"][disabled]')); }, h, { timeout: 8000 }).catch(() => {}); }
+    ok(seen.length >= 3 && new Set(seen).size === seen.length, 'moves to the next person each time: ' + seen.length); { const c = await T.sql(`select lead, count(*)::int n from sales_calls where mode is not null and target is not null group by lead`); ok(c.every((x) => x.n === 1), 'two quick taps log one call each ' + JSON.stringify(c)); } await has(p, 'How it went', 'the list ends with a summary'); await p.full('t-dialend');
     ok(+(await one(`select count(*) from sales_calls where by='ana' and at>now()-interval '5 minutes'`)) >= seen.length, 'every call logged'); return p;
   },
   async routes(br) {
