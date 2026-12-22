@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="20261222042500">
+<meta name="build" content="20261222050153">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <script>try{var t=localStorage.getItem("dunham-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
@@ -10039,14 +10039,16 @@ document.addEventListener('dragover',e=>{if(e.target.closest&&e.target.closest('
 document.addEventListener('drop',e=>{if(!sheet)return;const f=[...(e.dataTransfer?.files||[])].find(x=>/^image\//.test(x.type));if(!f)return;if(sheet.k==='buy'&&ui.pu){e.preventDefault();readReceipt(f)}else if(sheet.k==='unit'&&ui.utab==='specs'&&ui.uedit){e.preventDefault();const u=U(sheet.id);busy('Adding photo…');imgSmart(f,1400).then(d=>{u.plate=d;save();render();toast('Nameplate photo saved')}).catch(photoErr)}});
 
 /* ===== Phone back button and Escape key follow the app ===== */
-let histD=0,skipPop=0;try{history.replaceState({d:0},'')}catch(e){}
+let histD=0,histBusy=0,histT=0;try{history.replaceState({d:0},'')}catch(e){}
 const hDepth=()=>(stack.length-1)+(stack[0]&&stack[0].v!==home()?1:0)+(sheet?1:0);
 /* The app keeps its own scroll positions for Back and reload, so the browser should not jump the page when the history entry changes. */
 try{history.scrollRestoration='manual'}catch(_){}
 /* The person scrolling or typing takes over from any pending position restore. */
 ['wheel','touchstart','keydown','pointerdown'].forEach(k=>addEventListener(k,()=>{ui.scrollTok=null},{capture:true,passive:true}));
-function syncHist(){if(!S.me)return;const t=hDepth();try{if(t>histD){while(histD<t){histD++;history.pushState({d:histD},'')}}else if(t<histD){const n=histD-t;histD=t;skipPop++;history.go(-n)}}catch(e){}}
-addEventListener('popstate',e=>{if(skipPop){skipPop--;return}if(!S.me)return;histD=(e.state&&e.state.d)||0;const t=hDepth();if(t<=histD)return;
+/* Going back in the browser's own history takes a moment. Anything tapped meanwhile waits for it, or the counts drift apart and a fast tapper ends up outside the app. */
+function syncHist(){if(!S.me||histBusy)return;const t=hDepth();try{if(t>histD){while(histD<t){histD++;history.pushState({d:histD},'')}}else if(t<histD){const n=histD-t;histD=t;histBusy=1;histT=setTimeout(histFree,800);history.go(-n)}}catch(e){histBusy=0}}
+function histFree(){clearTimeout(histT);histBusy=0;syncHist()}
+addEventListener('popstate',e=>{if(histBusy){histD=(e.state&&e.state.d)||0;histFree();return}if(!S.me)return;histD=(e.state&&e.state.d)||0;const t=hDepth();if(t<=histD)return;
  {const pk=document.querySelector('.peek:not(.out)');if(pk){closePeek(pk);histD++;try{history.pushState({d:histD},'')}catch(_){}return}}
  if(plc){plcClose();histD++;try{history.pushState({d:histD},'')}catch(_){}return}
  if(document.querySelector('.lightbox')){document.querySelector('.lightbox').remove();histD++;try{history.pushState({d:histD},'')}catch(_){}return}

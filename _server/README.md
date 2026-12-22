@@ -32,4 +32,4 @@ The app side is in the field app, switched off. The server side is not deployed.
 
 ## Tests (made-up data only)
 - `node --experimental-strip-types _server/test/draft-test.mjs` (server logic against a fake QuickBooks)
-- `npm i jsdom@24` somewhere, then `node _server/test/app-draft-test.mjs index.html _server/qbo/draft.ts` (the app in sample mode, fake server)
+- `npm i jsdom@24` somewhere, then `node _server/test/app-draft-test.mjs $PWD/index.html $PWD/_server/qbo/draft.ts` (the app in sample mode, fake server)

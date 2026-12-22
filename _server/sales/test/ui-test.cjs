@@ -29,7 +29,7 @@ const PARTS = {
     await p.go('sreport', await id('Sample Ridge')); await has(p, 'Sample Ridge Shopping Center', 'report opens'); await has(p, 'not cooling', 'report has the form'); await has(p, 'Tomorrow after 2', 'report has the messages'); await p.full('t-report');
     const team = await p.text(); await p.tap('rpk', 'cust'); const cust = await p.text(); ok(team !== cust, 'team and customer copies differ'); await p.full('t-report-cust');
     // Many at once
-    await p.go('sleads'); await p.tap('lk', 'free'); await p.tap('picking'); await p.tap('pickall'); const cnt = await p.page.evaluate(() => document.querySelectorAll('[data-pick]:checked').length); ok(cnt >= 9, 'pick all ' + cnt);
+    await p.go('sleads'); await p.tap('lk', 'free'); await p.tap('picking'); await p.tap('pickall'); const cnt = await p.page.evaluate(() => document.querySelectorAll('[data-pick]:checked').length); const all = await p.page.evaluate(() => document.querySelectorAll('[data-pick]').length); ok(cnt > 2 && cnt === all, 'pick all ' + cnt);
     await p.tap('bulk', 'own'); await p.full('t-bulk'); await p.tap('oto', 'ana'); await p.tap('olen', '60'); await p.tap('osave', undefined, 1200); ok(+(await one(`select count(*) from sales_leads where owner='ana' and owner_days=60`)) === cnt, 'all given to Ana for 60 days');
     await p.page.fill('#sl-search', 'gym'); await p.page.waitForTimeout(300); await p.page.fill('#sl-search', 'vista'); await p.page.waitForTimeout(300); return p;
   },
