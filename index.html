@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="20261221235000">
+<meta name="build" content="20261222030500">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <script>try{var t=localStorage.getItem("dunham-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
@@ -962,6 +962,7 @@ label.f,div.f,.grid2,.srcjob,.repgrid>.card,.chmain,.chtop,.crowmain>span:not(.a
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="parts-catalog.js"></script>
+<script src="sales.js" defer></script>
 <script>
 const KEY='dunham-board-v2';
 /* Date words are built by the browser's formatter, which is slow to set up on a phone. Keep one formatter per style and reuse it.
@@ -1282,6 +1283,11 @@ const qmatch=(q,t)=>{const ws=String(q||'').trim().split(/\s+/).map(nk).filter(B
 const canonPart=n=>{n=String(n||'').trim().replace(/\s+/g,' ');const k=nk(n);if(!k)return n;const st=S.stock.map(x=>x.name),bk=S.book.map(b=>b.name),ct=CAT_ALL.map(x=>x.n),hit=st.concat(S.partnames,bk,ct).find(x=>nk(x)===k);if(hit)return hit;const ck=PDB.core(n);if(!ck||/^[0-9.]+$/.test(ck))return n;const sm=PDB.same(n,[st,bk,ct,S.partnames]);if(sm)return sm;if(/[a-z]/.test(ck)&&/\d/.test(ck)&&ck.length>=4){const ends=[...new Set(st.filter(x=>{const c=PDB.core(x);return c.length>ck.length&&c.endsWith(ck)}))];if(ends.length===1)return ends[0]}return n};
 const vendorNames=base=>{const seen=new Map();[...base,...S.purchases.map(p=>p.vendor),...S.partreq.map(r=>r.vendor)].forEach(v=>{v=String(v||'').trim();if(v&&!seen.has(nk(v)))seen.set(nk(v),v)});return [...seen.values()]};
 const notePart=n=>{if(!S.partnames.some(x=>nk(x)===nk(n)))S.partnames.push(n)};
+function canSales(){
+ const p=P(S.real);
+ return !S.demo && S.me===S.real && !!S.uid && p?.user_id===S.uid &&
+  ((p.id==='daniel'&&p.role==='admin')||(p.id==='mark'&&p.role==='super'));
+}
 const roleLabel=()=>role()==='office'&&(me().acct_admin||me().it)?'Accounting admin':roleName(role());
 const viewing=()=>!S.demo&&S.real&&S.me!==S.real;
 const save=()=>{if(S.demo&&!viewing()){clearTimeout(saveT);saveT=setTimeout(()=>{const n=edN;track();if(edN!==n&&(cur().v==='edits'||document.querySelector('[data-a="edits"]')))later()},400);return}if(S.demo||viewing())return;try{localStorage.setItem('dunham-field-notes',JSON.stringify(S.dn))}catch(e){}const now=Date.now();if(!saveFirst)saveFirst=now;clearTimeout(saveT);saveT=setTimeout(sync,Math.max(0,Math.min(500,saveFirst+1500-now)))};
@@ -1812,11 +1818,11 @@ function currentUnit(arr,id){
 let IXV=0;const IX={};const ix=(k,arr,id)=>{if(k==='u')return currentUnit(arr,id);if(id==null||id==='')return undefined;let m=IX[k];if(!m||m.arr!==arr||m.v!==IXV)m=IX[k]={arr,v:IXV,map:new Map(arr.map((o,i)=>[o.id,i]))};let i=m.map.get(id),o=i===undefined?undefined:arr[i];if(!o||o.id!==id){i=arr.findIndex(x=>x.id===id);o=i<0?undefined:arr[i];if(o)m.map.set(id,i);else m.map.delete(id)}return o};
 const GH={};const ghost=(k,id,o)=>GH[k+id]||(GH[k+id]={id,ghost:1,...o});
 const P=id=>ix('p',S.people,id)||(S.custs||[]).find(c=>c.id===id)||(id?ghost('p',id,{name:'Former teammate',role:'tech',email:'',phone:''}):undefined),L=id=>ix('l',S.locs,id)||(id?ghost('l',id,{name:'Removed customer',plan:{},addr:'',site:'',access:'',contact:''}):undefined),U=id=>ix('u',S.units,id)||(id?ghost('u',id,{tag:'Removed unit',type:'Other',loc:'',history:[],status:'Unknown',specs:{}}):undefined),WK=id=>ix('w',S.work,id);
-const me=()=>ix('p',S.people,S.me)||(S.custs||[]).find(c=>c.id===S.me),isCust=()=>!!me()&&me().role==='customer',isCustId=id=>(S.custs||[]).some(c=>c.id===id),custSite=p=>p&&p.perms&&p.perms.site&&L(p.perms.site)&&!L(p.perms.site).ghost?L(p.perms.site).name:'',role=()=>{if(S.mode&&S.me===S.real&&canMode(me()))return S.mode;const r=me().role;return r==='super'?'admin':r},boss=()=>role()==='admin'||role()==='foreman';
+const me=()=>ix('p',S.people,S.me)||(S.custs||[]).find(c=>c.id===S.me),isCust=()=>!!me()&&me().role==='customer',isCustId=id=>(S.custs||[]).some(c=>c.id===id),custSite=p=>p&&p.perms&&p.perms.site&&L(p.perms.site)&&!L(p.perms.site).ghost?L(p.perms.site).name:'',role=()=>{if(S.mode==='sales'&&canSales())return 'sales';if(['tech','foreman','office'].includes(S.mode)&&S.me===S.real&&canMode(me()))return S.mode;const r=me().role;return r==='super'?'admin':r},boss=()=>role()==='admin'||role()==='foreman';
 /* Scheduling (board, schedule, adding and moving jobs): admins and foremen, plus accounting people who have it switched on. */
 const canSched=()=>boss()||(role()==='office'&&permOf(me(),'sched')===true);
 const lanePeople=()=>role()==='admin'||(role()==='office'&&canSched())?S.people.filter(worksJobs):!S.people.some(p=>p.crew===S.me)?S.people.filter(p=>p.id===S.me||p.role==='tech'||(p.role!=='foreman'&&worksJobs(p))):S.people.filter(p=>p.id===S.me||p.crew===S.me||(p.role!=='tech'&&p.role!=='foreman'&&worksJobs(p)));
-const roleName=r=>({super:'Owner',admin:'Admin',foreman:'Foreman',tech:'Tech',office:'Accounting',customer:'Customer',team:'Dunham HVAC'})[r]||'';
+const roleName=r=>({sales:'Sales',super:'Owner',admin:'Admin',foreman:'Foreman',tech:'Tech',office:'Accounting',customer:'Customer',team:'Dunham HVAC'})[r]||'';
 const pTitle=p=>!p?'':(S.prefs&&S.prefs.titles&&S.prefs.titles[p.id])||(p.it?'Admin and IT':p.role==='office'&&p.acct_admin?'Accounting admin':roleName(p.role));
 const fName=p=>p?String(p.name||'').split(' ')[0]:'';
 /* Who is on which page. Two people never change the same job, quote, site, unit or order at once: the first person on it can change it, and anyone who opens it after them can look until that person leaves.
@@ -1878,9 +1884,9 @@ function equipmentPanel(){
  if(!equipmentPreview())return vChat();
  return '<iframe id="customerEquipment" title="Customer equipment map and list" src="inventory.html?from=preview" style="display:block;width:100%;height:calc(100dvh - 242px);min-height:395px;border:0;background:white;border-radius:12px"></iframe>'
 }
-const tabsFor=()=>role()==='customer'?customerTabs():role()==='office'?[['reports','Orders','bill'],...(canSched()?[['sched','Schedule','cal']]:[]),['parts','Parts','box'],['places','Locations','pin']]:role()==='admin'||role()==='foreman'?[['board','Board','board'],['sched','Schedule','cal'],['places','Locations','pin'],['parts','Parts','box'],['reports','Orders','bill']]
+const tabsFor=()=>role()==='sales'?[['sales','Sales','board']]:role()==='customer'?customerTabs():role()==='office'?[['reports','Orders','bill'],...(canSched()?[['sched','Schedule','cal']]:[]),['parts','Parts','box'],['places','Locations','pin']]:role()==='admin'||role()==='foreman'?[['board','Board','board'],['sched','Schedule','cal'],['places','Locations','pin'],['parts','Parts','box'],['reports','Orders','bill']]
  :[['mine','My day','check'],['sched','Schedule','cal'],['places','Locations','pin'],['parts','Parts','box']];
-const NAMES={plan:'Map',parts:'Parts',walk:'Walk-through',team:'Team',edits:'Edit history',board:'Board',sched:'Schedule',places:'Locations',bills:'Invoices',mine:'My day',day:'Orders',reports:'Orders',quotes:'Quotes',quote:'Quote',work:'Job',survey:'Site survey',labels:'Labels',cut:'Cut calculator',tools:'Calculators',calc:'Calculator',duct:'Duct calculator',train:'Training',ureport:'Report',chat:'Messages',perms:'Who can do what',clock:'Time clock',clockout:'Clock out',eod:'End-of-day report',look:'Look'};
+const NAMES={sales:'Sales',plan:'Map',parts:'Parts',walk:'Walk-through',team:'Team',edits:'Edit history',board:'Board',sched:'Schedule',places:'Locations',bills:'Invoices',mine:'My day',day:'Orders',reports:'Orders',quotes:'Quotes',quote:'Quote',work:'Job',survey:'Site survey',labels:'Labels',cut:'Cut calculator',tools:'Calculators',calc:'Calculator',duct:'Duct calculator',train:'Training',ureport:'Report',chat:'Messages',perms:'Who can do what',clock:'Time clock',clockout:'Clock out',eod:'End-of-day report',look:'Look'};
 /* Read marks are per person: r.readBy={[personId]:time}. An order with the old shared r.read true still reads as read for everyone. */
 const isRead=r=>!!(r&&(r.read===true||(r.readBy&&typeof r.readBy==='object'&&r.readBy[S.me])));
 let readT=null;
@@ -7708,7 +7714,7 @@ function vPerms(a){
  ${boss_(sel)?`<div class="hint">${sel.role==='super'?'The owner':'Admins'} can do everything a foreman or tech can, and more. To limit what ${esc(fName(sel))} can do, change their role on the Team page.</div>${opts.length?`<div class="permlist">${opts.map(pmRow).join('')}</div>`:''}`:`${ROLE_CAN[sel.role]?`<div class="meta" style="margin:6px 0 2px">${ROLE_CAN[sel.role]}</div>`:''}<div class="permlist">${opts.map(pmRow).join('')}</div>`}
  </div>`;
 }
-function shMenu(){const real=P(S.real),it=real&&real.it,md=!it&&canMode(real);let th='auto';try{const t=localStorage.getItem('dunham-theme');if(t==='light'||t==='dark')th=t}catch(_){}
+function shMenu(){const real=P(S.real),it=real&&real.it,md=!it&&(canMode(real)||canSales());let th='auto';try{const t=localStorage.getItem('dunham-theme');if(t==='light'||t==='dark')th=t}catch(_){}
  const row=(a,ic,t,sub,v='')=>`<button type="button" class="mrow" data-a="${a}" data-v="${esc(v)}"><span class="mic" aria-hidden="true">${ic}</span><span><b>${t}</b>${sub?`<br><span class="meta">${sub}</span>`:''}</span></button>`;
  if(isCust())return `<div class="wtop"><div><h1>Menu</h1><div class="meta">${esc(me().name)}${custSite(me())?' · '+esc(custSite(me())):''}</div></div>${B('close','Close','ghost')}</div><div class="meta">You can message the Dunham HVAC team here. Only the people in each chat see it.</div>
  <div class="f" style="margin-top:12px">Screen</div><div class="segsm" role="tablist">${[['auto','Auto'],['light','Light'],['dark','Dark']].map(([k,t])=>B('theme',t,th===k?'on':'',k)).join('')}</div>
@@ -8318,6 +8324,7 @@ async function boot(){
 }
 function shViewAs(){if(S.demo)return demoAccountList();
  const modes=[['admin','Admin','Board, schedule, invoices, team. Everything.'],['foreman','Foreman','Assign work, run the schedule, make reports.'],['tech','Tech','Your jobs, check units, send reports.'],['office','Accounting','Verify invoices and change prices.']];
+ if(canSales())modes.push(['sales','Sales','Leads, follow-ups and assessment estimates.']);
  const curMode=(viewing()||(S.real&&S.me!==S.real))?'':(S.mode||'admin');
  const groups=[['super','Owner'],['admin','Admin'],['foreman','Foreman'],['tech','Tech'],['office','Accounting']],va=S.demo||!!(P(S.real)||{}).it;
  return `<h1>My mode</h1><div class="meta">Work as any role. ${S.demo?'This is the demo, so nothing is saved.':'Everything you do here is real and saved as you.'}</div>
@@ -10504,6 +10511,7 @@ function render_(){
  if(!S.me||!me())return;
  {const rk=S.me+'|'+role()+'|'+(me().acct_admin?1:0)+(me().it?1:0)+'|'+(viewing()?1:0);if(ui.rk&&ui.rk!==rk){ui.wsel=[];ui.bkDel=false;if(sheet&&sheet.k==='bulk')sheet=null}ui.rk=rk}
  if(!isCust()&&Date.now()-(ui.autoT||0)>6e4){ui.autoT=Date.now();try{track();if(autoSched())track(1)}catch(e){console.error(e)}}
+ if(typeof fieldSales!=='undefined'&&role()!=='sales')fieldSales.reset();
  const tabs=tabsFor();
  if(![...tabs.map(t=>t[0]),'work','place','plan','team','day','walk','quotes','quote','parts','edits','survey','labels','cut','duct','train','ureport','chat','perms','tools','calc','clock','clockout','eod','look'].includes(cur().v)||!tabs.some(t=>t[0]===stack[0].v))stack=[{v:home()}];
  const c=cur();
@@ -10517,7 +10525,7 @@ function render_(){
  const sy=document.getElementById('sync');if(S.demo)sy.innerHTML=`<div class="hint" style="margin-top:6px;background:var(--warn-soft);color:var(--warn)">${B('viewpick','Demo accounts','ghost sm')} · Sample data only${S.me!==S.real?' · acting as '+esc(me().name.split(' ')[0]):''}</div>`;else if(viewing())sy.innerHTML=`<div class="hint" style="margin-top:6px">Viewing as ${esc(me().name)} (${roleName(me().role)}). View only: nothing you tap is saved. <button type="button" class="ghost" data-a="backme">Back to me</button></div>`;else if(sy.querySelector('[data-a=backme]'))sy.innerHTML='';
  patch(navEl,'<div class="tabsin">'+tabs.map(([k,t,i])=>`<button type="button" class="tab${stack[0].v===k?' on':''}" data-a="tab" data-v="${k}"${stack[0].v===k?' aria-current="page"':''}>${I[i]}${t}${navBadge(k)}</button>`).join('')+'</div>');
  const prev=stack[stack.length-2];
- const body={equipment:equipmentPanel,parts:vParts,quotes:vQuotes,quote:()=>vQuote(c.a)+edLink('quotes',c.a),walk:()=>vWalk(c.a),team:vTeam,edits:()=>vEdits(c.a),reports:vReports,board:vBoard,sched:vSched,places:vPlaces,bills:vBills,mine:vMine,day:vDay,work:()=>vWork(c.a)+edLink('work',c.a),place:()=>vPlace(c.a)+edLink('locs',c.a),survey:()=>vSurvey(c.a),labels:()=>vLabels(c.a),cut:()=>vCut(c.a),tools:()=>vTools(),calc:()=>vCalc(c.a),duct:()=>vDuct(),train:()=>vTrain(),ureport:()=>vReport(c.a),chat:()=>vChat(c.a),perms:()=>vPerms(c.a),plan:()=>vPlan(c.a),clock:vClock,clockout:vClockOut,eod:vEod,look:vLook}[c.v]();
+ const body={sales:()=>typeof fieldSales==='undefined'?'<div class="card">Sales could not load. Reconnect and refresh.</div>':fieldSales.page(),equipment:equipmentPanel,parts:vParts,quotes:vQuotes,quote:()=>vQuote(c.a)+edLink('quotes',c.a),walk:()=>vWalk(c.a),team:vTeam,edits:()=>vEdits(c.a),reports:vReports,board:vBoard,sched:vSched,places:vPlaces,bills:vBills,mine:vMine,day:vDay,work:()=>vWork(c.a)+edLink('work',c.a),place:()=>vPlace(c.a)+edLink('locs',c.a),survey:()=>vSurvey(c.a),labels:()=>vLabels(c.a),cut:()=>vCut(c.a),tools:()=>vTools(),calc:()=>vCalc(c.a),duct:()=>vDuct(),train:()=>vTrain(),ureport:()=>vReport(c.a),chat:()=>vChat(c.a),perms:()=>vPerms(c.a),plan:()=>vPlan(c.a),clock:vClock,clockout:vClockOut,eod:vEod,look:vLook}[c.v]();
  patch(pageEl,(prev&&c.v!=='plan'?`<button type="button" class="backbtn" data-a="back">${I.back}${prev.v==='place'?esc(L(prev.a).name):NAMES[prev.v]}</button>`:'')+locBar()+body);
  for(const btn of pageEl.querySelectorAll('.segrow [data-a=ot],.segsm [data-a=bmode],[data-a=range]'))btn.setAttribute('aria-pressed',String(btn.classList.contains('on')));
  mountMap();fsMount();
@@ -10585,7 +10593,7 @@ if(a==='chatLeave'){if(viewing())return;if(!confirm('Leave this chat? You will s
  if(a==='demo'&&!S.me){enterDemo();return}
  if(a==='goDemo'||a==='demo'){if(S.demo){toast('You are in the demo now');return}try{history.replaceState(null,'',location.pathname+'#demo')}catch(e){}location.reload();return}
  if(a==='exitdemo'){try{history.replaceState(null,'',location.pathname)}catch(e){}location.reload();return}
- if(a==='mymode'){if(S.demo)return;const was=viewing();S.mode=v==='admin'?null:v;try{v==='admin'?localStorage.removeItem('dunham-mode'):localStorage.setItem('dunham-mode',v)}catch(e){}if(was){location.reload();return}S.me=S.real;sheet=null;stack=[{v:home()}];anim=true;msg='';scrollTo(0,0);toast('Mode: '+roleLabel());render();return}
+ if(a==='mymode'){if(S.demo||!['admin','tech','foreman','office','sales'].includes(v)||(v==='sales'&&!canSales()))return;const was=viewing();S.mode=v==='admin'?null:v;try{v==='sales'?void 0:v==='admin'?localStorage.removeItem('dunham-mode'):localStorage.setItem('dunham-mode',v)}catch(e){}if(was){location.reload();return}S.me=S.real;sheet=null;stack=[{v:home()}];anim=true;msg='';scrollTo(0,0);toast('Mode: '+roleLabel());render();return}
  if(a==='home'){stack=[{v:home()}];sheet=null;render();return}
  if(a==='viewpick'){sheet={k:'viewas',fresh:1};render();return}
  if(a==='viewas'){if(S.demo&&!demoAllowed(v))return;if(!S.demo&&v!==S.real&&!(P(S.real)||{}).it){render();return}if(S.demo&&isCustId(v)&&!demoCust){toast('The customer view is only for Daniel, Sarah and Mark.');render();return}if(v===S.real&&!S.demo){ui.toMe=1;location.reload();return}if(S.demo)try{track()}catch(_){}S.me=v;sheet=null;stack=[{v:home()}];anim=true;msg='';scrollTo(0,0);render();return}
