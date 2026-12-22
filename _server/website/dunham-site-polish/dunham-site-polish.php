@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Dunham Site Polish
  * Description: Small speed, layout and readability fixes for the public Dunham HVAC pages. The site's own files are not changed: turn this off and every page is exactly as it was.
- * Version: 0.3.4
+ * Version: 0.3.5
  * Author: Dunham HVAC
  * Requires PHP: 7.4
  */

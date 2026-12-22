@@ -21,7 +21,7 @@
 .dsp-wx-off :is(#wxNow,#wxImpact,#wxHourly):not(:has(*)),.dsp-news-off #newsList:not(:has(*)){min-height:0}
 .dsp-wx-off :is(#wxNow,#wxImpact,#wxHourly):not(:has(*))::after,.dsp-news-off #newsList:not(:has(*))::after{display:none}
 /* If the forecast can't be reached, its empty boxes and headings stay out of the way */
-.dsp-wx-off .wx-grid:has(>#wxNow:not(:has(*))),.dsp-wx-off h3.sec:has(+div:not(:has(*))),.dsp-wx-off h3.sec:has(+#wxHourly:not(:has(*)))+div+h3.sec{display:none}
+.dsp-wx-off .wx-grid:has(>#wxNow:empty),.dsp-wx-off h3.sec:has(+div:empty){display:none}
 #newsFilters{min-height:48px}
 .grid-2:has(>div>#wxAlerts){margin-top:2.2rem}
 
