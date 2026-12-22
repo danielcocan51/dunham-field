@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="20261222093000">
+<meta name="build" content="20261222100000">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <script>try{var t=localStorage.getItem("dunham-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
@@ -852,7 +852,7 @@ details.toolsFold>summary{display:flex;min-height:48px;padding:8px 12px;gap:8px;
 .shtypes{margin-top:6px}
 .shparts{padding:0 0 6px 34px;display:flex;flex-direction:column;gap:2px;font-size:14px}
 .drlist{display:flex;flex-direction:column;gap:6px}
-.drwrap{display:flex;align-items:center;gap:6px}.drwrap>.drrow{flex:1;min-width:0}
+.drwrap{display:flex;align-items:center;gap:6px}.shdel{margin:-4px 0 6px 40px}.dangerx{color:var(--bad,#b42318)}.delbox{margin:6px 0}.trrow{display:flex;flex-direction:column;gap:6px}.drwrap>.drrow{flex:1;min-width:0}
 .drrow{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:var(--r,12px);padding:10px 12px;color:var(--ink);font:inherit;box-shadow:none;min-height:52px}
 .drrow>span{display:flex;flex-direction:column;min-width:0;overflow-wrap:anywhere}
 .oall{margin-top:16px}
@@ -1229,8 +1229,8 @@ const R2='https://dunham-photos.danielcocan51.workers.dev';
 const isR2=x=>typeof x==='string'&&x.startsWith(R2+'/p/');
 const isPic=x=>typeof x==='string'&&(x.startsWith('data:image')||isR2(x));
 const th=x=>isR2(x)&&/\.jpg$/.test(x)&&!/_t\.jpg$/.test(x)?x.replace(/\.jpg$/,'_t.jpg'):x;
-const TABLES=['locs','units','work','reports','bills','shifts','quotes','purchases','partreq','stock'];
-let S={custs:[],feed:[],acct:{},qblists:{},emails:{},plateai:{},purchases:[],partreq:[],stock:[],quotes:[],prefs:{perJobHours:false},shifts:[],billing:{},clock:{sites:{}},partnames:[],v:2,me:null,uid:null,dn:{},people:[],locs:[],units:[],work:[],reports:[],bills:[],price:{bill:150,cost:45,markup:35,trip:95,ot:1.5,refCost:30,refPrice:85},book:[]};
+const TABLES=['locs','units','work','reports','bills','shifts','quotes','purchases','partreq','stock','trash'];
+let S={trash:[],custs:[],feed:[],acct:{},qblists:{},emails:{},plateai:{},purchases:[],partreq:[],stock:[],quotes:[],prefs:{perJobHours:false},shifts:[],billing:{},clock:{sites:{}},partnames:[],v:2,me:null,uid:null,dn:{},people:[],locs:[],units:[],work:[],reports:[],bills:[],price:{bill:150,cost:45,markup:35,trip:95,ot:1.5,refCost:30,refPrice:85},book:[]};
 try{S.dn=JSON.parse(localStorage.getItem('dunham-field-notes'))||{}}catch(e){}
 const snap={settings:{}};TABLES.forEach(t=>snap[t]={});
 const docOf=o=>JSON.stringify(o);
@@ -6387,6 +6387,120 @@ function undoBox(b){if(!b||b.kind||!(b.undo||undoOld(b)||undoPlain(b)))return ''
  return `<div class="hint warnh undobox"><b>Undo invoice ${esc(invNo(b))}?</b> ${p.jobs===1?'Its job goes back to Shifts Completed as it was':'Its '+p.jobs+' jobs go back to Shifts Completed as they were'}, with the same tasks, hours and parts.${p.keep&&p.keep.length?' '+(p.keep.length===1?'Order ':'Orders ')+esc(andJoin(p.keep))+' '+(p.keep.length===1?'stays':'stay')+' as the tech sent '+(p.keep.length===1?'it':'them')+'.':''}${os.length?' '+(os.length===1?'Order ':'Orders ')+esc(andJoin(os))+(os.length===1?' was':' were')+' made with it and '+(os.length===1?'comes':'come')+' off too.':''}${p.bills.length?' So '+(p.bills.length===1?'does draft ':'do drafts ')+esc(andJoin(p.bills.map(invNo)))+'.':''}${p.back?' The '+(p.back===1?'invoice':p.back+' invoices')+' the work came from '+(p.back===1?'goes':'go')+' back as '+(p.back===1?'it was':'they were')+'.':''} Prices typed on this invoice are lost. Stock is not changed.
  <div class="row">${B('undoGo','Yes, undo it','danger sm',b.id)}${B('undoNo','Keep it','ghost sm',b.id)}</div></div>`}
 
+/* ===== Delete, and Recently deleted (Daniel, Dec 22): for accidents and test runs. Nothing is lost for good: a copy of everything that goes,
+   with the stock it gave back and the unit history it took off, is kept in Recently deleted first, and one tap brings it back.
+   The database lets a job, order or part request be deleted only once its copy is there. Clock time and pay are never touched. ===== */
+const canDel=()=>!viewing()&&(acctAdmin()||(me()&&me().role==='super'));
+const cpy=x=>JSON.parse(JSON.stringify(x));
+/* Everything that goes with these jobs. */
+function delSet(jobIds,bill){const ids=new Set(jobIds),ws=[...ids].map(WK).filter(Boolean);
+ const reps=S.reports.filter(r=>(r.jobs||[]).some(j=>ids.has(j))),all=reps.filter(r=>r.jobs.every(j=>ids.has(j)||!WK(j))),cut=reps.filter(r=>!all.includes(r));
+ const prs=S.partreq.filter(r=>ids.has(r.job));
+ const stock=ws.flatMap(w=>(w.parts||[]).flatMap(p=>{const o=[];if(p&&p.stock&&+p.took>0&&S.stock.some(x=>x.id===p.stock))o.push({id:p.stock,f:'qty',amt:+p.took,job:w.id,name:p.name});if(p&&p.from&&+p.from.take>0&&S.stock.some(x=>x.id===p.from.id))o.push({id:p.from.id,f:'left',amt:+p.from.take,job:w.id,name:p.name});return o}));
+ const hist=S.units.flatMap(u=>(u.history||[]).map((h,i)=>h&&ids.has(h.job)?{u:u.id,i,h:cpy(h)}:null).filter(Boolean));
+ return {ids,ws,all,cut,prs,stock,hist,bill}}
+/* Why this can't be deleted, in plain words. '' when it can. */
+function delWhyJobs(ws){if(!canDel())return viewing()?'View only: you are viewing as someone else.':'Only an accounting admin can delete work.';
+ if(!ws.length)return 'There is nothing here to delete.';
+ if(ws.some(pjQ))return 'Part of an install. Change it from Installs.';
+ const bs=[...new Set(ws.map(w=>tpkBill(w.id)).filter(Boolean))];if(bs.length)return 'It is on invoice '+andJoin(bs.map(invNo))+'. Undo or delete that invoice first.';
+ return ''}
+function delWhyBill(b){if(!canDel())return viewing()?'View only: you are viewing as someone else.':'Only an accounting admin can delete an invoice.';
+ if(!b||b.kind||b.proj||!(b.jobs||[]).length)return 'This invoice can\u2019t be deleted here.';
+ if(undoSent(b))return 'It was sent to the customer or put in QuickBooks, so it can\u2019t be deleted here.';
+ if(b.status!=='draft')return 'It is verified. Reopen it first, then delete it.';
+ if((b.jobs||[]).map(WK).filter(Boolean).some(pjQ))return 'It has install work on it. Change it from Installs.';
+ return ''}
+/* The confirm text: exactly what goes. */
+function delSay(d){const n=d.ws.length,tasks=d.ws.reduce((a,w)=>a+((w.tasks||[]).filter(t=>t.done).length||1),0);
+ const st=d.stock.map(x=>{const s=S.stock.find(y=>y.id===x.id);return (x.f==='qty'?x.amt+' ':'')+x.name+' back to '+(s&&s.place||'stock')});
+ return [(d.bill?'Invoice '+invNo(d.bill)+' and its ':'')+n+' '+(n===1?'job':'jobs')+' ('+tasks+' '+(tasks===1?'task':'tasks')+') '+(n===1&&!d.bill?'goes':'go')+'.',
+  d.all.length?(d.all.length===1?'Order ':'Orders ')+andJoin(d.all.map(r=>r.no||r.title))+' '+(d.all.length===1?'goes':'go')+' too.':'',
+  d.cut.length?andJoin(d.cut.map(r=>r.no||r.title))+' keeps its other work.':'',
+  d.prs.length?d.prs.length+' part '+(d.prs.length===1?'request goes':'requests go')+'.':'',
+  st.length?'Stock: '+andJoin(st)+'.':'No stock was taken, so stock is not changed.',
+  'Clock time and pay stay as they are. You can bring it back from Recently deleted.'].filter(Boolean).join(' ')}
+async function delSave(e){if(!S.demo){const {error}=await sb.from('trash').insert({id:e.id,data:e});if(error){toast('Nothing was deleted: '+(error.message||'the copy could not be saved'));return false}snap.trash[e.id]=docOf(e)}(S.trash=S.trash||[]).unshift(e);return true}
+/* Takes off the jobs (and the invoice), after their copy is saved. */
+async function delDo(kind,label,loc,d,mod){
+ const e={id:'del-'+uid(),at:new Date().toISOString(),by:S.me,kind,label,loc,
+  ids:{work:d.ws.filter(w=>!mod||!mod.some(m=>m.id===w.id)).map(w=>w.id),reports:d.all.map(r=>r.id),partreq:d.prs.map(r=>r.id),bills:d.bill?[d.bill.id]:[]},
+  recs:{work:d.ws.filter(w=>!mod||!mod.some(m=>m.id===w.id)).map(cpy),reports:d.all.map(cpy),partreq:d.prs.map(cpy),bills:d.bill?[cpy(d.bill)]:[]},
+  cut:d.cut.map(r=>({id:r.id,jobs:r.jobs.filter(j=>d.ids.has(j)),at:r.jobs.map(j=>j)})),stock:d.stock,hist:d.hist,ustat:{},mod:mod||[],pos:{},inv:d.bill?[invNo(d.bill)]:[]};
+ ['work','reports','partreq','bills'].forEach(k=>{e.pos[k]={};e.recs[k].forEach(x=>{e.pos[k][x.id]=S[k].findIndex(y=>y.id===x.id)})});
+ const us=[...new Set(d.hist.map(x=>x.u))];us.forEach(u=>{const x=U(u);if(x)e.ustat[u]={was:x.status}});
+ if(!(await delSave(e)))return false;
+ d.stock.forEach(x=>{const st=S.stock.find(y=>y.id===x.id);if(!st)return;if(x.f==='qty')st.qty=(+st.qty||0)+x.amt;else st.left=+((+st.left||0)+x.amt).toFixed(3);invLog(st,{d:x.amt,job:x.job,kind:'return',why:'Job deleted'})});
+ us.forEach(u=>{const x=U(u);if(!x||x.ghost)return;const top=x.history&&x.history[0];x.history=(x.history||[]).filter(h=>!(h&&d.ids.has(h.job)));if(top&&d.ids.has(top.job)&&x.history[0]&&x.history[0].result)x.status=x.history[0].result});
+ const gone=new Set([...e.ids.work,...e.ids.reports,...e.ids.partreq,...e.ids.bills]);
+ for(const k of ['work','reports','partreq','bills'])for(let i=S[k].length-1;i>=0;i--)if(gone.has(S[k][i].id))S[k].splice(i,1);
+ d.cut.forEach(r=>{r.jobs=r.jobs.filter(j=>!d.ids.has(j)||(mod&&mod.some(m=>m.id===j)))});
+ (mod||[]).forEach(m=>m.apply());us.forEach(u=>{const x=U(u);if(x&&e.ustat[u])e.ustat[u].now=x.status});e.mod=(mod||[]).map(m=>({id:m.id,pre:m.pre,post:unSig(WK(m.id),Object.keys(WK(m.id)).filter(f=>f[0]!=='_'))}));
+ IXV++;save();return true}
+/* A shift's work: every job of that tech, day and site. */
+function delShiftWhy(x){return delWhyJobs(x.jobs)}
+/* One unit line of a shift: that unit's work on every job of the shift. A job on that unit alone goes; a job on more units keeps the rest. */
+function delLineWhy(x,ln){if(!ln.u)return delWhyJobs(ln.parts);return delWhyJobs(ln.parts)}
+function delLinePlan(x,ln){const whole=ln.parts.filter(w=>!ln.u||tpkUnits(w).length<2||tpkUnits(w).every(u=>u===ln.u)),part=ln.parts.filter(w=>!whole.includes(w));
+ const d=delSet(whole.map(w=>w.id));
+ /* Part requests, stock and history for the unit on the jobs that stay. */
+ part.forEach(w=>{d.prs.push(...S.partreq.filter(r=>r.job===w.id&&r.unit===ln.u));
+  (w.parts||[]).filter(p=>p&&p.unit===ln.u).forEach(p=>{if(p.stock&&+p.took>0&&S.stock.some(x=>x.id===p.stock))d.stock.push({id:p.stock,f:'qty',amt:+p.took,job:w.id,name:p.name});if(p.from&&+p.from.take>0&&S.stock.some(x=>x.id===p.from.id))d.stock.push({id:p.from.id,f:'left',amt:+p.from.take,job:w.id,name:p.name})});
+  const u=U(ln.u);(u&&u.history||[]).forEach((h,i)=>{if(h&&h.job===w.id)d.hist.push({u:u.id,i,h:cpy(h)})})});
+ const mod=part.map(w=>({id:w.id,pre:cpy(w),apply(){const all=tpkUnits(w),n=all.length,set=new Set([ln.u]),tg=U(ln.u).tag;
+  const tagsOf=us=>us.map(u=>U(u).tag).join(', '),retag=(t,us)=>{const old=tagsOf(t.u||[]);return old&&String(t.t).endsWith(': '+old)?String(t.t).slice(0,-old.length)+tagsOf(us):t.t};
+  w.tasks=(w.tasks||[]).flatMap(t=>{if(!t.u||!t.u.length)return [t];const r=t.u.filter(u=>!set.has(u));return r.length?[{...t,u:r,t:retag(t,r)}]:[]});
+  if(w.checks)delete w.checks[ln.u];w.units=(w.units||[]).filter(u=>u!==ln.u);w.parts=(w.parts||[]).filter(p=>!(p&&p.unit===ln.u));
+  const u=U(ln.u);if(u&&u.history){const top=u.history[0];u.history=u.history.filter(h=>!(h&&h.job===w.id));if(top&&top.job===w.id&&u.history[0]&&u.history[0].result)u.status=u.history[0].result}
+  ['hours','ph'].forEach(k=>{if(w[k]==null||w[k]==='')return;const t=+w[k]||0,m=+(t*(n-1)/n).toFixed(2);w[k]=typeof w[k]==='number'?m:String(m)});void tg}}));
+ /* jobs that stay are listed so the confirm counts them, and so their orders keep them */
+ d.part=part;return {d,mod}}
+/* Bring it back: refused when something it would put back is there again. Work put in again since is named first, so it isn't billed twice. */
+function rstWhy(e){if(!canDel())return 'Only an accounting admin can bring deleted work back.';
+ for(const k of ['work','reports','partreq','bills'])for(const id of (e.ids[k]||[]))if(S[k].some(x=>x.id===id))return 'It is already back.';
+ for(const m of e.mod||[]){const w=WK(m.id);if(!w){const o=(S.trash||[]).find(x=>x!==e&&(x.ids.work||[]).includes(m.id));return o?'Bring back “'+(o.label||'the other deleted work')+'” first.':'A job it changed was removed since. Bring it back by hand.'}if(unSig(w,Object.keys(w).filter(f=>f[0]!=='_'))!==m.post)return billTitle(w)+' was changed since, so it can\u2019t be put back as it was.'}
+ return ''}
+function rstAgain(e){const out=[],ws=[...(e.recs.work||[]),...(e.mod||[]).map(m=>m.pre)];
+ for(const w of ws){const key=wkKey(w);for(const x of S.work){if(x.id===w.id||x.status!=='done'||x.loc!==w.loc||wkKey(x)!==key)continue;const us=(w.units||[]).filter(u=>(x.units||[]).includes(u));
+  if(us.length||!(w.units||[]).length&&x.doneOn===w.doneOn)out.push(billTitle(x)+(us.length?' on '+us.map(u=>U(u).tag).join(', '):'')+' by '+pName(payWho(x))+' on '+short(x.doneOn||''))}}
+ return [...new Set(out)]}
+function rstDo(e){if(rstWhy(e))return false;
+ ['work','reports','partreq','bills'].forEach(k=>{const ps=(e.pos||{})[k]||{};(e.recs[k]||[]).map(x=>({x,i:ps[x.id]??S[k].length})).sort((a,b)=>a.i-b.i).forEach(({x,i})=>S[k].splice(Math.min(Math.max(i,0),S[k].length),0,cpy(x)))});
+ (e.mod||[]).forEach(m=>{const i=S.work.findIndex(w=>w.id===m.id);if(i>=0)S.work[i]=cpy(m.pre)});
+ (e.cut||[]).forEach(c=>{const r=S.reports.find(x=>x.id===c.id);if(!r)return;const now=new Set([...(r.jobs||[]),...c.jobs]);r.jobs=[...(c.at||[]).filter(j=>now.has(j)),...[...now].filter(j=>!(c.at||[]).includes(j))]});
+ const byU={};(e.hist||[]).forEach(x=>(byU[x.u]??=[]).push(x));
+ Object.entries(byU).forEach(([u,xs])=>{const x=U(u);if(!x||x.ghost)return;xs.sort((a,b)=>a.i-b.i).forEach(h=>{if(!(x.history||[]).some(y=>y&&y.job===h.h.job&&y.date===h.h.date))(x.history=x.history||[]).splice(Math.min(h.i,x.history.length),0,cpy(h.h))});const st=(e.ustat||{})[u];if(st&&x.status===st.now)x.status=st.was});
+ (e.stock||[]).forEach(x=>{const st=S.stock.find(y=>y.id===x.id);if(!st)return;if(x.f==='qty')st.qty=(+st.qty||0)-x.amt;else st.left=+((+st.left||0)-x.amt).toFixed(3);invLog(st,{d:-x.amt,job:x.job,kind:'use',why:'Deleted job brought back'})});
+ const i=S.trash.findIndex(x=>x.id===e.id);if(i>=0)S.trash.splice(i,1);
+ IXV++;save();return true}
+/* The delete box in an open shift, with one confirm step. */
+function delShiftBox(x){if(!canDel())return '';const why=delShiftWhy(x),k='s|'+x.k;
+ if(why){const bs=[...new Set(x.jobs.map(w=>tpkBill(w.id)).filter(Boolean))];return `<div class="meta delln">${esc(bs.length?'To delete this work, undo or delete invoice '+andJoin(bs.map(invNo))+' first.':why)}</div>`}
+ if(ui.delAsk!==k)return `<div class="row">${B('delAsk','Delete this work','ghost sm dangerx',k)}</div>`;
+ const d=delSet(x.jobs.map(w=>w.id));
+ return `<div class="hint warnh delbox"><b>Delete ${esc(fName(P(x.who))||pName(x.who))}'s work at ${esc(L(x.loc).name)} on ${esc(short(x.day))}?</b> ${esc(delSay(d))}<div class="row">${B('delGo','Yes, delete it','danger sm',k)}${B('delNo','Keep it','ghost sm','')}</div></div>`}
+function delLineBtn(x,ln){if(!canDel()||delLineWhy(x,ln))return '';const k='l|'+x.k+'|'+ln.k;
+ if(ui.delAsk!==k)return B('delAsk','Delete','ghost sm dangerx',k);
+ const {d}=delLinePlan(x,ln),n=d.ws.length,m=d.part.length;
+ return `<div class="hint warnh delbox"><b>Delete ${esc(ln.tag||'this line')} from ${esc(fName(P(x.who))||pName(x.who))}'s work on ${esc(short(x.day))}?</b> ${n?esc(n+' '+(n===1?'job':'jobs')+' on '+(ln.tag||'it')+' alone '+(n===1?'goes':'go')+'.')+' ':''}${m?esc(m+' '+(m===1?'job keeps':'jobs keep')+' its other units.')+' ':''}${esc(delSay({...d,ws:[]}).replace(/^0 jobs \(0 tasks\) go\. ?/,''))}<div class="row">${B('delGo','Yes, delete it','danger sm',k)}${B('delNo','Keep it','ghost sm','')}</div></div>`}
+function delBillBox(b){if(!canDel()||delWhyBill(b))return '';const k='b|'+b.id;
+ if(ui.delAsk!==k)return B('delAsk','Delete invoice and its work','ghost sm dangerx',k);
+ const d=delSet(b.jobs||[],b);
+ return `<div class="hint warnh delbox"><b>Delete invoice ${esc(invNo(b))} for ${esc(L(b.loc).name)}, with its work?</b> ${esc(delSay(d))} To keep the work and only take the invoice off, use Undo instead.<div class="row">${B('delGo','Yes, delete it','danger sm',k)}${B('delNo','Keep it','ghost sm','')}</div></div>`}
+async function delGo(k){const [t,...r]=k.split('|');ui.delAsk=null;
+ if(t==='b'){const b=S.bills.find(x=>x.id===r[0]);const why=delWhyBill(b);if(why){toast(why);render();return}const no=invNo(b),loc=b.loc;
+  if(await delDo('invoice','Invoice '+no+' for '+L(loc).name+' and its work',loc,delSet(b.jobs||[],b))){if(sheet&&sheet.k==='bchk')sheet=null;toast('Invoice '+no+' and its work are deleted. Bring them back from Recently deleted.')}render();return}
+ const sk=r.slice(0,3).join('|'),x=shiftList().find(s=>s.k===sk);if(!x){render();return}
+ if(t==='s'){const why=delShiftWhy(x);if(why){toast(why);render();return}const lab=pName(x.who)+' at '+L(x.loc).name+' on '+short(x.day);
+  if(await delDo('shift',lab,x.loc,delSet(x.jobs.map(w=>w.id))))toast(lab+' is deleted. Bring it back from Recently deleted.');render();return}
+ if(t==='l'){const lk=r.slice(3).join('|'),ln=shiftLines(x).find(l=>l.k===lk);if(!ln||delLineWhy(x,ln)){render();return}const {d,mod}=delLinePlan(x,ln),lab=(ln.tag||billTitle(ln.parts[0]))+', '+pName(x.who)+' at '+L(x.loc).name+' on '+short(x.day);
+  if(await delDo('unit',lab,x.loc,d,mod))toast(lab+' is deleted. Bring it back from Recently deleted.');render();return}}
+/* Recently deleted: everything deleted, newest first, kept until someone brings it back. */
+function shTrash(){const es=(S.trash||[]).slice().sort((a,b)=>String(b.at).localeCompare(String(a.at)));
+ return `<div class="wtop"><div><h1>Recently deleted</h1><div class="meta">Everything deleted from Orders stays here until someone brings it back.</div></div>${B('close','Close','ghost')}</div>
+ ${es.length?`<div class="drlist">${es.map(e=>{const why=rstWhy(e),ag=!why&&ui.rstAsk===e.id?rstAgain(e):[];return `<div class="card trrow"><div><b>${esc(e.label||'Deleted work')}</b><div class="meta">Deleted ${esc(dayLabel((e.at||'').slice(0,10),true))} by ${esc(pName(e.by))} · ${(e.ids.work||[]).length+(e.mod||[]).length} ${((e.ids.work||[]).length+(e.mod||[]).length)===1?'job':'jobs'}${(e.ids.reports||[]).length?' · '+(e.ids.reports.length===1?'order ':'orders ')+esc(andJoin((e.recs.reports||[]).map(r=>r.no||r.title))):''}${(e.ids.bills||[]).length?' · invoice '+esc(andJoin(e.inv&&e.inv.length?e.inv:(e.recs.bills||[]).map(invNo))):''}</div></div>
+  ${why?`<div class="meta">${esc(why)}</div>`:ui.rstAsk===e.id?`<div class="hint warnh"><b>Bring it back?</b> ${ag.length?esc('This was put in again since: '+andJoin(ag)+'. Bringing it back could bill it twice.')+' ':''}It goes back where it was${(e.stock||[]).length?', and the parts come out of stock again':''}.<div class="row">${B('rstGo','Bring it back','primary sm',e.id)}${B('rstNo','Keep it deleted','ghost sm','')}</div></div>`:`<div class="row">${B('rstAsk','Bring it back','ghost sm',e.id)}</div>`}</div>`}).join('')}</div>`:'<div class="empty">Nothing is deleted.</div>'}`}
+
 /* ===== What the customer sees on a combined invoice (Daniel, Dec 22): each unit once with its work, near-same wording merged,
    and labor as one line, so it doesn't show which tech was on which unit. The office still sees who did what and the hours.
    Only the wording changes. The lines, hours, prices and records stay as they are, and the totals must match to the cent. ===== */
@@ -6455,11 +6569,11 @@ function shiftRow(x){const lines=shiftLines(x),op=!!(ui.shx||{})[x.k],ok=lines.f
  const inv=[...new Set(x.jobs.map(tpkBill).filter(b=>b&&b.status!=='draft').map(invNo))];
  const box=done?`<span class="shdone" aria-hidden="true">✓</span>`:`<input type="checkbox" class="shbox" data-shk="${esc(x.k)}"${all?' checked':''}${!fit.length?' disabled':''} aria-label="All of ${esc(pName(x.who))} at ${esc(L(x.loc).name)} on ${esc(short(x.day))}"${some&&!all?' data-mixed="1"':''}>`;
  return `<div class="shrow${op?' open':''}${some?' picked':''}${done?' shinv':''}" id="shift-${esc(x.k.replace(/[^a-z0-9]/gi,'-'))}"><div class="shhead"><button type="button" class="shchev" data-a="shx" data-v="${esc(x.k)}" aria-expanded="${op}" aria-label="${op?'Close':'Open'} ${esc(pName(x.who))}'s tasks">›</button>${box}<button type="button" class="shtxt" data-a="shx" data-v="${esc(x.k)}"><b>${esc(pName(x.who))}</b> <span>· ${esc(L(x.loc).name)} · ${lines.length} ${lines.length===1?'task':'tasks'}</span><span class="meta">${tm.t?esc(tm.t)+' · ':''}${tm.h?hrW(tm.h)+' logged':shOpenHrs(x)?hrW(+shOpenHrs(x))+' typed':'No hours logged'}${done?' · '+(inv.length?'Invoiced on '+esc(inv.join(', ')):esc(lnWhy(lines[0])||'')):''}${twice?' · <span class="tpkwhy">something put in twice</span>':''}</span></button></div>
- ${op?`<div class="shbody">${lines.map(ln=>shLine(x,ln)).join('')}${shHours(x)}${shHrsIn(x)}</div>`:''}</div>`}
+ ${op?`<div class="shbody">${lines.map(ln=>shLine(x,ln)).join('')}${shHours(x)}${shHrsIn(x)}${delShiftBox(x)}</div>`:''}</div>`}
 function shLine(x,ln){const why=lnWhy(ln),can=!tpkCan(),fit=lnFits(ln),on=lnPicked(ln),tw=lnTwice(ln),names=[...new Set(ln.parts.flatMap(w=>ln.u?unitWork(w,ln.u):[billTitle(w)]))];
  const together=ln.u&&ln.parts.some(w=>!tpkWhy(w)&&!tpkCanPart(w)&&tpkUnits(w).length>1);
  const parts=ln.parts.flatMap(w=>(w.parts||[]).filter(p=>p&&p.name&&!p.fk&&(ln.u?p.unit===ln.u||(!p.unit&&tpkUnits(w)[0]===ln.u):true)));
- return `<div class="shln${on?' on':''}"><label class="check">${why?'<span class="shdone" aria-hidden="true">✓</span>':`<input type="checkbox" data-shl="${esc(x.k)}|${esc(ln.k)}"${on?' checked':''}${!fit&&!on?' disabled':''}>`}<span><span class="shlt">${ln.tag?'<b>'+esc(ln.tag)+':</b> ':''}${esc(names.join(', '))}</span>${why?`<span class="meta">${esc(why)}</span>`:can&&!fit&&!on?'<span class="meta tpkwhy">Another site or billing, so not on the invoice you are making.</span>':''}${tw.length?`<span class="meta tpkwhy">${tw.map(a=>esc(a[0].title)+' was put in '+(a.length===2?'twice':a.length+' times')+'. Check it is not billed twice.').join(' ')}</span>${can?`<span class="row">${tw.map(a=>a.slice(1).map(w=>B('rdyDropU','Take one off','ghost sm',w.id+'|'+ln.u)).join('')).join('')}</span>`:''}`:''}${together?'<span class="meta">Goes with the rest of this job\u2019s units: the job has one price.</span>':''}</span></label>
+ return `<div class="shln${on?' on':''}"><label class="check">${why?'<span class="shdone" aria-hidden="true">✓</span>':`<input type="checkbox" data-shl="${esc(x.k)}|${esc(ln.k)}"${on?' checked':''}${!fit&&!on?' disabled':''}>`}<span><span class="shlt">${ln.tag?'<b>'+esc(ln.tag)+':</b> ':''}${esc(names.join(', '))}</span>${why?`<span class="meta">${esc(why)}</span>`:can&&!fit&&!on?'<span class="meta tpkwhy">Another site or billing, so not on the invoice you are making.</span>':''}${tw.length?`<span class="meta tpkwhy">${tw.map(a=>esc(a[0].title)+' was put in '+(a.length===2?'twice':a.length+' times')+'. Check it is not billed twice.').join(' ')}</span>${can?`<span class="row">${tw.map(a=>a.slice(1).map(w=>B('rdyDropU','Take one off','ghost sm',w.id+'|'+ln.u)).join('')).join('')}</span>`:''}`:''}${together?'<span class="meta">Goes with the rest of this job\u2019s units: the job has one price.</span>':''}</span></label>${(b=>b?`<div class="shdel">${b}</div>`:'')(delLineBtn(x,ln))}
  ${parts.length?`<div class="shparts">${parts.map(p=>{const fr=partFrom(p);return `<div><b>${esc(pQty(p)+p.name)}</b>${fr?` <span class="meta">${esc(fr)}</span>`:''}</div>`}).join('')}</div>`:''}</div>`}
 /* Work with no order yet and no logged time: the office types the hours for the shift, the same box as Ready for orders. */
 const shRdy=x=>{const g=readyGroups().find(g=>g.k===x.loc+'|'+x.day);return g&&{g,t:g.techs.find(t=>t.who===x.who)}};
@@ -6474,7 +6588,7 @@ function vShifts(){const f=ui.shf||'open',all=shiftList(),open=x=>shiftLines(x).
  const xs=all.filter(x=>f==='all'||open(x)).sort((a,b)=>String(b.day).localeCompare(String(a.day))||pName(a.who).localeCompare(pName(b.who))||String(L(a.loc).name).localeCompare(String(L(b.loc).name)));
  const days=[...new Set(xs.map(x=>x.day))],cut=!ui.shAll&&days.length>10,ds=cut?days.slice(0,10):days;
  return `<h2 class="shtitle">Shifts Completed</h2><div class="meta">Open a shift to see each unit. Tick what goes on the invoice, from any tech or day at one site, then make one invoice.</div>${cant?`<div class="hint">${esc(cant)}</div>`:''}
- <div class="row">${B('shf','Not invoiced '+all.filter(open).length,'chip'+(f==='open'?' on':''),'open')}${B('shf','All','chip'+(f==='all'?' on':''),'all')}</div>
+ <div class="row">${B('shf','Not invoiced '+all.filter(open).length,'chip'+(f==='open'?' on':''),'open')}${B('shf','All','chip'+(f==='all'?' on':''),'all')}${canDel()||(S.trash||[]).length&&acctAdmin()?B('trash','Recently deleted'+((S.trash||[]).length?' '+S.trash.length:''),'chip',''):''}</div>
  ${ds.map(d=>{const ys=xs.filter(x=>x.day===d);return `<div class="shday"><div class="shdh"><b>${esc(mdY(d).replace(/\/\d{4}$/,''))}</b> <span class="meta">${esc(WD[dObj(d).getDay()])} · ${ys.length} ${ys.length===1?'Shift':'Shifts'}</span></div>${ys.map(shiftRow).join('')}</div>`}).join('')||`<div class="empty">${f==='open'?'Every finished shift is on an invoice.':'No finished shifts yet.'}</div>`}
  ${cut?B('shAll','Show older shifts','ghost'):''}`}
 /* Drafts waiting to verify, short: customer, number, total. */
@@ -9430,7 +9544,7 @@ function shBchk(id){
  return `<div class="wtop"><div><h1>Review: ${esc(L(b.loc).name)}</h1><div class="meta">${rp?'Order '+esc(rp.no||rp.title)+' · sent by '+esc(pName(rp.by))+' · ':''}${dayLabel(b.date,true)} · ${BILLN[BL(b.loc).bill||'hourly']}</div></div>${B('close','Close','ghost')}</div>
  ${nw?`<div class="card wsum"><h2>${nw} thing${nw>1?'s':''} to look at</h2><ul class="srcl">${openJobs.map(w=>`<li class="bad"><b>Unfinished job</b> · ${esc(w.title)}</li>`).join('')}${noh.map(w=>`<li class="bad"><b>No hours</b> · ${esc(billTitle(w))} (${esc(pName(payWho(w)))}, ${esc(short(w.doneOn||''))}) has no hours, so no labor is billed for it. Add a labor line${b.undo||undoOld(b)?', or undo this invoice and type the hours on the shift':''}.</li>`).join('')}${src.flatMap(r=>r.warn.map(t=>`<li class="bad"><b>${esc(srcKind(r.l))}:</b> ${esc(r.l.desc)}. ${esc(t)}</li>`)).join('')}${loose.map(p=>`<li class="bad"><b>Receipt:</b> ${esc(p.vendor||'Store')}, ${money(purCompany(p))} for the company, is not on this invoice.</li>`).join('')}${qbi.map(x=>`<li class="bad"><b>${esc(x.k)}:</b> ${esc(x.t)}</li>`).join('')}</ul></div>`:''}
  <div class="hint${nw?' warnh':' okh'}">${nw?'Check the work and charges below before verifying.':'Every charge lines up with the jobs, stock and receipts.'+(nf?' Read the '+(nf>1?'notes':'note')+' below too.':'')}</div>
- ${nf?billFlags(b).filter(f=>!noh.some(w=>f===w.title+' has no hours entered.')).map(f=>`<div class="hint warnh">${esc(f)}</div>`).join(''):''}${undoBox(b)}
+ ${nf?billFlags(b).filter(f=>!noh.some(w=>f===w.title+' has no hours entered.')).map(f=>`<div class="hint warnh">${esc(f)}</div>`).join(''):''}${undoBox(b)}${(x=>x?`<div class="row">${x}</div>`:'')(delBillBox(b))}
  <div class="totals"><div><span>Our cost</span><b>${money(c.cost)}</b></div><div><span>We charge</span><b>${money(c.charge)}</b></div><div><span>Profit</span><b class="${c.margin<20&&BL(b.loc).bill!=='contract'?'lowm':''}">${money(c.profit)} · ${c.margin}%</b></div></div>${agNote(b)}
  ${taxLine(b)}${qbCopyBox(b)}
  <h2>Each charge and where it comes from</h2>
@@ -10862,7 +10976,7 @@ function render_(){
  mountMap();fsMount();placeKeep(mark);
  screenTransition(c,tabs);
  const st=sheetEl.querySelector('.sheet')?.scrollTop||0,smark=sheet&&!sheet.fresh?placeMark(sheetEl.querySelector('.sheet'),sheetEl.querySelector('.sheet')):null;
- patch(sheetEl,sheet?`<div class="sheetwrap${sheet.fresh?' anim':''} sk-${sheet.k}" data-a="close"><div class="sheet" role="dialog" aria-modal="true"><div class="grab"></div>${sheet.k==='siteName'?siteNamePanel(sheet):sheet.k==='sentOrder'?sentOrder(sheet.id):sheet.k==='recv'?shRecv():sheet.k==='search'?shSearch():sheet.k==='person'?shPerson(sheet.id):sheet.k==='contacts'?shContacts():sheet.k==='cat'?shCat():sheet.k==='rev'?shRev():sheet.k==='bulk'?shBulk():sheet.k==='blist'?shBList(sheet.id):sheet.k==='pqd'?shPq(sheet.id):sheet.k==='bchk'?shBchk(sheet.id):sheet.k==='std'?shStd(sheet.id):sheet.k==='stmatch'?shStMatch():sheet.k==='diag'?shDiag():sheet.k==='buy'?shBuy():sheet.k==='preq'?shReq():sheet.k==='stock'?shStock():sheet.k==='task'?shTask():sheet.k==='walk'?shWalk():sheet.k==='viewas'?shViewAs():sheet.k==='menu'?shMenu():sheet.k==='qblink'?shQbLink():sheet.k==='mails'?shMails():sheet.k==='plateai'?shPlateAI():sheet.k==='new'?shNew():sheet.k==='assign'?shAssign(sheet.id):sheet.k==='give'?shGive(sheet.id):shUnit(sheet.id)+edLink('units',sheet.id)}</div></div>`:'');
+ patch(sheetEl,sheet?`<div class="sheetwrap${sheet.fresh?' anim':''} sk-${sheet.k}" data-a="close"><div class="sheet" role="dialog" aria-modal="true"><div class="grab"></div>${sheet.k==='siteName'?siteNamePanel(sheet):sheet.k==='sentOrder'?sentOrder(sheet.id):sheet.k==='recv'?shRecv():sheet.k==='search'?shSearch():sheet.k==='person'?shPerson(sheet.id):sheet.k==='contacts'?shContacts():sheet.k==='cat'?shCat():sheet.k==='rev'?shRev():sheet.k==='bulk'?shBulk():sheet.k==='blist'?shBList(sheet.id):sheet.k==='pqd'?shPq(sheet.id):sheet.k==='bchk'?shBchk(sheet.id):sheet.k==='trash'?shTrash():sheet.k==='std'?shStd(sheet.id):sheet.k==='stmatch'?shStMatch():sheet.k==='diag'?shDiag():sheet.k==='buy'?shBuy():sheet.k==='preq'?shReq():sheet.k==='stock'?shStock():sheet.k==='task'?shTask():sheet.k==='walk'?shWalk():sheet.k==='viewas'?shViewAs():sheet.k==='menu'?shMenu():sheet.k==='qblink'?shQbLink():sheet.k==='mails'?shMails():sheet.k==='plateai'?shPlateAI():sheet.k==='new'?shNew():sheet.k==='assign'?shAssign(sheet.id):sheet.k==='give'?shGive(sheet.id):shUnit(sheet.id)+edLink('units',sheet.id)}</div></div>`:'');
  if(sheet){const se=sheetEl.querySelector('.sheet');if(!sheet.fresh)se.scrollTop=st;else se.scrollTop=0;sheet.fresh=0;if(smark&&smark.scr===se)placeKeep(smark)}
  if(ui.restoreY!=null){const y=ui.restoreY;ui.restoreY=null;restoreBoard();void document.documentElement.scrollHeight;scrollTo(0,y);
   const tok=ui.scrollTok={c:cur(),n:stack.length,sh:!!sheet};requestAnimationFrame(()=>{if(ui.scrollTok!==tok)return;ui.scrollTok=null;if(cur()!==tok.c||stack.length!==tok.n||!!sheet!==tok.sh)return;if(Math.abs(scrollY-y)>2)scrollTo(0,y)})}
@@ -11260,6 +11374,13 @@ if(a==='chatLeave'){if(viewing())return;if(!confirm('Leave this chat? You will s
   case 'sbList':ui.range='all';sheet={k:'blist',id:v,fresh:1};break;
   case 'tpkDoneX':ui.tpkDone=null;break;
   case 'undoAsk':ui.undoAsk=v;break;
+  case 'delAsk':ui.delAsk=v;break;
+  case 'delNo':ui.delAsk=null;break;
+  case 'delGo':delGo(v);return;
+  case 'trash':ui.rstAsk=null;sheet={k:'trash',fresh:1};break;
+  case 'rstAsk':{const e=(S.trash||[]).find(x=>x.id===v);if(!e)break;if(rstAgain(e).length){ui.rstAsk=v;break}if(rstDo(e))toast('It is back where it was.');ui.rstAsk=null;break}
+  case 'rstNo':ui.rstAsk=null;break;
+  case 'rstGo':{const e=(S.trash||[]).find(x=>x.id===v);ui.rstAsk=null;if(!e)break;const why=rstWhy(e);if(why){toast(why);break}if(rstDo(e))toast('It is back where it was.');break}
   case 'undoRow':ui.undoAsk=v;ui.bchkAll=false;sheet={k:'bchk',id:v,fresh:1};break;
   case 'undoNo':ui.undoAsk=null;break;
   case 'undoGo':{const t=S.bills.find(x=>x.id===v);const why=undoWhy(t);ui.undoAsk=null;if(why){toast(why);break}const no=invNo(t),n=(t.jobs||[]).length;if(!undoDo(t)){toast('That could not be undone. Nothing changed.');break}if(ui.tpkDone===v)ui.tpkDone=null;if(sheet&&sheet.k==='bchk')sheet=null;save();toast('Invoice '+no+' is undone. '+n+(n===1?' job is':' jobs are')+' back on Shifts Completed.');break}
