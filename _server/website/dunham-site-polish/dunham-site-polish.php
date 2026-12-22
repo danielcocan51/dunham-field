@@ -2,12 +2,20 @@
 /**
  * Plugin Name: Dunham Site Polish
  * Description: Small speed, layout and readability fixes for the public Dunham HVAC pages. The site's own files are not changed: turn this off and every page is exactly as it was.
- * Version: 0.3.3
+ * Version: 0.3.4
  * Author: Dunham HVAC
  * Requires PHP: 7.4
  */
 if (!defined('ABSPATH')) { exit; }
 const DSP_LIVE = false; // false: only a page opened with ?dsp=1 is changed
+// Requests with a time limit. A forecast fetched in the last 5 minutes is reused from page to page; one from the last 20 minutes stands in if the weather service is busy.
+const DSP_FETCH = <<<'JS'
+window.dspFetch=function(u,ms,o){o=o||{};if(window.AbortController){var c=new AbortController();o.signal=c.signal;setTimeout(function(){c.abort()},ms)}
+if(!/open-meteo/.test(u))return fetch(u,o);
+var k="dspWx:"+u,old=null;try{old=JSON.parse(sessionStorage.getItem(k))}catch(e){}
+var use=function(max){return old&&Date.now()-old.t<max*6e4?new Response(old.b):null},now=use(5);if(now)return Promise.resolve(now);
+return fetch(u,o).then(function(r){if(!r.ok)return use(20)||r;return r.text().then(function(b){try{sessionStorage.setItem(k,JSON.stringify({t:Date.now(),b:b}))}catch(e){}return new Response(b)})},function(e){var s=use(20);if(s)return s;throw e})};
+JS;
 function dsp_path() { return (string) parse_url(isset($_SERVER['REQUEST_URI']) ? $_SERVER['REQUEST_URI'] : '', PHP_URL_PATH); }
 // Swaps one line of the page's own script for a fixed one. If the line is not there (the site was updated), nothing changes.
 function dsp_swap($html, $from, $to) {
@@ -38,7 +46,7 @@ function dsp_add($html) {
   // The two boxes that fill in later keep their size while they load.
   $html = preg_replace('~(<div[^>]*\bid="(wxMini|newsMini)"[^>]*>\s*<span)(?![^>]*\bclass=)~', '$1 class="dsp-sk $2-sk"', $html, 2) ?: $html;
   $css = @file_get_contents(__DIR__ . '/polish.css'); $js = @file_get_contents(__DIR__ . '/polish.js');
-  $head = '<script>document.documentElement.classList.add("dsp-wait");window.dspFetch=function(u,ms,o){o=o||{};if(window.AbortController){var c=new AbortController();o.signal=c.signal;setTimeout(function(){c.abort()},ms)}return fetch(u,o)};</script><style id="dsp-css">' . $css . '</style></head>';
+  $head = '<script>document.documentElement.classList.add("dsp-wait");' . DSP_FETCH . '</script><style id="dsp-css">' . $css . '</style></head>';
   $html = preg_replace_callback('#</head>#i', function () use ($head) { return $head; }, $html, 1);
   $at = strripos($html, '</body>');
   $html = substr($html, 0, $at) . '<script id="dsp-js">' . $js . '</script>' . substr($html, $at);
