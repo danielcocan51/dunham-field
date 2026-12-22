@@ -18,10 +18,16 @@ import { cfgOf, readPlate, lookupSpecs, monthStart, MODELS, SCHEMA, PROMPT, LOOK
 const SB_URL = Deno.env.get("SUPABASE_URL")!;
 const ANON = Deno.env.get("SUPABASE_ANON_KEY")!;
 const SRV = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-const KEY = Deno.env.get("ANTHROPIC_API_KEY") || "";
+// A key pasted with a line break, a space or quotes around it fails every call, so those are taken off.
+const RAW = Deno.env.get("ANTHROPIC_API_KEY") || "";
+const KEY = RAW.replace(/\s+/g, "").replace(/^["']+|["']+$/g, "");
+// Only says whether the key looks right, never any part of it.
+const KEY_NOTE = !KEY ? "" : !/^sk-ant-[A-Za-z0-9_-]+$/.test(KEY) ? "odd" : KEY !== RAW ? "cleaned" : "ok";
+// The kind of key by its fixed start (api, oat, admin), and its length. Never the key itself.
+const KEY_KIND = (KEY.match(/^sk-ant-([a-z]+)/) || [, "other"])[1] + ", " + KEY.length + " long, " + KEY_NOTE;
 const ORIGIN = "https://field.dunhamhvac.com";
 const admin = createClient(SB_URL, SRV, { auth: { persistSession: false } });
-const ai = KEY ? new Anthropic({ apiKey: KEY, maxRetries: 1, timeout: 120_000 }) : null;
+const ai = KEY ? new Anthropic({ apiKey: KEY, authToken: null, maxRetries: 1, timeout: 120_000 }) : null;
 
 const cors = () => ({
   "Access-Control-Allow-Origin": ORIGIN,
@@ -52,7 +58,7 @@ const db = {
 };
 
 const ERR = (e: unknown) => {
-  if (e instanceof Anthropic.AuthenticationError) return new Error("key refused");
+  if (e instanceof Anthropic.AuthenticationError) return new Error("key refused (" + KEY_KIND + "): " + String((e as any).message || "").replace(/sk-ant-[A-Za-z0-9_-]+/g, "[key]").slice(0, 120));
   if (e instanceof Anthropic.RateLimitError) return new Error("busy");
   if (e instanceof Anthropic.BadRequestError) return new Error("bad request: " + String((e as any).message).slice(0, 160));
   if (e instanceof Anthropic.APIError) return new Error("api error " + (e as any).status);
@@ -145,7 +151,7 @@ Deno.serve(async (req) => {
   }
 
   if (b.action === "status") {
-    return j({ ready: !!KEY, on: c.on, look: c.look, cap: c.cap, spent: Math.round((await db.spentThisMonth()) * 10000) / 10000, month: monthStart() });
+    return j({ ready: !!KEY, key: KEY_NOTE, on: c.on, look: c.look, cap: c.cap, spent: Math.round((await db.spentThisMonth()) * 10000) / 10000, month: monthStart() });
   }
   if (b.action === "read") {
     const r = await readPlate({ cfg: c, ready: !!KEY, photos: b.photos, skip: b.skip, pid: who, db, call: callRead });

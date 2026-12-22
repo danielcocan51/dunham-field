@@ -7668,7 +7668,7 @@ const PAI_KIND={read:'Read photos',specs:'Looked up a spec',compare:'Compared lo
 function shPlateAI(){
  if(!acctAdmin())return '';if(ui.paiSt===undefined)setTimeout(()=>paiCheck(true),0);
  const c=paiCfg(),st=ui.paiSt,ro=viewing()||S.demo,tg=(a,on)=>ro?pill(on?'p-done':'p-todo',on?'On':'Off'):B(a,on?'On':'Off','chip'+(on?' on':''));
- const svc=S.demo?'This is the practice copy. The AI reader does not run here.':!st?'Checking the reader\u2026':st.ready?'The AI service is set up.':'Not set up. No AI account is connected yet, so the phone keeps reading plates the way it does today.';
+ const svc=S.demo?'This is the practice copy. The AI reader does not run here.':!st?'Checking the reader\u2026':st.ready?(st.key==='odd'?'The key saved for the AI service is not a Claude API key, so the AI reader can\u2019t run and the phone keeps reading plates. A Claude API key starts with sk-ant-api.':'The AI service is set up.'):'Not set up. No AI account is connected yet, so the phone keeps reading plates the way it does today.';
  const spent=st&&st.ready&&typeof st.spent==='number'?`<div class="kv"><span>Spent this month</span><b>${money(st.spent)} of ${money(c.cap)}</b></div>`:'';
  const cmp=ui.paiCmp;
  return `<div class="wtop"><h1>Nameplate reader</h1>${B('close','Close','ghost')}</div>
