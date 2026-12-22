@@ -33,7 +33,8 @@ ok(!LOOK_FIELDS.includes("serial") && !LOOK_FIELDS.includes("mfg") && !LOOK_FIEL
 eq(["R410a", "r 22", "freon"].map((v) => tidyValue("ref", v)), ["R-410A", "R-22", ""], "refrigerant");
 eq(["208/230", "208-230V", "460 V", "12"].map((v) => tidyValue("volts", v)), ["208/230", "208/230", "460", ""], "volts");
 eq(["3 PH", "1", "single"].map((v) => tidyValue("phase", v)), ["3", "1", ""], "phase");
-eq([tidyValue("mfg", "2019-05"), tidyValue("mfg", "2019-13"), tidyValue("mfg", "May 2019")], ["2019-05", "", ""], "mfg month");
+eq([tidyValue("mfg", "2019-05"), tidyValue("mfg", "2019-13"), tidyValue("mfg", "May 2019")], ["2019-05", "", "2019-05"], "mfg month, also written as May 2019");
+eq([tidyValue("mfg", "11/12/2001"), tidyValue("mfg", "09/2017"), tidyValue("mfg", "SEP 2017")], ["2001-11", "2017-09", "2017-09"], "plate date formats");
 eq([tidyValue("tons", "2.5 TON"), tidyValue("btu", "36,000"), tidyValue("btu", "12")], ["2.5", "36000", ""], "tons and btu");
 eq([tidyValue("model", "48tc\u2014d08"), tidyValue("compType", "scroll"), tidyValue("drive", "belt drive")], ["48TC-D08", "Scroll", ""], "codes and pick lists");
 eq([sizeOf("5", ""), sizeOf("", "60000"), sizeOf("", "")], ["5 ton", "5 ton", ""], "size from tons or btu");

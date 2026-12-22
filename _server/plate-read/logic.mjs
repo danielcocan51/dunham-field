@@ -157,7 +157,16 @@ export function tidyValue(k, v) {
   if (k === "ref") { s = s.toUpperCase().replace(/^R\s*-?\s*/, "R-"); return /^R-\d{2,3}[A-Z]?$/.test(s) ? s : ""; }
   if (k === "phase") { const m = s.match(/\b([13])\b|^([13])\s*(PH|PHASE)/i); return m ? (m[1] || m[2]) : ""; }
   if (k === "volts") { const m = s.replace(/\s/g, "").match(/^(\d{3})(?:[\/-](\d{3}))?V?$/i); return m ? (m[2] ? m[1] + "/" + m[2] : m[1]) : ""; }
-  if (k === "mfg") { const m = s.match(/^(\d{4})-(\d{2})/); return m && +m[2] >= 1 && +m[2] <= 12 ? m[1] + "-" + m[2] : ""; }
+  if (k === "mfg") {
+    // Plates print dates many ways: 2017-09, 11/12/2001, 09/2017, SEP 2017.
+    const MON = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
+    let y = 0, mo = 0, m;
+    if ((m = s.match(/^(\d{4})-(\d{1,2})/))) { y = +m[1]; mo = +m[2]; }
+    else if ((m = s.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})$/))) { y = +m[3]; mo = +m[1]; }
+    else if ((m = s.match(/^(\d{1,2})[\/.-](\d{4})$/))) { y = +m[2]; mo = +m[1]; }
+    else if ((m = s.toUpperCase().match(/^([A-Z]{3})[A-Z]*\.?\s*(\d{4})$/))) { y = +m[2]; mo = MON.indexOf(m[1]) + 1; }
+    return y >= 1950 && y <= 2100 && mo >= 1 && mo <= 12 ? y + "-" + String(mo).padStart(2, "0") : "";
+  }
   if (k === "tons") { const t = parseFloat(s.replace(/[^\d.]/g, "")); return t > 0 && t < 200 ? String(+t.toFixed(1)) : ""; }
   if (k === "btu" || k === "heatIn" || k === "heatOut") { const b = parseFloat(s.replace(/[^\d.]/g, "")); return b >= 1000 && b < 50_000_000 ? String(Math.round(b)) : ""; }
   // Values far outside what that kind of rating can be are dropped, like a compressor RLA of 1.2.
