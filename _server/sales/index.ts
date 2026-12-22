@@ -1,11 +1,11 @@
 // Dunham Field sales: the one server function behind texts, emails, calls, AI replies and website leads.
 // All rules (who owns a lead, consent, blocks, hours, limits, switches) are checked in the database; see migration.sql.
-// Secrets, typed into Supabase by Daniel and never kept in this file: CRON_SECRET, TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN,
+// Secrets, typed into Supabase by Daniel and never kept in this file: TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN,
 // TWILIO_FROM, TWILIO_API_KEY, TWILIO_API_SECRET, TWILIO_APP_SID, RESEND_API_KEY, SALES_FROM_EMAIL, RESEND_WEBHOOK_SECRET, ANTHROPIC_API_KEY.
 // Without a secret, that part says it is not set up and does nothing.
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 import Anthropic from "npm:@anthropic-ai/sdk@1.24.0";
-import { AI_SCHEMA, aiCheck, aiPrompt, buildEmail, holiday, keyword, openSlots, parseForm, resendSigned, same, spamCheck, twilioSigned, twiml, voiceToken, xml } from "./logic.mjs";
+import { AI_SCHEMA, aiCheck, aiPrompt, buildEmail, holiday, keyword, openSlots, parseForm, resendSigned, spamCheck, twilioSigned, twiml, voiceToken, xml } from "./logic.mjs";
 
 const env = (k: string) => (Deno.env.get(k) || "").trim();
 const SB_URL = env("SUPABASE_URL"), APP = "https://field.dunhamhvac.com", FN = `${SB_URL}/functions/v1/sales`, OFFICE = "+19513125767";
@@ -15,7 +15,7 @@ const j = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status
 const x = (inner: string) => new Response(twiml(inner), { headers: { "Content-Type": "text/xml" } });
 const rpc = async (fn: string, args: Record<string, unknown> = {}) => { const { data, error } = await db.rpc(fn, args); if (error) throw new Error(`${fn}: ${error.message}`); return data; };
 const sha = async (s: string) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)))].map((b) => b.toString(16).padStart(2, "0")).join("");
-const ready = () => ({ text: !!(env("TWILIO_ACCOUNT_SID") && env("TWILIO_AUTH_TOKEN") && env("TWILIO_FROM")), call: !!(env("TWILIO_ACCOUNT_SID") && env("TWILIO_API_KEY") && env("TWILIO_API_SECRET") && env("TWILIO_APP_SID") && env("TWILIO_FROM")), email: !!(env("RESEND_API_KEY") && env("SALES_FROM_EMAIL")), ai: !!env("ANTHROPIC_API_KEY"), timer: !!env("CRON_SECRET"), from: env("TWILIO_FROM"), from_email: env("SALES_FROM_EMAIL") });
+const ready = () => ({ text: !!(env("TWILIO_ACCOUNT_SID") && env("TWILIO_AUTH_TOKEN") && env("TWILIO_FROM")), call: !!(env("TWILIO_ACCOUNT_SID") && env("TWILIO_API_KEY") && env("TWILIO_API_SECRET") && env("TWILIO_APP_SID") && env("TWILIO_FROM")), email: !!(env("RESEND_API_KEY") && env("SALES_FROM_EMAIL")), ai: !!env("ANTHROPIC_API_KEY"), from: env("TWILIO_FROM"), from_email: env("SALES_FROM_EMAIL") });
 
 // deno-lint-ignore no-explicit-any
 type Any = any;
@@ -75,7 +75,7 @@ Deno.serve(async (req) => {
   if (req.method !== "POST") return j({ error: "method" }, 405);
   try {
     if (path === "tick") { // the timer, every minute
-      if (!same(req.headers.get("x-cron-secret"), env("CRON_SECRET"))) return j({ error: "no" }, 401); return j(await work(true));
+      if (!await rpc("sales_cron_ok", { p_key: req.headers.get("x-cron-secret") || "" })) return j({ error: "no" }, 401); return j(await work(true));
     }
     if (path === "website") { // the website plugin
       const raw = await req.text(); if (raw.length > 60000) return j({ error: "too_big" }, 413); let b: Any; try { b = JSON.parse(raw); } catch { return j({ error: "json" }, 400); }

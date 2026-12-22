@@ -5,6 +5,8 @@ do $$ begin
  if not exists(select 1 from pg_roles where rolname='service_role') then create role service_role nologin bypassrls; end if;
 end $$;
 create schema if not exists auth; create schema if not exists extensions; create extension if not exists pgcrypto with schema extensions;
+create schema if not exists vault; create table if not exists vault.secrets(name text, decrypted_secret text); create or replace view vault.decrypted_secrets as select * from vault.secrets;
+create or replace function vault.create_secret(s text, n text, d text) returns void language sql as $$ insert into vault.secrets(name, decrypted_secret) values(n, s) $$;
 grant usage on schema auth, extensions, public to anon, authenticated, service_role;
 create table auth.users(id uuid primary key, email text);
 create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;

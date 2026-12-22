@@ -13,7 +13,7 @@ Everything that can send (texts, email, browser calls, AI replies) is off until 
 
 ## Release, in this order
 1. Run `migration.sql`. The app that is live now keeps working with it.
-2. Make a random `CRON_SECRET`, store it as a function secret and in Vault as `sales_cron_secret`. Deploy `sales`. Run `cron.sql`.
+2. Deploy `sales`. Run `cron.sql`: it makes the timer's key inside Vault and starts the timer.
 3. Bump the build number in `index.html`, merge to main, check the live app.
 4. As a manager run `sales_new_form_key()`, put the key in `wordpress/dunham-field-leads/key.php` (never committed), zip the folder, upload and turn on the plugin.
 5. Update the website privacy wording (below). Turn on "Website forms become leads". Send one test form.
