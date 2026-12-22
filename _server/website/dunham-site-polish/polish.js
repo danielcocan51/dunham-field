@@ -16,18 +16,18 @@
     var step = function () {
       queued = false;
       var now = performance.now(), y = window.pageYOffset, dt = Math.max(8, now - lastT), jump = Math.abs(y - lastY), h = window.innerHeight;
-      var raw = dt > 250 ? jump / 250 : jump / dt; // px per ms
+      var raw = jump / (dt > 120 ? 32 : dt); // px per ms; after a pause, the move happened in the last frame or two
       v = raw > v ? raw : v * 0.8 + raw * 0.2;
       var down = y >= lastY; lastY = y; lastT = now;
-      var ahead = Math.min(h * 1.6, v * 420), left = [], i, el, b, t;
+      var ahead = Math.min(h * 2, Math.max(0, v - 0.8) * 190), ms = Math.round(Math.max(120, 550 - Math.max(0, v - 0.6) * 110)), left = [], i, el, b, t;
       // read first, write after, so a long page never stutters
       for (i = 0; i < wait.length; i++) { el = wait[i]; if (el.classList.contains("in")) continue; b = el.getBoundingClientRect(); left.push([el, b.top, b.bottom]); }
       wait = [];
       for (i = 0; i < left.length; i++) {
         el = left[i][0]; t = left[i][1]; b = left[i][2];
-        var edge = down ? h * (v > 0.9 ? 1 : 0.95) + ahead : h, top = down ? 0 : -ahead;
+        var edge = down ? h * (v > 0.8 ? 1 : 0.94) + ahead : h, top = down ? 0 : -ahead;
         if (b < top) bring(el, 0);                                   // already passed
-        else if (t < edge) bring(el, v > 2.5 ? 120 : v > 0.9 ? 260 : 550);
+        else if (t < edge) bring(el, ms);
         else wait.push(el);
       }
       if (!wait.length) window.removeEventListener("scroll", ask);
