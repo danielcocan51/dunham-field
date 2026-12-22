@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Dunham Field Leads
  * Description: Sends a copy of each Request a Quote and Contact form to the Sales screen in Dunham HVAC Field. The emails the site already sends do not change.
- * Version: 1.0.0
+ * Version: 1.0.1
  * Author: Dunham HVAC
  * Requires PHP: 7.4
  *
@@ -30,7 +30,13 @@ function dfl_take($mail) {
   $q[$id] = array('subject' => $s, 'message' => $m, 'at' => time(), 'tries' => 0);
   if (count($q) > 100) { $q = array_slice($q, -100, null, true); }
   update_option(DFL_QUEUE, $q, false);
-  if (!wp_next_scheduled(DFL_HOOK)) { wp_schedule_single_event(time(), DFL_HOOK); }
+  if (!wp_next_scheduled(DFL_HOOK)) { wp_schedule_single_event(time() + 60, DFL_HOOK); }
+  if (!has_action('shutdown', 'dfl_now')) { add_action('shutdown', 'dfl_now', 999); }
+}
+// Send right after the visitor has their answer, so a lead does not wait for the next page visit. Where the server cannot let the visitor go first, the timer above does it.
+function dfl_now() {
+  if (!function_exists('fastcgi_finish_request')) { return; }
+  ignore_user_abort(true); fastcgi_finish_request(); dfl_send();
 }
 add_action('wp_mail_succeeded', 'dfl_take');
 add_action('wp_mail_failed', function ($e) { if (is_object($e) && method_exists($e, 'get_error_data')) { dfl_take($e->get_error_data()); } });
@@ -51,6 +57,7 @@ function dfl_send() {
   }
   delete_transient('dfl_lock');
   $left = get_option(DFL_QUEUE, array());
+  if (!$left) { wp_clear_scheduled_hook(DFL_HOOK); }
   if ($left && !wp_next_scheduled(DFL_HOOK)) { $t = min(array_column($left, 'tries')); wp_schedule_single_event(time() + ($t < 1 ? 30 : ($t < 4 ? 300 : 3600)), DFL_HOOK); }
 }
 add_action(DFL_HOOK, 'dfl_send');

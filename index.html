@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="20261222041000">
+<meta name="build" content="20261222042500">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <script>try{var t=localStorage.getItem("dunham-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
@@ -68,6 +68,7 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 .brand{display:block;width:124px;aspect-ratio:296/84;background:url(logo-light.svg) left center/contain no-repeat;flex:none}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .brand{background-image:url(logo-dark.svg)}}
 :root[data-theme="dark"] .brand{background-image:url(logo-dark.svg)}
+.brand[data-a]{position:relative}.brand[data-a]::after{content:"";position:absolute;inset:-12px -4px}.fieldtag[data-a]{cursor:pointer}
 .fieldtag{font-size:13px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--blue);background:var(--blue-soft);padding:3px 8px;border-radius:99px}
 .topin{max-width:1100px;margin:0 auto;padding:10px max(16px,env(safe-area-inset-right)) 10px max(16px,env(safe-area-inset-left));min-height:60px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .brand{font-weight:800;letter-spacing:.06em;color:var(--navy);font-size:17px;line-height:1.1}.brand b{color:var(--blue)}.brand span{display:block;font-size:13px;letter-spacing:.02em;font-weight:600;color:var(--muted)}
@@ -76,7 +77,7 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 .sample{max-width:1100px;margin:0 auto;padding:6px max(16px,env(safe-area-inset-right)) 0 max(16px,env(safe-area-inset-left));font-size:14px;color:var(--muted)}
 </style>
 <header class="top"><div class="topin">
-<a class="brand" href="https://dunhamhvac.com" aria-label="Dunham HVAC website"></a><span class="fieldtag">Field</span>
+<a class="brand" id="brand" href="https://dunhamhvac.com" aria-label="Dunham HVAC website"></a><span class="fieldtag" id="fieldtag">Field</span>
 <div class="as" id="who"></div><button type="button" class="icon ghost thbtn" id="thbtn" aria-label="Theme"></button>
 </div></header>
 <div class="sample" id="sync" role="status"></div>
@@ -1240,7 +1241,7 @@ async function load(timeout=25000){
  }
  const latest=refresh?pendMem:null;
  IXV++;
- splitPpl(ppl);if(mine.role==='customer'){try{(cn||[]).forEach(r=>{if(!r||r.id===mine.id)return;if(r.cust){if(!S.custs.some(c=>c.id===r.id))S.custs.push({id:r.id,name:r.name||'Customer',role:'customer',perms:{}})}else if(!S.people.some(p=>p.id===r.id))S.people.push({id:r.id,name:r.name||'Dunham team',role:'team',perms:{}})})}catch(e){}}S.me=mine.id;S.real=mine.id;try{S.mode=canMode(mine)?(['tech','foreman','office'].includes(localStorage.getItem('dunham-mode'))?localStorage.getItem('dunham-mode'):null):null}catch(e){}S.uid=user.id;try{if(sessionStorage.getItem('dunham-sales')&&canSales())S.mode='sales'}catch(e){}
+ splitPpl(ppl);if(mine.role==='customer'){try{(cn||[]).forEach(r=>{if(!r||r.id===mine.id)return;if(r.cust){if(!S.custs.some(c=>c.id===r.id))S.custs.push({id:r.id,name:r.name||'Customer',role:'customer',perms:{}})}else if(!S.people.some(p=>p.id===r.id))S.people.push({id:r.id,name:r.name||'Dunham team',role:'team',perms:{}})})}catch(e){}}S.me=mine.id;S.real=mine.id;S.uid=user.id;S.mode=modeKept();
  for(const [t,data] of tables){
   S[t]=(data||[]).map(r=>({...r.data,id:r.id}));SUPD[t]={};if(t==='reports'){reportTimes.clear();(data||[]).forEach(r=>reportTimes.set(r.id,r.updated_at))}if(t==='work'){workVersion.clear();(data||[]).forEach(rememberWork)}if(verTable(t)){for(const k of [...rowVer.keys()])if(k.startsWith(t+'|'))rowVer.delete(k);(data||[]).forEach(r=>rememberRow(t,r))}(data||[]).forEach(r=>SUPD[t][r.id]=r.updated_at?Date.parse(r.updated_at):0);snap[t]={};S[t].forEach(o=>snap[t][o.id]=docOf(o))
  }
@@ -1291,6 +1292,14 @@ function canSales(){
  if(S.demo||S.me!==S.real||!S.uid||!p||p.ghost||p.user_id!==S.uid)return '';
  return p.role==='super'||p.role==='admin'?'manager':p.role==='sales'||(p.role!=='customer'&&(p.perms||{}).sales===true)?'agent':'';
 }
+/* My mode stays put after a refresh. Each browser tab keeps its own pick; a new tab, or the app opened again, starts with the last pick on this device. */
+const MODE_KEY='dunham-mode';
+function modeKeep(m){for(const k of ['sessionStorage','localStorage'])try{window[k].setItem(MODE_KEY,m||'admin')}catch(e){}try{sessionStorage.removeItem('dunham-sales')}catch(e){}}
+function modeKept(){let m='';try{m=sessionStorage.getItem(MODE_KEY)||(sessionStorage.getItem('dunham-sales')?'sales':'')}catch(e){}
+ if(!m)try{m=localStorage.getItem(MODE_KEY)||''}catch(e){}
+ const ok=m==='sales'?!!canSales():['tech','foreman','office'].includes(m)&&canMode(P(S.real));
+ try{sessionStorage.setItem(MODE_KEY,m||'admin')}catch(e){}
+ return ok?m:null}
 const roleLabel=()=>role()==='sales'?'Sales':role()==='office'&&(me().acct_admin||me().it)?'Accounting admin':roleName(role());
 const viewing=()=>!S.demo&&S.real&&S.me!==S.real;
 const save=()=>{if(S.demo&&!viewing()){clearTimeout(saveT);saveT=setTimeout(()=>{const n=edN;track();if(edN!==n&&(cur().v==='edits'||document.querySelector('[data-a="edits"]')))later()},400);return}if(S.demo||viewing())return;try{localStorage.setItem('dunham-field-notes',JSON.stringify(S.dn))}catch(e){}const now=Date.now();if(!saveFirst)saveFirst=now;clearTimeout(saveT);saveT=setTimeout(sync,Math.max(0,Math.min(500,saveFirst+1500-now)))};
@@ -1502,9 +1511,9 @@ const withTimeout=(pr,ms)=>Promise.race([pr,new Promise((_,no)=>setTimeout(()=>n
 const idb=(()=>{let dbp=null;const open=()=>dbp||(dbp=new Promise((ok,no)=>{try{const r=indexedDB.open('dunham-field',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)}catch(e){no(e)}}));
  const tx=(mode,fn)=>open().then(db=>new Promise((ok,no)=>{const t=db.transaction('kv',mode),st=t.objectStore('kv'),r=fn(st);t.oncomplete=()=>ok(r&&r.result);t.onerror=()=>no(t.error)}));
  return {get:k=>tx('readonly',st=>st.get(k)).catch(()=>undefined),set:(k,v)=>tx('readwrite',st=>st.put(v,k)).then(()=>true,()=>false),del:k=>tx('readwrite',st=>st.delete(k)).catch(()=>{})}})();
-let cacheT;function cacheSoon(){if(S.demo||!S.uid||S.offline)return;clearTimeout(cacheT);cacheT=setTimeout(()=>{const o={at:Date.now(),me:S.me,people:S.people,custs:S.custs,sellers:S.sellers,settings:{price:S.price,book:S.book,billing:S.billing,partnames:S.partnames,prefs:S.prefs,clock:S.clock,acct:S.acct,qblists:S.qblists,feed:S.feed},snap:{}};TABLES.forEach(t=>{o[t]=S[t];o.snap[t]=snap[t]});idb.set('cache-'+S.uid,o)},2500)}
+let cacheT;function cacheSoon(){if(S.demo||!S.uid||S.offline)return;clearTimeout(cacheT);cacheT=setTimeout(()=>{const o={at:Date.now(),me:S.real||S.me,people:S.people,custs:S.custs,sellers:S.sellers,settings:{price:S.price,book:S.book,billing:S.billing,partnames:S.partnames,prefs:S.prefs,clock:S.clock,acct:S.acct,qblists:S.qblists,feed:S.feed},snap:{}};TABLES.forEach(t=>{o[t]=S[t];o.snap[t]=snap[t]});idb.set('cache-'+S.uid,o)},2500)}
 async function bootCached(uid){const c=await idb.get('cache-'+uid);if(!c||!c.people)return false;
- reportTimes.clear();workVersion.clear();rowVer.clear();S.people=c.people;S.custs=c.custs||[];S.sellers=c.sellers||[];S.me=c.me;S.real=c.me;S.uid=uid;try{const m=localStorage.getItem('dunham-mode');S.mode=canMode(P(c.me))&&['tech','foreman','office'].includes(m)?m:null}catch(e){}
+ reportTimes.clear();workVersion.clear();rowVer.clear();S.people=c.people;S.custs=c.custs||[];S.sellers=c.sellers||[];{const own=[...S.people,...S.custs,...S.sellers].find(p=>p.user_id===uid),id=own?own.id:c.me;S.me=S.real=id}S.uid=uid;IXV++;S.mode=modeKept();
  TABLES.forEach(t=>{S[t]=c[t]||[];snap[t]=(c.snap||{})[t]||{}});Object.assign(S,{price:Object.assign(S.price,c.settings.price||{}),book:c.settings.book||[],billing:c.settings.billing||{},partnames:c.settings.partnames||[],clock:c.settings.clock||{sites:{}},acct:c.settings.acct||{},qblists:c.settings.qblists||{},prefs:Object.assign({perJobHours:false},c.settings.prefs||{})});feedLoadQ();S.feed=feedPrune([...(c.settings.feed||[]),...feedMine]);
  snap.settings={prefs:docOf(S.prefs),price:docOf(S.price),book:docOf(S.book),billing:docOf(S.billing),partnames:docOf(S.partnames),clock:docOf(S.clock),acct:docOf(S.acct),qblists:docOf(S.qblists),emails:docOf(S.emails),plateai:docOf(S.plateai)};
  await applyPending();lsInit();S.offline=c.at;stack=[{v:home()}];anim=true;restorePlace();render();setTimeout(hashUnit,0);setSync('No signal. Showing your saved copy from '+new Date(c.at).toLocaleString('en-US',{weekday:'short',hour:'numeric',minute:'2-digit'})+'. Changes are kept on this phone and save when you reconnect.');return true}
@@ -8299,7 +8308,7 @@ function restorePlace(){if(S.demo)return false;let p;try{p=JSON.parse(sessionSto
  const lost=pickLost();if(lost){if(!p)p=lost.p;ui.pickLost=Date.now();setTimeout(()=>toast('The phone closed the app while the camera was open, so that photo did not save. Tap Take the photo inside the app to try again.'),900)}
  if(!p||p.demo!==!!S.demo||p.real!==S.real||!Array.isArray(p.stack))return false;
  const has=(arr,id)=>!!id&&(arr||[]).some(o=>o.id===id);
- if(p.me&&p.me!==S.me&&has(S.people,p.me))S.me=p.me;
+ if(p.me&&p.me!==S.me&&(P(S.real)||{}).it&&(has(S.people,p.me)||has(S.custs,p.me)))S.me=p.me;
  if(S.demo&&['tech','foreman','office',null].includes(p.mode))S.mode=p.mode;
  const ok=x=>x&&typeof x.v==='string'&&(x.v==='work'||x.v==='walk'?has(S.work,x.a):x.v==='place'||x.v==='plan'?has(S.locs,x.a):x.v==='quote'?has(S.quotes,x.a):true);
  const st=[];for(const x of p.stack){if(!ok(x))break;st.push(x.a?{v:x.v,a:x.a,y:x.y}:{v:x.v,y:x.y})}
@@ -10525,6 +10534,8 @@ function render_(){
  document.documentElement.classList.toggle('fslock',c.v==='plan');
  document.body.classList.toggle('fsmode',c.v==='plan');
  const real=P(S.real);
+ /* Signed in, the top left opens the main screen of the view you are in. Signed out, it is a link to the website. */
+ {const h=tabs[0],br=document.getElementById('brand');for(const el of [br,document.getElementById('fieldtag')]){el.dataset.a='tab';el.dataset.v=h[0]}br.href='./';br.setAttribute('aria-label','Field main screen, '+h[1])}
  whoEl.innerHTML=(isCust()||role()==='sales'?'':B('search',(I.search||'')+'<span class="hl">Search</span>','icon ghost hcontacts'))+(chatOn()&&!isCust()&&!isSeller()?B('chats',chIcon+'<span class="hl">Chat</span>'+(chUnreadAll()?`<span class="nb">${chUnreadAll()>99?'99+':chUnreadAll()}</span>`:''),'icon ghost hcontacts'):'')+(real&&real.it&&S.me!==S.real?B('viewpick',(S.demo?'As ':'Viewing ')+esc(me().name.split(' ')[0]),'chip on'):'')+B('hmenu','<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span class="hl">Menu</span>','icon ghost hcontacts');
  const sy=document.getElementById('sync');if(S.demo)sy.innerHTML=`<div class="hint" style="margin-top:6px;background:var(--warn-soft);color:var(--warn)">${B('viewpick','Demo accounts','ghost sm')} · Sample data only${S.me!==S.real?' · acting as '+esc(me().name.split(' ')[0]):''}</div>`;else if(viewing())sy.innerHTML=`<div class="hint" style="margin-top:6px">Viewing as ${esc(me().name)} (${roleName(me().role)}). View only: nothing you tap is saved. <button type="button" class="ghost" data-a="backme">Back to me</button></div>`;else if(sy.querySelector('[data-a=backme]'))sy.innerHTML='';
  patch(navEl,'<div class="tabsin">'+tabs.map(([k,t,i])=>`<button type="button" class="tab${stack[0].v===k?' on':''}" data-a="tab" data-v="${k}"${stack[0].v===k?' aria-current="page"':''}>${I[i]}${t}${navBadge(k)}</button>`).join('')+'</div>');
@@ -10546,6 +10557,7 @@ function render_(){
 document.addEventListener('click',e=>{
  const b=e.target.closest('[data-a]');if(!b)return;
  const a=b.dataset.a,v=b.dataset.v||'',[x,y,z]=v.split('|');
+ if(b.id==='brand'){if(e.metaKey||e.ctrlKey||e.shiftKey)return;e.preventDefault()}
  if(a==='jobJump'||a==='jump'){jumpTo(document.getElementById(a==='jump'?'u-'+v:v));return}
  if(a==='login'||a==='loginpw')return loginSubmit(a==='login',b);
  if(a==='pwChange'){sheet=null;render();pwChange();return}
@@ -10597,7 +10609,7 @@ if(a==='chatLeave'){if(viewing())return;if(!confirm('Leave this chat? You will s
  if(a==='demo'&&!S.me){enterDemo();return}
  if(a==='goDemo'||a==='demo'){if(S.demo){toast('You are in the demo now');return}try{history.replaceState(null,'',location.pathname+'#demo')}catch(e){}location.reload();return}
  if(a==='exitdemo'){try{history.replaceState(null,'',location.pathname)}catch(e){}location.reload();return}
- if(a==='mymode'){if(S.demo||!['admin','tech','foreman','office','sales'].includes(v)||(v==='sales'&&!canSales())||(['tech','foreman','office'].includes(v)&&!canMode(P(S.real))))return;const was=viewing();S.mode=v==='admin'?null:v;try{v==='sales'?sessionStorage.setItem('dunham-sales','1'):sessionStorage.removeItem('dunham-sales');v==='sales'?void 0:v==='admin'?localStorage.removeItem('dunham-mode'):localStorage.setItem('dunham-mode',v)}catch(e){}if(was){location.reload();return}S.me=S.real;sheet=null;stack=[{v:home()}];anim=true;msg='';scrollTo(0,0);toast('Mode: '+roleLabel());render();return}
+ if(a==='mymode'){if(S.demo||!['admin','tech','foreman','office','sales'].includes(v)||(v==='sales'&&!canSales())||(['tech','foreman','office'].includes(v)&&!canMode(P(S.real))))return;const was=viewing();S.mode=v==='admin'?null:v;modeKeep(v);if(was){location.reload();return}S.me=S.real;sheet=null;stack=[{v:home()}];anim=true;msg='';scrollTo(0,0);toast('Mode: '+roleLabel());render();return}
  if(a==='home'){stack=[{v:home()}];sheet=null;render();return}
  if(a==='viewpick'){sheet={k:'viewas',fresh:1};render();return}
  if(a==='viewas'){if(S.demo&&!demoAllowed(v))return;if(!S.demo&&v!==S.real&&!(P(S.real)||{}).it){render();return}if(S.demo&&isCustId(v)&&!demoCust){toast('The customer view is only for Daniel, Sarah and Mark.');render();return}if(v===S.real&&!S.demo){ui.toMe=1;location.reload();return}if(S.demo)try{track()}catch(_){}S.me=v;sheet=null;stack=[{v:home()}];anim=true;msg='';scrollTo(0,0);render();return}

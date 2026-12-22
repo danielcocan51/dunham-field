@@ -1,4 +1,4 @@
-// Presses through the real screens against the practice database. Usage: DB=<url> node ui-test.cjs <part>   parts: lead, agent, routes, manage, roles
+// Presses through the real screens against the practice database. Usage: DB=<url> node ui-test.cjs <part>   parts: lead, agent, routes, manage, roles, views
 const T = require('./ui.cjs'), part = process.argv[2];
 let n = 0, bad = 0; const ok = (c, m) => { n++; if (!c) { bad++; console.log('FAIL', part, m); } };
 const one = async (q, a) => { const r = (await T.sql(q, a))[0]; return r && Object.values(r)[0]; };
@@ -91,6 +91,32 @@ const PARTS = {
     for (const w of ['david', 'cust']) { p = await T.open(br, w); ok(!(await p.page.locator('#salesDesk').count()), w + ' has no Sales'); await menu(p).catch(() => {}); ok(!/Leads, calls|Mode: Sales/.test(await body(p)), w + ' sees no Sales in the menu'); er.push(...p.errs);  }
     await T.as('mark', (c) => c.query(`select sales_set_agent('david','{"sales":true}')`)); p = await T.open(br, 'david'); await has(p, 'Hi David', 'a teammate who was given Sales opens it'); ok(!/Team<\/b>|Settings/.test(await p.text()), 'without the manager parts'); await menu(p); await p.page.getByText('Mode: Sales').first().click(); await p.page.waitForTimeout(400); ok(/My usual screens/.test(await body(p)) && !/Everything\./.test(await body(p)), 'David can go back to the usual screens, not Admin'); await p.shot('t-david'); await p.page.getByText('My usual screens').first().click(); await p.quiet(); ok(!(await p.page.locator('#salesDesk').count()), 'and is a tech again'); er.push(...p.errs); 
     p = await T.open(br, 'mark'); await has(p, 'Hi Mark', 'Mark manages Sales'); await p.go('smore'); await has(p, 'Settings', 'Mark has settings'); p.errs.push(...er); return p;
+  },
+  // The picked view stays after a refresh, and the top left opens that view's main screen
+  async views(br) {
+    const p = await T.open(br, 'daniel', { sales: false }), g = p.page; const st = () => g.evaluate(() => ({ mode: S.mode || 'admin', role: role(), me: S.me, real: S.real, v: cur().v, n: stack.length }));
+    const pick = async (m) => { await g.evaluate(() => { sheet = { k: 'viewas', fresh: 1 }; render(); }); await g.click(`[data-a="mymode"][data-v="${m}"]`); await g.waitForTimeout(250); };
+    const re = async (x = g) => { await x.reload(); await x.waitForFunction(() => typeof S !== 'undefined' && S.me && stack[0], null, { timeout: 15000 }); await x.waitForTimeout(250); };
+    const HOME = { tech: 'mine', sales: 'sales', foreman: 'board', office: 'reports', admin: 'board' };
+    for (const m of ['tech', 'sales', 'foreman', 'office', 'admin']) {
+      await pick(m); await re(); let x = await st(); ok(x.mode === m, m + ' stays after a refresh, got ' + JSON.stringify(x));
+      await g.evaluate((m) => { go(m === 'sales' ? 'sset' : 'tools'); render(); }, m); await re(); x = await st(); ok(x.mode === m && x.n > 1, m + ' keeps its screen too ' + JSON.stringify(x));
+      await g.click('#brand'); await g.waitForTimeout(250); x = await st(); ok(x.v === HOME[m] && x.n === 1 && /field\.dunhamhvac\.com\/$/.test(g.url()), 'top left opens the main screen in ' + m + ' ' + JSON.stringify(x));
+      if (m === 'tech' || m === 'sales') await g.screenshot({ path: '/tmp/shots/t-view-' + m + '.png' });
+    }
+    // Two tabs on one device do not change each other; a new tab starts with the last pick
+    await pick('sales'); const g2 = await p.ctx.newPage(); await g2.exposeFunction('__db', async () => ({ data: [], error: null })).catch(() => {}); await g2.close();
+    await g.evaluate(() => localStorage.setItem('dunham-mode', 'tech')); await re(); ok((await st()).mode === 'sales', "another tab's pick does not change this one");
+    await g.evaluate(() => { localStorage.setItem('dunham-mode', 'sales'); sessionStorage.clear(); sessionStorage.setItem('__start', '1'); }); await re(); ok((await st()).mode === 'sales', 'the app opened again keeps Sales');
+    // An older app version left Tech on the device and Sales in the tab
+    await g.evaluate(() => { localStorage.setItem('dunham-mode', 'tech'); sessionStorage.clear(); sessionStorage.setItem('__start', '1'); sessionStorage.setItem('dunham-sales', '1'); }); await re(); ok((await st()).mode === 'sales', 'the pick made before this update still counts');
+    // Viewing as someone else
+    for (const w of ['david', 'cust']) { const id = await g.evaluate((w) => [...S.people, ...S.custs].find((x) => x.user_id === w)?.id, T.uid(T.U[w])); await g.evaluate((id) => { S.me = id; stack = [{ v: home() }]; render(); }, id); await g.waitForTimeout(3200); await re(); const x = await st(); ok(x.me === id && x.real !== id, 'still viewing as ' + w + ' ' + JSON.stringify(x)); await g.click('#brand'); await g.waitForTimeout(200); ok((await st()).me === id, 'top left keeps that view'); }
+    // No signal: the saved copy opens as Daniel in the same view, never as the person he was looking at
+    await g.evaluate(() => { S.me = S.real; stack = [{ v: home() }]; render(); }); await pick('sales'); await g.waitForTimeout(3000);
+    await g.evaluate(() => sessionStorage.setItem('__slow', '1')); await re(); let x = await st(); ok(x.mode === 'sales' && x.me === x.real, 'saved copy keeps Sales ' + JSON.stringify(x)); ok(await g.evaluate(() => !!S.offline && P(S.real).user_id === window.__uid), 'it was the saved copy, as Daniel'); await g.evaluate(() => sessionStorage.removeItem('__slow'));
+    // Signed-in only: the website link is still there on the sign-in screen
+    p.errs.splice(0, p.errs.length, ...p.errs.filter((e) => !/no signal/.test(e))); return p;
   },
 };
 (async () => { const t0 = Date.now(), br = await T.launch(); try { const p = await PARTS[part](br); const e = [...new Set(p.errs)]; ok(!e.length, 'no errors in the page: ' + e.slice(0, 4).join(' | ')); } catch (e) { ok(false, 'stopped: ' + e.message.slice(0, 400) + (e.stack.match(/ui-test\.cjs:\d+:\d+/g) || []).slice(0, 2).join(' ')); } await br.close(); await T.end(); console.log(part, n - bad, 'of', n, 'passed in', Math.round((Date.now() - t0) / 1000) + ' s'); process.exit(bad ? 1 : 0); })();
