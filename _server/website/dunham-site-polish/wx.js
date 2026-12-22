@@ -54,7 +54,11 @@ window.dspNws=function(l){var q=l.lat.toFixed(4)+","+l.lon.toFixed(4),k="dspNws:
     function(e){if(e.s===404)window.dspUS=1;throw e});
   var all=Promise.race([job,new Promise(function(_,no){setTimeout(function(){no(new Error("time"))},20000)})]).catch(function(e){if(old&&Date.now()-old.t<108e5&&!window.dspUS)return shape(old.r);throw e});
   mem[q]=all;var done=function(){delete mem[q]};all.then(done,done);return all};
-// City search: OpenStreetMap, U.S. places, Southern California first.
-window.dspCity=function(v){return get("https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&accept-language=en&countrycodes=us&limit=8&viewbox=-120.8,35.8,-114.1,32.5&q="+encodeURIComponent(v),0).then(function(l){var seen={};
-  return{results:l.filter(function(p){return/^(place|boundary)$/.test(p.category)}).map(function(p){var a=p.address||{},st=(a["ISO3166-2-lvl4"]||"").replace("US-","");return{name:a.city||a.town||a.village||a.hamlet||a.suburb||a.neighbourhood||p.name,admin1:st||a.state,country_code:"US",latitude:+p.lat,longitude:+p.lon}}).filter(function(p){var k=p.name+"|"+p.admin1;if(!p.name||seen[k])return false;return seen[k]=1}).slice(0,5)}})};
+// City search: the same place lookup the ZIP codes use. A city with no state is looked for in California.
+var ST="alabama al alaska ak arizona az arkansas ar california ca colorado co connecticut ct delaware de florida fl georgia ga hawaii hi idaho id illinois il indiana in iowa ia kansas ks kentucky ky louisiana la maine me maryland md massachusetts ma michigan mi minnesota mn mississippi ms missouri mo montana mt nebraska ne nevada nv new_hampshire nh new_jersey nj new_mexico nm new_york ny north_carolina nc north_dakota nd ohio oh oklahoma ok oregon or pennsylvania pa rhode_island ri south_carolina sc south_dakota sd tennessee tn texas tx utah ut vermont vt virginia va washington wa west_virginia wv wisconsin wi wyoming wy".split(" "),HERE={/*here*/};
+function split(v){v=v.toLowerCase().replace(/[.,]+/g," ").replace(/\s+/g," ").trim();for(var i=0;i<ST.length;i+=2)for(var k=0;k<2;k++){var n=ST[i+k].replace("_"," ");if(v.length>n.length+1&&v.slice(-n.length-1)===" "+n)return[v.slice(0,-n.length-1),ST[i+1]]}return[v,"ca"]}
+window.dspCity=function(v){var q=split(v),h=q[1]==="ca"&&HERE[q[0]],cap=function(x){return x.replace(/(^|[\s-])[a-z]/g,function(m){return m.toUpperCase()})};
+  if(h)return Promise.resolve({results:[{name:cap(q[0]),admin1:"CA",country_code:"US",latitude:h[0],longitude:h[1]}]});
+  return get("https://api.zippopotam.us/us/"+q[1]+"/"+encodeURIComponent(q[0]),0).then(function(j){var l=j.places||[],a=0,b=0;if(!l.length)return{results:[]};l.forEach(function(p){a+=+p.latitude/l.length;b+=+p.longitude/l.length});
+    return{results:[{name:cap(q[0]),admin1:q[1].toUpperCase(),country_code:"US",latitude:+a.toFixed(4),longitude:+b.toFixed(4)}]}},function(e){if(e.s===404)return{results:[]};throw e})};
 })();
