@@ -26,9 +26,15 @@
 
   /* The picture at the top no longer takes a whole screen */
   .hero .container{gap:2rem}
-  .hero .visual{min-height:270px!important}
-  .hero .visual .thermo{width:176px;height:176px}
-  .hero .visual .thermo .temp{font-size:3.1rem}
+  .hero .visual{min-height:310px!important}
+  .hero .visual .thermo{width:190px;height:190px}
+  .hero .visual .thermo .temp{font-size:3.3rem}
+  .hero .visual .thermo small{letter-spacing:.08em}
+  .hero .visual .float-chip.c1{top:20px;left:18px}
+  .hero .visual .float-chip.c2{bottom:20px;right:18px}
+
+  /* The bottom bar steps aside when its two buttons are already on screen */
+  body.dsp-has-buttons .sticky-call{opacity:0;transform:translateY(130%);pointer-events:none}
 
   /* Footer lists side by side */
   .foot-grid{grid-template-columns:1fr 1fr;gap:1.8rem 1.4rem}

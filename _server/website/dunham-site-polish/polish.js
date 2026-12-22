@@ -19,7 +19,7 @@
       var raw = jump / (dt > 120 ? 32 : dt); // px per ms; after a pause, the move happened in the last frame or two
       v = raw > v ? raw : v * 0.8 + raw * 0.2;
       var down = y >= lastY; lastY = y; lastT = now;
-      var ahead = Math.min(h * 2, Math.max(0, v - 0.8) * 190), ms = Math.round(Math.max(120, 550 - Math.max(0, v - 0.6) * 110)), left = [], i, el, b, t;
+      var ahead = Math.min(h * 2, Math.max(0, v - 0.8) * 130), ms = Math.round(Math.max(120, 550 - Math.max(0, v - 0.6) * 110)), left = [], i, el, b, t;
       // read first, write after, so a long page never stutters
       for (i = 0; i < wait.length; i++) { el = wait[i]; if (el.classList.contains("in")) continue; b = el.getBoundingClientRect(); left.push([el, b.top, b.bottom]); }
       wait = [];
@@ -36,5 +36,17 @@
     window.addEventListener("scroll", ask, { passive: true });
     window.addEventListener("resize", ask, { passive: true });
     ask();
+  }
+
+  /* 2. The Call and Get a Quote bar steps aside while the same two buttons are already on the screen. */
+  if ("IntersectionObserver" in window && document.querySelector(".sticky-call")) {
+    var pairs = [].slice.call(document.querySelectorAll('main a.btn[href^="tel:"], section a.btn[href^="tel:"], div a.btn[href^="tel:"]')).filter(function (a) {
+      return !a.closest(".sticky-call,.hero,header,.topbar") && a.parentNode.querySelector('a.btn[href*="quote.html"]');
+    }), on = [];
+    var see = new IntersectionObserver(function (es) {
+      es.forEach(function (e) { var k = on.indexOf(e.target); if (e.isIntersecting && k < 0) on.push(e.target); if (!e.isIntersecting && k > -1) on.splice(k, 1); });
+      document.body.classList.toggle("dsp-has-buttons", on.length > 0);
+    });
+    pairs.forEach(function (a) { see.observe(a); });
   }
 })();
