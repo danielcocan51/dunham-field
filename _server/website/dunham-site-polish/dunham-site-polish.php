@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Dunham Site Polish
  * Description: Small speed, layout and readability fixes for the public Dunham HVAC pages. The site's own files are not changed: turn this off and every page is exactly as it was.
- * Version: 1.0.1
+ * Version: 1.0.2
  * Author: Dunham HVAC
  * Requires PHP: 7.4
  */
@@ -21,6 +21,19 @@ function dsp_swap($html, $from, $to) {
   $re = '~' . str_replace(' ', '\s+', preg_quote($from, '~')) . '~u';
   $new = preg_replace_callback($re, function () use ($to) { return $to; }, $html, 1);
   return $new === null ? $html : $new;
+}
+// Forecast and city search: the National Weather Service and OpenStreetMap in place of Open-Meteo. All three spots must be there, or the page keeps its own forecast.
+function dsp_nws($html) {
+  $n = preg_replace('~function fetchForecast\(l\) \{.*?forecast_days=7"\);\s*\}~s', 'function fetchForecast(l) { return dspNws(l); }', $html, 1, $a);
+  $n = preg_replace('~function wmo\(code, isDay\) \{~', '$0 if (code && code.t) return code;', (string) $n, 1, $b);
+  $n = preg_replace('~getJSON\("https://geocoding-api\.open-meteo\.com[^"]*"\s*\+\s*encodeURIComponent\(v\.split\(","\)\[0\]\)\)~', 'dspCity(v)', (string) $n, 1, $c);
+  $js = @file_get_contents(__DIR__ . '/wx.js');
+  if (!$n || !$js || $a + $b + $c !== 3) { return $html; }
+  // A saved place outside the United States has no forecast here: go back to the first place instead of failing for good.
+  $n = str_replace('document.documentElement.classList.add("dsp-wx-off");', 'if (window.dspUS) { window.dspUS = 0; if (loc !== DEFAULT_LOC) { loc = DEFAULT_LOC; saveLoc(loc); setTimeout(refresh, 50); return; } } document.documentElement.classList.add("dsp-wx-off");', $n);
+  $n = str_replace(['/open-meteo/.test(url) ? 12000 : 7000', '- Forecast: Open-Meteo', 'Place search: Open-Meteo geocoding /'], ['7000', '- Forecast: U.S. National Weather Service', 'Place search: OpenStreetMap /'], $n);
+  $n = preg_replace('~Forecast data comes from Open-Meteo, and alerts and forecast discussions come from the U\.S\. National Weather Service \(weather\.gov\)\.~', 'The forecast, alerts and forecast discussions come from the U.S. National Weather Service (weather.gov). City search uses data from <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>.', $n) ?: $n;
+  return preg_replace_callback('#</head>#i', function () use ($js) { return '<script>' . $js . '</script></head>'; }, $n, 1);
 }
 function dsp_add($html) {
   $html = (string) $html; $orig = $html;
@@ -44,6 +57,10 @@ function dsp_add($html) {
   $html = dsp_swap($html, 'fetch("/__c", {', 'dspFetch("/__c", 30000, {');
   // The two boxes that fill in later keep their size while they load.
   $html = preg_replace('~(<div[^>]*\bid="(wxMini|newsMini)"[^>]*>\s*<span)(?![^>]*\bclass=)~', '$1 class="dsp-sk $2-sk"', $html, 2) ?: $html;
+  if (isset($_GET['dsp'])) {
+    if (strpos($html, 'function fetchForecast(l)') !== false) { $html = dsp_nws($html); }
+    $html = str_replace('Open-Meteo, the National Weather Service and Zippopotam.us', 'The National Weather Service, OpenStreetMap and Zippopotam.us', $html);
+  }
   $css = @file_get_contents(__DIR__ . '/polish.css'); $js = @file_get_contents(__DIR__ . '/polish.js');
   $head = '<script>document.documentElement.classList.add("dsp-wait");' . DSP_FETCH . '</script><style id="dsp-css">' . $css . '</style></head>';
   $html = preg_replace_callback('#</head>#i', function () use ($head) { return $head; }, $html, 1);

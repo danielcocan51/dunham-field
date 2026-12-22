@@ -1,0 +1,60 @@
+/* Forecast from the U.S. National Weather Service (api.weather.gov), shaped the way the page's own script reads it. */
+(function(){
+var LIM=12000,mem={},HR=36e5,num=function(v){return typeof v==="number"&&isFinite(v)?v:null},F=function(c){return c==null?null:c*9/5+32};
+function get(u,tries){return dspFetch(u,LIM).then(function(r){if(r.ok)return r.json();var e=new Error("HTTP "+r.status);e.s=r.status;throw e}).catch(function(e){
+  if(tries&&!(e.s>=400&&e.s<429))return new Promise(function(k){setTimeout(k,1200)}).then(function(){return get(u,tries-1)});throw e})}
+function within(p,ms){return new Promise(function(k){var t=setTimeout(function(){k(null)},ms);p.then(function(v){clearTimeout(t);k(v)},function(){clearTimeout(t);k(null)})})}
+function span(v){var a=String(v).split("/"),m=/^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?)?/.exec(a[1]||"")||[];var s=Date.parse(a[0]);return[s,s+((+m[1]||0)*24+(+m[2]||0)+(+m[3]||0)/60)*HR]}
+function layer(g,k){return((g&&g.properties&&g.properties[k]&&g.properties[k].values)||[]).map(function(x){var s=span(x.validTime);return[s[0],s[1],num(x.value)]}).filter(function(x){return x[2]!==null&&isFinite(x[0])})}
+var at=function(l,t){for(var i=0;i<l.length;i++)if(l[i][0]<=t&&t<l[i][1])return l[i][2];return null};
+// Words and picture for a sky description from the Weather Service.
+function sky(s,pop,short){var q=String(s||"").toLowerCase(),t=null,i;
+  if(/ then /.test(q)){var h=q.split(" then "),rain=short&&(pop===null||pop>=25);if(rain)q=wet(h[0])?h[0]:h[1];else q=!short||!(wet(h[0])||/fog|frost/.test(h[0]))?h[0]:h[1]}
+  if(wet(q)&&(pop===null||pop>=(short?25:15))){i=/thunder|t-storm/.test(q)?"storm":/snow|flurr|blizzard|sleet|wintry|ice/.test(q)&&!/^(slight )?chance rain|^rain/.test(q)?"snow":"rain";
+    t=i==="storm"?"Thunderstorms":i==="snow"?(/shower/.test(q)?"Snow showers":"Snow"):/freezing/.test(q)?"Freezing rain":/drizzle/.test(q)?"Drizzle":/shower/.test(q)?"Rain showers":"Rain";
+    if(!short&&/chance|isolated|scattered/.test(q))t="Chance of "+t.toLowerCase();return{t:t,i:i}}
+  if(/fog|mist/.test(q))return{t:"Fog",i:"fog"};if(/smoke/.test(q))return{t:"Smoke",i:"fog"};if(/haze/.test(q))return{t:"Haze",i:"fog"};if(/dust|sand/.test(q))return{t:"Blowing dust",i:"fog"};
+  if(/mostly cloudy/.test(q))return{t:"Mostly cloudy",i:"cloud"};if(/partly (sunny|cloudy|clear)/.test(q))return{t:/sunny/.test(q)?"Partly sunny":"Partly cloudy",i:"partly"};
+  if(/mostly (sunny|clear)/.test(q))return{t:/sunny/.test(q)?"Mostly sunny":"Mostly clear",i:/sunny/.test(q)?"sun":"moon"};if(/sunny|hot/.test(q))return{t:"Sunny",i:"sun"};if(/clear|cold|frost/.test(q))return{t:"Clear",i:"moon"};
+  if(/wind|breezy|blustery/.test(q))return{t:"Windy",i:"wind"};return{t:"Cloudy",i:"cloud"}}
+function wet(q){return/rain|shower|thunder|t-storm|drizzle|snow|flurr|blizzard|sleet|wintry|\bice\b|freezing/.test(q)}
+function feels(t,w,h){if(t<=50&&w>3){var p=Math.pow(w,.16);return 35.74+.6215*t-35.75*p+.4275*t*p}
+  if(t>=80&&h>=40)return-42.379+2.04901523*t+10.14333127*h-.22475541*t*h-.00683783*t*t-.05481717*h*h+.00122874*t*t*h+.00085282*t*h*h-.00000199*t*t*h*h;return t}
+var pop=function(p){return p.probabilityOfPrecipitation?num(p.probabilityOfPrecipitation.value)||0:0},mph=function(s){var m=String(s||"").match(/\d+/g);return m?Math.max.apply(null,m.map(Number)):0};
+function slim(l){return l.map(function(p){return{startTime:p.startTime,temperature:p.temperatureUnit==="C"?F(p.temperature):p.temperature,isDaytime:p.isDaytime,probabilityOfPrecipitation:{value:pop(p)},windSpeed:p.windSpeed,rh:p.relativeHumidity?num(p.relativeHumidity.value):null,shortForecast:p.shortForecast}})}
+// raw: {h: hourly periods, p: day and night periods, g: grid layers}. Worked out again on every read, so a saved copy still starts at the present hour.
+function shape(raw,now){now=now||Date.now();var H=raw.h.filter(function(x){return Date.parse(x.startTime)+HR>now});if(!H.length)throw new Error("old");
+  var c=H[0],off=c.startTime.slice(19),oh=/^([+-])(\d\d):(\d\d)$/.exec(off),ms=oh?(oh[1]==="-"?-1:1)*(+oh[2]+oh[3]/60)*HR:0,day=function(t){return new Date(t+ms).toISOString().slice(0,10)},G=raw.g||{},today=c.startTime.slice(0,10),D=[],i;
+  for(i=0;i<7;i++)D.push(new Date(Date.parse(today+"T12:00:00Z")+i*24*HR).toISOString().slice(0,10));
+  var by={};raw.p.forEach(function(p){if(Date.parse(p.startTime)+18*HR<now)return;var k=p.startTime.slice(0,10);if(!p.isDaytime&&+p.startTime.slice(11,13)<6)k=new Date(Date.parse(k+"T12:00:00Z")-24*HR).toISOString().slice(0,10);by[k]=by[k]||{};if(!by[k][p.isDaytime?"d":"n"])by[k][p.isDaytime?"d":"n"]=p});
+  var temps=function(k){return H.filter(function(x){return x.startTime.slice(0,10)===k}).map(function(x){return x.temperature})};
+  var pick=function(l,k,night){var v=null;l.forEach(function(x){if(day((x[0]+x[1])/2-(night?7*HR:0))===k&&(v===null||night))v=Math.round(F(x[2]))});return v};
+  var sum=function(l,k){return l.reduce(function(a,x){return a+(day(x[0])===k?x[2]/25.4:0)},0)};
+  var out={time:[],weather_code:[],temperature_2m_max:[],temperature_2m_min:[],precipitation_probability_max:[],precipitation_sum:[],snowfall_sum:[]};
+  D.forEach(function(k,j){var b=by[k]||{},T=temps(k);if(!b.d&&!b.n&&!T.length)return;
+    var hi=b.d?b.d.temperature:pick(G.hi||[],k),lo=b.n?b.n.temperature:pick(G.lo||[],k,1);if(hi===null&&T.length)hi=Math.max.apply(null,T);if(lo===null&&T.length)lo=Math.min.apply(null,T);if(hi===null||lo===null)return;
+    if(j===0){hi=Math.max(hi,c.temperature)}if(lo>hi)lo=hi;
+    var pd=b.d?pop(b.d):0,pn=b.n?pop(b.n):0,s=b.d?sky(b.d.shortForecast,pd,1):b.n?sky(b.n.shortForecast,pn,1):sky(c.shortForecast,pop(c),1),sn=b.n&&sky(b.n.shortForecast,pn,1);
+    if(sn&&pn>=50&&pd<25&&/rain|snow|storm/.test(sn.i))s=sn;
+    out.time.push(k);out.weather_code.push(s);out.temperature_2m_max.push(hi);out.temperature_2m_min.push(lo);out.precipitation_probability_max.push(Math.max(pd,pn));out.precipitation_sum.push(sum(G.qpf||[],k));
+    out.snowfall_sum.push(G.snow?sum(G.snow,k):s.i==="snow"?1:0)});
+  if(!out.time.length)throw new Error("empty");
+  var w=mph(c.windSpeed),rh=c.rh===null||c.rh===undefined?at(G.rh||[],now):c.rh,ap=F(at(G.app||[],now)),gu=at(G.gust||[],now);if(rh===null)rh=50;
+  return{current:{time:c.startTime.slice(0,16),temperature_2m:c.temperature,apparent_temperature:ap===null?feels(c.temperature,w,rh):ap,relative_humidity_2m:rh,weather_code:sky(c.shortForecast,pop(c)),wind_speed_10m:w,wind_gusts_10m:gu===null?w:gu*.621371,is_day:c.isDaytime?1:0},
+    hourly:{time:H.map(function(x){return x.startTime.slice(0,16)}),temperature_2m:H.map(function(x){return x.temperature}),weather_code:H.map(function(x){return sky(x.shortForecast,pop(x))}),precipitation_probability:H.map(pop),is_day:H.map(function(x){return x.isDaytime?1:0})},daily:out}}
+window.dspShape=shape;
+window.dspNws=function(l){var q=l.lat.toFixed(4)+","+l.lon.toFixed(4),k="dspNws:"+q,old=null;try{old=JSON.parse(sessionStorage.getItem(k))}catch(e){}
+  if(old&&Date.now()-old.t<6e5)try{return Promise.resolve(shape(old.r))}catch(e){}
+  if(mem[q])return mem[q];
+  var job=get("https://api.weather.gov/points/"+q,1).then(function(p){p=p.properties;var g=get(p.forecastGridData,0);
+    return Promise.all([get(p.forecastHourly,2),get(p.forecast,2)]).then(function(a){var night=!a[1].properties.periods[0].isDaytime;
+      return within(g,night?5000:2500).then(function(g){var L={app:"apparentTemperature",gust:"windGust",rh:"relativeHumidity",hi:"maxTemperature",lo:"minTemperature",qpf:"quantitativePrecipitation",snow:"snowfallAmount"},G=null;
+        if(g){G={};for(var n in L)G[n]=layer(g,L[n]).filter(function(x){return n!=="qpf"&&n!=="snow"||x[2]>0})}
+        var r={h:slim(a[0].properties.periods),p:slim(a[1].properties.periods),g:G},f=shape(r);try{sessionStorage.setItem(k,JSON.stringify({t:Date.now(),r:r}))}catch(e){}return f})})},
+    function(e){if(e.s===404)window.dspUS=1;throw e});
+  var all=Promise.race([job,new Promise(function(_,no){setTimeout(function(){no(new Error("time"))},20000)})]).catch(function(e){if(old&&Date.now()-old.t<108e5&&!window.dspUS)return shape(old.r);throw e});
+  mem[q]=all;var done=function(){delete mem[q]};all.then(done,done);return all};
+// City search: OpenStreetMap, U.S. places, Southern California first.
+window.dspCity=function(v){return get("https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&accept-language=en&countrycodes=us&limit=8&viewbox=-120.8,35.8,-114.1,32.5&q="+encodeURIComponent(v),0).then(function(l){var seen={};
+  return{results:l.filter(function(p){return/^(place|boundary)$/.test(p.category)}).map(function(p){var a=p.address||{},st=(a["ISO3166-2-lvl4"]||"").replace("US-","");return{name:a.city||a.town||a.village||a.hamlet||a.suburb||a.neighbourhood||p.name,admin1:st||a.state,country_code:"US",latitude:+p.lat,longitude:+p.lon}}).filter(function(p){var k=p.name+"|"+p.admin1;if(!p.name||seen[k])return false;return seen[k]=1}).slice(0,5)}})};
+})();
