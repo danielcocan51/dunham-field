@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="20261222120000">
+<meta name="build" content="20261222200000">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <script>try{var t=localStorage.getItem("dunham-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
@@ -873,6 +873,19 @@ a.btnlink.dgl{white-space:nowrap;flex:none}
 .card.clock>.wtop>button,.dayclock .row>button{white-space:nowrap;flex:none}
 .row>button.grow,.row>a.grow{min-width:-webkit-fit-content;min-width:fit-content;max-width:100%}
 @media(max-width:560px){.card>.wtop:has(>span.pills>:nth-child(3)){flex-wrap:wrap}.card>.wtop:has(>span.pills>:nth-child(3))>div{flex:1 1 100%;min-width:0}.card>.wtop:has(>span.pills>:nth-child(3))>.pills{flex:1 1 100%;max-width:none;margin-left:0;justify-content:flex-start;flex-wrap:wrap}}
+</style>
+<style id="sched-day">
+.schseg{display:flex;align-self:stretch;margin:2px 0 4px}.schseg button{flex:1 1 0;min-width:0;white-space:nowrap;padding-inline:8px}
+.schn{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 6px;border-radius:10px;background:#c8414a;color:#fff;font-size:13px;font-weight:700;vertical-align:1px}
+.schwk{flex-wrap:nowrap}.schwk>button{min-width:48px}.schwk>.row{flex-wrap:nowrap;justify-content:center}
+.schday{display:flex;flex-direction:column;gap:2px;margin-top:4px}.schday h2{margin:0}
+.schc .wmain{gap:4px}.schwho{color:var(--navy);font-size:16px}.schwho .unseen{color:var(--warn)}
+.schst{font-size:14px;font-weight:600;color:var(--navy)}.schst.ready{color:var(--good)}.schst.wait{color:var(--muted)}
+button.schadd{align-self:stretch;justify-content:center;min-height:48px}
+details.schf>summary{min-height:52px;flex-wrap:nowrap}details.schf[open]>summary{padding-bottom:10px}
+details.schf>summary>.schfh{flex:1 1 0;min-width:0;display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}.schfh>b{color:var(--navy);font-size:17px}.schfh>.meta{flex:1 0 100%}
+.schtag{font-size:13px;font-weight:700;padding:3px 9px;border-radius:8px;background:var(--blue-soft);color:var(--navy)}.schtag.urg{background:var(--red-soft);color:var(--red)}.schtag.ok{background:var(--good-soft,var(--blue-soft));color:var(--good)}
+.schf .blist h3{margin:6px 0 0}.schf .asg{border:0;padding:0;margin:0;box-shadow:none;background:none}.schf .asg>h2{display:none}
 </style>
 <style id="tidy">
 /* Tidy screens: related things sit together in one box with a small heading */
@@ -2504,24 +2517,81 @@ function vBoard(){
   return `<section class="lane" id="lane-${l.id||'none'}" aria-label="${esc(l.name)}"><div class="lanehead"><div><h2>${l.id?`<button type="button" class="linkish" data-a="person" data-v="${l.id}">${esc(l.name)}</button>`:esc(l.name)}</h2><div class="meta">${l.sub}</div></div><span class="count">${ws.filter(w=>w.status!=='done').length}</span></div>${ws.slice(0,40).map(w=>card(w,true)).join('')||'<div class="empty">Nothing here</div>'}${ws.length>40?`<div class="meta">and ${ws.length-40} more. Use Work list to see them all.</div>`:''}</section>`}).join('')}</div>`;
 }
 
-/* The office has no Board (Daniel, Dec 21), so Schedule carries what it needs from it: who needs a person, what is late, where the team is, and what is coming due. */
-function schedOffice(){if(role()!=='office'||!canSched())return '';const r0=ui.range;let ls;try{ui.range='all';ls=boardSets().lists}finally{ui.range=r0}
- const un=ls.none.length,od=ls.over.length,urg=ls.urg.length;
- return `${teamNowCard()}<div class="stat glance">${un?`<button type="button" class="warnv" data-a="sbList" data-v="none" aria-label="${un} need a person. Show them"><b>${un}</b>Need a person</button>`:`<div><b>0</b>Need a person</div>`}${urg?`<button type="button" class="badv" data-a="sbList" data-v="urg" aria-label="${urg} urgent. Show them"><b>${urg}</b>Urgent</button>`:`<div><b>0</b>Urgent</div>`}${od?`<button type="button" class="warnv" data-a="sbList" data-v="over" aria-label="${od} past their day. Show them"><b>${od}</b>Past their day</button>`:`<div><b>0</b>Past their day</div>`}</div>${boardFollowUps()}`}
+/* ===== Schedule (Daniel, Dec 22): the day shows what is booked for that day and nothing else, today the same as any other day.
+   Jobs past their day, booked jobs with nobody on them and units that need work are on Plan work, each in its own fold. ===== */
+/* Where a repair stands, only from what the app holds: a quote made here, or a part on order. */
+function schStage(w){const us=w.units||[],own=w.quote||w.proj,
+  rs=S.partreq.filter(r=>['requested','ordered','ready'].includes(r.status)&&(r.install===w.id||us.includes(r.unit)||(w.parts||[]).some(p=>p.req===r.id))),
+  q=S.quotes.filter(q=>own?q.id===own:q.loc===w.loc&&(q.units||[]).some(i=>us.includes(i))&&(q.status==='sent'||q.status==='draft'||(q.date||'')>=w.date)).sort((a,b)=>String(b.date||'').localeCompare(String(a.date||'')))[0];
+ if(q&&q.status==='sent')return {g:'wait',t:'Quote sent, waiting on the customer'};
+ if(q&&q.status==='draft')return {g:'todo',hold:1,t:'Quote started, not sent yet'};
+ if(q&&q.status==='declined')return {g:'todo',hold:1,t:'The customer said no to the quote'};
+ if(rs.some(r=>r.status==='requested'))return {g:'wait',t:'Waiting on a part that is not ordered yet'};
+ const o=rs.filter(r=>r.status==='ordered');if(o.length){const e=o.map(r=>r.eta).filter(Boolean).sort().pop();return {g:'wait',t:'Waiting on a part'+(e?', due '+short(e):'')}}
+ if(q&&q.status==='accepted')return {g:'ready',t:'Quote approved, ready to schedule'};
+ if(rs.length)return {g:'ready',t:'The part is here, ready to schedule'};
+ return /^Quote:/i.test(w.title||'')?{g:'todo',hold:1,t:'Needs a quote'}:{g:'todo',t:''}}
+/* Made by the app when a visit finds a problem, or from a quote or a part. The date on it is only the day it was written down, so it is not a booking.
+   onday = someone since picked a day for it. */
+const neverBooked=w=>!!w&&w.status!=='done'&&!w.who&&!w.crew&&!w.walk&&!w.onday&&(!!w.nb||!!(w.catchup||(w.units||[]).length)&&!(w.officeOrder||w.auto||w.repeat||w.repeatWk||w.wt&&!w.catchup)&&w.date<=today());
+/* A repair someone has, whose day passed because it waits on a quote or a part, is not a missed visit either. */
+const needsWork=w=>neverBooked(w)||!!w&&w.status==='todo'&&!!w.who&&!w.crew&&!w.walk&&w.date<today()&&(w.units||[]).length>0&&(st=>st.g==='wait'||!!st.hold)(schStage(w));
+const pastDay=w=>w.status!=='done'&&w.date<today()&&!needsWork(w);
+/* One card for each job. A crew has one record for each person, so they go together. */
+function schGroups(ws){const m=new Map();ws.forEach(w=>{const k=w.crew?'c|'+w.crew+'|'+w.date:w.id;if(m.has(k))m.get(k).push(w);else m.set(k,[w])});
+ const ord=lanePeople().map(p=>p.id),at=w=>w.who?(ord.indexOf(w.who)+1||99):0,lo=g=>Math.min(...g.map(at));
+ return [...m.values()].sort((a,b)=>a.every(w=>w.status==='done')-b.every(w=>w.status==='done')||!!b.some(w=>w.urgent)-!!a.some(w=>w.urgent)||lo(a)-lo(b))}
+const schMine=w=>role()!=='tech'||w.who===S.me;
+const schDay=d=>schGroups(S.work.filter(w=>w.date===d&&schMine(w)&&!needsWork(w)));
+function schSets(){const open=S.work.filter(w=>w.status!=='done'),need=open.filter(needsWork),nd=new Set(need),old=gs=>gs.sort((a,b)=>a[0].date.localeCompare(b[0].date));
+ return {need,past:old(schGroups(open.filter(w=>!nd.has(w)&&w.date<today()))),none:old(schGroups(open.filter(w=>!nd.has(w)&&!w.who&&w.date>=today())))}}
+/* The red number on Schedule: booked for today with nobody on it, past its day and not finished, or an urgent repair found in the last 3 days that nobody has started on.
+   A repair waiting for months does not count. */
+function schDue(st=schSets()){return st.past.length+st.none.filter(g=>g[0].date===today()).length+st.need.filter(w=>neverBooked(w)&&w.urgent&&w.date>=D(-2)&&w.date<=today()&&!schStage(w).t).length}
+const andNames=ns=>ns.length<2?ns.join(''):ns.slice(0,-1).join(', ')+' and '+ns[ns.length-1];
+/* o.when: show the day. o.act: the button under it, only on Plan work. */
+function schCard(g,o={}){const w=g.find(x=>x.who===S.me&&x.status!=='done')||g.find(x=>x.status!=='done')||g[0],l=w.loc&&L(w.loc),mine=role()==='tech',done=g.every(x=>x.status==='done'),doing=!done&&g.some(x=>x.status!=='todo');
+ const ns=(mine?crewNames(w):g.map(x=>x.who&&fName(P(x.who))).filter(Boolean)).map(esc),us=[...new Set(g.flatMap(x=>x.units||[]))],ck=us.filter(i=>g.some(x=>(x.units||[]).includes(i)&&unitLogged(x,i))).length,ts=g.flatMap(x=>x.tasks||[]);
+ const who=mine?(ns.length?'With '+andNames(ns):''):ns.length?andNames(ns):o.need?'':'<span class="unseen">Nobody assigned yet</span>';
+ const bits=[l?esc(l.name):needCust(w)?'<b class="unseen">No customer yet</b>':'To-do',o.when?esc(o.when(w)):'',us.length?(ck?ck+' of '+us.length+' checked':us.length+' unit'+(us.length>1?'s':'')):'',ts.length?ts.filter(x=>x.done).length+' of '+ts.length+' task'+(ts.length>1?'s':''):'',!done&&partWait(w)&&!o.need?'Part not here yet':'',!mine&&!o.need&&g.some(asgOpen)?'<b class="unseen">Change not seen yet</b>':''].filter(Boolean).join(' · ');
+ const pills=(g.some(x=>x.urgent)&&!done?pill('p-urgent','Urgent'):'')+(mine&&asgOpen(w)?pill('p-Needs',w._asg.k==='new'?'New':'Changed'):'')+(done?pill('p-done','Done'):doing?pill('p-doing','In progress'):''),st=o.need?schStage(w):null;
+ return `<article class="wcard schc${done?' done':doing?' doing':''}${g.some(x=>x.urgent)&&!done?' urgent':''}"><button type="button" class="wmain" data-a="work" data-v="${w.id}"><span class="wtop"><span class="wtitle">${esc(w.title)}</span>${pills?`<span class="pills">${pills}</span>`:''}</span>${who?`<b class="schwho">${who}</b>`:''}<span class="meta">${bits}</span>${st&&st.t?`<span class="schst ${st.g}">${esc(st.t)}</span>`:''}${w.instr&&!o.need?`<span class="meta">${esc(clipT(w.instr.split('\n')[0],90))}</span>`:''}</button>${o.act&&needCust(w)&&csCan(w)?`<button type="button" class="assignbtn addcust" data-a="csOpen" data-v="${w.id}">+ Add the customer</button>`:''}${o.act?`<button type="button" class="assignbtn" data-a="assign" data-v="${w.id}">${o.act(w)}</button>`:''}</article>`}
+/* Closed until tapped. It stays the way you left it until you tap the Schedule tab again. */
+function schFold(k,name,n,why,body,o={}){const op=(ui.ufold||{})['sch-'+k];
+ return n?`<details class="card ufold schf" id="schf-${k}" data-fold="sch-${k}"${op===undefined?o.open?' open':'':op?' open':''}><summary><span class="schfh"><b>${name} · ${n}</b>${o.tag||''}<span class="meta">${why}</span></span></summary><div class="blist">${body}</div></details>`:''}
+/* The units that need work, by what can be done about them now. */
+function schNeed(ws){const by={ready:[],todo:[],wait:[]};ws.forEach(w=>by[schStage(w).g].push(w));const own=canAssign()?'Schedule this':'Pick a day';
+ const when=w=>w.who?'was set for '+short(w.date):w.date>today()?'no day picked yet':'since '+(w.date===today()?'today':short(w.date));
+ const multi=Object.values(by).filter(a=>a.length).length>1;
+ return Object.entries({ready:'Ready to schedule',todo:'Nobody is booked yet',wait:'Waiting on the customer or a part'}).map(([k,t])=>by[k].length?(multi?`<h3>${t} · ${by[k].length}</h3>`:'')+by[k].sort((a,b)=>!!b.urgent-!!a.urgent||a.date.localeCompare(b.date)).map(w=>schCard([w],{need:1,when,act:()=>own})).join(''):'').join('')}
+function schPlan(){const st=schSets(),urg=st.need.filter(w=>w.urgent).length,ready=st.need.filter(w=>schStage(w).g==='ready').length,cards=(gs,act)=>gs.map(g=>schCard(g,{when:w=>short(w.date),act})).join(''),ofc=role()==='office';
+ const lists=schFold('past','Past their day',st.past.length,'Booked for a day that went by, and not finished.',cards(st.past,()=>'Move to another day'))
+  +schFold('none','Booked, nobody assigned',st.none.length,'On the schedule with no person on it.',cards(st.none,()=>canAssign()?'+ Assign someone':'Change the day'))
+  +schFold('need','Units that need work',st.need.length,'Found on a visit, not booked yet. These can wait months for a price, an approval or a part.',schNeed(st.need),{tag:(urg?`<span class="schtag urg">${urg} urgent</span>`:'')+(ready?`<span class="schtag ok">${ready} ready to schedule</span>`:'')});
+ const team=ofc?teamNowCard():'';
+ return `${B('new',I.plus+'Add work to the schedule','primary icon',ui.day>=today()?ui.day:today())}${custHint()}${lists||'<div class="empty">Nothing is waiting to be planned.</div>'}${ofc?boardFollowUps()+(team?`<details class="pulse" id="sch-team"><summary><b>Where everyone is</b></summary><div class="boardtop">${team}</div></details>`:''):''}`}
+/* A tech's changes and offers: one line above the week, open on its own only when something is urgent. */
+function schChg(){const h=asgBox(),n=(h.match(/class="asgi/g)||[]).length;return h?schFold('chg','Changes to your jobs',n||1,'Tap Got it on each, so the office knows you saw it.',h,{open:/class="card asg urgent"/.test(h)}):''}
 function vSched(){
- const mine=role()==='tech',wk=ui.wk||0,days=[...Array(7)].map((_,i)=>D(wk*7+i)),on=ui.day;
- const vis=w=>!mine||w.who===S.me;
- const ws=S.work.filter(w=>vis(w)&&(w.date===on||(on===today()&&w.date<today()&&w.status!=='done')));
- const groups=mine?[me()]:[{id:null,name:'Unassigned'},...lanePeople()];
- const body=groups.map(g=>{const gw=ws.filter(w=>(w.who||null)===g.id);return gw.length?(mine?'':`<h3>${esc(g.name)}</h3>`)+gw.map(w=>card(w,!mine,0,on)).join(''):''}).join('');
- const up=mine?S.work.filter(w=>w.who===S.me&&w.status!=='done'&&w.date>D(wk*7+6)&&w.date<=D(wk*7+45)).sort((a,b)=>a.date.localeCompare(b.date)):[];
+ const mine=role()==='tech',plan=!mine&&canSched(),head=`<h1>${mine?'My schedule':'Schedule'}</h1>`,due=plan?schDue():0;
+ const seg=plan?`<div class="segsm schseg" role="group" aria-label="Schedule">${B('schV',"What's booked",ui.schV==='plan'?'':'on','day')}${B('schV','Plan work'+(due?` <span class="schn">${due}</span>`:''),ui.schV==='plan'?'on':'','plan')}</div>`:'';
+ if(plan&&ui.schV==='plan')return head+seg+schPlan();
+ const wk=ui.wk||0,days=[...Array(7)].map((_,i)=>D(wk*7+i)),on=ui.day,by={};
+ days.concat(on).forEach(d=>by[d]=by[d]||schDay(d));
+ const gs=by[on],dn=gs.filter(g=>g.every(w=>w.status==='done')).length,no=mine?0:gs.filter(g=>g.every(w=>!w.who)).length,jobN=n=>n+' job'+(n===1?'':'s');
+ const own=mine?S.work.filter(w=>w.who===S.me&&w.status!=='done'):[],old=own.filter(w=>w.date<today()).sort((a,b)=>a.date.localeCompare(b.date)),up=own.filter(w=>w.date>D(wk*7+6)&&w.date<=D(wk*7+45)).sort((a,b)=>a.date.localeCompare(b.date));
  const range=dObj(days[0]).toLocaleDateString('en-US',{month:'short',day:'numeric'})+' to '+dObj(days[6]).toLocaleDateString('en-US',{month:'short',day:'numeric'});
- return `<div class="row between"><h1>${mine?'My schedule':'Schedule'}</h1><span class="row" style="flex-wrap:nowrap">${wk!==0||on!==today()?B('wk','Today','ghost sm','0'):''}${B('wk','‹','',String(wk-1))}<span class="meta">${wk===0?'This week':range}</span>${B('wk','›','',String(wk+1))}</span></div>
- ${mine?asgBox():schedOffice()}${mine?'':custHint()} <div class="week">${days.map(d=>{const n=S.work.filter(w=>vis(w)&&w.date===d&&w.status!=='done').length;return `<button type="button" class="day${n?' bookedDay':''}${d===on?' on':''}" data-a="day" data-v="${d}" aria-pressed="${d===on}" aria-label="${longDate(d)}, ${n?n+' job'+(n>1?'s':''):mine?'free':'open'}">${WD[dObj(d).getDay()]}<b>${dObj(d).getDate()}</b><span class="dayload">${n?`<span class="dn">${n}</span><span class="dw"> job${n>1?'s':''}</span>`:`<span class="dw">${mine?'Free':'Open'}</span>`}</span></button>`}).join('')}</div>
- <div class="row between"><h2>${dObj(on).toLocaleDateString('en-US',{weekday:'long',month:'short',day:'numeric'})}</h2>${mine?B('task',I.plus+'New task','primary icon'):B('new',I.plus+'Add to this day','primary icon',on)}</div>
- ${body||`<div class="empty">${mine?'Nothing assigned to you this day.':'Nothing scheduled yet. Tap Add to this day.'}</div>`}
- ${up.length?'<h2>Coming up after this week</h2>'+up.map(w=>card(w,false)).join(''):''}`;
+ const wd=dObj(on).toLocaleDateString('en-US',{weekday:'long'}),when=w=>short(w.date);
+ return `${head}${seg}${mine?schChg():''}<div class="row between schwk">${B('wk','‹','',String(wk-1))}<span class="row"><span class="meta">${wk===0?'This week':range}</span>${wk!==0||on!==today()?B('wk','Today','ghost sm','0'):''}</span>${B('wk','›','',String(wk+1))}</div>
+ <div class="week">${days.map(d=>{const n=by[d].length;return `<button type="button" class="day${n?' bookedDay':''}${d===on?' on':''}" data-a="day" data-v="${d}" aria-pressed="${d===on}" aria-label="${longDate(d)}, ${n?jobN(n):mine?'free':'open'}">${WD[dObj(d).getDay()]}<b>${dObj(d).getDate()}</b><span class="dayload">${n?`<span class="dn">${n}</span><span class="dw"> job${n>1?'s':''}</span>`:`<span class="dw">${mine?'Free':'Open'}</span>`}</span></button>`}).join('')}</div>
+ <div class="schday"><h2>${dObj(on).toLocaleDateString('en-US',{weekday:'long',month:'short',day:'numeric'})}</h2><span class="meta">${[gs.length?jobN(gs.length):mine?'Free':'Nothing booked',dn?dn+' done':'',no?`<b class="unseen">${no} with nobody assigned</b>`:''].filter(Boolean).join(' · ')}</span></div>
+ ${gs.map(g=>schCard(g)).join('')||`<div class="empty">${mine?'Nothing assigned to you this day.':'Nothing is booked this day.'}</div>`}
+ ${mine?B('task',I.plus+'New task','ghost icon schadd'):plan?B('new',I.plus+'Add work to '+wd,'ghost icon schadd',on):''}
+ ${schFold('mold','From earlier days',old.length,'Yours, past their day and not finished.',old.map(w=>schCard([w],{when})).join(''))}${schFold('mup','Coming up after this week',up.length,'Already on your schedule.',up.map(w=>schCard([w],{when})).join(''))}`;
 }
+/* Pick a day for a job. A crew moves together. Picking a day by hand makes it a booking, even before anyone is on it. */
+function schMove(w,d){if(!w||w.status==='done'||!/^\d{4}-\d\d-\d\d$/.test(d||''))return 0;const was=w.date,nb=neverBooked(w);
+ (w.crew?crewOf(w).filter(x=>x.status!=='done'&&x.date===was):[w]).forEach(x=>{x.date=d;if(nb)x.onday=1;asgNow(x)});return 1}
 
 // One location, optional buildings. Never infer membership from map coordinates.
 const siteRows=l=>Object.entries(l?.siteBuildings||{}).filter(([id,n])=>/^b[a-z0-9_-]+$/i.test(id)&&typeof n==='string'&&n.trim());
@@ -3766,8 +3836,10 @@ const TR=[
  'Walk-through lets you walk a site and note what you find, then turn it into work.']},
 {id:'sched',t:'Schedule',w:'all',s:[
  'Open Schedule to see the week. Use ‹ and › to change weeks.',
- 'Tap a day to see its jobs. Whoever does the schedule can tap Add to this day.',
- 'A job can go on the schedule before you know the customer. It says No customer yet until you tap Add the customer, on its card or on the job.',
+ 'Tap a day to see what is booked that day: the job, who is on it and where. The number on a day is how many jobs it has. A crew counts as one job.',
+ 'Whoever does the schedule taps Plan work to add jobs, give a job a day and a person, and see what is past its day.',
+ 'Units that need work, on Plan work, holds repairs found on a visit that are not booked. Tap Schedule this when one is ready, and pick a day and a person.',
+ 'A job can go on the schedule before you know the customer. It says No customer yet until you tap Add the customer, on the job, or on Plan work.',
  'Repeating jobs, like monthly filter changes, show up on their own.']},
 {id:'chat',t:'Chat and private threads',w:'all',s:[
  'Tap Chat at the top to message one person or a group.',
@@ -5199,9 +5271,13 @@ function dayFinished(w){
 function vMine(){
  const d=today(),now=S.work.filter(w=>w.who===S.me&&w.status!=='done'&&(w.date<=d||w.status==='doing')).sort((a,b)=>(b.status==='doing')-(a.status==='doing')||Number(!!b.urgent)-Number(!!a.urgent)||a.date.localeCompare(b.date));
  const done=S.work.filter(w=>w.status==='done'&&w.doneOn===d&&(w.doneBy||w.who)===S.me);
- return `<div class="row between daytitle"><div><h1>My day</h1><div class="meta">${short(d)} · ${now.length} left · ${done.length} done</div></div>${B('task',I.plus+'New task','icon ghost')}</div>
+ /* Today is today's jobs and anything already started. Older jobs sit in their own fold. One opened there stays there, so it does not jump while you work on it. */
+ const opn=(ui.ufold||{})['sch-old'],old=now.filter(w=>w.date<d&&(w.status!=='doing'||opn&&(ui.earl||[]).includes(w.id))),tod=now.filter(w=>!old.includes(w));ui.earl=old.map(w=>w.id);
+ const dcard=w=>w.walk?`<div class="hint">${B('wopen','Continue walk-through','primary',w.id)} ${esc(L(w.loc).name)} · ${w.units.length} checked</div>`:dayCard(w,w.status==='doing');
+ return `<div class="row between daytitle"><div><h1>My day</h1><div class="meta">${short(d)} · ${tod.length} left · ${done.length} done${old.length?' · '+old.length+' from earlier days':''}</div></div>${B('task',I.plus+'New task','icon ghost')}</div>
  ${clockCard(true)}${viewing()?'':`<div class="eodcta"><span><b>Not on a schedule today?</b><span class="meta" style="display:block">Put in everything you did at once.</span></span>${B('eodOpen','End-of-day report','sm')}</div>`}${retBox()}${asgBox(true)}${reviewBox()}${pendBox('home')}
- ${now.length?'<div class="row between daylrow"><h2 class="daylabel">Checklist</h2>'+(viewing()||!giveList().length?'':B('give','Give jobs or tasks','ghost sm',''))+'</div>'+now.map(w=>w.walk?`<div class="hint">${B('wopen','Continue walk-through','primary',w.id)} ${esc(L(w.loc).name)} · ${w.units.length} checked</div>`:dayCard(w,w.status==='doing')).join(''):`<div class="empty">${done.length?'All caught up for today.':'No jobs assigned for today.'}</div>`}
+ ${tod.length?'<div class="row between daylrow"><h2 class="daylabel">Checklist</h2>'+(viewing()||!giveList().length?'':B('give','Give jobs or tasks','ghost sm',''))+'</div>'+tod.map(dcard).join(''):`<div class="empty">${done.length?'All caught up for today.':'No jobs assigned for today.'}</div>`}
+ ${schFold('old','From earlier days',old.length,'Yours, past their day and not finished.',(tod.length||viewing()||!giveList().length?'':`<div class="row">${B('give','Give jobs or tasks','ghost sm','')}</div>`)+old.map(dcard).join(''),{open:old.some(w=>(ui.dayOpen||'').startsWith(w.id+'|'))})}
  ${done.length?'<h2 class="daylabel">Done today</h2>'+done.map(dayFinished).join(''):''}`;
 }
 
@@ -5334,7 +5410,7 @@ function addVisitUnit(job){
 }
 function rjSet(w,id,k,v){const c=w.checks[id],u=U(id);c[k]=v;const h=u.history.find(x=>x.job===w.id);if(h){if(k==='result'){h.result=v;if(u.history[0]===h){u.status=v;if(VERIFIED.includes(v)&&u.reach==='no')delete u.reach}}if(k==='kind')h.kind=v}
  if(k==='result'&&u.history[0]===h&&v!=='Good'&&!S.work.some(x=>x.status!=='done'&&x.units.includes(id)))S.work.push({id:uid(),title:'Repair '+u.tag,loc:w.loc,units:[id],date:today(),who:null,urgent:v==='Down',status:'todo',checks:{},hours:'',parts:[],notes:''});save()}
-function dayChips(cur){const out=[];for(let i=0;out.length<5&&i<9;i++){const x=addD(today(),i),wd=dObj(x).getDay();if(i>1&&(wd===0||wd===6))continue;out.push([x,i===0?'Today':i===1?'Tomorrow':WD[wd]+' '+dObj(x).getDate()])}return `<div class="row dchips">${out.map(([x,t])=>B('dday',t,'chip'+(cur===x?' on':''),x)).join('')}</div>`}
+function dayChips(cur,act='dday'){const out=[];for(let i=0;out.length<5&&i<9;i++){const x=addD(today(),i),wd=dObj(x).getDay();if(i>1&&(wd===0||wd===6))continue;out.push([x,i===0?'Today':i===1?'Tomorrow':WD[wd]+' '+dObj(x).getDate()])}return `<div class="row dchips">${out.map(([x,t])=>B(act,t,'chip'+(cur===x?' on':''),x)).join('')}</div>`}
 function shTask(){
  const d=draft;
  return `<h1>New task for me</h1><div class="meta">Add something to your own list. It shows on My work and your schedule.</div>
@@ -8226,7 +8302,7 @@ function moneyClick(a,v,btn){
  case 'inf':ui.inf=v;return 1;
  case 'instNew':newQuote({install:true});return 1;
  case 'projBuy':{const q=QQ(v),js=qJobs(q),w=js.find(j=>j.status!=='done')||js[js.length-1];ui.pu=puBlank({for:'job',job:w?w.id:''});ui.ocr='';msg='';sheet={k:'buy',fresh:1};return 1}
- case 'projJob':{const q=QQ(v),n=qJobs(q).length+1,w={id:uid(),title:'Install: '+(q.title||'project')+' (part '+n+')',loc:q.loc||null,units:q.units.slice(),date:D(1),who:null,urgent:false,status:'todo',checks:{},hours:'',parts:[],notes:q.scope||'',proj:q.id};S.work.push(w);(q.jobs=q.jobs||[]).push(w.id);toast('Job added for tomorrow, nobody assigned yet.');return 1}
+ case 'projJob':{const q=QQ(v),n=qJobs(q).length+1,w={id:uid(),title:'Install: '+(q.title||'project')+' (part '+n+')',loc:q.loc||null,units:q.units.slice(),date:D(1),who:null,urgent:false,status:'todo',checks:{},hours:'',parts:[],notes:q.scope||'',proj:q.id,nb:1};S.work.push(w);(q.jobs=q.jobs||[]).push(w.id);toast('Job added. Give it a day and a person on Schedule, under Plan work.');return 1}
  case 'projBill':projBill(QQ(x),y);return 1;
  case 'agBill':agBill(v);return 1;
  case 'payDl':if(!canPayDl()){toast(payNo());return 1}payDownload(ui.payp||'w');return 0;
@@ -9062,10 +9138,12 @@ function shNew(){
 }
 function shAssign(id){
  const w=WK(id);
- return `<h1>${escT(w.title)}</h1><div class="meta">${w.loc?esc(L(w.loc).name)+' · ':''}${dayLabel(w.date)}</div>
+ const re=sheet&&sheet.re,nb=neverBooked(w),stg=nb?schStage(w).t:'',crew=w.crew&&crewOf(w).filter(x=>x.status!=='done').length>1,day=`<label class="f">${re?'1. Day':'Day'}<input id="ad" type="date" data-aw="${id}|date" value="${nb&&w.date<=today()?'':w.date}"></label>`;
+ return `<h1>${escT(w.title)}</h1><div class="meta">${w.loc?esc(L(w.loc).name)+' · ':''}${nb?'Not booked yet'+(stg?' · '+esc(stg):''):dayLabel(w.date)}</div>
+ ${re?`${day}${dayChips(nb?'':w.date,'asDay')}<div class="meta">${crew?'The whole crew moves together.':!canAssign()?'':w.date<today()||nb?'Pick the day first. If you only tap a person, it goes on today.':'It is on '+dayLabel(w.date)+' now. Next, who goes?'}</div>`:''}
  ${w.who&&w.who!==S.me&&asgSeen(w)?`<div class="asgst${asgOpen(w)?' open':''}" role="status">${esc(fName(P(w.who)))} · changed ${esc(asgT(w._asg.at))} · <b>${esc(asgSeen(w))}</b></div>`:''}
- ${canAssign()?`<div class="f">Assign to</div><div class="people">${[{id:'',name:'Nobody yet',role:''},...lanePeople()].map(p=>`<button type="button" class="person${(w.who||'')===p.id?' on':''}" data-a="setWho" data-v="${p.id}"><b>${esc(p.name)}</b><span class="meta">${p.id?(alsoWorks(p)||roleName(p.role))+' · '+openLoad(p.id)+' open':'Back to Unassigned'}</span></button>`).join('')}</div>`:`<div class="hint">${w.who?'With '+esc(P(w.who).name)+'. ':'Nobody has it yet. '}${esc(asgWho())} can put it on someone.</div>`}
- <label class="f">Day<input id="ad" type="date" data-aw="${id}|date" value="${w.date}"></label>
+ ${canAssign()?`<div class="f">${crew?esc(w.who?fName(P(w.who))+' has this part of the crew job. Give it to someone else':'Nobody has this part of the crew job. Give it to'):re?'2. Who goes':'Assign to'}</div><div class="people">${[{id:'',name:'Nobody yet',role:''},...lanePeople()].map(p=>`<button type="button" class="person${(w.who||'')===p.id?' on':''}" data-a="setWho" data-v="${p.id}"><b>${esc(p.name)}</b><span class="meta">${p.id?(alsoWorks(p)||roleName(p.role))+' · '+openLoad(p.id)+' open':'Back to Unassigned'}</span></button>`).join('')}</div>`:`<div class="hint">${w.who?'With '+esc(P(w.who).name)+'. ':'Nobody has it yet. '}${esc(asgWho())} can put it on someone.</div>`}
+ ${re?'':day+(crew?'<div class="meta">The whole crew moves together.</div>':'')}
  <label class="check"><input id="au" type="checkbox" data-aw="${id}|urgent"${w.urgent?' checked':''}>Urgent</label>
  ${w.status!=='done'&&canSched()&&!viewing()?`<label class="f">Details for the whole order<textarea id="ai" data-awi="${id}" rows="2" placeholder="Like: Gate code at the front desk">${esc(w.instr||'')}</textarea><span class="meta">For the team. The customer does not see it.</span></label>`:''}
  <div class="row">${role()==='admin'?B('del','Delete','grow danger',id):''}${B('close','Done','primary grow')}</div>`;
@@ -9938,7 +10016,7 @@ function parts2Click(a,v){
  case 'pqNote':{const r=S.partreq.find(q=>q.id===v),t=val('pqnote').trim();if(!t)return 1;rqLog(r,'note',{text:t});return 1}
  case 'pqDel':if(ui.pqDel!==v){ui.pqDel=v;return 1}S.partreq=S.partreq.filter(q=>q.id!==v);ui.pqDel=null;sheet=null;toast('Request deleted');return 1;
  case 'stDel':if(ui.stDel!==v){ui.stDel=v;return 1}S.stock=S.stock.filter(q=>q.id!==v);ui.stDel=null;sheet=null;toast('Removed');return 1;
- case 'pqInstall':{const r=S.partreq.find(q=>q.id===v),u=U(r.unit),w={id:uid(),title:'Install '+r.item+' on '+u.tag,loc:r.loc,units:[r.unit],date:r.eta&&r.eta>today()?r.eta:today(),who:asgTo(r.pick),urgent:u.status==='Down',ot:false,status:'todo',checks:{},hours:'',parts:[{name:r.item,qty:r.qty||1,cost:r.cost??undefined,stock:r.stock||undefined,req:r.id}],notes:'Part: '+r.item+(r.pn?' ('+r.pn+')':'')+(r.place?' · it is at '+r.place:'')};S.work.push(w);r.install=w.id;rqLog(r,'note',{text:'Scheduled the install for '+dayLabel(w.date)});toast('Install job made'+(w.who?' for '+P(w.who).name:', assign it on the board'));return 1}
+ case 'pqInstall':{const r=S.partreq.find(q=>q.id===v),u=U(r.unit),w={id:uid(),title:'Install '+r.item+' on '+u.tag,loc:r.loc,units:[r.unit],date:r.eta&&r.eta>today()?r.eta:today(),who:asgTo(r.pick),urgent:u.status==='Down',ot:false,status:'todo',checks:{},hours:'',parts:[{name:r.item,qty:r.qty||1,cost:r.cost??undefined,stock:r.stock||undefined,req:r.id}],notes:'Part: '+r.item+(r.pn?' ('+r.pn+')':'')+(r.place?' · it is at '+r.place:'')};if(!w.who)w.nb=1;S.work.push(w);r.install=w.id;rqLog(r,'note',{text:'Scheduled the install for '+dayLabel(w.date)});toast('Install job made'+(w.who?' for '+P(w.who).name:', assign it on the board'));return 1}
  }
  return 0;
 }
@@ -9994,7 +10072,7 @@ function shBulk(){const b=ui.bk,gone=ui.wsel.filter(id=>!WK(id)).length,moved=b&
  ${hid.length?`<div class="hint" role="alert"><b>${hid.length} of ${ws.length} selected ${hid.length===1?'job is':'jobs are'} not on your screen.</b> ${wait?'Pick one before saving.':'You chose to include them.'}${wait?`<div class="row" style="margin-top:8px">${B('bkVisible','Keep visible only','grow')}${B('bkAll','Review all selected','grow')}</div>`:''}</div>`:''}
  <div class="f">${canAssign()?'Give them to':'Who has them'}</div><div class="people">${[{id:'keep',name:'Keep each person'},...(canAssign()?[{id:'',name:'Nobody yet'},...lanePeople()]:[])].map(p=>`<button type="button" class="person${b.who===p.id?' on':''}" data-a="bkWho" data-v="${p.id}"><b>${esc(p.name)}</b><span class="meta">${p.id==='keep'?'No change to who has them':p.id?openLoad(p.id)+' open now':'Back to Unassigned'}</span></button>`).join('')}</div>
  <div class="grid2"><label class="f">Day<input id="bkd" type="date" data-bk="date" value="${b.date}"></label><label class="f">Urgent<select id="bku" data-bk="urgent"><option value="">Leave as is</option><option value="1"${b.urgent==='1'?' selected':''}>Yes, all urgent</option><option value="0"${b.urgent==='0'?' selected':''}>No</option></select></label></div>
- <div class="meta">Leave the day blank to keep each job's own day.</div>
+ <div class="meta">Leave the day blank to keep each job's own day. A repair that never had a day goes on today.</div>
  ${reason?`<div class="hint">${esc(reason)}</div>`:''}
  ${canMerge&&(!reason||b.merge)?`<label class="check"><input type="checkbox" id="bkm" data-bkc="merge"${b.merge?' checked':''}>Make them one job (one work order at ${esc(L(locs[0]).name)})</label>${b.merge?`<label class="f">Job name<input id="bkt" data-bk="title" value="${esc(b.title)}" placeholder="Work list: ${ws.length} tasks"></label><div class="meta">Each task becomes a line on the job, and every unit is on it.</div>`:''}`:''}
  ${msg?`<div class="err">${msg}</div>`:''}
@@ -10010,7 +10088,7 @@ function bulkSave(){const b=ui.bk,ws=ui.wsel.map(WK).filter(Boolean);if(!ws.leng
   const issue=mergeIssue(ws);if(issue){msg=issue;b.merge=false;return}
   const first=ws[0],nw={id:uid(),title:b.title.trim()||'Work list: '+ws.length+' tasks',loc:first.loc,units:[...new Set(ws.flatMap(w=>w.units))],date:b.date||ws.map(w=>w.date).sort()[0],who:b.who==='keep'?(new Set(ws.map(w=>w.who||null)).size===1?ws[0].who||null:null):b.who||null,urgent:b.urgent?b.urgent==='1':ws.some(w=>w.urgent),ot:ws.some(w=>w.ot),status:ws.some(w=>w.status==='doing')?'doing':'todo',checks:Object.assign({},...ws.map(w=>w.checks)),hours:'',parts:ws.flatMap(w=>w.parts),notes:ws.filter(w=>w.notes).map(w=>w.title+': '+w.notes).join('\n'),...(ws.some(w=>w.onote)?{onote:ws.filter(w=>w.onote).map(w=>w.title+': '+w.onote).join('\n')}:{}),tasks:ws.flatMap(w=>w.tasks?.length?w.tasks.map(t=>({...t,id:t.id||tkId(),...(t.k||!w.wt?{}:{k:w.wt}),u:t.u||w.units})):[{id:tkId(),t:w.title,...(w.wt?{k:w.wt}:{}),u:w.units,done:false}]),...(new Set(ws.map(w=>w.wt||'')).size===1&&ws[0].wt?{wt:ws[0].wt}:{}),...(ws.some(w=>w.instr)?{instr:ws.filter(w=>w.instr).map(w=>(ws.length>1?w.title+': ':'')+w.instr).join('\n')}:{}),...(ws.some(w=>w.unote)?{unote:Object.assign({},...ws.map(w=>w.unote||{}))}:{})};
   S.work.push(nw);asgNow(nw);const gone=new Set(ws.map(w=>w.id));ws.filter(w=>w.who!==nw.who).forEach(jobGoneNote);S.work=S.work.filter(w=>!gone.has(w.id));S.partreq.forEach(r=>{if(gone.has(r.install))r.install=nw.id;if(gone.has(r.job))r.job=nw.id});toast('One job with '+nw.tasks.length+' tasks'+(nw.who?' for '+P(nw.who).name:''))}
- else{const keep=b.who==='keep';ws.forEach(w=>{if(!keep)w.who=b.who||null;if(b.date)w.date=b.date;if(b.urgent)w.urgent=b.urgent==='1';asgNow(w)});toast(ws.length+' job'+(ws.length>1?'s':'')+(keep?' saved':b.who?' assigned to '+P(b.who).name:' unassigned'))}
+ else{const keep=b.who==='keep';ws.forEach(w=>{const nb=neverBooked(w);if(!keep)w.who=b.who||null;if(b.date){w.date=b.date;if(nb)w.onday=1}else if(nb&&w.who&&w.date<today())w.date=today();if(b.urgent)w.urgent=b.urgent==='1';asgNow(w)});toast(ws.length+' job'+(ws.length>1?'s':'')+(keep?' saved':b.who?' assigned to '+P(b.who).name:' unassigned'))}
  ui.wsel=[];ui.bk=null;sheet=null;msg='';
 }
 function bulkClick(a,v){
@@ -10097,7 +10175,7 @@ function followUp(w,id,c){const u=U(id),nx=c.next||defNext(w,id),ex=openOn(w,id)
  const j={id:uid(),title:(nx==='quote'?'Quote: ':'Repair ')+u.tag+(cn?': '+cn:''),...(ofc?{onote:c.note}:{}),loc:w.loc,units:[id],date:(nx==='me'||nx==='sched')?(c.nextDate||D(nx==='me'?0:1)):today(),who:nx==='me'?S.me:nx==='sched'?asgTo(c.nextWho):null,urgent:c.result==='Down'&&!c.notUrg,ot:false,status:'todo',checks:{},hours:'',parts:[],notes:dgText(c)};
  {const nd=String(c.needs||'').trim();if(nd&&nx!=='quote'&&nx!=='part'){j.parts=[{name:nd,qty:1,unit:id,...(c.needsCust?{owner:'cust',cost:0}:{})}];j.notes=[(c.needsCust?"Needs "+nd+". The customer has the part, so there is nothing to order or wait for.":'Needs '+nd+'.'),j.notes].filter(Boolean).join('\n');if(!cn)j.title='Repair '+u.tag+': needs '+nd}}
  if(nx==='part'){const rs=reqsOn(id);j.title='Install '+rs.map(r=>r.item).join(', ')+' on '+u.tag;j.parts=rs.map(r=>({name:r.item,qty:r.qty||1,req:r.id,cost:r.cost??undefined,unit:id}));const eta=rs.map(r=>r.eta).filter(Boolean).sort().pop();j.date=eta&&eta>today()?eta:today();j.who=asgTo(rs.find(r=>r.pick)?.pick);rs.forEach(r=>{if(!r.install)r.install=j.id})}
-S.work.push(j);return {how:nx==='pm'?'board':nx,j}}
+if(!j.who&&nx!=='sched')j.nb=1;S.work.push(j);return {how:nx==='pm'?'board':nx,j}}
 const r_text=(r,c,w,id)=>{const j=r.j;if(r.how==='none')return 'noted in history';if(r.how==='pm'&&r.ex)return 'a task on '+r.ex.title+' '+pmWhen(r.ex.date);if(r.how==='join')return 'added to '+r.ex.title;return j.who&&j.who!==S.me?'sent to '+P(j.who).name.split(' ')[0]:j.who===S.me?'on your schedule '+dayLabel(j.date).toLowerCase():r.how==='part'?'install job waiting on the part':r.how==='quote'?'quote job on the board':'on the board'};
 
 /* ===== Parts catalog: pick instead of typing ===== */
@@ -10404,7 +10482,7 @@ function dayClick(a,v){switch(a){
  }return 0}
 
 /* ===== Small touches ===== */
-function navBadge(k){let n=0;if(role()==='sales'&&typeof fieldSales!=='undefined'){n=fieldSales.badge(k);return n?`<span class="nb">${n>99?'99+':n}</span>`:''}if(k==='chat')n=chUnreadAll();else if(k==='parts'&&(boss()||role()==='office'))n=S.partreq.filter(r=>r.status==='requested'||r.status==='ready').length;else if(k==='mine')n=S.work.filter(w=>w.who===S.me&&w.status!=='done'&&w.date<=today()).length;else if(k==='board'||k==='sched'&&role()==='office')n=S.work.filter(w=>!w.who&&w.status!=='done'&&w.date<=today()).length;else if(k==='reports')n=unread()+lateInvs().length;return n?`<span class="nb">${n>99?'99+':n}</span>`:''}
+function navBadge(k){let n=0;if(role()==='sales'&&typeof fieldSales!=='undefined'){n=fieldSales.badge(k);return n?`<span class="nb">${n>99?'99+':n}</span>`:''}if(k==='chat')n=chUnreadAll();else if(k==='parts'&&(boss()||role()==='office'))n=S.partreq.filter(r=>r.status==='requested'||r.status==='ready').length;else if(k==='mine')n=S.work.filter(w=>w.who===S.me&&w.status!=='done'&&w.date<=today()).length;else if(k==='sched'&&role()==='office')n=canSched()?schDue():0;else if(k==='board')n=S.work.filter(w=>!w.who&&w.status!=='done'&&w.date<=today()).length;else if(k==='reports')n=unread()+lateInvs().length;return n?`<span class="nb">${n>99?'99+':n}</span>`:''}
 const HAPT=/^(res|wres|rjr|complete|odone|catPick|dgSt|bulkSave|sendRep|qtAdd|wtAdd|setWho|bkWho|nx|rhq)$/;
 const ENTER={'qt-':['qtAdd',1],'wta-':['wtAdd',1],'pqnote':['pqNote'],'dgsymx':['dgSymAdd'],'dgaddx':['dgAdd'],'pn':['addPart'],'qx-part':['qxpart'],'qo-name':['qoAdd'],'qo-h':['qoAdd'],'ucv':null};
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&e.target.dataset&&e.target.dataset.chin&&matchMedia('(pointer:fine)').matches){e.preventDefault();const b=document.querySelector('[data-a="chatSend"]');if(b)b.click();return}if(e.key!=='Enter'||e.target.tagName!=='INPUT'||e.isComposing)return;const id=e.target.id||'';for(const k in ENTER){const m=ENTER[k];if(!m)continue;if(id===k||(m[1]&&id.startsWith(k))){const sel=m[1]?`[data-a="${m[0]}"][data-v="${id.slice(k.length)}"]`:`[data-a="${m[0]}"]`;const b=document.querySelector(sel);if(b){e.preventDefault();b.click()}return}}});
@@ -11236,7 +11314,7 @@ function render_(){
  const body=typeof fieldSales!=='undefined'&&role()==='sales'&&fieldSales.views.includes(c.v)?fieldSales.page(c.v,c.a):{sales:()=>'<div class="card">Sales could not load. Reconnect and refresh.</div>',equipment:equipmentPanel,parts:vParts,quotes:vQuotes,quote:()=>vQuote(c.a)+edLink('quotes',c.a),walk:()=>vWalk(c.a),team:vTeam,edits:()=>vEdits(c.a),reports:vReports,board:vBoard,sched:vSched,places:vPlaces,bills:vBills,mine:vMine,day:vDay,work:()=>vWork(c.a)+edLink('work',c.a),place:()=>vPlace(c.a)+edLink('locs',c.a),survey:()=>vSurvey(c.a),labels:()=>vLabels(c.a),cut:()=>vCut(c.a),tools:()=>vTools(),calc:()=>vCalc(c.a),duct:()=>vDuct(),train:()=>vTrain(),ureport:()=>vReport(c.a),chat:()=>vChat(c.a),perms:()=>vPerms(c.a),plan:()=>vPlan(c.a),clock:vClock,clockout:vClockOut,eod:vEod,look:vLook}[c.v]();
  const mark=ui.restoreY==null&&!anim?placeMark(pageEl,document.documentElement):null;
  patch(pageEl,(prev&&c.v!=='plan'?`<button type="button" class="backbtn" data-a="back">${I.back}${prev.v==='place'?esc(L(prev.a).name):NAMES[prev.v]||(typeof fieldSales!=='undefined'&&fieldSales.NAME[prev.v])||'Back'}</button>`:'')+locBar()+body);
- for(const btn of pageEl.querySelectorAll('.segrow [data-a=ot],.segsm [data-a=bmode],[data-a=range]'))btn.setAttribute('aria-pressed',String(btn.classList.contains('on')));
+ for(const btn of pageEl.querySelectorAll('.segrow [data-a=ot],.segsm [data-a=bmode],.segsm [data-a=schV],[data-a=range]'))btn.setAttribute('aria-pressed',String(btn.classList.contains('on')));
  mountMap();fsMount();placeKeep(mark);
  screenTransition(c,tabs);
  const st=sheetEl.querySelector('.sheet')?.scrollTop||0,smark=sheet&&!sheet.fresh?placeMark(sheetEl.querySelector('.sheet'),sheetEl.querySelector('.sheet')):null;
@@ -11343,12 +11421,14 @@ if(a==='chatLeave'){if(viewing())return;if(!confirm('Leave this chat? You will s
     if(v==='reports'&&curSeg()!=='orders'){ui.ot='orders';ui.ivopen=null;ui.ivpay=null;anim=true;scrollTo(0,0);break}
     scrollTo({top:0,behavior:scrollMode()});return
    }
-   unzoom();stack=[{v}];anim=true;msg='';ui.typeF='All';scrollTo(0,0);break;
+   unzoom();stack=[{v}];anim=true;msg='';ui.typeF='All';if(v==='sched'||v==='mine'){ui.schV='day';ui.earl=null;if(ui.ufold)for(const k in ui.ufold)if(k.startsWith('sch-'))delete ui.ufold[k]}scrollTo(0,0);break;
   case 'back':back();break;
   case 'close':if(sheet&&sheet.k==='diag')ui.dg=null;sheet=null;msg='';break;
   case 'range':ui.range=v;break;
   case 'bList':sheet={k:'blist',id:v,fresh:1};break;
   case 'day':ui.day=v;break;
+  case 'schV':ui.schV=v==='plan'?'plan':'day';scrollTo(0,0);break;
+  case 'asDay':{const aw=sheet&&WK(sheet.id);if(!aw||!canSched()||viewing())break;if(schMove(aw,v))save();break}
   case 'wk':ui.wk=+v;ui.day=v==='0'?today():D(+v*7);break;
   case 'locArrange':{const p=locOrderPref();if(cur().v!=='places'||p.sort!=='custom')return;p.arrange=!p.arrange;break}
   case 'locMove':{if(!locOrderMove(x,+y))return;break}
@@ -11409,7 +11489,7 @@ if(a==='chatLeave'){if(viewing())return;if(!confirm('Leave this chat? You will s
    case 'asgAck':{const w=WK(v);if(asgAck(w)){save();toast(w.urgent?'Got it. Dispatch can see you saw the change.':'Got it.')}break}
   case 'selAll':{const ids=v.split(',');ui.wsel=ids.every(isSel)?ui.wsel.filter(x=>!ids.includes(x)):[...new Set([...ui.wsel,...ids])];break}
   case 'chAll':ui.chAll=ui.chAll===v?null:v;break;
-  case 'assign':sheet={k:'assign',id:v,fresh:1};break;
+  case 'assign':{const aw=WK(v);sheet={k:'assign',id:v,fresh:1,re:aw&&aw.status!=='done'&&(aw.date<today()||neverBooked(aw))?1:0};break}
   case 'crwAdd':{const cw=WK(v),pid=val('crwp-'+v);if(!cw||!crewCan()){break}if(!pid){toast('Pick a person to add.');break}const n=crewAdd(cw,pid);if(!n){toast('That person is already on this job.');break}asgNow(n);save();toast(fName(P(pid))+' added to the crew');break}
   case 'crwRm':{const rx=WK(v);if(!rx||!crewCan())break;const nm_=rx.who?fName(P(rx.who)):'That spot';const k=crewRm(rx);if(!k){toast('Someone already started that part, so it stays.');break}save();if(cur().v==='work'&&cur().a===v){back();go('work',k.id)}toast(nm_+' taken off the crew. Their units and fixes went to '+(k.who?fName(P(k.who)):'the board')+'.');break}
   case 'crwFix':{const fw=WK(v);if(!fw||!crewCan())break;const t=(val('crff-'+v)||'').trim();if(!t){toast('Type what to fix.');break}const to=WK(val('crfw-'+v))||fw,uu=val('crfu-'+v);if(to.status==='done'||to.crew!==fw.crew&&to!==fw){toast('That person already finished.');break}(to.tasks=to.tasks||[]).push({t,u:uu?[uu]:[],done:false});if(to.who&&to.who!==S.me)asgNow(to);save();toast('Fix added for '+(to.who?fName(P(to.who)):'the board'));break}
@@ -11418,7 +11498,7 @@ if(a==='chatLeave'){if(viewing())return;if(!confirm('Leave this chat? You will s
   case 'crwHas':{const hx=WK(x);if(hx)toast('That is already with '+fName(P(hx.who))+'. Pick someone else above, then tap it.');break}
   case 'crwU':case 'crwT':{const from=WK(x),to=WK(z);if(!crewCan()||!from||!to)break;const fx=a==='crwT'&&from.tasks&&from.tasks[+y],chk=a==='crwU'&&from.checks&&from.checks[y]&&from.checks[y].result,ok=a==='crwU'?crewMoveUnit(from,y,to,true):crewMoveTask(from,+y,to);if(ok){ui.crwSel=ui.crwSel||{};if(to.crew)ui.crwSel[to.crew]=to.id;crewLog(from,to,a==='crwU'?(U(y)?.tag||'a unit'):'"'+(fx&&fx.t||'a fix')+'"');if(to.who&&to.who!==S.me)asgNow(to);save();toast((a==='crwU'?(U(y)?.tag||'Unit'):'Fix')+' now with '+(to.who?fName(P(to.who)):'nobody yet')+(chk&&from.who?'. The check '+fName(P(from.who))+' already did stays in their name.':''))}else toast('That one is already started or done, so it stays.');break}
   case 'crwEven':{const ew=WK(v);if(!ew||!crewCan())break;if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Tap again to split';return}const n=crewEven(ew);if(n){crewOf(ew).forEach(q=>{if(q.who&&q.who!==S.me)asgNow(q)});save();toast(n+' unit'+(n>1?'s':'')+' moved so everyone has about the same.')}else toast('Nothing to move. The units left are started or done.');break}
-  case 'setWho':{const sw=WK(sheet.id);if(!canAssign()||viewing()){toast('Only '+asgWho()+' can give out work.');break}if(v&&sw.crew&&crewOf(sw).some(x=>x!==sw&&x.who===v)){toast(fName(P(v))+' is already on this crew.');break}const ow=sw.who||null;sw.who=v||null;if(ow!==sw.who){delete sw.offer;delete sw.offerNo;delete sw.toff;delete sw.toffNo}if(ow!==sw.who&&sw.status!=='todo'&&!viewing())crewLog(null,sw,'the job',ow);asgNow(sw);sheet=null;toast(v?'Assigned to '+P(v).name:'Moved to Unassigned');break}
+  case 'setWho':{const sw=WK(sheet.id);if(!canAssign()||viewing()){toast('Only '+asgWho()+' can give out work.');break}if(v&&sw.crew&&crewOf(sw).some(x=>x!==sw&&x.who===v)){toast(fName(P(v))+' is already on this crew.');break}const ow=sw.who||null,late=v&&!sw.crew&&sw.status!=='done'&&sw.date<today();if(late)sw.date=today();sw.who=v||null;if(ow!==sw.who){delete sw.offer;delete sw.offerNo;delete sw.toff;delete sw.toffNo}if(ow!==sw.who&&sw.status!=='todo'&&!viewing())crewLog(null,sw,'the job',ow);asgNow(sw);sheet=null;toast(v?'Assigned to '+P(v).name+(late?', today':''):'Moved to Unassigned');break}
   case 'del':if(sheet.del){const dw=WK(v);jobGoneNote(dw);if(dw&&dw.auto)dw.units.forEach(i=>{const u=U(i);if(u)(u.autoSkip=u.autoSkip||[]).push(dw.id)});S.work=S.work.filter(w=>w.id!==v);sheet=null;if(cur().v==='work'&&cur().a===v)back();toast('Deleted');break}
    sheet.del=1;b.textContent='Tap again to delete';return;
   case 'new':{const d={title:'',loc:'',units:[],date:cur().v==='sched'?ui.day:today(),who:null,urgent:false};
@@ -11561,7 +11641,7 @@ if(a==='chatLeave'){if(viewing())return;if(!confirm('Leave this chat? You will s
    q.lines.push(y==='labor'?{desc:'Labor',qty:1,cost:PR().cost,price:bl.bill==='contract'?0:labHr(q.loc,1)}:y==='ref'?{desc:'Refrigerant (estimate)',qty:1,cost:PR().refCost,price:PR().refPrice}:y==='trip'?{desc:'Trip charge',qty:1,cost:0,price:tripOf(q.loc,1).price}:{desc:'',qty:1,cost:0,price:0});break}
   case 'qpadd':{const n=canonPart(val('qpn'));if(!n)break;const c=bookCost(n)??0;QQ(v).lines.push({desc:n,qty:Math.max(1,parseInt(val('qpq'))||1),cost:c,price:partPrice(QQ(v).loc,c)});ui.qpart=null;break}
   case 'qst':{const q=QQ(x);q.status=y;toast('Quote '+QST[y].toLowerCase());break}
-  case 'qjob':{const q=QQ(v),w={id:uid(),title:(q.title||'Quoted work')+' (quote '+q.no+')',loc:q.loc||null,units:q.units.slice(),date:D(1),who:null,urgent:false,status:'todo',checks:{},hours:'',parts:[],notes:q.scope,quote:q.id};if(q.install){w.proj=q.id;w.title='Install: '+(q.title||'project')}S.work.push(w);q.job=w.id;toast('Job created on the board, unassigned for tomorrow.');break}
+  case 'qjob':{const q=QQ(v),w={id:uid(),title:(q.title||'Quoted work')+' (quote '+q.no+')',loc:q.loc||null,units:q.units.slice(),date:D(1),who:null,urgent:false,status:'todo',checks:{},hours:'',parts:[],notes:q.scope,quote:q.id};if(q.install){w.proj=q.id;w.title='Install: '+(q.title||'project')}w.nb=1;S.work.push(w);q.job=w.id;toast('Job made. Give it a day and a person on Schedule, under Plan work.');break}
   case 'qcopy':return copy(quoteText(QQ(v)),b);
   case 'qdel':if(ui.qdel!==v){ui.qdel=v;break}S.quotes=S.quotes.filter(q=>q.id!==v);ui.qdel=null;if(cur().v==='quote')back();toast('Quote deleted');break;
   case 'qdup':{const o=QQ(v),q=JSON.parse(JSON.stringify(o));delete q._log;Object.assign(q,{id:uid(),no:qNo(),qd:mdY(today()),date:today(),by:S.me,status:'draft',valid:D(30)});delete q.job;S.quotes.unshift(q);stack[stack.length-1]={v:'quote',a:q.id};anim=true;scrollTo(0,0);toast('Copied as quote '+q.no);break}
@@ -11648,7 +11728,6 @@ if(a==='chatLeave'){if(viewing())return;if(!confirm('Leave this chat? You will s
   case 'cwSet':{const[bid,on]=v.split('|'),bl=S.bills.find(q=>q.id===bid);if(!bl||!editableDraft(bl))return;if(on==='1')bl.clean=1;else delete bl.clean;save();break}
   case 'cwApart':case 'cwJoin':{const i=v.indexOf('|'),bl=S.bills.find(q=>q.id===v.slice(0,i)),k=v.slice(i+1);if(!bl||!editableDraft(bl))return;const ap={...(bl.cwApart||{})};if(a==='cwApart')ap[k]=1;else delete ap[k];if(Object.keys(ap).length)bl.cwApart=ap;else delete bl.cwApart;save();break}
   case 'tpkClear':ui.tpk={};ui.tph={};break;
-  case 'sbList':ui.range='all';sheet={k:'blist',id:v,fresh:1};break;
   case 'tpkDoneX':ui.tpkDone=null;break;
   case 'undoAsk':ui.undoAsk=v;break;
   case 'delAsk':ui.delAsk=v;break;
@@ -11826,7 +11905,7 @@ document.addEventListener('change',e=>{
  if(t.dataset.pjh){const j=WK(t.dataset.pjh),h=Math.round((+t.value||0)*4)/4;if(j&&h>0&&h<=24){j.hours=String(h);save();toast(hrW(h)+' added to '+j.title)}else if(t.value)toast('Type the hours, like 2 or 1.5');render();return}
  if(t.dataset.payrate||(t.dataset.blf&&/\|(fee|vn|mk|smU|smX)$/.test(t.dataset.blf))||t.dataset.crw||t.dataset.bcrw){render();return}
  if(t.dataset.awi){const j=WK(t.dataset.awi);if(!j||j.status==='done'||!canSched()||viewing())return;const v=String(t.value||'').trim().slice(0,1000);crewOf(j).filter(x=>x.status!=='done').forEach(x=>{if(v)x.instr=v;else delete x.instr});save();render();return}
- if(t.dataset.aw){const[w,k]=t.dataset.aw.split('|'),j=WK(w);if(k==='urgent')j.urgent=t.checked;else if(t.value)j.date=t.value;asgNow(j);render();return}
+ if(t.dataset.aw){const[w,k]=t.dataset.aw.split('|'),j=WK(w);if(k==='urgent'){j.urgent=t.checked;asgNow(j)}else if(t.value)schMove(j,t.value);render();return}
  if(t.dataset.bl||t.dataset.btax){render();return}
  if(t.id==='qx-loc'){ui.qx.loc=t.value;ui.qx.units={};ui.qx.type='';render();return}
  if(t.id==='qx-type'){ui.qx.type=t.value;render();return}
