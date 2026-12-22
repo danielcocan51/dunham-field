@@ -16,7 +16,7 @@ export const PRICE = {
   "claude-sonnet-5-5": { in: 2.00, out: 10.00 },
 };
 export const SEARCH_PRICE = 0.01; // $10 per 1,000 web searches
-export const LIMITS = { photos: 8, photoBytes: 1_500_000, readsPerDay: 120, lookupsPerDay: 60, capMax: 100, capDefault: 5, searches: 4, fetches: 3, fetchTokens: 12000, cacheDays: 180 };
+export const LIMITS = { photos: 8, photoBytes: 1_500_000, readsPerDay: 120, lookupsPerDay: 60, capMax: 100, capDefault: 5, searches: 4, fetches: 3, fetchTokens: 12000, cacheDays: 180, emptyDays: 14 };
 
 // What a photo can show. The app turns these into plain words.
 export const SHOWS = ["unit_plate", "indoor_unit_plate", "blower_motor_plate", "condenser_fan_motor_plate", "compressor_plate", "wiring_diagram", "belt_and_pulleys", "filter_rack", "control_box", "whole_unit", "other", "unreadable"];
@@ -312,7 +312,7 @@ export async function lookupSpecs({ cfg, ready, make, model, kind = "", pid, db,
   const key = norm(make) + "|" + norm(model);
   if (!force) {
     const c = await db.cached(key);
-    if (c && Date.parse(c.created_at) > now.getTime() - LIMITS.cacheDays * 864e5) { const sp = (c.specs || []).filter((x) => fits.has(x.k)); return { ok: true, specs: sp, found: !!sp.length, cached: true, cost: 0, model: c.model_used }; }
+    if (c && Date.parse(c.created_at) > now.getTime() - ((c.specs || []).length ? LIMITS.cacheDays : LIMITS.emptyDays) * 864e5) { const sp = (c.specs || []).filter((x) => fits.has(x.k)); return { ok: true, specs: sp, found: !!sp.length, cached: true, cost: 0, model: c.model_used }; }
   }
   if ((await db.countToday(pid, "specs")) >= LIMITS.lookupsPerDay) return { error: "too_many" };
   const which = force || lookModelOf(cfg);
@@ -323,7 +323,10 @@ export async function lookupSpecs({ cfg, ready, make, model, kind = "", pid, db,
   const c = costAll(which, r.usages);
   let specs = r.json ? cleanSpecs(r.json, model, r.seen) : [];
   const why = r.refused ? "refused" : r.failed || (r.json ? "" : "no answer");
-  await db.log({ pid, kind: force ? "compare" : "specs", model: which, cost: c, ok: specs.length > 0, why, at: now.toISOString() });
+  // When the answer had values but none matched this exact model or a page it really read, say how many were left out.
+  const raw = r.json && Array.isArray(r.json.specs) ? r.json.specs.length : 0;
+  const note = why || (raw > specs.length ? `kept ${specs.length} of ${raw}` : "");
+  await db.log({ pid, kind: force ? "compare" : "specs", model: which, cost: c, ok: specs.length > 0, why: note, at: now.toISOString() });
   if (!force && r.json && !why) await db.store(key, { make, model, specs, model_used: which });
   specs = specs.filter((x) => fits.has(x.k));
   if (why && !r.json) return { error: "failed", why: String(why).slice(0, 300), cost: Math.round(c * 100000) / 100000 };
