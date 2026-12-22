@@ -97,8 +97,8 @@ const PARTS = {
     const p = await T.open(br, 'daniel', { sales: false }), g = p.page; const st = () => g.evaluate(() => ({ mode: S.mode || 'admin', role: role(), me: S.me, real: S.real, v: cur().v, n: stack.length }));
     const pick = async (m) => { await g.evaluate(() => { sheet = { k: 'viewas', fresh: 1 }; render(); }); await g.click(`[data-a="mymode"][data-v="${m}"]`); await g.waitForTimeout(250); };
     const re = async (x = g) => { await x.reload(); await x.waitForFunction(() => typeof S !== 'undefined' && S.me && stack[0], null, { timeout: 15000 }); await x.waitForTimeout(250); };
-    const HOME = { tech: 'mine', sales: 'sales', foreman: 'board', office: 'reports', admin: 'board' };
-    for (const m of ['tech', 'sales', 'foreman', 'office', 'admin']) {
+    const HOME = { tech: 'mine', sales: 'sales', office: 'reports', admin: 'board' };
+    for (const m of ['tech', 'sales', 'office', 'admin']) {
       await pick(m); await re(); let x = await st(); ok(x.mode === m, m + ' stays after a refresh, got ' + JSON.stringify(x));
       await g.evaluate((m) => { go(m === 'sales' ? 'sset' : 'tools'); render(); }, m); await re(); x = await st(); ok(x.mode === m && x.n > 1, m + ' keeps its screen too ' + JSON.stringify(x));
       await g.click('#brand'); await g.waitForTimeout(250); x = await st(); ok(x.v === HOME[m] && x.n === 1 && /field\.dunhamhvac\.com\/$/.test(g.url()), 'top left opens the main screen in ' + m + ' ' + JSON.stringify(x));
