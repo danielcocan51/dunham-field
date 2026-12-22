@@ -1215,7 +1215,15 @@ async function readField(){
  const tables=await Promise.all(TABLES.map(async t=>{
   const {data,error}=await sb.from(t).select('id,data,updated_at');
   if(error||!Array.isArray(data))throw error||new Error('Missing '+t);
-  return [t,data]
+  if(data.length<1000)return [t,data];
+  /* The server hands out at most 1,000 records at a time. Past that, read them in order, page by page, so none are left out. */
+  const all=[];
+  for(let last=null;;){
+   let q=sb.from(t).select('id,data,updated_at');if(last!==null)q=q.gt('id',last);
+   const r=await q.order('id').limit(1000);
+   if(r.error||!Array.isArray(r.data))throw r.error||new Error('Missing '+t);
+   all.push(...r.data);if(r.data.length<1000)return [t,all];last=r.data[r.data.length-1].id
+  }
  }));
  const {data:st,error:settingsError}=await sb.from('settings').select('id,data').in('id',['price','book','billing','partnames','prefs','clock','audit','acct','qblists','feed','emails','plateai']);
  if(settingsError||!Array.isArray(st))throw settingsError||new Error('Missing settings');
@@ -1231,7 +1239,7 @@ async function load(timeout=25000){
  if(owner!==S.uid||who!==S.me||S.demo||viewing()||owner&&owner!==user.id)return 'changed';
  if(who&&revision!==liveRevision)return 'changed';
  // Include everything typed during the request, even if the save timer hasn't fired yet.
- const refresh=!!(owner&&who),dirtySettings=[];
+ blKeep();const refresh=!!(owner&&who),dirtySettings=[];
  if(refresh){
   keepPending(true);
   for(const [key,base] of Object.entries(snap.settings)){
@@ -1277,7 +1285,10 @@ const alsoWorks=p=>p&&p.role!=='tech'&&p.role!=='foreman'&&worksJobs(p)?(p.role=
 const canLoc=()=>{const r=role();if(r==='admin')return true;const v=permOf(me(),'locs');return v!=null?v:r==='foreman'};
 const priceRead=()=>role()==='admin'||role()==='office'||(role()==='foreman'&&me().can_price);
 const canWriteSet=k=>k==='feed'?boss()||role()==='office':k==='prefs'?role()==='admin':k==='partnames'?true:k==='book'?priceRead():acctAdmin();
-const BL=lid=>S.billing[lid]||(S.billing[lid]={bill:'hourly',flat:0,billto:''});
+/* A customer with no billing set yet reads as hourly. Looking at them saves nothing: the entry is kept aside and joins the saved ones only once something in it changes. */
+const blNew=new Map(),BL0=()=>({bill:'hourly',flat:0,billto:''}),BL0S=JSON.stringify(BL0());
+const BL=lid=>{if(S.billing[lid])return S.billing[lid];let o=blNew.get(lid);if(!o)blNew.set(lid,o=BL0());return o};
+function blKeep(){for(const [lid,o] of blNew)if(S.billing[lid]||JSON.stringify(o)!==BL0S){if(!S.billing[lid])S.billing[lid]=o;blNew.delete(lid)}}
 /* A trip charge goes on an invoice only when it is really charged: on every visit for most customers, or only when someone adds it. */
 const tripAuto=lid=>BL(lid).trip!=='ask';
 const bookCost=n=>{const b=S.book.find(q=>nk(q.name)===nk(n));return b?b.cost:null};
@@ -1302,7 +1313,7 @@ function modeKept(){let m='';try{m=sessionStorage.getItem(MODE_KEY)||(sessionSto
  return ok?m:null}
 const roleLabel=()=>role()==='sales'?'Sales':role()==='office'&&(me().acct_admin||me().it)?'Accounting admin':roleName(role());
 const viewing=()=>!S.demo&&S.real&&S.me!==S.real;
-const save=()=>{if(S.demo&&!viewing()){clearTimeout(saveT);saveT=setTimeout(()=>{const n=edN;track();if(edN!==n&&(cur().v==='edits'||document.querySelector('[data-a="edits"]')))later()},400);return}if(S.demo||viewing())return;try{localStorage.setItem('dunham-field-notes',JSON.stringify(S.dn))}catch(e){}const now=Date.now();if(!saveFirst)saveFirst=now;clearTimeout(saveT);saveT=setTimeout(sync,Math.max(0,Math.min(500,saveFirst+1500-now)))};
+const save=()=>{blKeep();if(S.demo&&!viewing()){clearTimeout(saveT);saveT=setTimeout(()=>{const n=edN;track();if(edN!==n&&(cur().v==='edits'||document.querySelector('[data-a="edits"]')))later()},400);return}if(S.demo||viewing())return;try{localStorage.setItem('dunham-field-notes',JSON.stringify(S.dn))}catch(e){}const now=Date.now();if(!saveFirst)saveFirst=now;clearTimeout(saveT);saveT=setTimeout(sync,Math.max(0,Math.min(500,saveFirst+1500-now)))};
 function setSync(t){const el=document.getElementById('sync');if(el)el.textContent=t}
 const SUPD={},workVersion=new Map(),reportTimes=new Map(),inflight=new Map();
 function rememberWork(r){if(r.updated_at)workVersion.set(r.id,r.updated_at);else workVersion.delete(r.id)}
@@ -1527,7 +1538,7 @@ async function refreshAll(why){
   if(await load(20000)!=='ok')return false;
   S.mode=mode;S.offline=null;setSync('');
   if(was){toast('Back online. Checking for pending changes.');live();chatLoad()}
-  render();cacheSoon();save();return true
+  bgDraw();cacheSoon();save();return true
  }catch(e){return false}finally{refreshing=false}
 }
 let hiddenAt=0;
@@ -1599,7 +1610,7 @@ async function zeroRow(t,id){const owner=S.uid,fk=t+'|'+id,n=(zeroN.get(fk)||0)+
  if(!row)return;
  if(n>=3){holdRow(t,loc,diff(row.data),'Not saved on the server');const o={...row.data,id};S[t][i]=o;snap[t][id]=docOf(o);lsSet(t,o);zeroN.delete(fk);toast('A change to '+rowTitle(t,loc)+' was not saved on the server. It is kept on this phone under Edits to review.');later();return}
  onChange(t,{eventType:'UPDATE',new:row})}
-async function sync(){
+async function sync(){blKeep();
  saveFirst=0;const denied=[];
  if(!S.me||S.demo||viewing())return;if(refreshing){clearTimeout(saveT);saveT=setTimeout(sync,2000);return}try{track()}catch(e){console.warn(e)}if(S.offline){keepPending(true);if(navigator.onLine)refreshAll('sync');return}if(syncing){again=true;return}syncing=true;let bad=false,clash=false;const zeroRows=[];
  try{
@@ -1683,7 +1694,12 @@ async function sync(){
 }
 /* Redraw after changes from other phones. When many come in at once (a crew all tapping), redraw at most about every 0.7 seconds
    so taps on this phone stay quick, and wait while the app is hidden. */
-let laterT,laterAt=0;function later(){clearTimeout(laterT);const gap=Date.now()-laterAt;laterT=setTimeout(()=>{if(fsGest&&['obj','corner'].includes(fsGest.k)){later();return}if(document.visibilityState==='hidden'){document.addEventListener('visibilitychange',later,{once:true});return}const a=document.activeElement;/* Only boxes you type in hold the redraw. A ticked box or a button with focus does not. */if(a&&(/TEXTAREA|SELECT/.test(a.tagName)||a.tagName==='INPUT'&&!/^(checkbox|radio|button|submit|reset|file|range|color)$/.test(a.type))&&a.id!=='q'){a.addEventListener('blur',later,{once:true});return}laterAt=Date.now();bgRender=true;try{render()}finally{bgRender=false}},gap<700?Math.max(250,700-gap):250)}
+/* While a finger is on the page or it is still gliding, a redraw waits (up to 5 seconds), so a fast scroll is never cut short. */
+let scrollAt=0,touchOn=0,laterHold=0;
+addEventListener('scroll',()=>{scrollAt=Date.now()},{capture:true,passive:true});
+addEventListener('touchstart',()=>{touchOn=Date.now()},{capture:true,passive:true});['touchend','touchcancel'].forEach(k=>addEventListener(k,e=>{if(!e.touches||!e.touches.length)touchOn=0},{capture:true,passive:true}));
+const scrolling=()=>Date.now()-scrollAt<220||touchOn&&Date.now()-touchOn<8000;
+let laterT,laterAt=0;function later(){clearTimeout(laterT);const gap=Date.now()-laterAt;laterT=setTimeout(()=>{if(scrolling()){if(!laterHold)laterHold=Date.now();if(Date.now()-laterHold<5000){later();return}}laterHold=0;if(fsGest&&['obj','corner'].includes(fsGest.k)){later();return}if(document.visibilityState==='hidden'){document.addEventListener('visibilitychange',later,{once:true});return}const a=document.activeElement;/* Only boxes you type in hold the redraw. A ticked box or a button with focus does not. */if(a&&(/TEXTAREA|SELECT/.test(a.tagName)||a.tagName==='INPUT'&&!/^(checkbox|radio|button|submit|reset|file|range|color)$/.test(a.type))&&a.id!=='q'){a.addEventListener('blur',later,{once:true});return}laterAt=Date.now();bgRender=true;try{render()}finally{bgRender=false}},gap<700?Math.max(250,700-gap):250)}
 /* Two phones changed the same record at once: keep both sets of changes. Lists like photos keep what each side added and drop what each side removed.
    Items with an id (building areas, photos) merge item by item. A spot (x, y, level, size, shape) moves as one group and a number pair like a moved tag is one value, so a spot is never half from each phone.
    When both phones changed the same field to different values, the server copy stays and this phone's value goes into cf (path, mine, theirs) so the caller can keep it for review. A field one side cleared keeps the other side's text. */
@@ -1853,7 +1869,7 @@ function mapKey(){if(!S.me||viewing()||document.visibilityState==='hidden'||Date
 function hereTrack(force){const k=lockKey(),m=mapKey();if(!force&&k===hereMine.k&&m===hereMine.m)return;hereMine={k,m,at:k&&k===hereMine.k?hereMine.at:Date.now()};if(hereCh)try{hereCh.track({p:S.me,k,m,at:hereMine.at}).catch(()=>{})}catch(_){}}
 function hereRead(){if(!hereCh)return;let st={};try{st=hereCh.presenceState()||{}}catch(_){}const o=[];for(const dev in st){if(dev===hereDev)continue;for(const m of st[dev]||[])if(m&&(m.k||m.m)&&m.p)o.push({dev,p:String(m.p),k:String(m.k||''),m:String(m.m||''),at:+m.at||0})}hereSet(o)}
 const mapMates=lid=>[...new Set(hereOthers.filter(o=>lid&&o.m===lid).map(o=>o.p))];
-function hereSet(list){const was=JSON.stringify(ui.lk||null),mw=JSON.stringify(mapMates(fsOn()&&cur().a));hereOthers=Array.isArray(list)?list:[];lockCheck();if(JSON.stringify(ui.lk||null)!==was||JSON.stringify(mapMates(fsOn()&&cur().a))!==mw)render()}
+function hereSet(list){const was=JSON.stringify(ui.lk||null),mw=JSON.stringify(mapMates(fsOn()&&cur().a));hereOthers=Array.isArray(list)?list:[];lockCheck();if(JSON.stringify(ui.lk||null)!==was||JSON.stringify(mapMates(fsOn()&&cur().a))!==mw)bgDraw()}
 function hereLive(){if(hereCh||!sb||S.demo)return;try{hereCh=sb.channel('dunham-here',{config:{presence:{key:hereDev}}});hereCh.on('presence',{event:'sync'},hereRead).subscribe(st=>{if(st==='SUBSCRIBED')hereTrack(true)})}catch(e){hereCh=null;console.warn(e)}}
 function lockCheck(){const k=lockKey();if(k!==hereMine.k||mapKey()!==hereMine.m)hereTrack();const h=lockHolder(k);ui.lk=h?{k,p:h.p,dev:h.dev}:null;return ui.lk}
 const lockWho=l=>l.p===S.me?'You have this open on another phone':(fName(P(l.p))||'Someone')+' is working on this '+(LK_NOUN[l.k.split(':')[0]]||'page');
@@ -1869,6 +1885,9 @@ function lockPaint(){const l=lockCheck();if(!l&&!lkPainted)return;const bar=docu
  s.querySelectorAll('[data-a]').forEach(e=>e.classList.toggle('lkok',LK_OK.has(e.dataset.a)));
  const html=`<div id="lkbar" class="hint warnh lkbar" role="status"><b>${esc(lockText(l))}</b></div>`;
  if(bar){if(bar.parentNode!==s||bar!==s.firstElementChild)s.prepend(bar);bar.outerHTML!==html&&(bar.outerHTML=html)}else s.insertAdjacentHTML('afterbegin',html)}
+/* A fast double tap: the first tap opens a new screen, and the second would press whatever landed under the finger. Skip that second one. */
+{let tx=0,ty=0,tt=0,tk='';const at=()=>S.me+'|'+stack.length+'|'+cur().v+'|'+(cur().a||'')+'|'+(sheet?sheet.k+(sheet.id||''):'')+(cur().v==='sdial'&&typeof fieldSales!=='undefined'?fieldSales.tapKey():'');
+document.addEventListener('click',e=>{if(!e.detail)return;const k=at(),now=Date.now();if(tk&&k!==tk&&now-tt<400&&Math.abs(e.clientX-tx)<30&&Math.abs(e.clientY-ty)<30){e.preventDefault();e.stopImmediatePropagation();return}tx=e.clientX;ty=e.clientY;tt=now;tk=k},true)}
 ['click','change','input','submit','paste','drop','keydown'].forEach(ev=>document.addEventListener(ev,e=>{
  if(ev!=='keydown'||e.key!=='Tab'){const was=Date.now()-hereAct>LK_IDLE;hereAct=Date.now();if(was)setTimeout(()=>{hereTrack();render()},0)}
  const l=ui.lk,s=l&&lockSurface();if(!s||!s.contains(e.target))return;
@@ -2484,11 +2503,12 @@ function locOrderBar(p){
 }
 function vPlaces(){
  const words=ui.q.toLowerCase().trim().split(/\s+/).filter(Boolean);
- const p=locOrderPref(),ls=locOrdered(S.locs.filter(l=>!l.archived&&words.every(word=>[l.name,l.site,l.addr,...siteRows(l).map(([,n])=>n)].filter(Boolean).join(' ').toLowerCase().includes(word))),p),arrange=p.sort==='custom'&&p.arrange&&!words.length;
+ const p=locOrderPref(),ls=locOrdered(S.locs.filter(l=>!l.archived&&words.every(word=>[l.name,l.site,l.addr,...siteRows(l).map(([,n])=>n)].filter(Boolean).join(' ').toLowerCase().includes(word))),p),arrange=p.sort==='custom'&&p.arrange&&!words.length,uAt=new Map(),oAt=new Map();
+ S.units.forEach(u=>{if(!u.retired){const a=uAt.get(u.loc);a?a.push(u):uAt.set(u.loc,[u])}});S.work.forEach(w=>{if(w.status!=='done')oAt.set(w.loc,(oAt.get(w.loc)||0)+1)});
  return `<div class="row between"><h1>Locations</h1><span class="row" style="flex-wrap:nowrap">${S.units.some(u=>!u.retired)?B('rep','Report','ghost sm','all'):''}${canLoc()&&!viewing()&&!(ui.addLoc||msg||!S.locs.some(l=>!l.archived))?B('addLocOpen',I.plus+'Add','primary icon'):''}</span></div>${canLoc()&&!viewing()&&(ui.addLoc||msg||!S.locs.some(l=>!l.archived))?`<div class="card"><div class="wtop"><h3>Add a location</h3>${ui.addLoc&&!msg&&S.locs.some(l=>!l.archived)?B('addLocX','Cancel','ghost sm'):''}</div><input id="ln" list="locn" autocomplete="off" placeholder="Customer or building name" aria-label="Location name"><datalist id="locn">${[...new Map(S.locs.map(l=>[nk(l.name),l.name])).values()].map(n=>`<option value="${esc(n)}">`).join('')}</datalist><input id="ls" placeholder="Site, like Main plant" aria-label="Site"><input id="lnad" placeholder="Address (optional)" aria-label="Address" autocomplete="off">${msg?`<div class="err">${msg}</div>`:''}<div class="row">${canSv()?B('addLoc','Add and start site survey','primary grow','sv')+B('addLoc','Just add it','',''):B('addLoc','Add it','primary grow','')}</div>${canSv()?'<div class="meta">The site survey walks you through every unit: its number, where it sits, and photos.</div>':''}</div>`:''}<input id="q" type="search" placeholder="Customer, building or address" value="${esc(ui.q)}" aria-label="Search locations">
  ${locOrderBar(p)}
  ${role()==='tech'&&!viewing()?B('walk',I.check+'Walk-through','icon'):''}
- ${ls.map((l,i)=>{const us=S.units.filter(u=>!u.retired&&u.loc===l.id),bad=us.filter(u=>u.status==='Needs'||u.status==='Down').length,unk=us.filter(u=>!isChecked(u)).length,down=us.some(u=>u.status==='Down'),open=S.work.filter(w=>w.loc===l.id&&w.status!=='done').length;
+ ${ls.map((l,i)=>{const us=uAt.get(l.id)||[],bad=us.filter(u=>u.status==='Needs'||u.status==='Down').length,unk=us.filter(u=>!isChecked(u)).length,down=us.some(u=>u.status==='Down'),open=oAt.get(l.id)||0;
   if(arrange)return `<div class="row" style="border-bottom:1px solid var(--line);padding:8px 0;gap:8px"><div style="flex:1;min-width:0;overflow-wrap:anywhere"><b>${esc(l.name)}</b>${l.site?`<div class="meta">${esc(l.site)}</div>`:''}</div><button type="button" data-a="locMove" data-v="${esc(l.id)}|-1" aria-label="Move ${esc(l.name)} up" style="min-width:48px;min-height:48px"${i===0?' disabled':''}>↑</button><button type="button" data-a="locMove" data-v="${esc(l.id)}|1" aria-label="Move ${esc(l.name)} down" style="min-width:48px;min-height:48px"${i===ls.length-1?' disabled':''}>↓</button></div>`;
   return `<button type="button" class="card place" data-a="place" data-v="${l.id}"><span class="wtop"><span class="ttl">${esc(l.name)}</span>${bad?pill(down?'p-Down':'p-Needs',bad+(bad>1?' need':' needs')+' attention'):us.length&&!unk?pill('p-Good','All good'):''}</span><span class="meta">${l.site?esc(l.site)+' · ':''}${l.addr?esc(l.addr)+' · ':''}${us.length?us.length+' unit'+(us.length>1?'s':''):'No units yet'}${unk?' · '+unk+' not checked':''}${open?' · '+open+' open job'+(open>1?'s':''):''}</span></button>`}).join('')}
  ${ls.length?'':'<div class="empty">No location matches that search.</div>'}
@@ -5298,6 +5318,8 @@ async function splitBill(b,btn){
 }
 /* Put several orders on one invoice. b.rep stays the first order, b.reps lists all of them, b.merged keeps the originals so they can be separated again. */
 const repsOf=b=>b.reps||(b.rep?[b.rep]:[]);
+/* The first invoice for each order and for each job, found in one pass. Built again for each screen that needs it, so it is never out of date. */
+const billMap=()=>{const m=new Map();for(const b of S.bills)for(const i of repsOf(b))if(!m.has(i))m.set(i,b);return m},jobBillMap=()=>{const m=new Map();for(const b of S.bills)for(const i of b.jobs||[])if(!m.has(i))m.set(i,b);return m};
 const canCmb=b=>editableDraft(b)&&b.rep&&!b.proj&&!b.kind;
 const ordNo=id=>{const r=S.reports.find(x=>x.id===id);return r?r.no||r.title:''};
 const oneTrip=ls=>{let seen=0;return ls.filter(l=>!isTrip(l)||l.xb||!seen++)};
@@ -5966,11 +5988,11 @@ function retBox(){
  if(viewing())return '';const rs=S.reports.filter(r=>r.by===S.me&&retOn(r)).sort((a,b)=>String(b.ret.at).localeCompare(String(a.ret.at)));if(!rs.length)return '';
  return `<section class="card asg urgent" aria-label="Orders sent back to you">${rs.map(r=>`<div class="asgi"><div class="asgm"><span class="stopk">Order ${esc(r.no||'')}</span><span class="wtitle">Sent back to you: ${esc(r.ret.why)}</span><span class="meta">${esc(r.locs||'')}${r.locs?' · ':''}${esc(fName(P(r.ret.by))||'The office')}, ${esc(retWhen(r.ret.at))}</span></div>${B('retOpen','Open the order','primary',r.id)}</div>`).join('')}</section>`}
 /* The office queue. Each count is the length of the list it opens, each invoice is listed once even when several orders share it, and opening anything changes nothing but who has read it. */
-function ordQ(){const one=a=>{const seen=new Set();return a.filter(b=>!seen.has(b.id)&&seen.add(b.id))},rep1=b=>S.reports.find(r=>repsOf(b).includes(r.id)),byD=(a,b)=>String(a.date).localeCompare(String(b.date));
+function ordQ(){const one=a=>{const seen=new Set();return a.filter(b=>!seen.has(b.id)&&seen.add(b.id))},ri=new Map(S.reports.map((r,i)=>[r.id,i])),rep1=b=>{let k=-1;for(const id of repsOf(b)){const i=ri.get(id);if(i!==undefined&&(k<0||i<k))k=i}return k<0?undefined:S.reports[k]},byD=(a,b)=>String(a.date).localeCompare(String(b.date));
  const why=b=>billReq(b).length?reqWhy(billReq(b)[0]):b.priced===false?'Not priced yet':(b.flags||[])[0]||(billIssues(b)?billIssues(b)+' thing'+(billIssues(b)>1?'s':'')+' to check':'');
  const ds=one(S.bills.filter(b=>b.status==='draft'&&rep1(b)&&!billRet(b).length)).sort(byD),back=one(S.bills.filter(b=>b.status==='draft'&&billRet(b).length)).sort(byD);
- return {why,rep1,back,stuck:ds.filter(b=>why(b)),wait:ds.filter(b=>!why(b)),free:S.work.filter(w=>w.loc&&w.status==='done'&&!w.rep).sort((a,b)=>String(a.doneOn).localeCompare(String(b.doneOn))),ready:one(S.bills.filter(b=>b.status!=='draft'&&rep1(b)&&invState(b)==='unsent')).sort(byD),unread:S.reports.filter(r=>!isRead(r)).length,late:lateInvs().length}}
-function ordNext(){const q=ordQ(),bl=b=>{const nos=S.reports.filter(r=>repsOf(b).includes(r.id)).map(r=>r.no||r.title).join(', ');return [short(b.date),L(b.loc)?.name,'order '+nos].filter(Boolean).join(' · ')};
+ return {why,rep1,repsIn:b=>[...new Set(repsOf(b).map(id=>ri.get(id)).filter(i=>i!==undefined))].sort((x,y)=>x-y).map(i=>S.reports[i]),back,stuck:ds.filter(b=>why(b)),wait:ds.filter(b=>!why(b)),free:S.work.filter(w=>w.loc&&w.status==='done'&&!w.rep).sort((a,b)=>String(a.doneOn).localeCompare(String(b.doneOn))),ready:one(S.bills.filter(b=>b.status!=='draft'&&rep1(b)&&invState(b)==='unsent')).sort(byD),unread:S.reports.filter(r=>!isRead(r)).length,late:lateInvs().length}}
+function ordNext(){const q=ordQ(),bl=b=>{const nos=q.repsIn(b).map(r=>r.no||r.title).join(', ');return [short(b.date),L(b.loc)?.name,'order '+nos].filter(Boolean).join(' · ')};
  const secs=[['Sent back, waiting on the tech',q.back,b=>B('oJump',esc(bl(b))+`<span class="meta qwhy">${esc(billRet(b)[0].ret.why)}</span>`,'ghost',billRet(b)[0].id)],['Needs a look first',q.stuck,b=>B('oJump',esc(bl(b))+`<span class="meta qwhy">${esc(q.why(b))}</span>`,'ghost',q.rep1(b).id)],
   [canMakeOrders()?'':'Finished without an order',canMakeOrders()?[]:q.free,w=>B('work',esc([w.doneOn&&short(w.doneOn),L(w.loc)?.name,w.title,P(w.doneBy)?.name].filter(Boolean).join(' · ')),'ghost',w.id)],
   ['Waiting to verify',q.wait,b=>B('oJump',esc(bl(b)),'ghost',q.rep1(b).id)],
@@ -5981,7 +6003,7 @@ function ordNext(){const q=ordQ(),bl=b=>{const nos=S.reports.filter(r=>repsOf(b)
 function vOrders(){
  const showPrice=role()==='admin'||role()==='office';if(showPrice&&priceRead())priceBills();const ofc=role()==='office';
  const crew=role()==='admin'||role()==='office'?null:S.people.filter(p=>p.id===S.me||p.crew===S.me).map(p=>p.id);
- const billOf=r=>S.bills.find(b=>repsOf(b).includes(r.id)),f=ui.of||'all',q=(ui.oq||'').toLowerCase();
+ const bm=billMap(),billOf=r=>bm.get(r.id),f=ui.of||'all',q=(ui.oq||'').toLowerCase();
  let rs=S.reports.filter(r=>!crew||crew.includes(r.by));
  const nd=rs.filter(r=>{const b=billOf(r);return b&&b.status==='draft'}).length;
  if(showPrice&&f!=='all')rs=rs.filter(r=>{const b=billOf(r);return f==='draft'?b&&b.status==='draft':b&&b.status!=='draft'});
@@ -6160,8 +6182,8 @@ async function tpkMake(btn){
 }
 
 /* One order as a row: tech, day, customer. The arrow opens it to its jobs and finished tasks. */
-function ordRow(r,showPrice){
- const b=S.bills.find(x=>repsOf(x).includes(r.id)),op=!!(ui.oxp||{})[r.id],ws=(r.jobs||[]).map(WK).filter(Boolean);
+function ordRow(r,showPrice,bm){
+ const b=bm?bm.get(r.id):S.bills.find(x=>repsOf(x).includes(r.id)),op=!!(ui.oxp||{})[r.id],ws=(r.jobs||[]).map(WK).filter(Boolean);
  const st=retOn(r)?pill('p-urgent','Sent back'):showPrice&&b?(b.status==='draft'?pill('p-Needs','To verify'):pill('p-done','Verified')):isRead(r)?pill('p-done','Read'):pill('p-doing','New');
  const pk=ui.tpk||{},npk=ws.reduce((a,w)=>{const s=pk[w.id]||[];return a+(s.includes('*')?Math.max(1,(w.tasks||[]).filter(t=>t.done).length):s.length)},0),shr=b&&repsOf(b).length>1?repsOf(b).length-1:0;
  return `<div id="order-${esc(r.id)}" class="orow${op?' open':''}${npk?' picked':''}"><button type="button" class="orhead" data-a="oxp" data-v="${esc(r.id)}" aria-expanded="${op}"><span class="orchev" aria-hidden="true">›</span><span class="orwho"><b>${esc(P(r.by)?.name||'Someone')}</b><span class="meta">${esc(short(r.date))}</span></span><span class="orloc">${esc(r.locs||'No customer')}${shr&&showPrice?`<span class="meta">Invoice ${esc(invNo(b))}, shared with ${shr} other order${shr>1?'s':''}</span>`:''}${npk?`<span class="orpk">${npk} ${npk===1?'task':'tasks'} picked</span>`:''}</span><span class="orend">${showPrice&&b&&b.priced!==false?'<b>'+money(calc(b).charge)+'</b>':''}${st}</span></button>
@@ -6199,9 +6221,9 @@ function tpkBar(){
 function tpkDoneCard(){const t=ui.tpkDone&&S.bills.find(b=>b.id===ui.tpkDone);if(!t)return '';
  const who=tpkTechs(t).map(id=>fName(P(id))).filter(Boolean);
  return `<div class="hint tpkdonecard"><b>Invoice ${esc(invNo(t))} for ${esc(L(t.loc).name)} is ready to review.</b> ${who.length>1?'It has work from '+esc(andJoin(who))+'. ':''}Total ${money(calc(t).charge)}.<div class="row">${B('bchk','Review it','primary sm',t.id)}${B('tpkDoneX','Close','ghost sm','')}</div></div>`}
-function ordRows(rs,showPrice,cut){
+function ordRows(rs,showPrice,cut){const bm=billMap();
  return `<div class="meta">Tap a row to see what was done. Tick the tasks you want, from any orders and any techs, then make one invoice for the customer.</div>
- <div class="orlist">${rs.slice().sort((a,b)=>String(b.date).localeCompare(String(a.date))||String(b.at||'').localeCompare(String(a.at||''))).map(r=>ordRow(r,showPrice)).join('')}</div>${cut?B('oAll','Show all '+cut+' orders','ghost'):''}`}
+ <div class="orlist">${rs.slice().sort((a,b)=>String(b.date).localeCompare(String(a.date))||String(b.at||'').localeCompare(String(a.at||''))).map(r=>ordRow(r,showPrice,bm)).join('')}</div>${cut?B('oAll','Show all '+cut+' orders','ghost'):''}`}
 document.addEventListener('change',e=>{const t=e.target;if(!t.dataset||!t.dataset.tpk)return;e.stopPropagation();
  const [jid,tid]=t.dataset.tpk.split('|'),w=WK(jid),pk=ui.tpk||(ui.tpk={});if(!w||tpkWhy(w)){render();return}
  const b=tpkBill(jid),key=tpkKey();if(t.checked&&key&&b&&billCompat(b)!==key){t.checked=false;toast('That is for another site or bills another way. Make that invoice on its own.');return}
@@ -7232,12 +7254,12 @@ function jpGroup(rs,g){
 }
 
 /* ----- Team performance ----- */
-function jobMoney(w){const b=S.bills.find(x=>(x.jobs||[]).includes(w.id));if(!b)return null;const js=(b.jobs||[]).map(WK).filter(Boolean),th=js.reduce((a,j)=>a+(+j.hours||0),0),sh=th>0?(+w.hours||0)/th:1/(js.length||1),ids=new Set(js.map(j=>j.id));let charge=0,cost=0;b.lines.forEach(l=>{const f=l.job&&ids.has(l.job)?(l.job===w.id?1:0):sh;charge+=l.qty*l.price*f;cost+=l.qty*l.cost*f});return {charge,cost,cov:BL(b.loc).bill==='contract'&&!xbOf(w)}}
-const callbackOf=w=>w.units.length?S.work.find(j=>j.id!==w.id&&j.status==='done'&&j.doneOn>w.doneOn&&dBetween(w.doneOn,j.doneOn)<=30&&defKind(j)==='Repair'&&!j.proj&&!/follow|check/i.test(j.title)&&j.units.some(u=>w.units.includes(u))):null;
+function jobMoney(w,jm){const b=jm?jm.get(w.id):S.bills.find(x=>(x.jobs||[]).includes(w.id));if(!b)return null;const js=(b.jobs||[]).map(WK).filter(Boolean),th=js.reduce((a,j)=>a+(+j.hours||0),0),sh=th>0?(+w.hours||0)/th:1/(js.length||1),ids=new Set(js.map(j=>j.id));let charge=0,cost=0;b.lines.forEach(l=>{const f=l.job&&ids.has(l.job)?(l.job===w.id?1:0):sh;charge+=l.qty*l.price*f;cost+=l.qty*l.cost*f});return {charge,cost,cov:BL(b.loc).bill==='contract'&&!xbOf(w)}}
+const callbackOf=w=>w.units.length?S.work.find(j=>j.status==='done'&&j.doneOn>w.doneOn&&j.id!==w.id&&j.units.some(u=>w.units.includes(u))&&dBetween(w.doneOn,j.doneOn)<=30&&defKind(j)==='Repair'&&!j.proj&&!/follow|check/i.test(j.title)):null;
 function perfOf(pid,k){
- const js=S.work.filter(w=>w.status==='done'&&w.loc&&(w.doneBy||w.who)===pid&&inPer(w.doneOn||w.date,k));
+ const js=S.work.filter(w=>w.status==='done'&&w.loc&&(w.doneBy||w.who)===pid&&inPer(w.doneOn||w.date,k)),jm=js.length?jobBillMap():null;
  const o={n:js.length,hrs:0,ch:0,co:0,cb:0,rep:0,ot:0,found:0,units:0,ag:0};
- js.forEach(w=>{o.hrs+=+w.hours||0;const isAg=BL(w.loc).bill==='contract'&&!xbOf(w)&&!pjQ(w);if(isAg){o.ag++;o.agH=(o.agH||0)+(+w.hours||0)}o.units+=w.units.length;const co0=o.co,ch0=o.ch,pq=pjQ(w),m=pq?null:jobMoney(w);if(pq){const p=projOf(pq),sh=p.hours?(+w.hours||0)/p.hours:1/(p.js.length||1);o.ch+=p.contract*sh;o.co+=p.spent*sh}else if(m){o.ch+=m.charge;o.co+=m.cost}else{o.co+=laborCostOf(w)+partsCostOf(w)}if(isAg){o.agCo=(o.agCo||0)+(o.co-co0);o.agCh=(o.agCh||0)+(o.ch-ch0)}if(w.doneOn&&w.date&&w.doneOn<=w.date)o.ot++;
+ js.forEach(w=>{o.hrs+=+w.hours||0;const isAg=BL(w.loc).bill==='contract'&&!xbOf(w)&&!pjQ(w);if(isAg){o.ag++;o.agH=(o.agH||0)+(+w.hours||0)}o.units+=w.units.length;const co0=o.co,ch0=o.ch,pq=pjQ(w),m=pq?null:jobMoney(w,jm);if(pq){const p=projOf(pq),sh=p.hours?(+w.hours||0)/p.hours:1/(p.js.length||1);o.ch+=p.contract*sh;o.co+=p.spent*sh}else if(m){o.ch+=m.charge;o.co+=m.cost}else{o.co+=laborCostOf(w)+partsCostOf(w)}if(isAg){o.agCo=(o.agCo||0)+(o.co-co0);o.agCh=(o.agCh||0)+(o.ch-ch0)}if(w.doneOn&&w.date&&w.doneOn<=w.date)o.ot++;
   if(defKind(w)==='Repair'){o.rep++;if(callbackOf(w))o.cb++}else o.found+=w.units.filter(u=>['Needs','Down'].includes(w.checks[u]?.result)).length});
  o.pf=o.ch-o.co;{const h=o.hrs-(o.agH||0);o.pph=h>0?(o.pf-(o.agCh||0)+(o.agCo||0))/h:0}o.hpj=o.n?o.hrs/o.n:0;o.cbr=o.rep?o.cb/o.rep:0;o.otr=o.n?o.ot/o.n:0;return o;
 }
@@ -8203,6 +8225,19 @@ const TPL=document.createElement('template');
 /* A redraw caused by another phone's change skips any part of the screen whose markup came out exactly the same,
    which is most of it. A redraw from a tap here always runs in full, so boxes the tap must reset are reset. */
 let bgRender=false;
+/* A change from another phone can add or remove rows above the ones being read. Remember a row in the middle of the screen before the redraw
+   and put it back at the same height after, so the list never jumps under a finger. */
+function placeMark(box,scr){if(!bgRender||!box||(scr===document.documentElement?scrollY:scr.scrollTop)<4)return null;const out=[],x=innerWidth/2,seen=new Set();
+ for(const f of [.42,.5,.34,.58,.26,.68,.18,.78]){let e=document.elementFromPoint(x,innerHeight*f);e=e&&box.contains(e)?e.closest('[data-v],[data-key],[id]'):null;if(!e||e===box||!box.contains(e)||seen.has(e))continue;seen.add(e);
+  const b=e.getBoundingClientRect();if(b.height>innerHeight*1.5)continue;const id=e.id,k=e.dataset.key!=null?'key':'v',a=(k==='key'?e.dataset.sale:e.dataset.a)||'',v=e.dataset[k]||'';if(!id&&!v)continue;
+  out.push({id,a,v,k,top:b.top,n:id?0:placeFind(box,a,v,k).indexOf(e)});if(out.length>3)break}
+ if(!out.length)return null;scr.style.overflowAnchor='none';return {box,scr,out}}
+const placeFind=(box,a,v,k)=>[...box.querySelectorAll('[data-'+k+'="'+CSS.escape(v)+'"]')].filter(e=>((k==='key'?e.dataset.sale:e.dataset.a)||'')===a);
+function placeKeep(m){if(!m)return;for(const o of m.out){const e=o.id?document.getElementById(o.id):placeFind(m.box,o.a,o.v,o.k)[o.n];if(!e||!m.box.contains(e))continue;
+  const d=e.getBoundingClientRect().top-o.top;if(Math.abs(d)>1){if(m.scr===document.documentElement)scrollBy(0,d);else m.scr.scrollTop+=d}break}
+ requestAnimationFrame(()=>{m.scr.style.overflowAnchor=''})}
+/* Redraw for something that did not come from a tap here. */
+function bgDraw(){const was=bgRender;bgRender=true;try{render()}finally{bgRender=was}}
 function patch(el,html){if(bgRender&&el._html===html)return;TPL.innerHTML=html;morphKids(el,TPL.content);TPL.innerHTML='';el._html=html}
 /* ===== Photo picker: on some Android phones the camera app sends the page to the back. While a photo is being picked,
    don't redraw, refresh or update, keep the place in case the phone closes the app, and still take the photo if the
@@ -10520,7 +10555,7 @@ if(fieldHeader&&typeof ResizeObserver!=='undefined'){
  new ResizeObserver(()=>document.documentElement.style.setProperty('--top-h',fieldHeader.offsetHeight+'px')).observe(fieldHeader);
 }
 function render_(){
- IXV++;
+ IXV++;blKeep();
  if(!S.me||!me())return;
  {const rk=S.me+'|'+role()+'|'+(me().acct_admin?1:0)+(me().it?1:0)+'|'+(viewing()?1:0);if(ui.rk&&ui.rk!==rk){ui.wsel=[];ui.bkDel=false;if(sheet&&sheet.k==='bulk')sheet=null}ui.rk=rk}
  if(!isCust()&&!isSeller()&&Date.now()-(ui.autoT||0)>6e4){ui.autoT=Date.now();try{track();if(autoSched())track(1)}catch(e){console.error(e)}}
@@ -10541,13 +10576,14 @@ function render_(){
  patch(navEl,'<div class="tabsin">'+tabs.map(([k,t,i])=>`<button type="button" class="tab${stack[0].v===k?' on':''}" data-a="tab" data-v="${k}"${stack[0].v===k?' aria-current="page"':''}>${I[i]}${t}${navBadge(k)}</button>`).join('')+'</div>');
  const prev=stack[stack.length-2];
  const body=typeof fieldSales!=='undefined'&&role()==='sales'&&fieldSales.views.includes(c.v)?fieldSales.page(c.v,c.a):{sales:()=>'<div class="card">Sales could not load. Reconnect and refresh.</div>',equipment:equipmentPanel,parts:vParts,quotes:vQuotes,quote:()=>vQuote(c.a)+edLink('quotes',c.a),walk:()=>vWalk(c.a),team:vTeam,edits:()=>vEdits(c.a),reports:vReports,board:vBoard,sched:vSched,places:vPlaces,bills:vBills,mine:vMine,day:vDay,work:()=>vWork(c.a)+edLink('work',c.a),place:()=>vPlace(c.a)+edLink('locs',c.a),survey:()=>vSurvey(c.a),labels:()=>vLabels(c.a),cut:()=>vCut(c.a),tools:()=>vTools(),calc:()=>vCalc(c.a),duct:()=>vDuct(),train:()=>vTrain(),ureport:()=>vReport(c.a),chat:()=>vChat(c.a),perms:()=>vPerms(c.a),plan:()=>vPlan(c.a),clock:vClock,clockout:vClockOut,eod:vEod,look:vLook}[c.v]();
+ const mark=ui.restoreY==null&&!anim?placeMark(pageEl,document.documentElement):null;
  patch(pageEl,(prev&&c.v!=='plan'?`<button type="button" class="backbtn" data-a="back">${I.back}${prev.v==='place'?esc(L(prev.a).name):NAMES[prev.v]||(typeof fieldSales!=='undefined'&&fieldSales.NAME[prev.v])||'Back'}</button>`:'')+locBar()+body);
  for(const btn of pageEl.querySelectorAll('.segrow [data-a=ot],.segsm [data-a=bmode],[data-a=range]'))btn.setAttribute('aria-pressed',String(btn.classList.contains('on')));
- mountMap();fsMount();
+ mountMap();fsMount();placeKeep(mark);
  screenTransition(c,tabs);
- const st=sheetEl.querySelector('.sheet')?.scrollTop||0;
+ const st=sheetEl.querySelector('.sheet')?.scrollTop||0,smark=sheet&&!sheet.fresh?placeMark(sheetEl.querySelector('.sheet'),sheetEl.querySelector('.sheet')):null;
  patch(sheetEl,sheet?`<div class="sheetwrap${sheet.fresh?' anim':''} sk-${sheet.k}" data-a="close"><div class="sheet" role="dialog" aria-modal="true"><div class="grab"></div>${sheet.k==='siteName'?siteNamePanel(sheet):sheet.k==='sentOrder'?sentOrder(sheet.id):sheet.k==='recv'?shRecv():sheet.k==='search'?shSearch():sheet.k==='person'?shPerson(sheet.id):sheet.k==='contacts'?shContacts():sheet.k==='cat'?shCat():sheet.k==='rev'?shRev():sheet.k==='bulk'?shBulk():sheet.k==='blist'?shBList(sheet.id):sheet.k==='pqd'?shPq(sheet.id):sheet.k==='bchk'?shBchk(sheet.id):sheet.k==='std'?shStd(sheet.id):sheet.k==='stmatch'?shStMatch():sheet.k==='diag'?shDiag():sheet.k==='buy'?shBuy():sheet.k==='preq'?shReq():sheet.k==='stock'?shStock():sheet.k==='task'?shTask():sheet.k==='walk'?shWalk():sheet.k==='viewas'?shViewAs():sheet.k==='menu'?shMenu():sheet.k==='qblink'?shQbLink():sheet.k==='mails'?shMails():sheet.k==='plateai'?shPlateAI():sheet.k==='new'?shNew():sheet.k==='assign'?shAssign(sheet.id):sheet.k==='give'?shGive(sheet.id):shUnit(sheet.id)+edLink('units',sheet.id)}</div></div>`:'');
- if(sheet){const se=sheetEl.querySelector('.sheet');if(!sheet.fresh)se.scrollTop=st;else se.scrollTop=0;sheet.fresh=0}
+ if(sheet){const se=sheetEl.querySelector('.sheet');if(!sheet.fresh)se.scrollTop=st;else se.scrollTop=0;sheet.fresh=0;if(smark&&smark.scr===se)placeKeep(smark)}
  if(ui.restoreY!=null){const y=ui.restoreY;ui.restoreY=null;restoreBoard();void document.documentElement.scrollHeight;scrollTo(0,y);
   const tok=ui.scrollTok={c:cur(),n:stack.length,sh:!!sheet};requestAnimationFrame(()=>{if(ui.scrollTok!==tok)return;ui.scrollTok=null;if(cur()!==tok.c||stack.length!==tok.n||!!sheet!==tok.sh)return;if(Math.abs(scrollY-y)>2)scrollTo(0,y)})}
  document.body.style.overflow=sheet?'hidden':'';document.body.classList.toggle('sheet-open',!!sheet);document.body.classList.toggle('has-bar',!!document.querySelector('main .selbar, #page .selbar'));
