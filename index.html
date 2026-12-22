@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="20261222030500">
+<meta name="build" content="20261222041000">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <script>try{var t=localStorage.getItem("dunham-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
@@ -962,6 +962,7 @@ label.f,div.f,.grid2,.srcjob,.repgrid>.card,.chmain,.chtop,.crowmain>span:not(.a
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="parts-catalog.js"></script>
+<script src="sales-tools.js" defer></script>
 <script src="sales.js" defer></script>
 <script>
 const KEY='dunham-board-v2';
@@ -1200,7 +1201,8 @@ const docOf=o=>JSON.stringify(o);
 let saveT=null,syncing=false,again=false,clashN=0,saveFirst=0;
 const mapPerson=p=>({id:p.id,name:p.name,role:p.role,crew:p.crew,email:p.email,phone:p.phone,user_id:p.user_id,it:!!p.it,acct_admin:!!p.acct_admin,can_price:!!p.can_price,can_survey:!!p.can_survey,perms:p.perms&&typeof p.perms==='object'&&!Array.isArray(p.perms)?p.perms:{}});
 /* Customers (role customer) sign in only to message. They are kept apart from the team in S.custs, so they never show in team pickers, schedules or pay. */
-function splitPpl(rows){S.people=rows.filter(p=>p.role!=='customer').map(mapPerson);S.custs=rows.filter(p=>p.role==='customer').map(mapPerson)}
+/* Sales agents (role sales) see Sales and nothing else, so they are kept out of S.people the same way, in S.sellers. */
+function splitPpl(rows){S.people=rows.filter(p=>p.role!=='customer'&&p.role!=='sales').map(mapPerson);S.custs=rows.filter(p=>p.role==='customer').map(mapPerson);S.sellers=rows.filter(p=>p.role==='sales').map(mapPerson)}
 async function reloadPeople(){const {data}=await sb.from('people').select('*').eq('active',true);if(data){const keep=isCust()?S.people:null;splitPpl(data);if(keep)S.people=keep}later()}
 /* Fetch a complete snapshot before touching the editable rows. A failed or
    timed-out request must never land on top of the offline copy. */
@@ -1238,7 +1240,7 @@ async function load(timeout=25000){
  }
  const latest=refresh?pendMem:null;
  IXV++;
- splitPpl(ppl);if(mine.role==='customer'){try{(cn||[]).forEach(r=>{if(!r||r.id===mine.id)return;if(r.cust){if(!S.custs.some(c=>c.id===r.id))S.custs.push({id:r.id,name:r.name||'Customer',role:'customer',perms:{}})}else if(!S.people.some(p=>p.id===r.id))S.people.push({id:r.id,name:r.name||'Dunham team',role:'team',perms:{}})})}catch(e){}}S.me=mine.id;S.real=mine.id;try{S.mode=canMode(mine)?(['tech','foreman','office'].includes(localStorage.getItem('dunham-mode'))?localStorage.getItem('dunham-mode'):null):null}catch(e){}S.uid=user.id;
+ splitPpl(ppl);if(mine.role==='customer'){try{(cn||[]).forEach(r=>{if(!r||r.id===mine.id)return;if(r.cust){if(!S.custs.some(c=>c.id===r.id))S.custs.push({id:r.id,name:r.name||'Customer',role:'customer',perms:{}})}else if(!S.people.some(p=>p.id===r.id))S.people.push({id:r.id,name:r.name||'Dunham team',role:'team',perms:{}})})}catch(e){}}S.me=mine.id;S.real=mine.id;try{S.mode=canMode(mine)?(['tech','foreman','office'].includes(localStorage.getItem('dunham-mode'))?localStorage.getItem('dunham-mode'):null):null}catch(e){}S.uid=user.id;try{if(sessionStorage.getItem('dunham-sales')&&canSales())S.mode='sales'}catch(e){}
  for(const [t,data] of tables){
   S[t]=(data||[]).map(r=>({...r.data,id:r.id}));SUPD[t]={};if(t==='reports'){reportTimes.clear();(data||[]).forEach(r=>reportTimes.set(r.id,r.updated_at))}if(t==='work'){workVersion.clear();(data||[]).forEach(rememberWork)}if(verTable(t)){for(const k of [...rowVer.keys()])if(k.startsWith(t+'|'))rowVer.delete(k);(data||[]).forEach(r=>rememberRow(t,r))}(data||[]).forEach(r=>SUPD[t][r.id]=r.updated_at?Date.parse(r.updated_at):0);snap[t]={};S[t].forEach(o=>snap[t][o.id]=docOf(o))
  }
@@ -1283,12 +1285,13 @@ const qmatch=(q,t)=>{const ws=String(q||'').trim().split(/\s+/).map(nk).filter(B
 const canonPart=n=>{n=String(n||'').trim().replace(/\s+/g,' ');const k=nk(n);if(!k)return n;const st=S.stock.map(x=>x.name),bk=S.book.map(b=>b.name),ct=CAT_ALL.map(x=>x.n),hit=st.concat(S.partnames,bk,ct).find(x=>nk(x)===k);if(hit)return hit;const ck=PDB.core(n);if(!ck||/^[0-9.]+$/.test(ck))return n;const sm=PDB.same(n,[st,bk,ct,S.partnames]);if(sm)return sm;if(/[a-z]/.test(ck)&&/\d/.test(ck)&&ck.length>=4){const ends=[...new Set(st.filter(x=>{const c=PDB.core(x);return c.length>ck.length&&c.endsWith(ck)}))];if(ends.length===1)return ends[0]}return n};
 const vendorNames=base=>{const seen=new Map();[...base,...S.purchases.map(p=>p.vendor),...S.partreq.map(r=>r.vendor)].forEach(v=>{v=String(v||'').trim();if(v&&!seen.has(nk(v)))seen.set(nk(v),v)});return [...seen.values()]};
 const notePart=n=>{if(!S.partnames.some(x=>nk(x)===nk(n)))S.partnames.push(n)};
+/* Who has Sales: the owner and admins manage it, sales agents work in it, and so does a teammate a manager gave it to. The database checks the same thing. */
 function canSales(){
  const p=P(S.real);
- return !S.demo && S.me===S.real && !!S.uid && p?.user_id===S.uid &&
-  ((p.id==='daniel'&&p.role==='admin')||(p.id==='mark'&&p.role==='super'));
+ if(S.demo||S.me!==S.real||!S.uid||!p||p.ghost||p.user_id!==S.uid)return '';
+ return p.role==='super'||p.role==='admin'?'manager':p.role==='sales'||(p.role!=='customer'&&(p.perms||{}).sales===true)?'agent':'';
 }
-const roleLabel=()=>role()==='office'&&(me().acct_admin||me().it)?'Accounting admin':roleName(role());
+const roleLabel=()=>role()==='sales'?'Sales':role()==='office'&&(me().acct_admin||me().it)?'Accounting admin':roleName(role());
 const viewing=()=>!S.demo&&S.real&&S.me!==S.real;
 const save=()=>{if(S.demo&&!viewing()){clearTimeout(saveT);saveT=setTimeout(()=>{const n=edN;track();if(edN!==n&&(cur().v==='edits'||document.querySelector('[data-a="edits"]')))later()},400);return}if(S.demo||viewing())return;try{localStorage.setItem('dunham-field-notes',JSON.stringify(S.dn))}catch(e){}const now=Date.now();if(!saveFirst)saveFirst=now;clearTimeout(saveT);saveT=setTimeout(sync,Math.max(0,Math.min(500,saveFirst+1500-now)))};
 function setSync(t){const el=document.getElementById('sync');if(el)el.textContent=t}
@@ -1499,9 +1502,9 @@ const withTimeout=(pr,ms)=>Promise.race([pr,new Promise((_,no)=>setTimeout(()=>n
 const idb=(()=>{let dbp=null;const open=()=>dbp||(dbp=new Promise((ok,no)=>{try{const r=indexedDB.open('dunham-field',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)}catch(e){no(e)}}));
  const tx=(mode,fn)=>open().then(db=>new Promise((ok,no)=>{const t=db.transaction('kv',mode),st=t.objectStore('kv'),r=fn(st);t.oncomplete=()=>ok(r&&r.result);t.onerror=()=>no(t.error)}));
  return {get:k=>tx('readonly',st=>st.get(k)).catch(()=>undefined),set:(k,v)=>tx('readwrite',st=>st.put(v,k)).then(()=>true,()=>false),del:k=>tx('readwrite',st=>st.delete(k)).catch(()=>{})}})();
-let cacheT;function cacheSoon(){if(S.demo||!S.uid||S.offline)return;clearTimeout(cacheT);cacheT=setTimeout(()=>{const o={at:Date.now(),me:S.me,people:S.people,custs:S.custs,settings:{price:S.price,book:S.book,billing:S.billing,partnames:S.partnames,prefs:S.prefs,clock:S.clock,acct:S.acct,qblists:S.qblists,feed:S.feed},snap:{}};TABLES.forEach(t=>{o[t]=S[t];o.snap[t]=snap[t]});idb.set('cache-'+S.uid,o)},2500)}
+let cacheT;function cacheSoon(){if(S.demo||!S.uid||S.offline)return;clearTimeout(cacheT);cacheT=setTimeout(()=>{const o={at:Date.now(),me:S.me,people:S.people,custs:S.custs,sellers:S.sellers,settings:{price:S.price,book:S.book,billing:S.billing,partnames:S.partnames,prefs:S.prefs,clock:S.clock,acct:S.acct,qblists:S.qblists,feed:S.feed},snap:{}};TABLES.forEach(t=>{o[t]=S[t];o.snap[t]=snap[t]});idb.set('cache-'+S.uid,o)},2500)}
 async function bootCached(uid){const c=await idb.get('cache-'+uid);if(!c||!c.people)return false;
- reportTimes.clear();workVersion.clear();rowVer.clear();S.people=c.people;S.custs=c.custs||[];S.me=c.me;S.real=c.me;S.uid=uid;try{const m=localStorage.getItem('dunham-mode');S.mode=canMode(P(c.me))&&['tech','foreman','office'].includes(m)?m:null}catch(e){}
+ reportTimes.clear();workVersion.clear();rowVer.clear();S.people=c.people;S.custs=c.custs||[];S.sellers=c.sellers||[];S.me=c.me;S.real=c.me;S.uid=uid;try{const m=localStorage.getItem('dunham-mode');S.mode=canMode(P(c.me))&&['tech','foreman','office'].includes(m)?m:null}catch(e){}
  TABLES.forEach(t=>{S[t]=c[t]||[];snap[t]=(c.snap||{})[t]||{}});Object.assign(S,{price:Object.assign(S.price,c.settings.price||{}),book:c.settings.book||[],billing:c.settings.billing||{},partnames:c.settings.partnames||[],clock:c.settings.clock||{sites:{}},acct:c.settings.acct||{},qblists:c.settings.qblists||{},prefs:Object.assign({perJobHours:false},c.settings.prefs||{})});feedLoadQ();S.feed=feedPrune([...(c.settings.feed||[]),...feedMine]);
  snap.settings={prefs:docOf(S.prefs),price:docOf(S.price),book:docOf(S.book),billing:docOf(S.billing),partnames:docOf(S.partnames),clock:docOf(S.clock),acct:docOf(S.acct),qblists:docOf(S.qblists),emails:docOf(S.emails),plateai:docOf(S.plateai)};
  await applyPending();lsInit();S.offline=c.at;stack=[{v:home()}];anim=true;restorePlace();render();setTimeout(hashUnit,0);setSync('No signal. Showing your saved copy from '+new Date(c.at).toLocaleString('en-US',{weekday:'short',hour:'numeric',minute:'2-digit'})+'. Changes are kept on this phone and save when you reconnect.');return true}
@@ -1817,12 +1820,12 @@ function currentUnit(arr,id){
    so a copy swapped in by a live update is never missed (typing into the old copy would be lost). */
 let IXV=0;const IX={};const ix=(k,arr,id)=>{if(k==='u')return currentUnit(arr,id);if(id==null||id==='')return undefined;let m=IX[k];if(!m||m.arr!==arr||m.v!==IXV)m=IX[k]={arr,v:IXV,map:new Map(arr.map((o,i)=>[o.id,i]))};let i=m.map.get(id),o=i===undefined?undefined:arr[i];if(!o||o.id!==id){i=arr.findIndex(x=>x.id===id);o=i<0?undefined:arr[i];if(o)m.map.set(id,i);else m.map.delete(id)}return o};
 const GH={};const ghost=(k,id,o)=>GH[k+id]||(GH[k+id]={id,ghost:1,...o});
-const P=id=>ix('p',S.people,id)||(S.custs||[]).find(c=>c.id===id)||(id?ghost('p',id,{name:'Former teammate',role:'tech',email:'',phone:''}):undefined),L=id=>ix('l',S.locs,id)||(id?ghost('l',id,{name:'Removed customer',plan:{},addr:'',site:'',access:'',contact:''}):undefined),U=id=>ix('u',S.units,id)||(id?ghost('u',id,{tag:'Removed unit',type:'Other',loc:'',history:[],status:'Unknown',specs:{}}):undefined),WK=id=>ix('w',S.work,id);
-const me=()=>ix('p',S.people,S.me)||(S.custs||[]).find(c=>c.id===S.me),isCust=()=>!!me()&&me().role==='customer',isCustId=id=>(S.custs||[]).some(c=>c.id===id),custSite=p=>p&&p.perms&&p.perms.site&&L(p.perms.site)&&!L(p.perms.site).ghost?L(p.perms.site).name:'',role=()=>{if(S.mode==='sales'&&canSales())return 'sales';if(['tech','foreman','office'].includes(S.mode)&&S.me===S.real&&canMode(me()))return S.mode;const r=me().role;return r==='super'?'admin':r},boss=()=>role()==='admin'||role()==='foreman';
+const P=id=>ix('p',S.people,id)||(S.custs||[]).find(c=>c.id===id)||(S.sellers||[]).find(c=>c.id===id)||(id?ghost('p',id,{name:'Former teammate',role:'tech',email:'',phone:''}):undefined),L=id=>ix('l',S.locs,id)||(id?ghost('l',id,{name:'Removed customer',plan:{},addr:'',site:'',access:'',contact:''}):undefined),U=id=>ix('u',S.units,id)||(id?ghost('u',id,{tag:'Removed unit',type:'Other',loc:'',history:[],status:'Unknown',specs:{}}):undefined),WK=id=>ix('w',S.work,id);
+const me=()=>ix('p',S.people,S.me)||(S.custs||[]).find(c=>c.id===S.me)||(S.sellers||[]).find(c=>c.id===S.me),isSeller=()=>!!me()&&me().role==='sales',isCust=()=>!!me()&&me().role==='customer',isCustId=id=>(S.custs||[]).some(c=>c.id===id),custSite=p=>p&&p.perms&&p.perms.site&&L(p.perms.site)&&!L(p.perms.site).ghost?L(p.perms.site).name:'',role=()=>{if(S.mode==='sales'&&canSales())return 'sales';if(['tech','foreman','office'].includes(S.mode)&&S.me===S.real&&canMode(me()))return S.mode;const r=me().role;return r==='super'?'admin':r},boss=()=>role()==='admin'||role()==='foreman';
 /* Scheduling (board, schedule, adding and moving jobs): admins and foremen, plus accounting people who have it switched on. */
 const canSched=()=>boss()||(role()==='office'&&permOf(me(),'sched')===true);
 const lanePeople=()=>role()==='admin'||(role()==='office'&&canSched())?S.people.filter(worksJobs):!S.people.some(p=>p.crew===S.me)?S.people.filter(p=>p.id===S.me||p.role==='tech'||(p.role!=='foreman'&&worksJobs(p))):S.people.filter(p=>p.id===S.me||p.crew===S.me||(p.role!=='tech'&&p.role!=='foreman'&&worksJobs(p)));
-const roleName=r=>({sales:'Sales',super:'Owner',admin:'Admin',foreman:'Foreman',tech:'Tech',office:'Accounting',customer:'Customer',team:'Dunham HVAC'})[r]||'';
+const roleName=r=>({sales:'Sales agent',super:'Owner',admin:'Admin',foreman:'Foreman',tech:'Tech',office:'Accounting',customer:'Customer',team:'Dunham HVAC'})[r]||'';
 const pTitle=p=>!p?'':(S.prefs&&S.prefs.titles&&S.prefs.titles[p.id])||(p.it?'Admin and IT':p.role==='office'&&p.acct_admin?'Accounting admin':roleName(p.role));
 const fName=p=>p?String(p.name||'').split(' ')[0]:'';
 /* Who is on which page. Two people never change the same job, quote, site, unit or order at once: the first person on it can change it, and anyone who opens it after them can look until that person leaves.
@@ -1884,9 +1887,9 @@ function equipmentPanel(){
  if(!equipmentPreview())return vChat();
  return '<iframe id="customerEquipment" title="Customer equipment map and list" src="inventory.html?from=preview" style="display:block;width:100%;height:calc(100dvh - 242px);min-height:395px;border:0;background:white;border-radius:12px"></iframe>'
 }
-const tabsFor=()=>role()==='sales'?[['sales','Sales','board']]:role()==='customer'?customerTabs():role()==='office'?[['reports','Orders','bill'],...(canSched()?[['sched','Schedule','cal']]:[]),['parts','Parts','box'],['places','Locations','pin']]:role()==='admin'||role()==='foreman'?[['board','Board','board'],['sched','Schedule','cal'],['places','Locations','pin'],['parts','Parts','box'],['reports','Orders','bill']]
+const tabsFor=()=>role()==='sales'?(typeof fieldSales==='undefined'?[['sales','Sales','board']]:fieldSales.tabs()):role()==='customer'?customerTabs():role()==='office'?[['reports','Orders','bill'],...(canSched()?[['sched','Schedule','cal']]:[]),['parts','Parts','box'],['places','Locations','pin']]:role()==='admin'||role()==='foreman'?[['board','Board','board'],['sched','Schedule','cal'],['places','Locations','pin'],['parts','Parts','box'],['reports','Orders','bill']]
  :[['mine','My day','check'],['sched','Schedule','cal'],['places','Locations','pin'],['parts','Parts','box']];
-const NAMES={sales:'Sales',plan:'Map',parts:'Parts',walk:'Walk-through',team:'Team',edits:'Edit history',board:'Board',sched:'Schedule',places:'Locations',bills:'Invoices',mine:'My day',day:'Orders',reports:'Orders',quotes:'Quotes',quote:'Quote',work:'Job',survey:'Site survey',labels:'Labels',cut:'Cut calculator',tools:'Calculators',calc:'Calculator',duct:'Duct calculator',train:'Training',ureport:'Report',chat:'Messages',perms:'Who can do what',clock:'Time clock',clockout:'Clock out',eod:'End-of-day report',look:'Look'};
+const NAMES={sales:'Today',plan:'Map',parts:'Parts',walk:'Walk-through',team:'Team',edits:'Edit history',board:'Board',sched:'Schedule',places:'Locations',bills:'Invoices',mine:'My day',day:'Orders',reports:'Orders',quotes:'Quotes',quote:'Quote',work:'Job',survey:'Site survey',labels:'Labels',cut:'Cut calculator',tools:'Calculators',calc:'Calculator',duct:'Duct calculator',train:'Training',ureport:'Report',chat:'Messages',perms:'Who can do what',clock:'Time clock',clockout:'Clock out',eod:'End-of-day report',look:'Look'};
 /* Read marks are per person: r.readBy={[personId]:time}. An order with the old shared r.read true still reads as read for everyone. */
 const isRead=r=>!!(r&&(r.read===true||(r.readBy&&typeof r.readBy==='object'&&r.readBy[S.me])));
 let readT=null;
@@ -2859,7 +2862,7 @@ function fsMeDot(lm,k){const at=fsMeAt||(locShare()?locMine:null);if(!(ui.fsMe||
    It needs the live_loc table from _server/db/live_loc.sql. Until that is in the database, sharing stays quiet and nothing shows. */
 const LOC_FRESH=5*60*1000,LOC_EVERY=45*1000,LOC_OK='dunham-loc-ok';
 let locW=null,locMine=null,locSent={at:0,lat:0,lng:0},locCh=null,locT=0,locMissing=0,locLoaded=0,locPaintT=0;const teamLoc={};
-const locOn=()=>!!S.me&&!S.demo&&!!sb&&!viewing()&&!!role()&&role()!=='customer'&&S.prefs.liveLoc!==false&&!locMissing;
+const locOn=()=>!!S.me&&!S.demo&&!!sb&&!viewing()&&!!role()&&role()!=='customer'&&!isSeller()&&S.prefs.liveLoc!==false&&!locMissing;
 const locOk=()=>{try{return localStorage.getItem(LOC_OK)==='1'}catch(e){return false}};
 const locShare=()=>locOn()&&locOk()&&'geolocation' in navigator;
 /* The demo shows two sample workers at the sample plant so the map and board can be tried. */
@@ -7685,7 +7688,7 @@ function vTeam(){
  <div class="f">Pricing and finding parts</div><div class="row">${S.people.map(p=>B('pplPref',esc(fName(p)),'chip'+(priceBy().includes(p)?' on':''),'priceBy|'+p.id)).join('')}</div></div>
  <div class="card"><h2>Hours</h2><label class="check"><input id="pclk" type="checkbox" data-pref="clock"${clockOn()?' checked':''}>Use clock in and out</label><div class="meta">Off: nobody clocks in. Hours are typed on the order with quick buttons, rounded however you pay. On: techs clock in and out at each job site, checked by location, and send the report before clocking out. Hours fill in, rounded up to the half hour.</div><label class="check"><input id="pjh" type="checkbox" data-pref="perJobHours"${perJob()?' checked':''}>Ask for hours on each job</label><div class="meta">Off: techs put their hours on the order, and they are split across the jobs in it. Turn it on when people do 3 or more jobs a day.</div></div>
  <div class="card"><h2>Where people are</h2><label class="check"><input id="pll" type="checkbox" data-pref="liveLoc"${S.prefs.liveLoc!==false?' checked':''}>Show where workers are while the app is open</label><div class="meta">Everyone on the team sees each other on the site maps and the board. Each person gets a notice first. Only their latest spot is kept, never a history, and customers can’t see it.${locMissing?' It is not switched on in the database yet, so nobody shows for now.':''}</div></div>
- ${r2Card()}<div class="card"><h2>Add someone</h2><input id="tn" placeholder="Full name" aria-label="Full name"><input id="te" type="email" placeholder="Email" aria-label="Email"><input id="tp" type="tel" placeholder="Phone" aria-label="Phone">
+ ${r2Card()}${canSales()==='manager'?'<div class="card"><h2>Sales agents</h2><div class="meta">Add them in Sales: Menu, My mode, Sales, then More and Team. They see leads only, never jobs or prices.'+((S.sellers||[]).length?' Now: '+S.sellers.map(p=>esc(p.name)).join(', ')+'.':'')+'</div></div>':''}<div class="card"><h2>Add someone</h2><input id="tn" placeholder="Full name" aria-label="Full name"><input id="te" type="email" placeholder="Email" aria-label="Email"><input id="tp" type="tel" placeholder="Phone" aria-label="Phone">
  <div class="row" style="flex-wrap:nowrap"><select id="tr" aria-label="Role"><option value="tech">Tech</option><option value="foreman">Foreman</option><option value="office">Accounting</option><option value="office-admin">Accounting admin</option><option value="admin">Admin</option><option value="customer">Customer (messages only)</option></select><select id="tc" aria-label="Crew"><option value="">No crew</option>${foremen.map(f=>`<option value="${f.id}">Crew of ${esc(f.name)}</option>`).join('')}</select></div>
  <select id="tsite" aria-label="Customer site"><option value="">Customer site (only for a customer)</option>${S.locs.filter(l=>!l.archived).map(l=>`<option value="${l.id}">${esc(l.name)}</option>`).join('')}</select><div class="meta">A customer signs in only to message. They see the chats you add them to and nothing else.</div>
  ${msg?`<div class="err">${msg}</div>`:''}${B('addPerson','Add','primary')}</div>
@@ -7714,14 +7717,14 @@ function vPerms(a){
  ${boss_(sel)?`<div class="hint">${sel.role==='super'?'The owner':'Admins'} can do everything a foreman or tech can, and more. To limit what ${esc(fName(sel))} can do, change their role on the Team page.</div>${opts.length?`<div class="permlist">${opts.map(pmRow).join('')}</div>`:''}`:`${ROLE_CAN[sel.role]?`<div class="meta" style="margin:6px 0 2px">${ROLE_CAN[sel.role]}</div>`:''}<div class="permlist">${opts.map(pmRow).join('')}</div>`}
  </div>`;
 }
-function shMenu(){const real=P(S.real),it=real&&real.it,md=!it&&(canMode(real)||canSales());let th='auto';try{const t=localStorage.getItem('dunham-theme');if(t==='light'||t==='dark')th=t}catch(_){}
+function shMenu(){const real=P(S.real),it=real&&real.it,md=!it&&(canMode(real)||!!canSales());let th='auto';try{const t=localStorage.getItem('dunham-theme');if(t==='light'||t==='dark')th=t}catch(_){}
  const row=(a,ic,t,sub,v='')=>`<button type="button" class="mrow" data-a="${a}" data-v="${esc(v)}"><span class="mic" aria-hidden="true">${ic}</span><span><b>${t}</b>${sub?`<br><span class="meta">${sub}</span>`:''}</span></button>`;
- if(isCust())return `<div class="wtop"><div><h1>Menu</h1><div class="meta">${esc(me().name)}${custSite(me())?' · '+esc(custSite(me())):''}</div></div>${B('close','Close','ghost')}</div><div class="meta">You can message the Dunham HVAC team here. Only the people in each chat see it.</div>
+ if(isCust()||isSeller())return `<div class="wtop"><div><h1>Menu</h1><div class="meta">${esc(me().name)}${isSeller()?' · Sales agent':custSite(me())?' · '+esc(custSite(me())):''}</div></div>${B('close','Close','ghost')}</div>${isSeller()?'':'<div class="meta">You can message the Dunham HVAC team here. Only the people in each chat see it.</div>'}
  <div class="f" style="margin-top:12px">Screen</div><div class="segsm" role="tablist">${[['auto','Auto'],['light','Light'],['dark','Dark']].map(([k,t])=>B('theme',t,th===k?'on':'',k)).join('')}</div>
  <div class="f" style="margin-top:12px">Corners</div><div class="segsm" role="tablist">${[['round','Rounded'],['square','Square']].map(([k,t])=>B('look',t,(window.getLook&&window.getLook()===k)?'on':'',k)).join('')}</div>
  <div class="row" style="margin-top:16px">${S.demo?B('viewas','Back to me','grow',S.real):viewing()?B('backme','Back to me','grow'):B('pwChange','Change password','grow')+B('signout','Sign out','grow')}</div>`;
  return `<div class="wtop"><div><h1>Menu</h1><div class="meta">${esc(me().name)} · ${esc(pTitle(me()))}</div></div>${B('close','Close','ghost')}</div>
- ${reviewBox()}<div class="mlist">${row('train','<b>?</b>','Training','How to use the app')}${row('lookPage','<b>◧</b>','Look','Rounded or square, light or dark')}${row('tcHub','<b>±</b>','Calculators','Charge, belts, wire, gas and more')}${row('contacts',I.phone,'Phone list','Call or text the team')}${acctAdmin()&&clockOn()?row('clockPage','<b>⏱</b>','Time clock','Who is on, bypass codes, fix times'):''}${it?row('viewpick',I.board,S.me!==S.real?(S.demo?'Acting as ':'Viewing as ')+esc(me().name.split(' ')[0]):'Mode: '+esc(roleLabel()),'See the app the way each person does'):''}${md?row('viewpick',I.board,'Mode: '+esc(roleLabel()),'Work as a tech or foreman on your own jobs'):''}${qbOwner()?row('qblink',I.clip,'QuickBooks link','Only you can see this'):''}${acctAdmin()&&!S.demo?row('emGo',I.clip,'Customer emails',emCfg().on?'On for '+Object.keys(emCfg().locs).length+' customers':'Off. Nothing is sent'):''}${acctAdmin()&&!S.demo?row('paiGo','<b>⌗</b>','Nameplate reader',paiCfg().on?(ui.paiSt&&ui.paiSt.ready?'On, up to '+money(paiCfg().cap)+' a month':'On, but not set up yet'):'Off. The phone reads plates'):''}${role()==='admin'&&!viewing()?row('team',I.clip,'Team','People and sign-ins')+row('permsGo',I.check,'Who can do what','Pick what each person is allowed to do'):''}</div>
+ ${reviewBox()}<div class="mlist">${row('train','<b>?</b>','Training','How to use the app')}${row('lookPage','<b>◧</b>','Look','Rounded or square, light or dark')}${row('tcHub','<b>±</b>','Calculators','Charge, belts, wire, gas and more')}${row('contacts',I.phone,'Phone list','Call or text the team')}${acctAdmin()&&clockOn()?row('clockPage','<b>⏱</b>','Time clock','Who is on, bypass codes, fix times'):''}${it?row('viewpick',I.board,S.me!==S.real?(S.demo?'Acting as ':'Viewing as ')+esc(me().name.split(' ')[0]):'Mode: '+esc(roleLabel()),'See the app the way each person does'):''}${md?row('viewpick',I.board,'Mode: '+esc(roleLabel()),canMode(real)?'Work as a tech or foreman on your own jobs':'Switch between your job and Sales'):''}${qbOwner()?row('qblink',I.clip,'QuickBooks link','Only you can see this'):''}${acctAdmin()&&!S.demo?row('emGo',I.clip,'Customer emails',emCfg().on?'On for '+Object.keys(emCfg().locs).length+' customers':'Off. Nothing is sent'):''}${acctAdmin()&&!S.demo?row('paiGo','<b>⌗</b>','Nameplate reader',paiCfg().on?(ui.paiSt&&ui.paiSt.ready?'On, up to '+money(paiCfg().cap)+' a month':'On, but not set up yet'):'Off. The phone reads plates'):''}${role()==='admin'&&!viewing()?row('team',I.clip,'Team','People and sign-ins')+row('permsGo',I.check,'Who can do what','Pick what each person is allowed to do'):''}</div>
  <div class="f" style="margin-top:12px">Screen</div><div class="segsm" role="tablist">${[['auto','Auto'],['light','Light'],['dark','Dark']].map(([k,t])=>B('theme',t,th===k?'on':'',k)).join('')}</div>
  <div class="row" style="margin-top:16px">${S.demo?B('exitdemo','Exit demo','grow'):viewing()?B('backme','Back to me','grow'):B('pwChange','Change password','grow')+B('signout','Sign out','grow')}</div>`}
 function vLook(){const cur=window.getLook?window.getLook():'round';let th='auto';try{const t=localStorage.getItem('dunham-theme');if(t==='light'||t==='dark')th=t}catch(_){}
@@ -8165,6 +8168,7 @@ const SAME=(a,b)=>a.nodeType===b.nodeType&&(a.nodeType!==1||(a.tagName===b.tagNa
 function morphNode(a,b){
  if(a.nodeType!==1){if(a.data!==b.data)a.data=b.data;return}
  if(a.id==='fsmap'&&b.id==='fsmap'&&a._fsMap&&a.getAttribute('data-k')===b.getAttribute('data-k'))return;
+ if(a.id==='slMap'&&b.id==='slMap')return;
  if(a.id==='bpmap'||a.id==='fsmap'||b.hasAttribute('data-fresh')){a.replaceWith(b);return}
  for(const at of [...b.attributes])if(a.getAttribute(at.name)!==at.value)a.setAttribute(at.name,at.value);
  for(const at of [...a.attributes])if(!b.hasAttribute(at.name)&&!(a.tagName==='DETAILS'&&at.name==='open'))a.removeAttribute(at.name);
@@ -8323,8 +8327,8 @@ async function boot(){
  const qr=qbReturn();stack=[{v:home()}];anim=true;restorePlace();if(qr==='connect'&&acctAdmin()){stack=[{v:'reports'}];ui.ot='books'}render();live();cacheSoon();booting=false;hashUnit();hashRq();chatLoad();setTimeout(photoMove,8000);window.lookFromAccount&&window.lookFromAccount();
 }
 function shViewAs(){if(S.demo)return demoAccountList();
- const modes=[['admin','Admin','Board, schedule, invoices, team. Everything.'],['foreman','Foreman','Assign work, run the schedule, make reports.'],['tech','Tech','Your jobs, check units, send reports.'],['office','Accounting','Verify invoices and change prices.']];
- if(canSales())modes.push(['sales','Sales','Leads, follow-ups and assessment estimates.']);
+ const modes=!canMode(P(S.real))&&canSales()?[['admin','My usual screens','Your jobs and everything else in Field.']]:[['admin','Admin','Board, schedule, invoices, team. Everything.'],['foreman','Foreman','Assign work, run the schedule, make reports.'],['tech','Tech','Your jobs, check units, send reports.'],['office','Accounting','Verify invoices and change prices.']];
+ if(canSales())modes.push(['sales','Sales','Leads, calls, texts, email and door knocking routes.']);
  const curMode=(viewing()||(S.real&&S.me!==S.real))?'':(S.mode||'admin');
  const groups=[['super','Owner'],['admin','Admin'],['foreman','Foreman'],['tech','Tech'],['office','Accounting']],va=S.demo||!!(P(S.real)||{}).it;
  return `<h1>My mode</h1><div class="meta">Work as any role. ${S.demo?'This is the demo, so nothing is saved.':'Everything you do here is real and saved as you.'}</div>
@@ -9700,7 +9704,7 @@ function dayClick(a,v){switch(a){
  }return 0}
 
 /* ===== Small touches ===== */
-function navBadge(k){let n=0;if(k==='chat')n=chUnreadAll();else if(k==='parts'&&(boss()||role()==='office'))n=S.partreq.filter(r=>r.status==='requested'||r.status==='ready').length;else if(k==='mine')n=S.work.filter(w=>w.who===S.me&&w.status!=='done'&&w.date<=today()).length;else if(k==='board'||k==='sched'&&role()==='office')n=S.work.filter(w=>!w.who&&w.status!=='done'&&w.date<=today()).length;else if(k==='reports')n=unread()+lateInvs().length;return n?`<span class="nb">${n>99?'99+':n}</span>`:''}
+function navBadge(k){let n=0;if(role()==='sales'&&typeof fieldSales!=='undefined'){n=fieldSales.badge(k);return n?`<span class="nb">${n>99?'99+':n}</span>`:''}if(k==='chat')n=chUnreadAll();else if(k==='parts'&&(boss()||role()==='office'))n=S.partreq.filter(r=>r.status==='requested'||r.status==='ready').length;else if(k==='mine')n=S.work.filter(w=>w.who===S.me&&w.status!=='done'&&w.date<=today()).length;else if(k==='board'||k==='sched'&&role()==='office')n=S.work.filter(w=>!w.who&&w.status!=='done'&&w.date<=today()).length;else if(k==='reports')n=unread()+lateInvs().length;return n?`<span class="nb">${n>99?'99+':n}</span>`:''}
 const HAPT=/^(res|wres|rjr|complete|odone|catPick|dgSt|bulkSave|sendRep|qtAdd|wtAdd|setWho|bkWho|nx|rhq)$/;
 const ENTER={'qt-':['qtAdd',1],'wta-':['wtAdd',1],'pqnote':['pqNote'],'dgsymx':['dgSymAdd'],'dgaddx':['dgAdd'],'pn':['addPart'],'qx-part':['qxpart'],'qo-name':['qoAdd'],'qo-h':['qoAdd'],'ucv':null};
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&e.target.dataset&&e.target.dataset.chin&&matchMedia('(pointer:fine)').matches){e.preventDefault();const b=document.querySelector('[data-a="chatSend"]');if(b)b.click();return}if(e.key!=='Enter'||e.target.tagName!=='INPUT'||e.isComposing)return;const id=e.target.id||'';for(const k in ENTER){const m=ENTER[k];if(!m)continue;if(id===k||(m[1]&&id.startsWith(k))){const sel=m[1]?`[data-a="${m[0]}"][data-v="${id.slice(k.length)}"]`:`[data-a="${m[0]}"]`;const b=document.querySelector(sel);if(b){e.preventDefault();b.click()}return}}});
@@ -10510,10 +10514,10 @@ function render_(){
  IXV++;
  if(!S.me||!me())return;
  {const rk=S.me+'|'+role()+'|'+(me().acct_admin?1:0)+(me().it?1:0)+'|'+(viewing()?1:0);if(ui.rk&&ui.rk!==rk){ui.wsel=[];ui.bkDel=false;if(sheet&&sheet.k==='bulk')sheet=null}ui.rk=rk}
- if(!isCust()&&Date.now()-(ui.autoT||0)>6e4){ui.autoT=Date.now();try{track();if(autoSched())track(1)}catch(e){console.error(e)}}
+ if(!isCust()&&!isSeller()&&Date.now()-(ui.autoT||0)>6e4){ui.autoT=Date.now();try{track();if(autoSched())track(1)}catch(e){console.error(e)}}
  if(typeof fieldSales!=='undefined'&&role()!=='sales')fieldSales.reset();
  const tabs=tabsFor();
- if(![...tabs.map(t=>t[0]),'work','place','plan','team','day','walk','quotes','quote','parts','edits','survey','labels','cut','duct','train','ureport','chat','perms','tools','calc','clock','clockout','eod','look'].includes(cur().v)||!tabs.some(t=>t[0]===stack[0].v))stack=[{v:home()}];
+ if(![...tabs.map(t=>t[0]),'work','place','plan','team','day','walk','quotes','quote','parts','edits','survey','labels','cut','duct','train','ureport','chat','perms','tools','calc','clock','clockout','eod','look',...(role()==='sales'&&typeof fieldSales!=='undefined'?fieldSales.views:[])].includes(cur().v)||!tabs.some(t=>t[0]===stack[0].v))stack=[{v:home()}];
  const c=cur();
  if(sheet&&sheet.k==='unit'&&!S.units.some(o=>o.id===sheet.id))sheet=null;
  /* Full-screen map: hide the app header and tabs. Leaving it puts the inline designer back the way it was. */
@@ -10521,12 +10525,12 @@ function render_(){
  document.documentElement.classList.toggle('fslock',c.v==='plan');
  document.body.classList.toggle('fsmode',c.v==='plan');
  const real=P(S.real);
- whoEl.innerHTML=(isCust()?'':B('search',(I.search||'')+'<span class="hl">Search</span>','icon ghost hcontacts'))+(chatOn()&&!isCust()?B('chats',chIcon+'<span class="hl">Chat</span>'+(chUnreadAll()?`<span class="nb">${chUnreadAll()>99?'99+':chUnreadAll()}</span>`:''),'icon ghost hcontacts'):'')+(real&&real.it&&S.me!==S.real?B('viewpick',(S.demo?'As ':'Viewing ')+esc(me().name.split(' ')[0]),'chip on'):'')+B('hmenu','<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span class="hl">Menu</span>','icon ghost hcontacts');
+ whoEl.innerHTML=(isCust()||role()==='sales'?'':B('search',(I.search||'')+'<span class="hl">Search</span>','icon ghost hcontacts'))+(chatOn()&&!isCust()&&!isSeller()?B('chats',chIcon+'<span class="hl">Chat</span>'+(chUnreadAll()?`<span class="nb">${chUnreadAll()>99?'99+':chUnreadAll()}</span>`:''),'icon ghost hcontacts'):'')+(real&&real.it&&S.me!==S.real?B('viewpick',(S.demo?'As ':'Viewing ')+esc(me().name.split(' ')[0]),'chip on'):'')+B('hmenu','<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span class="hl">Menu</span>','icon ghost hcontacts');
  const sy=document.getElementById('sync');if(S.demo)sy.innerHTML=`<div class="hint" style="margin-top:6px;background:var(--warn-soft);color:var(--warn)">${B('viewpick','Demo accounts','ghost sm')} · Sample data only${S.me!==S.real?' · acting as '+esc(me().name.split(' ')[0]):''}</div>`;else if(viewing())sy.innerHTML=`<div class="hint" style="margin-top:6px">Viewing as ${esc(me().name)} (${roleName(me().role)}). View only: nothing you tap is saved. <button type="button" class="ghost" data-a="backme">Back to me</button></div>`;else if(sy.querySelector('[data-a=backme]'))sy.innerHTML='';
  patch(navEl,'<div class="tabsin">'+tabs.map(([k,t,i])=>`<button type="button" class="tab${stack[0].v===k?' on':''}" data-a="tab" data-v="${k}"${stack[0].v===k?' aria-current="page"':''}>${I[i]}${t}${navBadge(k)}</button>`).join('')+'</div>');
  const prev=stack[stack.length-2];
- const body={sales:()=>typeof fieldSales==='undefined'?'<div class="card">Sales could not load. Reconnect and refresh.</div>':fieldSales.page(),equipment:equipmentPanel,parts:vParts,quotes:vQuotes,quote:()=>vQuote(c.a)+edLink('quotes',c.a),walk:()=>vWalk(c.a),team:vTeam,edits:()=>vEdits(c.a),reports:vReports,board:vBoard,sched:vSched,places:vPlaces,bills:vBills,mine:vMine,day:vDay,work:()=>vWork(c.a)+edLink('work',c.a),place:()=>vPlace(c.a)+edLink('locs',c.a),survey:()=>vSurvey(c.a),labels:()=>vLabels(c.a),cut:()=>vCut(c.a),tools:()=>vTools(),calc:()=>vCalc(c.a),duct:()=>vDuct(),train:()=>vTrain(),ureport:()=>vReport(c.a),chat:()=>vChat(c.a),perms:()=>vPerms(c.a),plan:()=>vPlan(c.a),clock:vClock,clockout:vClockOut,eod:vEod,look:vLook}[c.v]();
- patch(pageEl,(prev&&c.v!=='plan'?`<button type="button" class="backbtn" data-a="back">${I.back}${prev.v==='place'?esc(L(prev.a).name):NAMES[prev.v]}</button>`:'')+locBar()+body);
+ const body=typeof fieldSales!=='undefined'&&role()==='sales'&&fieldSales.views.includes(c.v)?fieldSales.page(c.v,c.a):{sales:()=>'<div class="card">Sales could not load. Reconnect and refresh.</div>',equipment:equipmentPanel,parts:vParts,quotes:vQuotes,quote:()=>vQuote(c.a)+edLink('quotes',c.a),walk:()=>vWalk(c.a),team:vTeam,edits:()=>vEdits(c.a),reports:vReports,board:vBoard,sched:vSched,places:vPlaces,bills:vBills,mine:vMine,day:vDay,work:()=>vWork(c.a)+edLink('work',c.a),place:()=>vPlace(c.a)+edLink('locs',c.a),survey:()=>vSurvey(c.a),labels:()=>vLabels(c.a),cut:()=>vCut(c.a),tools:()=>vTools(),calc:()=>vCalc(c.a),duct:()=>vDuct(),train:()=>vTrain(),ureport:()=>vReport(c.a),chat:()=>vChat(c.a),perms:()=>vPerms(c.a),plan:()=>vPlan(c.a),clock:vClock,clockout:vClockOut,eod:vEod,look:vLook}[c.v]();
+ patch(pageEl,(prev&&c.v!=='plan'?`<button type="button" class="backbtn" data-a="back">${I.back}${prev.v==='place'?esc(L(prev.a).name):NAMES[prev.v]||(typeof fieldSales!=='undefined'&&fieldSales.NAME[prev.v])||'Back'}</button>`:'')+locBar()+body);
  for(const btn of pageEl.querySelectorAll('.segrow [data-a=ot],.segsm [data-a=bmode],[data-a=range]'))btn.setAttribute('aria-pressed',String(btn.classList.contains('on')));
  mountMap();fsMount();
  screenTransition(c,tabs);
@@ -10593,7 +10597,7 @@ if(a==='chatLeave'){if(viewing())return;if(!confirm('Leave this chat? You will s
  if(a==='demo'&&!S.me){enterDemo();return}
  if(a==='goDemo'||a==='demo'){if(S.demo){toast('You are in the demo now');return}try{history.replaceState(null,'',location.pathname+'#demo')}catch(e){}location.reload();return}
  if(a==='exitdemo'){try{history.replaceState(null,'',location.pathname)}catch(e){}location.reload();return}
- if(a==='mymode'){if(S.demo||!['admin','tech','foreman','office','sales'].includes(v)||(v==='sales'&&!canSales()))return;const was=viewing();S.mode=v==='admin'?null:v;try{v==='sales'?void 0:v==='admin'?localStorage.removeItem('dunham-mode'):localStorage.setItem('dunham-mode',v)}catch(e){}if(was){location.reload();return}S.me=S.real;sheet=null;stack=[{v:home()}];anim=true;msg='';scrollTo(0,0);toast('Mode: '+roleLabel());render();return}
+ if(a==='mymode'){if(S.demo||!['admin','tech','foreman','office','sales'].includes(v)||(v==='sales'&&!canSales())||(['tech','foreman','office'].includes(v)&&!canMode(P(S.real))))return;const was=viewing();S.mode=v==='admin'?null:v;try{v==='sales'?sessionStorage.setItem('dunham-sales','1'):sessionStorage.removeItem('dunham-sales');v==='sales'?void 0:v==='admin'?localStorage.removeItem('dunham-mode'):localStorage.setItem('dunham-mode',v)}catch(e){}if(was){location.reload();return}S.me=S.real;sheet=null;stack=[{v:home()}];anim=true;msg='';scrollTo(0,0);toast('Mode: '+roleLabel());render();return}
  if(a==='home'){stack=[{v:home()}];sheet=null;render();return}
  if(a==='viewpick'){sheet={k:'viewas',fresh:1};render();return}
  if(a==='viewas'){if(S.demo&&!demoAllowed(v))return;if(!S.demo&&v!==S.real&&!(P(S.real)||{}).it){render();return}if(S.demo&&isCustId(v)&&!demoCust){toast('The customer view is only for Daniel, Sarah and Mark.');render();return}if(v===S.real&&!S.demo){ui.toMe=1;location.reload();return}if(S.demo)try{track()}catch(_){}S.me=v;sheet=null;stack=[{v:home()}];anim=true;msg='';scrollTo(0,0);render();return}
