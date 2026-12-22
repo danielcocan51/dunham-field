@@ -15,8 +15,8 @@ Everything that can send (texts, email, browser calls, AI replies) is off until 
 1. Run `migration.sql`. The app that is live now keeps working with it.
 2. Deploy `sales`. Run `cron.sql`: it makes the timer's key inside Vault and starts the timer.
 3. Bump the build number in `index.html`, merge to main, check the live app.
-4. As a manager run `sales_new_form_key()`, put the key in `wordpress/dunham-field-leads/key.php` (never committed), zip the folder, upload and turn on the plugin.
-5. Update the website privacy wording (below). Turn on "Website forms become leads". Send one test form.
+4. Zip `wordpress/dunham-field-leads`, install and turn on the plugin. The website makes its own key. Open `/?dunham-field-link=1` on the website and save the fingerprint shown as `form_key` in `sales_settings`.
+5. Turn on "Website forms become leads". Turning on the plugin sends one marked test, which shows under Website forms.
 
 To go back: revert the merge, turn off the plugin, and remove the timer. The new tables can stay.
 
@@ -27,10 +27,9 @@ Sales, More, Settings shows the steps and the addresses to paste. Only secrets a
 - Email: `RESEND_API_KEY`, `SALES_FROM_EMAIL`, `RESEND_WEBHOOK_SECRET`
 - AI replies: `ANTHROPIC_API_KEY`
 
-## Privacy wording to add to the website
-> When you send a form on this site, we also save what you wrote in our own customer system so we can answer you and keep track of your request. Only our team can see it. We do not sell it. Ask us any time to delete it.
-
-It replaces the sentence that says the website keeps no copy.
+## Privacy wording
+The plugin changes the privacy page itself: "The website itself doesn't keep a copy." becomes
+> We also save what you send in our own customer system, hosted by Supabase, so we can answer you and keep track of your request. Only our team uses it.
 
 ## Tests
 All of them use a practice database and made-up companies. `test/db-test.mjs`, `server-test.mjs`, `logic-test.mjs`, `tools-test.cjs`, `plugin-test.php`, and `ui-test.cjs <lead|agent|routes|manage|roles>` in a real browser.
