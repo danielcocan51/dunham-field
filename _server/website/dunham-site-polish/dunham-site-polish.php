@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Dunham Site Polish
  * Description: Small speed, layout and readability fixes for the public Dunham HVAC pages. The site's own files are not changed: turn this off and every page is exactly as it was.
- * Version: 1.0.4
+ * Version: 1.0.5
  * Author: Dunham HVAC
  * Requires PHP: 7.4
  */
@@ -29,6 +29,7 @@ function dsp_nws($html) {
   $n = preg_replace('~getJSON\("https://geocoding-api\.open-meteo\.com[^"]*"\s*\+\s*encodeURIComponent\(v\.split\(","\)\[0\]\)\)~', 'dspCity(v)', (string) $n, 1, $c);
   $js = @file_get_contents(__DIR__ . '/wx.js');
   if (!$n || !$js || $a + $b + $c !== 3) { return $html; }
+  $n = str_replace(['pr >= 20 ? pr + "% rain" : dw.t', '"Rain is likely "'], ['pr >= 20 ? pr + (dw.i === "snow" ? "% snow" : "% rain") : dw.t', '(d.weather_code[rainDay].i === "snow" ? "Snow" : "Rain") + " is likely "'], $n);
   // A saved place outside the United States has no forecast here: go back to the first place instead of failing for good.
   $n = str_replace('document.documentElement.classList.add("dsp-wx-off");', 'if (window.dspUS) { window.dspUS = 0; if (loc !== DEFAULT_LOC) { loc = DEFAULT_LOC; saveLoc(loc); setTimeout(refresh, 50); return; } } document.documentElement.classList.add("dsp-wx-off");', $n);
   $n = str_replace(['/open-meteo/.test(url) ? 12000 : 7000', '- Forecast: Open-Meteo', 'Place search: Open-Meteo geocoding /', 'so try a city name or a ZIP code.'], ['7000', '- Forecast: U.S. National Weather Service', 'Place search:', 'so try a city and state or a ZIP code.'], $n);
