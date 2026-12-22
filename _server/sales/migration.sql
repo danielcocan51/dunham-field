@@ -37,7 +37,7 @@ create table public.sales_settings (id int primary key default 1 check (id = 1),
 insert into public.sales_settings(id) values (1);
 create function public.sales_cfg() returns jsonb language sql stable security definer set search_path to '' as $$
   select '{"owner_days":30,"owner_touch":false,"self_claim":true,"claim_max":60,"agent_prices":false,"web_owner":"open",
-    "web_on":false,"text_on":false,"email_on":false,"call_on":false,"ai_on":false,"ai_model":"claude-opus-5-6",
+    "web_on":false,"text_on":false,"email_on":false,"call_on":false,"ai_on":false,"ai_model":"claude-haiku-5-5",
     "ai":{"info":"draft","quote":"draft","booking":"draft","followup":"draft","other":"draft"},"ai_about":"",
     "test_mode":true,"test_to":[],"text_day_max":100,"email_day_max":100,"dial_start":9,"dial_end":18,"dial_tries":3,
     "postal":"","from_name":"Dunham HVAC","reply_to":"","contract_lead_days":60}'::jsonb
