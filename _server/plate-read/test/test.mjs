@@ -161,5 +161,18 @@ d = fakeDb();
 r = await lookupSpecs({ cfg: on, ready: true, make: "Trane", model: "4TTR4036L1000AA", pid: "p1", db: d, call: lcaller([structuredClone(look)]), force: MODELS.second });
 eq([calls[0].model, d.rows[0].kind, Object.keys(d.cache).length], [MODELS.second, "compare", 0], "compare runs the named model and caches nothing");
 
+// Equipment types (Daniel, Dec 22: "Make sure it works with exhaust fans and other things")
+{
+  const { kindOf, asksFor, lookFieldsFor, kindNote } = await import("../logic.mjs");
+  eq([kindOf("Exhaust fan"), kindOf("exhaust fan<script>"), kindOf("")], ["Exhaust fan", "", ""], "only Field's own types");
+  eq([asksFor("Exhaust fan").includes("compressor_plate"), asksFor("Exhaust fan").includes("blower_motor_plate"), asksFor("Exhaust fan").includes("belt_and_pulleys"), asksFor("Rooftop unit").includes("compressor_plate"), asksFor("Air handler").includes("compressor_plate")], [false, true, true, true, false], "a fan is never asked for a compressor photo");
+  eq([lookFieldsFor("Exhaust fan").includes("tons"), lookFieldsFor("Exhaust fan").includes("bmHp"), lookFieldsFor("Exhaust fan").includes("belt"), lookFieldsFor("Furnace").includes("eff")], [false, true, true, true], "a fan's lookup is motor, belt and electrical");
+  ok(/exhaust fan/.test(kindNote("Exhaust fan")) && /no refrigerant/.test(kindNote("Exhaust fan")) && /belt/.test(kindNote("Exhaust fan")) && kindNote("") === "", "the read says what the equipment is");
+  const calls = [];
+  const db2 = { spentThisMonth: async () => 0, countToday: async () => 0, log: async () => {} };
+  const r = await readPlate({ cfg: { on: true, cap: 5, second: false }, ready: true, kind: "Exhaust fan", photos: [{ media: "image/jpeg", data: "x" }], pid: "p", db: db2,
+    call: async (m, ph, sk, kind) => { calls.push(kind); return { usage: {}, json: { photos: [{ n: 1, shows: "blower_motor_plate", other_unit: false }], fields: [{ field: "model", value: "165 ACRUH", photo: 1, unsure: false }, { field: "serial", value: "S1", photo: 1, unsure: false }, { field: "bmHp", value: "1/2", photo: 1, unsure: false }, { field: "ref", value: "R-22", photo: 1, unsure: false }], need: [{ photo: "compressor_plate", why: "x" }, { photo: "belt_and_pulleys", why: "belt size" }], readable: true } }; } });
+  eq([calls[0], r.fields.map((f) => f.k).join(), r.need.map((a) => a.photo).join()], ["Exhaust fan", "model,serial,bmHp", "belt_and_pulleys"], "a fan read: no refrigerant, no compressor ask, belt ask kept");
+}
 console.log(`${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

@@ -7659,11 +7659,11 @@ const paiOnForMe=()=>{const st=paiMine(ui.paiSt);return !!(st&&st.ready&&st.on)}
 function paiPhoto(src){return new Promise((ok,no)=>{const im=new Image();if(isR2(src))im.crossOrigin='anonymous';im.onload=()=>{try{const W=im.naturalWidth,H=im.naturalHeight,k=Math.min(1,1568/Math.max(W,H)),c=document.createElement('canvas');c.width=Math.round(W*k);c.height=Math.round(H*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);ok({media:'image/jpeg',data:c.toDataURL('image/jpeg',.85).split(',')[1]})}catch(e){no(e)}};im.onerror=()=>no(new Error('photo'));im.src=src})}
 const paiGone=d=>{if(d.error==='not_set_up'||d.error==='off')ui.paiSt=Object.assign({},ui.paiSt||{},{ready:d.error!=='not_set_up',on:d.error!=='off'})};
 /* Used by the equipment review. Every photo of the unit in one read (up to 8). Returns {photos, fields, need} or {error}; never throws. */
-async function paiRead(srcs,skip){try{const photos=[];for(const s of srcs.slice(0,8))photos.push(await paiPhoto(s));
- const {status,d}=await paiCall({action:'read',photos,skip:skip||[],trial:!!ui.paiTry});if(status===200&&d.ok)return {photos:d.photos||[],fields:d.fields||[],need:d.need||[],model:d.model};
+async function paiRead(srcs,skip,kind){try{const photos=[];for(const s of srcs.slice(0,8))photos.push(await paiPhoto(s));
+ const {status,d}=await paiCall({action:'read',photos,skip:skip||[],kind:kind||'',trial:!!ui.paiTry});if(status===200&&d.ok)return {photos:d.photos||[],fields:d.fields||[],need:d.need||[],model:d.model};
  paiGone(d);return {error:d.error||'failed'}}catch(e){return {error:'failed'}}}
 /* The maker's spec for one model, from the web. Returns {specs, found, cached} or {error}; never throws. */
-async function paiSpecs(make,model){try{const {status,d}=await paiCall({action:'specs',make:make||'',model,trial:!!ui.paiTry});if(status===200&&d.ok)return {specs:d.specs||[],found:d.found,cached:d.cached};paiGone(d);return {error:d.error||'failed'}}catch(e){return {error:'failed'}}}
+async function paiSpecs(make,model,kind){try{const {status,d}=await paiCall({action:'specs',make:make||'',model,kind:kind||'',trial:!!ui.paiTry});if(status===200&&d.ok)return {specs:d.specs||[],found:d.found,cached:d.cached};paiGone(d);return {error:d.error||'failed'}}catch(e){return {error:'failed'}}}
 const PAI_KIND={read:'Read photos',specs:'Looked up a spec',compare:'Compared lookups'};
 function shPlateAI(){
  if(!acctAdmin())return '';if(ui.paiSt===undefined)setTimeout(()=>paiCheck(true),0);

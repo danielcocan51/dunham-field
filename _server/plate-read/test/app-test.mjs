@@ -177,4 +177,17 @@ ok(!/javascript:/.test(g.EQR.panel("u1", g.unit)), "no unsafe link");
   g3.EQR.useAll("u7");
   ok(g3.unit.ref === "R-410A", "the tech's Use fills a blank refrigerant");
 }
+// An exhaust fan: the type goes with the read and the lookup, and its motor is called the fan motor
+{
+  const unit = { id: "u6", tag: "EF-1", type: "Exhaust fan", make: "", model: "", serial: "", size: "", ref: "", belt: "", specs: {}, plate: "p.jpg" };
+  let kinds = [];
+  const g = app({ ai: AI, unit, read: { photos: [{ n: 1, shows: "blower_motor_plate" }], fields: [F("model", "165ACRUH", 1, "blower_motor_plate"), F("bmHp", "1/2", 1, "blower_motor_plate")], need: [{ photo: "blower_motor_plate", why: "x" }] } });
+  const r0 = g.ctx.paiRead, s0 = g.ctx.paiSpecs;
+  g.ctx.paiRead = async (s, sk, k) => { kinds.push(k); return r0(s, sk); };
+  g.ctx.paiSpecs = async (mk, mo, k) => { kinds.push(k); return s0(mk, mo); };
+  await g.EQR.read("u6"); await tick();
+  ok(kinds.join() === "Exhaust fan,Exhaust fan", "the unit's type goes with the read and the lookup");
+  const html = g.EQR.panel("u6", g.unit);
+  ok(/Fan motor HP/.test(html) && /fan motor\u2019s nameplate|fan motor’s nameplate/.test(html), "a fan's motor is called the fan motor");
+}
 console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

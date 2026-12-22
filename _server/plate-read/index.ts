@@ -13,7 +13,7 @@
 //   trial: true on read or specs lets an accounting admin try it while it is still switched off
 import { createClient } from "npm:@supabase/supabase-js@2";
 import Anthropic from "npm:@anthropic-ai/sdk@1";
-import { cfgOf, readPlate, lookupSpecs, monthStart, MODELS, SCHEMA, PROMPT, LOOK_TOOL, lookPrompt, LIMITS } from "./logic.mjs";
+import { cfgOf, readPlate, lookupSpecs, monthStart, MODELS, SCHEMA, PROMPT, LOOK_TOOL, lookPrompt, LIMITS, kindNote } from "./logic.mjs";
 
 const SB_URL = Deno.env.get("SUPABASE_URL")!;
 const ANON = Deno.env.get("SUPABASE_ANON_KEY")!;
@@ -83,13 +83,13 @@ async function create(body: any) {
 }
 
 // Job 1: one request with every photo, numbered.
-async function callRead(model: string, photos: { media: string; data: string }[], skip: string[]) {
+async function callRead(model: string, photos: { media: string; data: string }[], skip: string[], kind = "") {
   const content: any[] = [];
   photos.forEach((p, i) => {
     content.push({ type: "text", text: `Photo ${i + 1}:` });
     content.push({ type: "image", source: { type: "base64", media_type: p.media, data: p.data } });
   });
-  content.push({ type: "text", text: "Read these photos of one unit." + (skip.length ? " The tech can't get these photos, so don't ask for them: " + skip.join(", ") + "." : "") });
+  content.push({ type: "text", text: (kind ? kindNote(kind) + " " : "") + "Read these photos of one unit." + (skip.length ? " The tech can't get these photos, so don't ask for them: " + skip.join(", ") + "." : "") });
   const msg: any = await create({
     model, max_tokens: 6000, system: PROMPT,
     output_config: { effort: "low", format: { type: "json_schema", schema: SCHEMA } },
@@ -114,8 +114,8 @@ function urlsIn(blocks: any[], seen: Set<string>) {
 }
 
 // Job 2: web search and fetch on Anthropic's servers, then the answer through the report_specs tool.
-async function callLook(model: string, make: string, modelNo: string) {
-  const messages: any[] = [{ role: "user", content: lookPrompt(make, modelNo) }];
+async function callLook(model: string, make: string, modelNo: string, kind = "") {
+  const messages: any[] = [{ role: "user", content: lookPrompt(make, modelNo, kind) }];
   const usages: any[] = [], seen = new Set<string>();
   const tools: any[] = [
     { type: "web_search_20260318", name: "web_search", max_uses: LIMITS.searches, user_location: { type: "approximate", country: "US", region: "California", timezone: "America/Los_Angeles" } },
@@ -162,11 +162,11 @@ Deno.serve(async (req) => {
     return j({ ready: !!KEY, key: KEY_NOTE, on: c.on, look: c.look, cap: c.cap, spent: Math.round((await db.spentThisMonth()) * 10000) / 10000, month: monthStart() });
   }
   if (b.action === "read") {
-    const r = await readPlate({ cfg: c, ready: !!KEY, photos: b.photos, skip: b.skip, pid: who, db, call: callRead });
+    const r = await readPlate({ cfg: c, ready: !!KEY, photos: b.photos, skip: b.skip, kind: b.kind, pid: who, db, call: callRead });
     return j(r, r.error === "not_set_up" || r.error === "off" ? 409 : 200);
   }
   if (b.action === "specs") {
-    const r = await lookupSpecs({ cfg: c, ready: !!KEY, make: b.make, model: b.model, pid: who, db, call: callLook });
+    const r = await lookupSpecs({ cfg: c, ready: !!KEY, make: b.make, model: b.model, kind: b.kind, pid: who, db, call: callLook });
     return j(r, r.error === "not_set_up" || r.error === "off" ? 409 : 200);
   }
   if (b.action === "compare") {

@@ -19,6 +19,10 @@
  const SHOW={unit_plate:'Unit nameplate',indoor_unit_plate:'Indoor unit nameplate',blower_motor_plate:'Blower motor plate',condenser_fan_motor_plate:'Condenser fan motor plate',compressor_plate:'Compressor plate',wiring_diagram:'Wiring diagram',belt_and_pulleys:'Belt and pulleys',filter_rack:'Filters',control_box:'Control box',whole_unit:'Whole unit',other:'Other',unreadable:'Too blurry to read'};
  const ASK={closer_unit_plate:'A closer, straight photo of the unit nameplate',indoor_unit_plate:'The indoor unit\u2019s nameplate',blower_motor_plate:'The blower motor\u2019s nameplate',condenser_fan_motor_plate:'The condenser fan motor\u2019s nameplate',compressor_plate:'The compressor\u2019s nameplate',wiring_diagram:'The wiring diagram',belt_and_pulleys:'The belt and pulleys, with the numbers showing',filter_rack:'The filters, with the size showing'};
  const PLATEISH=new Set(['unit_plate','indoor_unit_plate','other','unreadable']);
+ // On fans, the blower motor is the fan motor.
+ const fanish=o=>/fan|hood|swamp|make-up/i.test((o&&o.type)||'');
+ const nm=(k,o)=>fanish(o)&&/^bm/.test(k)?NM[k].replace('Blower motor','Fan motor'):NM[k];
+ const ask=(a,o)=>a==='blower_motor_plate'&&fanish(o)?'The fan motor\u2019s nameplate':ASK[a];
  const NOTE_ONLY=new Set(['ref','charge']),NO_LOOK=new Set(['ref','charge']);
  // A value already on the unit stays. What the photo says goes beside it, or is only a note.
  const beside=(who,k,v,now,src,shows,unsure)=>({kind:'mk',val:v,was:now,src,plate:1,unsure:!!unsure,note:who==='sv'||NOTE_ONLY.has(k),maker:{v,from:shows&&!PLATEISH.has(shows)?SHOW[shows]:'the photo of the plate'}});
@@ -79,7 +83,7 @@
   if(!ui.plate||ui.plate.tok!==tok)return;
   if(ai&&ai.ready&&ai.on){
    const sent=srcs.slice(0,8);ui.plate.msg='Reading '+sent.length+' photo'+(sent.length===1?'':'s')+' with the AI reader. Nothing changes until you tap Use.';plcSync();render();
-   const r=await paiRead(sent,skipOf(id));
+   const r=await paiRead(sent,skipOf(id),o.type||'');
    if(!ui.plate||ui.plate.tok!==tok)return;
    if(!sameTarget(ui.plate,who)){ui.plate=null;render();return}
    if(r.fields)return finish(who,tok,ai,r,sent);
@@ -103,7 +107,7 @@
   if(need.length)m+=' A few more photos would fill in the rest. You can skip any you can\u2019t get.';
   const look=ai.look!==false&&norm(model).length>=4&&typeof paiSpecs==='function';
   ui.plate={who,d:cur,id:idOf(who,cur),tok,prop,shows,need,other,dup:dup?{tag:dup.tag||'another unit',serial:ser}:null,sorted:sorted||null,looking:look?1:0,msg:m};plcSync();render();toast(n?'Photos read. Check each line.':'Done reading the photos');
-  if(look)lookup(who,tok,make,model)}
+  if(look)lookup(who,tok,make,model,cur.type||'')}
 
  // New unit: every photo taken at once, in any order. The AI says what each shows; plates go with the nameplate photos,
  // captions are added where blank, and the fields are read in the same pass. Nothing is saved until the survey is saved.
@@ -120,7 +124,7 @@
   ui.plate={who,d:o,id:'sv',busy:1,tok,msg:'Sorting and reading '+srcs.length+' photo'+(srcs.length===1?'':'s')+'. Nothing is saved until you save the unit.'};plcSync();render();
   const r={photos:[],fields:[],need:[]};
   for(let i=0;i<Math.min(srcs.length,24);i+=8){
-   const x=await paiRead(srcs.slice(i,i+8),skipOf('sv'));
+   const x=await paiRead(srcs.slice(i,i+8),skipOf('sv'),o.type||'');
    if(!ui.plate||ui.plate.tok!==tok)return;
    if(!sameTarget(ui.plate,who)){ui.plate=null;render();return}
    if(!x.fields){ui.plate={who,d:o,id:'sv',tok,msg:{cap:'The AI reader reached this month\u2019s limit. Put the nameplate photos in the nameplate box by hand.',too_many:'The AI reader limit for today is reached. Sort the photos by hand.'}[x.error]||'The AI reader did not answer. Nothing was changed. Try again, or sort the photos by hand.'};plcSync();render();return}
@@ -135,8 +139,8 @@
   if(typeof svKeep==='function')svKeep(1);
   const sentNow=srcs;// numbers in r refer to the order sent
   return finish(who,tok,ai,r,sentNow,{n:items.length,plates:nPl,moved,more:srcs.length>24?srcs.length-24:0})}
- async function lookup(who,tok,make,model){
-  const r=await paiSpecs(make,model);
+ async function lookup(who,tok,make,model,kind){
+  const r=await paiSpecs(make,model,kind);
   if(!still(tok,who))return;
   const st=ui.plate,cur=live(who);st.looking=0;
   if(r.specs){const n=addLook(who,cur,st,r.specs);st.lookMsg=n?'Looked up the maker\u2019s spec for '+model+(r.cached?' (looked up before, so no charge)':'')+'. Lines that came from it say where.':r.found===false||!r.specs.length?'No maker\u2019s spec for exactly '+model+' was found, so nothing was filled in from the web.':'The maker\u2019s spec matches what you have.'}
@@ -190,12 +194,12 @@
  function split(v){const i=String(v).lastIndexOf('|');return [v.slice(0,i),v.slice(i+1)]}
  const host=u=>{try{const x=new URL(u);return x.protocol==='https:'?x.href:''}catch(e){return ''}};
  const srcLink=(from,url)=>{const h=host(url);return h?`<a href="${esc(h)}" target="_blank" rel="noopener noreferrer">${esc(from)}</a>`:esc(from)};
- function row(who,k,p){
+ function row(who,k,p){const st=ui.plate||{};
   const what=p.kind==='mk'&&p.plate?`<div class="eqrval">Photo says: <span class="mono">${esc(p.val)}</span></div><div class="meta">Kept what the unit has now: <span class="mono">${esc(p.was)}</span>, since units can be changed${p.unsure?' \u00b7 hard to read':''}. ${p.note?'Nothing here changes it.':'Save it keeps that and saves the photo\u2019s value beside it.'}</div>`
    :p.kind==='mk'?`<div class="eqrval">Maker\u2019s spec: <span class="mono">${esc(p.val)}</span></div><div class="meta">From ${p.maker&&p.maker.url?srcLink(p.maker.from,p.maker.url):esc((p.maker&&p.maker.from)||'')}${p.maker&&p.maker.match?' for '+MATCH[p.maker.match]:''}. Now: <span class="mono">${esc(p.was)}</span>. Use keeps what you have and saves the maker\u2019s value beside it.</div>`
    :p.kind==='look'?`<div class="eqrval">Looked up: <span class="mono">${esc(p.val)}</span></div><div class="meta">From ${srcLink(p.look.from,p.look.url)} for ${MATCH[p.look.match]||'this model'}. Not on the photos, so check it if you can.</div>`
    :`<div class="eqrval">${p.shows&&!PLATEISH.has(p.shows)?esc(SHOW[p.shows]):'Plate'}: <span class="mono">${esc(p.val)}</span></div><div class="meta">Now: ${p.was?'<span class="mono">'+esc(p.was)+'</span>':'blank'}${p.weak?' \u00b7 very different, check closely':''}${p.unsure?' \u00b7 hard to read, check each letter':''}${p.agrees?' \u00b7 matches the maker\u2019s spec from '+esc(p.agrees):''}</div>${p.maker?`<div class="meta"><b>Doesn\u2019t match:</b> ${p.maker.url?srcLink(p.maker.from,p.maker.url):esc(p.maker.from)} says <span class="mono">${esc(p.maker.v)}</span>. The part may have been replaced. Use saves <span class="mono">${esc(p.val)}</span> as installed and keeps the other as the maker\u2019s spec.</div>`:''}`;
-  return `<div class="eqrrow"><div><b>${esc(NM[k])}</b>${what}</div><div class="row">${p.note?B('eqrKeep','OK','sm',who+'|'+k):B('eqrUse',p.kind==='mk'?'Save it':'Use','sm primary',who+'|'+k)+B('eqrKeep',p.kind==='mk'||!p.was?'Skip':'Keep','sm',who+'|'+k)}</div></div>`}
+  return `<div class="eqrrow"><div><b>${esc(nm(k,st.d))}</b>${what}</div><div class="row">${p.note?B('eqrKeep','OK','sm',who+'|'+k):B('eqrUse',p.kind==='mk'?'Save it':'Use','sm primary',who+'|'+k)+B('eqrKeep',p.kind==='mk'||!p.was?'Skip':'Keep','sm',who+'|'+k)}</div></div>`}
  function panel(who,o){const st=ui.plate;if(!st||st.who!==who)return '';if(who==='sv'?st.d!==o:(o&&st.id!==o.id))return '';
   if(st.busy)return `<div class="eqr" role="status"><div class="meta">${esc(st.msg)}</div><div class="row">${B('eqrStop','Stop reading','sm ghost',who)}</div></div>`;
   const ks=ORDER.filter(k=>st.prop&&st.prop[k]),need=st.need||[],shows=st.shows||[];
@@ -210,7 +214,7 @@
   ${shows.length?`<div class="meta">${shows.map((p,i)=>'Photo '+(i+1)+': '+esc(SHOW[p.shows]||'Other')).join(' \u00b7 ')}</div>`:''}
   ${ks.length?`<div class="eqrgrid">${src?`<img class="eqrph" src="${th(src)}" data-full="${src}" alt="Unit photo">`:''}<div class="eqrrows">${ks.map(k=>row(who,k,st.prop[k])).join('')}</div></div>${nEasy>1?`<div class="row">${B('eqrAll','Use the '+nEasy+' plain lines','sm',who)}</div><div class="meta">Lines marked hard to read, very different or not matching stay for you to check one by one.</div>`:''}`:''}
   ${st.looking?`<div class="meta" role="status">Looking up the maker\u2019s spec for this model\u2026</div>`:st.lookMsg?`<div class="meta">${esc(st.lookMsg)}</div>`:''}
-  ${need.length?`<div class="eqrneed"><b>Photos that would help</b>${need.map(a=>`<div class="eqrrow"><div><b>${esc(ASK[a.photo])}</b>${a.why?`<div class="meta">${esc(a.why)}</div>`:''}</div><div class="row"><label class="phadd eqradd">Add photo<input type="file" accept="image/*" multiple ${inp(a.photo)} aria-label="${esc(ASK[a.photo])}"></label>${B('eqrSkip','Skip','sm ghost',who+'|'+a.photo)}</div></div>`).join('')}<div class="meta">After you add them, tap Read again.</div></div>`:''}
+  ${need.length?`<div class="eqrneed"><b>Photos that would help</b>${need.map(a=>`<div class="eqrrow"><div><b>${esc(ask(a.photo,st.d))}</b>${a.why?`<div class="meta">${esc(a.why)}</div>`:''}</div><div class="row"><label class="phadd eqradd">Add photo<input type="file" accept="image/*" multiple ${inp(a.photo)} aria-label="${esc(ask(a.photo,st.d))}"></label>${B('eqrSkip','Skip','sm ghost',who+'|'+a.photo)}</div></div>`).join('')}<div class="meta">After you add them, tap Read again.</div></div>`:''}
   </div>`}
  window.EQR={read,sort,stop,use,useAll,keep,skip,panel,_seq:()=>seq};
 })();
