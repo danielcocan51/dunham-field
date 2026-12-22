@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Dunham Site Polish
  * Description: Small speed, layout and readability fixes for the public Dunham HVAC pages. The site's own files are not changed: turn this off and every page is exactly as it was.
- * Version: 1.1.2
+ * Version: 1.1.3
  * Author: Dunham HVAC
  * Requires PHP: 7.4
  */
@@ -51,14 +51,14 @@ function dsp_nws($html) {
   $n = preg_replace('~function fetchForecast\(l\) \{.*?forecast_days=7"\);\s*\}~s', 'function fetchForecast(l) { return dspNws(l); }', $html, 1, $a);
   $n = preg_replace('~function wmo\(code, isDay\) \{~', '$0 if (code && code.t) return code;', (string) $n, 1, $b);
   $n = preg_replace('~getJSON\("https://geocoding-api\.open-meteo\.com[^"]*"\s*\+\s*encodeURIComponent\(v\.split\(","\)\[0\]\)\)~', 'dspCity(v)', (string) $n, 1, $c);
-  $js = @file_get_contents(__DIR__ . (isset($_GET['dsp']) ? '/wx.js' : '/wx-old.js'));
+  $js = @file_get_contents(__DIR__ . '/wx.js');
   if (!$n || !$js || $a + $b + $c !== 3) { return $html; }
   $n = str_replace(['pr >= 20 ? pr + "% rain" : dw.t', '"Rain is likely "'], ['pr >= 20 ? pr + (dw.i === "snow" ? "% snow" : "% rain") : dw.t', '(d.weather_code[rainDay].i === "snow" ? "Snow" : "Rain") + " is likely "'], $n);
   // A saved place outside the United States has no forecast here: go back to the first place instead of failing for good.
   $n = str_replace('document.documentElement.classList.add("dsp-wx-off");', 'if (window.dspUS) { window.dspUS = 0; if (loc !== DEFAULT_LOC) { loc = DEFAULT_LOC; saveLoc(loc); setTimeout(refresh, 50); return; } } document.documentElement.classList.add("dsp-wx-off");', $n);
   $n = str_replace(['/open-meteo/.test(url) ? 12000 : 7000', '- Forecast: Open-Meteo', 'Place search: Open-Meteo geocoding /', 'so try a city name or a ZIP code.'], ['7000', '- Forecast: U.S. National Weather Service', 'Place search:', 'so try a city and state or a ZIP code.'], $n);
   $n = preg_replace('~Forecast data comes from Open-Meteo, and alerts and forecast discussions come from the U\.S\. National Weather Service \(weather\.gov\)\.~', 'The forecast, alerts and forecast discussions come from the U.S. National Weather Service (weather.gov).', $n) ?: $n;
-  if (isset($_GET['dsp'])) { $n = dsp_late($n); }
+  $n = dsp_late($n);
   return preg_replace_callback('#</head>#i', function () use ($js) { return '<script>' . $js . '</script></head>'; }, $n, 1);
 }
 function dsp_add($html) {
@@ -95,9 +95,3 @@ function dsp_add($html) {
   return $html;
 }
 if (isset($_SERVER['REQUEST_METHOD']) && $_SERVER['REQUEST_METHOD'] === 'GET' && preg_match('#^/(?:[a-z0-9-]+\.html)?$#i', dsp_path())) { ob_start('dsp_add'); }
-// Test page: shows the site's own public pages side by side at phone size. Only with the key, never listed.
-add_action('plugins_loaded', function () {
-  if (!isset($_GET['dsp-lab']) || !is_string($_GET['dsp-lab']) || !hash_equals('bed3be00db820382eb2054b387e64e65c38255013b5d956dc8fb52288d782cd0', hash('sha256', $_GET['dsp-lab']))) { return; }
-  nocache_headers(); header('Content-Type: text/html; charset=utf-8'); header('X-Robots-Tag: noindex, nofollow');
-  echo '<!doctype html><meta name="robots" content="noindex"><title>Test page</title><style>body{margin:0;font:12px monospace;background:#888}#f{display:flex;gap:6px;align-items:flex-start;flex-wrap:wrap}iframe,object{border:0;background:#fff;flex:none}pre{white-space:pre-wrap;word-break:break-all;background:#fff;margin:0;padding:6px}</style><div id="f"></div><pre id="o"></pre><script>' . file_get_contents(__DIR__ . '/lab.js') . '</script>'; exit;
-}, -100);
