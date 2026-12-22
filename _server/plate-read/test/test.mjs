@@ -19,7 +19,7 @@ ok(Math.abs(cost(MODELS.first, { input_tokens: 0, output_tokens: 0, server_tool_
 ok(Math.abs(costAll(MODELS.first, [{ input_tokens: 1e6 }, { output_tokens: 1e6 }]) - 0.6) < 1e-9, "costAll adds every request");
 eq(cost("nope", { input_tokens: 5 }), 0, "unknown model costs 0");
 ok(worst(MODELS.first, 8) < 0.006, "worst 8-photo haiku read under 0.6 cents");
-ok(worstLookup(MODELS.first) < 0.06 && worstLookup(MODELS.second) < 0.4, "worst lookups bounded");
+ok(worstLookup(MODELS.first) < 0.07 && worstLookup(MODELS.second) < 0.5, "worst lookups bounded");
 eq(monthStart(new Date("2027-01-01T05:00:00Z")), "2026-12", "month in Los Angeles time");
 
 // schemas

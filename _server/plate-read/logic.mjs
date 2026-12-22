@@ -135,7 +135,7 @@ export function worst(model, photos) {
 }
 export function worstLookup(model) {
   const p = PRICE[model];
-  return ((LIMITS.searches * 15000 + LIMITS.fetches * LIMITS.fetchTokens + 20000) * p.in + 8000 * p.out) / 1e6 + LIMITS.searches * SEARCH_PRICE;
+  return ((LIMITS.searches * 15000 + LIMITS.fetches * LIMITS.fetchTokens + 20000) * p.in + 16000 * p.out) / 1e6 + LIMITS.searches * SEARCH_PRICE;
 }
 
 export function monthStart(now = new Date()) {

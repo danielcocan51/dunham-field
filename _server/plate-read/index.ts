@@ -123,16 +123,18 @@ async function callLook(model: string, make: string, modelNo: string, kind = "")
     LOOK_TOOL,
   ];
   for (let turn = 0; turn < 4; turn++) {
-    const msg: any = await create({ model, max_tokens: 8000, output_config: { effort: "medium" }, tools, tool_choice: { type: "auto" }, messages });
+    const msg: any = await create({ model, max_tokens: 16000, output_config: { effort: "medium" }, tools, tool_choice: { type: "auto" }, messages });
     usages.push(msg.usage);
     urlsIn(msg.content, seen);
     if (msg.stop_reason === "refusal") return { usages, seen, refused: true };
     const rep = (msg.content || []).find((b: any) => b.type === "tool_use" && b.name === "report_specs");
     if (rep) return { usages, seen, json: rep.input };
     if (msg.stop_reason === "pause_turn") { messages.push({ role: "assistant", content: msg.content }); continue; }
-    if (msg.stop_reason === "end_turn") {
-      // It answered in words. Ask once for the report.
-      messages.push({ role: "assistant", content: msg.content }, { role: "user", content: "Now call report_specs with what you found." });
+    if (msg.stop_reason === "end_turn" || msg.stop_reason === "max_tokens") {
+      // It answered in words, or ran out of room. Ask once for the report. A tool call cut off by the limit is left out.
+      const kept = (msg.content || []).filter((b: any) => msg.stop_reason !== "max_tokens" || b.type !== "tool_use");
+      if (!kept.length || turn === 3) return { usages, seen, failed: String(msg.stop_reason) };
+      messages.push({ role: "assistant", content: kept }, { role: "user", content: "Now call report_specs with what you found." });
       continue;
     }
     return { usages, seen, failed: String(msg.stop_reason) };
