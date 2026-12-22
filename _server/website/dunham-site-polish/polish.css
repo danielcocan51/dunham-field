@@ -21,6 +21,7 @@
 .dsp-wx-off :is(#wxNow,#wxImpact,#wxHourly):not(:has(*)),.dsp-news-off #newsList:not(:has(*)){min-height:0}
 .dsp-wx-off :is(#wxNow,#wxImpact,#wxHourly):not(:has(*))::after,.dsp-news-off #newsList:not(:has(*))::after{display:none}
 #newsFilters{min-height:48px}
+.grid-2:has(>div>#wxAlerts){margin-top:2.2rem}
 
 /* The quote form opens on its first question right away */
 .dsp-wait #quoteForm .q-step:not(.is-active){display:none}
@@ -60,6 +61,8 @@
 
   .wx-status{min-height:42px;align-items:flex-start}
   #newsStatus{min-height:63px}
+
+  .chips,.subnav{scroll-padding-inline:4vw}
 
   /* Weather search: the box gets the room, the buttons line up */
   .wx-bar{align-items:stretch}

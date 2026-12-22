@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Dunham Site Polish
  * Description: Small speed, layout and readability fixes for the public Dunham HVAC pages. The site's own files are not changed: turn this off and every page is exactly as it was.
- * Version: 0.3.1
+ * Version: 0.3.2
  * Author: Dunham HVAC
  * Requires PHP: 7.4
  */
@@ -27,6 +27,9 @@ function dsp_add($html) {
   $html = dsp_swap($html, 'Promise.all([fetchForecast(loc), fetchAlerts(loc), fetchDiscussion(loc)])', 'var ff = fetchForecast(loc); var al1 = fetchAlerts(loc), dd1 = app || !loc.name ? fetchDiscussion(loc) : null, all1 = false; if (!lastOk && loc.name) ff.then(function (f) { setTimeout(function () { if (all1 || lastOk) return; if (app) renderFull(f, undefined, null); if (mini) renderMini(f, undefined, null); }, 1200); }).catch(function () {}); Promise.all([ff, al1, dd1]).then(function () { all1 = true; }, function () { all1 = true; }); Promise.all([ff, al1, dd1])');
   $html = dsp_swap($html, 'if (!retried) { retried = true; setTimeout(refresh, 4000); }', 'document.documentElement.classList.add("dsp-wx-off"); clearTimeout(window.dspWx); window.dspWx = setTimeout(refresh, retried ? 60000 : 4000); retried = true;');
   $html = dsp_swap($html, 'if (mini) { clear(mini); var sp =', 'if (mini && !lastOk) { clear(mini); var sp =');
+  // Weather map: changing the layer or the city no longer adds steps to the Back button, and the map can't put up message boxes of its own.
+  $html = dsp_swap($html, 'mapKey = key; frame.src = mapSrc();', 'mapKey = key; if (frame.getAttribute("src")) { var nf = frame.cloneNode(false); nf.src = mapSrc(); frame.parentNode.replaceChild(nf, frame); } else frame.src = mapSrc();');
+  $html = str_replace('<iframe id="wxMapFrame"', '<iframe id="wxMapFrame" sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox"', $html);
   // Headlines: a time limit, and it really does try again soon after a failure.
   $html = dsp_swap($html, 'fetch("api/news").then(', 'dspFetch("api/news", 15000).then(');
   $html = dsp_swap($html, '.catch(function () { if (full && !data) status(', '.catch(function () { document.documentElement.classList.add("dsp-news-off"); clearTimeout(window.dspNews); window.dspNews = setTimeout(load, data ? 120000 : 15000); if (full && !data) status(');
