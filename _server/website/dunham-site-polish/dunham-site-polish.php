@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Dunham Site Polish
  * Description: Small speed, layout and readability fixes for the public Dunham HVAC pages. The site's own files are not changed: turn this off and every page is exactly as it was.
- * Version: 1.1.1
+ * Version: 1.1.2
  * Author: Dunham HVAC
  * Requires PHP: 7.4
  */
@@ -19,17 +19,46 @@ function dsp_swap($html, $from, $to) {
   return $new === null ? $html : $new;
 }
 // Forecast and city search: the National Weather Service and Zippopotam (already used for ZIP codes) in place of Open-Meteo. All three spots must be there, or the page keeps its own forecast.
+// Replaces page code whatever its line breaks are. All of a group or none of it.
+function dsp_group($html, $pairs) {
+  $n = $html;
+  foreach ($pairs as $from => $to) {
+    $n = preg_replace_callback('~' . preg_replace('/\s+/', '\s+', preg_quote($from, '~')) . '~', function () use ($to) { return $to; }, $n, 1, $c);
+    if ($n === null || $c !== 1) { return $html; }
+  }
+  return $n;
+}
+function dsp_late($n) {
+  // A city search shows its forecast as soon as it has it, and a second search during the first one takes over instead of being mixed up with it.
+  $n = dsp_group($n, [
+    'if (busy) return; busy = true;' => 'if (busy && window.dspFor === loc) return; busy = true; window.dspFor = loc; var me = window.dspRun = (window.dspRun || 0) + 1;',
+    'if (!lastOk && loc.name) ff.then(function (f) { setTimeout(function () { if (all1 || lastOk) return;' => 'if ((!lastOk || window.dspShown !== loc) && loc.name) ff.then(function (f) { setTimeout(function () { if (all1 || me !== window.dspRun) return;',
+    'undefined, null); }, 1200);' => 'undefined, null); }, 600);',
+    '.then(function (res) { if (!loc.name && res[2]' => '.then(function (res) { if (me !== window.dspRun) return; window.dspShown = loc; if (res[0].late) res[0].late.then(function (f2) { if (me !== window.dspRun) return; if (app) { renderFull(f2, res[1], res[2]); if (window.__wxSnow) window.__wxSnow(f2, res[1]); } if (mini) renderMini(f2, res[1], res[2]); }).catch(function () {}); if (!loc.name && res[2]',
+    '.catch(function () { if (window.dspUS) {' => '.catch(function () { if (me !== window.dspRun) return; if (window.dspUS) {',
+    '.then(function () { busy = false; })' => '.then(function () { if (me === window.dspRun) busy = false; })',
+  ]);
+  // Late at night the day's own high may not be published any more: show tonight's low alone instead of a wrong high.
+  return dsp_group($n, [
+    '[["High / Low", r(d.temperature_2m_max[0])' => '[d.nohi ? ["Low tonight", r(d.temperature_2m_min[0]) + "°"] : ["High / Low", r(d.temperature_2m_max[0])',
+    'var mean = (d.temperature_2m_max[0] + d.' => 'var mean = (d.temperature_2m_max[d.nohi && d.time.length > 1 ? 1 : 0] + d.',
+    'el("span", "hi", r(d.temperature_2m_max[i]) + "°")' => 'el("span", "hi", d.nohi && !i ? "" : r(d.temperature_2m_max[i]) + "°")',
+    'if (swing >= 15)' => 'if (!d.nohi && swing >= 15)',
+    '" · High " + r(d.temperature_2m_max[0]) + "° / Low "' => '(d.nohi ? " · Low tonight " : " · High " + r(d.temperature_2m_max[0]) + "° / Low ")',
+  ]);
+}
 function dsp_nws($html) {
   $n = preg_replace('~function fetchForecast\(l\) \{.*?forecast_days=7"\);\s*\}~s', 'function fetchForecast(l) { return dspNws(l); }', $html, 1, $a);
   $n = preg_replace('~function wmo\(code, isDay\) \{~', '$0 if (code && code.t) return code;', (string) $n, 1, $b);
   $n = preg_replace('~getJSON\("https://geocoding-api\.open-meteo\.com[^"]*"\s*\+\s*encodeURIComponent\(v\.split\(","\)\[0\]\)\)~', 'dspCity(v)', (string) $n, 1, $c);
-  $js = @file_get_contents(__DIR__ . '/wx.js');
+  $js = @file_get_contents(__DIR__ . (isset($_GET['dsp']) ? '/wx.js' : '/wx-old.js'));
   if (!$n || !$js || $a + $b + $c !== 3) { return $html; }
   $n = str_replace(['pr >= 20 ? pr + "% rain" : dw.t', '"Rain is likely "'], ['pr >= 20 ? pr + (dw.i === "snow" ? "% snow" : "% rain") : dw.t', '(d.weather_code[rainDay].i === "snow" ? "Snow" : "Rain") + " is likely "'], $n);
   // A saved place outside the United States has no forecast here: go back to the first place instead of failing for good.
   $n = str_replace('document.documentElement.classList.add("dsp-wx-off");', 'if (window.dspUS) { window.dspUS = 0; if (loc !== DEFAULT_LOC) { loc = DEFAULT_LOC; saveLoc(loc); setTimeout(refresh, 50); return; } } document.documentElement.classList.add("dsp-wx-off");', $n);
   $n = str_replace(['/open-meteo/.test(url) ? 12000 : 7000', '- Forecast: Open-Meteo', 'Place search: Open-Meteo geocoding /', 'so try a city name or a ZIP code.'], ['7000', '- Forecast: U.S. National Weather Service', 'Place search:', 'so try a city and state or a ZIP code.'], $n);
   $n = preg_replace('~Forecast data comes from Open-Meteo, and alerts and forecast discussions come from the U\.S\. National Weather Service \(weather\.gov\)\.~', 'The forecast, alerts and forecast discussions come from the U.S. National Weather Service (weather.gov).', $n) ?: $n;
+  if (isset($_GET['dsp'])) { $n = dsp_late($n); }
   return preg_replace_callback('#</head>#i', function () use ($js) { return '<script>' . $js . '</script></head>'; }, $n, 1);
 }
 function dsp_add($html) {

@@ -30,26 +30,28 @@ function shape(raw,now){now=now||Date.now();var H=raw.h.filter(function(x){retur
   var temps=function(k){return H.filter(function(x){return x.startTime.slice(0,10)===k}).map(function(x){return x.temperature})};
   var pick=function(l,k,night){var v=null;l.forEach(function(x){if(day((x[0]+x[1])/2-(night?7*HR:0))===k&&(v===null||night))v=Math.round(F(x[2]))});return v};
   var sum=function(l,k){return l.reduce(function(a,x){return a+(day(x[0])===k?x[2]/25.4:0)},0)};
-  var out={time:[],weather_code:[],temperature_2m_max:[],temperature_2m_min:[],precipitation_probability_max:[],precipitation_sum:[],snowfall_sum:[]};
+  var nohi=false,out={time:[],weather_code:[],temperature_2m_max:[],temperature_2m_min:[],precipitation_probability_max:[],precipitation_sum:[],snowfall_sum:[]};
   D.forEach(function(k,j){var b=by[k]||{},T=temps(k);if(!b.d&&!b.n&&!T.length)return;
-    var hi=b.d?b.d.temperature:pick(G.hi||[],k),lo=b.n?b.n.temperature:pick(G.lo||[],k,1);if(hi===null&&T.length)hi=Math.max.apply(null,T);if(lo===null&&T.length)lo=Math.min.apply(null,T);if(hi===null||lo===null)return;
+    var hi=b.d?b.d.temperature:pick(G.hi||[],k),lo=b.n?b.n.temperature:pick(G.lo||[],k,1);if(hi===null&&T.length){hi=Math.max.apply(null,T);if(j===0&&b.n)nohi=true}if(lo===null&&T.length)lo=Math.min.apply(null,T);if(hi===null||lo===null)return;
     if(j===0){hi=Math.max(hi,c.temperature)}if(lo>hi)lo=hi;
     var pd=b.d?pop(b.d):0,pn=b.n?pop(b.n):0,s=b.d?sky(b.d.shortForecast,pd,1):b.n?sky(b.n.shortForecast,pn,1,1):sky(c.shortForecast,pop(c),1,!c.isDaytime),sn=b.n&&sky(b.n.shortForecast,pn,1,1);
     if(sn&&pn>=50&&pd<25&&/rain|snow|storm/.test(sn.i))s=sn;
     out.time.push(k);out.weather_code.push(s);out.temperature_2m_max.push(hi);out.temperature_2m_min.push(lo);out.precipitation_probability_max.push(Math.max(pd,pn));out.precipitation_sum.push(0);
     out.snowfall_sum.push(G.snow?sum(G.snow,k):s.i==="snow"?1:0)});
-  if(!out.time.length)throw new Error("empty");
+  if(!out.time.length)throw new Error("empty");out.nohi=nohi; // the day has passed and its high isn't known: the page shows only tonight's low
   var w=mph(c.windSpeed),rh=c.rh===null||c.rh===undefined?at(G.rh||[],now):c.rh,ap=F(at(G.app||[],now)),gu=at(G.gust||[],now);if(rh===null)rh=50;
   return{current:{time:c.startTime.slice(0,16),temperature_2m:c.temperature,apparent_temperature:ap===null?feels(c.temperature,w,rh):ap,relative_humidity_2m:rh,weather_code:sky(c.shortForecast,pop(c),0,!c.isDaytime),wind_speed_10m:w,wind_gusts_10m:gu===null?w:gu*.621371,is_day:c.isDaytime?1:0},
     hourly:{time:H.map(function(x){return x.startTime.slice(0,16)}),temperature_2m:H.map(function(x){return x.temperature}),weather_code:H.map(function(x){return sky(x.shortForecast,pop(x),0,!x.isDaytime)}),precipitation_probability:H.map(pop),is_day:H.map(function(x){return x.isDaytime?1:0})},daily:out}}
 window.dspNws=function(l){var q=l.lat.toFixed(4)+","+l.lon.toFixed(4),k="dspNws:"+q,old=null;try{old=JSON.parse(sessionStorage.getItem(k))}catch(e){}
   if(old&&Date.now()-old.t<6e5)try{return Promise.resolve(shape(old.r))}catch(e){}
   if(mem[q])return mem[q];
-  var job=get("https://api.weather.gov/points/"+q,1).then(function(p){p=p.properties;var g=get(p.forecastGridData,0);
-    return Promise.all([get(p.forecastHourly,2),get(p.forecast,2)]).then(function(a){var night=!a[1].properties.periods[0].isDaytime;
-      return within(g,night?5000:2500).then(function(g){var L={app:"apparentTemperature",gust:"windGust",rh:"relativeHumidity",hi:"maxTemperature",lo:"minTemperature",snow:"snowfallAmount"},G=null;
+  var job=get("https://api.weather.gov/points/"+q,1).then(function(p){p=p.properties;var g=get(p.forecastGridData,1);
+    return Promise.all([get(p.forecastHourly,2),get(p.forecast,2)]).then(function(a){
+      var L={app:"apparentTemperature",gust:"windGust",rh:"relativeHumidity",hi:"maxTemperature",lo:"minTemperature",snow:"snowfallAmount"},made=function(g){var G=null;
         if(g){G={};for(var n in L)G[n]=layer(g,L[n]).filter(function(x){return n!=="snow"||x[2]>0})}
-        var r={h:slim(a[0].properties.periods),p:slim(a[1].properties.periods),g:G},f=shape(r);try{sessionStorage.setItem(k,JSON.stringify({t:Date.now(),r:r}))}catch(e){}return f})})},
+        return{h:slim(a[0].properties.periods),p:slim(a[1].properties.periods),g:G}},keep=function(r){try{sessionStorage.setItem(k,JSON.stringify({t:Date.now(),r:r}))}catch(e){}return shape(r)};
+      // The details (gusts, snow, the high of a day that has passed) can be slow: show the forecast without them, then once more when they arrive.
+      return within(g,1200).then(function(v){if(v)return keep(made(v));var f=shape(made(null));f.late=g.then(function(v){return keep(made(v))});f.late.catch(function(){keep(made(null))});return f})})},
     function(e){if(e.s===404)window.dspUS=1;throw e});
   var all=Promise.race([job,new Promise(function(_,no){setTimeout(function(){no(new Error("time"))},20000)})]).catch(function(e){if(old&&Date.now()-old.t<108e5&&!window.dspUS)return shape(old.r);throw e});
   mem[q]=all;var done=function(){delete mem[q]};all.then(done,done);return all};
