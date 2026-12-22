@@ -1,3 +1,44 @@
 /* Transitions: length follows the scroll speed (set by polish.js); nothing stays hidden without scripts */
 .reveal{transition-duration:var(--rv,.55s)}
 @media (scripting:none){.reveal{opacity:1!important;transform:none!important}}
+
+/* Weather and headlines hold their place while they load, then fade in */
+.dsp-sk{display:block;width:100%}
+.dsp-sk::after{content:"";display:block;margin-top:1rem;height:150px;border-radius:12px;opacity:.75;background:repeating-linear-gradient(180deg,var(--line) 0 14px,transparent 14px 36px);animation:dspPulse 1.3s ease-in-out infinite alternate}
+.newsMini-sk::after{height:300px}
+@keyframes dspPulse{to{opacity:.35}}
+@keyframes dspIn{from{opacity:0}}
+#wxMini>:not(.dsp-sk),#newsMini>:not(.dsp-sk){animation:dspIn .4s ease}
+
+/* Easier to tap */
+.dhvp-footer-links a,.dhvp-footer-links button{display:inline-flex;align-items:center;min-height:36px;opacity:1}
+.card-head .btn{flex:none;white-space:nowrap}
+
+@media (max-width:760px){
+  /* Services read as a short list instead of six tall boxes */
+  .section .grid-3{gap:.75rem}
+  .section .grid-3>.card:has(>.icon-bubble:first-child){display:grid;grid-template-columns:46px minmax(0,1fr);column-gap:1rem;align-content:start;padding:1.15rem 1.15rem 1.2rem}
+  .section .grid-3>.card>.icon-bubble:first-child{grid-column:1;grid-row:1/span 6;width:46px;height:46px;margin:0}
+  .section .grid-3>.card>.icon-bubble:first-child~*{grid-column:2}
+  .section .grid-3>.card>h3{margin:.1rem 0 .3rem}
+  .section .grid-3>.card>.more{margin-top:.55rem}
+  .section .grid-3>.card>ul{margin-top:.7rem}
+
+  /* The picture at the top no longer takes a whole screen */
+  .hero .container{gap:2rem}
+  .hero .visual{min-height:270px!important}
+  .hero .visual .thermo{width:176px;height:176px}
+  .hero .visual .thermo .temp{font-size:3.1rem}
+
+  /* Footer lists side by side */
+  .foot-grid{grid-template-columns:1fr 1fr;gap:1.8rem 1.4rem}
+  .foot-grid>:first-child,.foot-grid>:last-child{grid-column:1/-1}
+  .foot-grid ul{gap:.15rem}
+  .foot-grid li a{display:inline-block;padding:.35rem 0}
+
+  /* Weather search: the box gets the room, the buttons line up */
+  .wx-bar{align-items:stretch}
+  .wx-bar form .btn{flex:none}
+  .wx-bar>.btn{white-space:nowrap;padding-inline:.8rem}
+}
+@media (prefers-reduced-motion:reduce){.dsp-sk::after,#wxMini>*,#newsMini>*{animation:none!important}}
