@@ -8,13 +8,13 @@ function span(v){var a=String(v).split("/"),m=/^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\
 function layer(g,k){return((g&&g.properties&&g.properties[k]&&g.properties[k].values)||[]).map(function(x){var s=span(x.validTime);return[s[0],s[1],num(x.value)]}).filter(function(x){return x[2]!==null&&isFinite(x[0])})}
 var at=function(l,t){for(var i=0;i<l.length;i++)if(l[i][0]<=t&&t<l[i][1])return l[i][2];return null};
 // Words and picture for a sky description from the Weather Service.
-function sky(s,pop,short){var q=String(s||"").toLowerCase(),t=null,i;
+function sky(s,pop,short,night){var q=String(s||"").toLowerCase(),t=null,i;
   if(/ then /.test(q)){var h=q.split(" then "),rain=short&&(pop===null||pop>=25);if(rain)q=wet(h[0])?h[0]:h[1];else q=!short||!(wet(h[0])||/fog|frost/.test(h[0]))?h[0]:h[1]}
   if(wet(q)&&(pop===null||pop>=(short?25:15))){i=/thunder|t-storm/.test(q)?"storm":/snow|flurr|blizzard|sleet|wintry|ice/.test(q)&&!/^(slight )?chance rain|^rain/.test(q)?"snow":"rain";
     t=i==="storm"?"Thunderstorms":i==="snow"?(/shower/.test(q)?"Snow showers":"Snow"):/freezing/.test(q)?"Freezing rain":/drizzle/.test(q)?"Drizzle":/shower/.test(q)?"Rain showers":"Rain";
     if(!short&&/chance|isolated|scattered/.test(q))t="Chance of "+t.toLowerCase();return{t:t,i:i}}
   if(/fog|mist/.test(q))return{t:"Fog",i:"fog"};if(/smoke/.test(q))return{t:"Smoke",i:"fog"};if(/haze/.test(q))return{t:"Haze",i:"fog"};if(/dust|sand/.test(q))return{t:"Blowing dust",i:"fog"};
-  if(/mostly cloudy/.test(q))return{t:"Mostly cloudy",i:"cloud"};if(/partly (sunny|cloudy|clear)/.test(q))return{t:/sunny/.test(q)?"Partly sunny":"Partly cloudy",i:"partly"};
+  if(/mostly cloudy/.test(q))return{t:"Mostly cloudy",i:"cloud"};if(/partly (sunny|cloudy|clear)/.test(q))return{t:/sunny/.test(q)?"Partly sunny":"Partly cloudy",i:night?"cloud":"partly"};
   if(/mostly (sunny|clear)/.test(q))return{t:/sunny/.test(q)?"Mostly sunny":"Mostly clear",i:/sunny/.test(q)?"sun":"moon"};if(/sunny|hot/.test(q))return{t:"Sunny",i:"sun"};if(/clear|cold|frost/.test(q))return{t:"Clear",i:"moon"};
   if(/wind|breezy|blustery/.test(q))return{t:"Windy",i:"wind"};return{t:"Cloudy",i:"cloud"}}
 function wet(q){return/rain|shower|thunder|t-storm|drizzle|snow|flurr|blizzard|sleet|wintry|\bice\b|freezing/.test(q)}
@@ -34,14 +34,14 @@ function shape(raw,now){now=now||Date.now();var H=raw.h.filter(function(x){retur
   D.forEach(function(k,j){var b=by[k]||{},T=temps(k);if(!b.d&&!b.n&&!T.length)return;
     var hi=b.d?b.d.temperature:pick(G.hi||[],k),lo=b.n?b.n.temperature:pick(G.lo||[],k,1);if(hi===null&&T.length)hi=Math.max.apply(null,T);if(lo===null&&T.length)lo=Math.min.apply(null,T);if(hi===null||lo===null)return;
     if(j===0){hi=Math.max(hi,c.temperature)}if(lo>hi)lo=hi;
-    var pd=b.d?pop(b.d):0,pn=b.n?pop(b.n):0,s=b.d?sky(b.d.shortForecast,pd,1):b.n?sky(b.n.shortForecast,pn,1):sky(c.shortForecast,pop(c),1),sn=b.n&&sky(b.n.shortForecast,pn,1);
+    var pd=b.d?pop(b.d):0,pn=b.n?pop(b.n):0,s=b.d?sky(b.d.shortForecast,pd,1):b.n?sky(b.n.shortForecast,pn,1,1):sky(c.shortForecast,pop(c),1,!c.isDaytime),sn=b.n&&sky(b.n.shortForecast,pn,1,1);
     if(sn&&pn>=50&&pd<25&&/rain|snow|storm/.test(sn.i))s=sn;
     out.time.push(k);out.weather_code.push(s);out.temperature_2m_max.push(hi);out.temperature_2m_min.push(lo);out.precipitation_probability_max.push(Math.max(pd,pn));out.precipitation_sum.push(sum(G.qpf||[],k));
     out.snowfall_sum.push(G.snow?sum(G.snow,k):s.i==="snow"?1:0)});
   if(!out.time.length)throw new Error("empty");
   var w=mph(c.windSpeed),rh=c.rh===null||c.rh===undefined?at(G.rh||[],now):c.rh,ap=F(at(G.app||[],now)),gu=at(G.gust||[],now);if(rh===null)rh=50;
-  return{current:{time:c.startTime.slice(0,16),temperature_2m:c.temperature,apparent_temperature:ap===null?feels(c.temperature,w,rh):ap,relative_humidity_2m:rh,weather_code:sky(c.shortForecast,pop(c)),wind_speed_10m:w,wind_gusts_10m:gu===null?w:gu*.621371,is_day:c.isDaytime?1:0},
-    hourly:{time:H.map(function(x){return x.startTime.slice(0,16)}),temperature_2m:H.map(function(x){return x.temperature}),weather_code:H.map(function(x){return sky(x.shortForecast,pop(x))}),precipitation_probability:H.map(pop),is_day:H.map(function(x){return x.isDaytime?1:0})},daily:out}}
+  return{current:{time:c.startTime.slice(0,16),temperature_2m:c.temperature,apparent_temperature:ap===null?feels(c.temperature,w,rh):ap,relative_humidity_2m:rh,weather_code:sky(c.shortForecast,pop(c),0,!c.isDaytime),wind_speed_10m:w,wind_gusts_10m:gu===null?w:gu*.621371,is_day:c.isDaytime?1:0},
+    hourly:{time:H.map(function(x){return x.startTime.slice(0,16)}),temperature_2m:H.map(function(x){return x.temperature}),weather_code:H.map(function(x){return sky(x.shortForecast,pop(x),0,!x.isDaytime)}),precipitation_probability:H.map(pop),is_day:H.map(function(x){return x.isDaytime?1:0})},daily:out}}
 window.dspShape=shape;
 window.dspNws=function(l){var q=l.lat.toFixed(4)+","+l.lon.toFixed(4),k="dspNws:"+q,old=null;try{old=JSON.parse(sessionStorage.getItem(k))}catch(e){}
   if(old&&Date.now()-old.t<6e5)try{return Promise.resolve(shape(old.r))}catch(e){}
