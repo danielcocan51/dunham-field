@@ -1,7 +1,7 @@
 (async()=>{const Q=new URLSearchParams(location.search),q=(k,d)=>Q.get(k)||d,F=document.getElementById('f'),O=document.getElementById('o'),say=t=>O.append(t+'\n'),wait=n=>new Promise(r=>setTimeout(r,n));
 const ALL=['','services.html','residential.html','commercial.html','replacements.html','routine-service.html','inspections.html','service-areas.html','about.html','quote.html','contact.html','weather.html','news.html','shop.html','privacy-policy.html','terms-and-conditions.html','cookie-policy.html'];
 const pages=q('p','all')==='all'?ALL:q('p').split(',').map(x=>x==='home'?'':x+(x.includes('.')?'':'.html'));const W=+q('w',390),H=+q('h',844),pol=q('dsp')?'?dsp=1':'';const mode=q('m','shots');
-const mk=(p,w,h)=>new Promise(r=>{const i=document.createElement('iframe');i.width=w;i.height=h;i.src='/'+p+pol+(q('hash')?'#'+q('hash'):'');let d=0;const ok=()=>{if(!d){d=1;r(i)}};i.onload=ok;setTimeout(ok,12000);F.append(i)});
+const mk=(p,w,h)=>new Promise(r=>{const ob=mode==='shots',i=document.createElement(ob?'object':'iframe');i.width=w;i.height=h;if(ob)i.type='text/html';i[ob?'data':'src']='/'+p+pol+(q('hash')?'#'+q('hash'):'');let d=0;const ok=()=>{if(!d){d=1;r(i)}};i.onload=ok;setTimeout(ok,12000);F.append(i)});
 F.setAttribute('aria-hidden','true');localStorage.setItem('dhvStats','off');say('starting');await wait(+q('d',2500));
 const theme=d=>{if(q('dark'))d.documentElement.setAttribute('data-theme','dark')};
 const doc=async p=>new DOMParser().parseFromString(await(await fetch('/'+p+pol)).text(),'text/html');
