@@ -16,6 +16,15 @@ No AI account is connected, so the app shows **Not set up** and keeps reading pl
    (the start of the number, at least 8 characters) or the maker's family pattern. Each kept value has its source.
    Results are cached per make and model for 180 days, so a model is looked up once.
 
+3. **Sorts a new unit's photos.** On the survey screen (adding a unit, after putting it on the site map), the tech can
+   take every photo at once, in any order, with **Take or pick photos**. **Sort and read the photos** reads them all
+   (8 per call, up to 24) and puts each in its place: unit, indoor, motor and compressor plates go with the nameplate
+   and ID photos, the rest stay unit photos. Blank captions get what the photo shows; a caption the tech typed stays.
+   The same pass reads the plates, so the lines to check appear right away, then the spec lookup runs.
+   It warns when a photo seems to be of another unit, and when the serial is already on another unit at the site.
+   Nothing reaches the unit list until the tech saves the survey; the draft is kept on the phone like any survey draft.
+   With the AI off or offline, the photos land as unit photos and the tech sorts them by hand as today.
+
 In the app, the tech sees each line next to the photo with **Use** and **Keep/Skip**. Nothing is saved until they tap.
 - What the photos show wins over the lookup. A motor or compressor plate counts as what is installed. When the unit's
   own plate or the maker's spec says something else, both are shown ("The part may have been replaced"), Use saves the
@@ -42,6 +51,7 @@ In the app, the tech sees each line next to the photo with **Use** and **Keep/Sk
 - Quick lookup of a new model: about $0.03 to $0.05 (2 to 4 searches at $0.01 each, plus the pages read).
 - Careful lookup of a new model (Sonnet 5.6, $2 in, $10 out): about $0.15 to $0.25.
 - A model looked up before: free.
+- Sorting a new unit's photos is the same as a read: about $0.002 for 8 photos.
 - A typical new unit, read twice (before and after the extra photos) with a quick lookup: about 5 cents.
   30 new units a month is about $1.50, or about $6 with the careful lookup.
 

@@ -24,6 +24,7 @@ eq(monthStart(new Date("2027-01-01T05:00:00Z")), "2026-12", "month in Los Angele
 
 // schemas
 eq(SCHEMA.required, ["photos", "fields", "need", "readable"], "read schema");
+eq(SCHEMA.properties.photos.items.required, ["n", "shows", "other_unit"], "each photo says what it shows and if it is another unit");
 ok(SCHEMA.additionalProperties === false && SCHEMA.properties.fields.items.additionalProperties === false, "read schema closed");
 ok(LOOK_TOOL.strict === true && LOOK_TOOL.input_schema.properties.specs.items.properties.field.enum.length === LOOK_FIELDS.length, "lookup tool strict");
 ok(!LOOK_FIELDS.includes("serial") && !LOOK_FIELDS.includes("mfg") && !LOOK_FIELDS.includes("make"), "never look up one-machine fields");
@@ -40,7 +41,7 @@ eq(tidyValue("belt", "AX48 <b>"), "AX48 b", "angle brackets dropped");
 
 // tidy a read
 let t = tidy({
-  photos: [{ n: 1, shows: "unit_plate" }, { n: 2, shows: "blower_motor_plate" }, { n: 9, shows: "unit_plate" }, { n: 3, shows: "bogus" }],
+  photos: [{ n: 1, shows: "unit_plate", other_unit: false }, { n: 2, shows: "blower_motor_plate", other_unit: true }, { n: 9, shows: "unit_plate" }, { n: 3, shows: "bogus" }],
   fields: [
     { field: "model", value: "48tcda08a2a5", photo: 1, unsure: false },
     { field: "serial", value: "1219g12345", photo: 1, unsure: true },
@@ -54,7 +55,7 @@ let t = tidy({
   need: [{ photo: "belt_and_pulleys", why: "The belt size isn't on any photo." }, { photo: "belt_and_pulleys", why: "dup" }, { photo: "selfie", why: "x" }],
   readable: true,
 }, 3);
-eq(t.photos, [{ n: 1, shows: "unit_plate" }, { n: 2, shows: "blower_motor_plate" }], "photos kept only when valid");
+eq(t.photos, [{ n: 1, shows: "unit_plate", other: false }, { n: 2, shows: "blower_motor_plate", other: true }], "photos kept only when valid, with the other-unit flag");
 eq(t.fields.map((f) => f.k), ["model", "serial", "fla", "fla", "bmHp"], "fields kept, duplicates from one photo dropped, both FLA values kept");
 eq(t.fields[3].shows, "blower_motor_plate", "each value knows its photo kind");
 eq(t.fields[1].unsure, true, "unsure kept");

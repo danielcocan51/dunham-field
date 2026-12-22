@@ -14,7 +14,7 @@ function app({ ai, read, specs, tessText = "", unit: u0 }) {
     TOPK: ["size", "belt", "filters", "ref", "make", "model", "serial", "installed", "warranty", "where"],
     SV_MK: ["tag", "type", "where", "make", "model", "serial", "size", "ref", "filters"],
     plTarget: () => unit, U: () => unit, viewing: () => false, isBlurry: () => false,
-    phAll: (o) => { const a = []; if (o.photo) a.push({ src: o.photo, pl: false }); if (o.plate) a.push({ src: o.plate, pl: true }); (o.more || []).forEach((m) => a.push({ src: m.src, pl: m.k === "plate" })); return a; },
+    phAll: (o) => { const a = []; if (o.photo) a.push({ src: o.photo, pl: false, cap: o.photoCap }); if (o.plate) a.push({ src: o.plate, pl: true, cap: o.plateCap }); (o.more || []).forEach((m) => a.push({ src: m.src, pl: m.k === "plate", cap: m.cap })); return a; },
     plcSync() {}, render() {}, save() { g.saved++; }, toast: (t) => g.toasts.push(t), esc: (x) => String(x), th: (x) => x, B: (a, l, c, v) => `[${a}:${l}:${v}]`,
     plSim: () => 1, plPrep: async () => ({}), parsePlate: (t) => ({ model: t ? "TESS999" : "" }),
     loadTess: async () => ({ recognize: async () => { g.calls.tess++; return { data: { text: tessText } }; } }),
@@ -102,5 +102,51 @@ ok(g.st().prop.model && !g.st().prop.mca && !g.st().prop.fla && !g.st().prop.moc
 g = app({ ai: AI, read: { fields: [F("model", "48TCDA08")] }, specs: { specs: [{ k: "mocp", v: "40", url: "javascript:alert(1)", host: "x", match: "exact" }] } });
 await g.EQR.read("u1"); await tick();
 ok(!/javascript:/.test(g.EQR.panel("u1", g.unit)), "no unsafe link");
+
+
+// 11. New unit: every photo at once, sorted, captioned and read in one pass; flags another unit and a serial already on site
+{
+  const draft = { loc: "L1", make: "", model: "", serial: "", size: "", ref: "", filters: "", photo: "a.jpg", more: [{ src: "b.jpg", k: "pic", cap: "" }, { src: "c.jpg", k: "pic", cap: "My note" }, { src: "d.jpg", k: "pic", cap: "" }] };
+  g = app({ ai: AI, unit: draft,
+    read: { photos: [{ n: 1, shows: "unit_plate" }, { n: 2, shows: "whole_unit" }, { n: 3, shows: "blower_motor_plate", other: true }, { n: 4, shows: "belt_and_pulleys" }],
+      fields: [F("model", "50XC036"), F("serial", "4419X55"), F("bmHp", "1", 3, "blower_motor_plate")], need: [] },
+    specs: { specs: [] } });
+  g.ctx.plTarget = () => draft;
+  let kept = 0; g.ctx.svKeep = () => kept++;
+  g.ctx.S = { units: [{ id: "x9", loc: "L1", tag: "RTU-4", serial: "4419-X55" }] };
+  await g.EQR.sort("sv"); await tick();
+  ok(g.calls.read.length === 1 && g.calls.read[0].s.join() === "a.jpg,b.jpg,c.jpg,d.jpg", "one read for all four photos");
+  ok(draft.plate === "a.jpg" && draft.plateCap === "Unit nameplate", "unit plate becomes the nameplate photo, captioned");
+  ok(draft.photo === "b.jpg" && draft.photoCap === "Whole unit", "whole-unit photo becomes the main photo");
+  const c = draft.more.find((m) => m.src === "c.jpg"), dd = draft.more.find((m) => m.src === "d.jpg");
+  ok(c.k === "plate" && c.cap === "My note", "motor plate goes with nameplate photos, the tech's own caption kept");
+  ok(dd.k === "pic" && dd.cap === "Belt and pulleys", "belt photo stays a unit photo, captioned");
+  ok(kept === 1, "draft kept on the phone after sorting");
+  ok(g.st().prop.model.val === "50XC036" && g.st().sorted.n === 4, "fields read in the same pass");
+  ok(g.st().other.length === 1 && g.st().dup && g.st().dup.tag === "RTU-4", "flags a photo of another unit and a serial already on the site");
+  const h = g.EQR.panel("sv", draft);
+  ok(/Sorted 4 photos/.test(h) && /another unit/.test(h) && /already on RTU-4/.test(h), "review shows the sort and the warnings");
+  ok(!/survey/i.test("") && !g.saved, "nothing saved to the unit list until the survey is saved");
+}
+// 12. Sort with the AI off: nothing moves, the tech is told to sort by hand
+{
+  const draft = { loc: "L1", photo: "a.jpg", more: [{ src: "b.jpg", k: "pic" }] };
+  g = app({ ai: { ready: false, on: true }, unit: draft });
+  g.ctx.plTarget = () => draft;
+  await g.EQR.sort("sv");
+  ok(g.calls.read.length === 0 && draft.photo === "a.jpg" && /by hand/.test(g.toasts.join()), "AI off: nothing moves, sort by hand");
+}
+// 13. More than 8 photos: read in batches, photo numbers kept straight
+{
+  const more = Array.from({ length: 10 }, (_, i) => ({ src: "p" + i + ".jpg", k: "pic", cap: "" }));
+  const draft = { loc: "L1", more };
+  g = app({ ai: AI, unit: draft, specs: { specs: [] } });
+  g.ctx.plTarget = () => draft; g.ctx.svKeep = () => {}; g.ctx.S = { units: [] };
+  let n = 0;
+  g.ctx.paiRead = async (s) => { n++; return n === 1 ? { photos: [{ n: 1, shows: "whole_unit" }], fields: [], need: [] } : { photos: [{ n: 2, shows: "unit_plate" }], fields: [F("model", "ZX99887", 2)], need: [] }; };
+  await g.EQR.sort("sv"); await tick();
+  ok(n === 2 && draft.plate === "p9.jpg" && draft.photo === "p0.jpg", "two batches; photo 2 of the second batch is photo 10");
+  ok(g.st().prop.model.src === "p9.jpg", "the line points at the right photo");
+}
 
 console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
