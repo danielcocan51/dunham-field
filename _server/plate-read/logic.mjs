@@ -160,6 +160,9 @@ export function tidyValue(k, v) {
   if (k === "mfg") { const m = s.match(/^(\d{4})-(\d{2})/); return m && +m[2] >= 1 && +m[2] <= 12 ? m[1] + "-" + m[2] : ""; }
   if (k === "tons") { const t = parseFloat(s.replace(/[^\d.]/g, "")); return t > 0 && t < 200 ? String(+t.toFixed(1)) : ""; }
   if (k === "btu" || k === "heatIn" || k === "heatOut") { const b = parseFloat(s.replace(/[^\d.]/g, "")); return b >= 1000 && b < 50_000_000 ? String(Math.round(b)) : ""; }
+  // Values far outside what that kind of rating can be are dropped, like a compressor RLA of 1.2.
+  const RANGE = { rla: [2, 400], lra: [5, 2000], mca: [1, 1200], mocp: [5, 1600], cfm: [50, 200000] };
+  if (RANGE[k]) { const n = parseFloat(s.replace(/[^\d.]/g, "")); if (!(n >= RANGE[k][0] && n <= RANGE[k][1])) return ""; }
   if (k === "compType") return ["Scroll", "Recip", "Screw", "Rotary", "Inverter scroll", "Centrifugal"].find((x) => x.toLowerCase() === s.toLowerCase()) || "";
   if (k === "drive") return ["Belt", "Direct", "ECM", "Variable speed"].find((x) => x.toLowerCase() === s.toLowerCase()) || "";
   if (k === "meter") return ["TXV", "EXV", "Piston", "Cap tube"].find((x) => x.toLowerCase() === s.toLowerCase()) || "";
