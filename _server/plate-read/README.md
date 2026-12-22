@@ -56,6 +56,7 @@ In the app, the tech sees each line next to the photo with **Use** and **Keep/Sk
   30 new units a month is about $1.50, or about $6 with the careful lookup.
 
 ## To turn it on (each step needs Daniel's yes)
+0. Done Dec 22, 2026: steps 1 to 5 (key saved by Daniel, tables added, function deployed, app released as field-v60).
 1. Make an Anthropic API account at platform.claude.com (separate from claude.ai), add credit, and set a monthly
    spend limit there too (for example $10) as a second stop. Web search is on by default for a new organization.
 2. Make an API key and add it as the Supabase secret `ANTHROPIC_API_KEY` on project dunham-hvac.

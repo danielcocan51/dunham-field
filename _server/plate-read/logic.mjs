@@ -197,7 +197,7 @@ export async function readPlate({ cfg, ready, photos, skip = [], pid, db, call, 
     if (best && !missing(best)) break;
   }
   const total = round(tries);
-  if (!best) return { error: tries.every((t) => t.why) ? "failed" : "unreadable", tries: tries.length, cost: total };
+  if (!best) return { error: tries.every((t) => t.why) ? "failed" : "unreadable", why: tries.map((t) => t.why).filter(Boolean).join("; ").slice(0, 300), tries: tries.length, cost: total };
   best.need = best.need.filter((a) => !skip.includes(a.photo));
   return { ok: true, ...best, model: used === MODELS.first ? "quick" : "strong", tries: tries.length, cost: total, spent: Math.round(spent * 10000) / 10000, cap: cfg.cap };
 }
@@ -291,7 +291,7 @@ export async function lookupSpecs({ cfg, ready, make, model, pid, db, call, forc
   const why = r.refused ? "refused" : r.failed || (r.json ? "" : "no answer");
   await db.log({ pid, kind: force ? "compare" : "specs", model: which, cost: c, ok: specs.length > 0, why, at: now.toISOString() });
   if (!force && r.json && !why) await db.store(key, { make, model, specs, model_used: which });
-  if (why && !r.json) return { error: "failed", cost: Math.round(c * 100000) / 100000 };
+  if (why && !r.json) return { error: "failed", why: String(why).slice(0, 300), cost: Math.round(c * 100000) / 100000 };
   return { ok: true, specs, found: specs.length > 0, cached: false, cost: Math.round(c * 100000) / 100000, model: which, spent: Math.round((spent + c) * 10000) / 10000 };
 }
 const round = (t) => Math.round(t.reduce((a, x) => a + x.cost, 0) * 100000) / 100000;

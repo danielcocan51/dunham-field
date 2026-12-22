@@ -1,4 +1,4 @@
-// Dunham Field: AI nameplate reader (server side). NOT DEPLOYED. Built switched off.
+// Dunham Field: AI nameplate reader (server side). Deployed Dec 22, 2026; switched on and off in the app.
 // Reads every photo of one unit together with Claude, and looks up the maker's spec for that exact model on the web.
 // The tech still checks every line in the app and taps Use before anything is saved.
 // Nothing runs unless ALL of these are true:
