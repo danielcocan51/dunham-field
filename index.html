@@ -830,6 +830,38 @@ details.toolsFold>summary{display:flex;min-height:48px;padding:8px 12px;gap:8px;
 @media(max-width:560px){.orhead{grid-template-columns:18px minmax(0,1fr) auto;grid-template-areas:"c w e" "c l e"}.orchev{grid-area:c}.orwho{grid-area:w}.orloc{grid-area:l}.orend{grid-area:e}}
 /* Room under the last row so the bar never covers it. */
 #page:has(.tpkbar) .orlist{padding-bottom:120px}
+/* Shifts Completed (Dec 22): date, then one row per tech and site, then each unit. */
+.shtitle{margin:14px 0 2px}
+.shday{margin:12px 0 4px;display:flex;flex-direction:column;gap:8px}
+.shdh{display:flex;align-items:baseline;gap:8px;font-size:17px}
+.shrow{background:var(--surface);border:1px solid var(--line);border-radius:var(--r,14px);overflow:hidden}
+.shrow.picked{border-color:var(--blue)}
+.shrow.shinv{opacity:.75}
+.shhead{display:flex;align-items:center;gap:6px;padding:4px 10px 4px 4px;min-height:58px}
+.shchev{flex:none;width:44px;min-height:44px;font-size:22px;line-height:1;color:var(--muted);background:none;border:0;box-shadow:none;padding:0;transition:transform .15s}
+.shrow.open .shchev{transform:rotate(90deg)}
+.shbox,.shln input[type=checkbox]{width:24px;height:24px;flex:none;margin:0}
+.shdone{flex:none;width:24px;text-align:center;color:var(--good);font-weight:700}
+.shtxt{flex:1;min-width:0;text-align:left;background:none;border:0;box-shadow:none;padding:8px 6px;color:var(--ink);font:inherit;display:flex;flex-wrap:wrap;column-gap:4px;align-items:baseline;min-height:44px}
+.shtxt b{font-size:16px}.shtxt>span:not(.meta){overflow-wrap:anywhere}.shtxt .meta{flex:1 1 100%}
+.shbody{border-top:1px solid var(--line);padding:6px 12px 12px 54px;display:flex;flex-direction:column;gap:2px}
+.shln label.check{align-items:flex-start;min-height:44px;padding:4px 0}
+.shln label.check>span{min-width:0;overflow-wrap:anywhere;display:flex;flex-direction:column}
+.shln label.check>span>b{display:inline}
+.shln.on>label>span{color:var(--ink)}
+.shtypes{margin-top:6px}
+.shparts{padding:0 0 6px 34px;display:flex;flex-direction:column;gap:2px;font-size:14px}
+.drlist{display:flex;flex-direction:column;gap:6px}
+.drrow{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:var(--r,12px);padding:10px 12px;color:var(--ink);font:inherit;box-shadow:none;min-height:52px}
+.drrow>span{display:flex;flex-direction:column;min-width:0;overflow-wrap:anywhere}
+.oall{margin-top:16px}
+.cwbox>summary{display:flex;flex-wrap:wrap;gap:2px 8px}.cwbox>summary>.meta{flex:1 1 100%}
+.cwbox .cwlist{display:flex;flex-direction:column;gap:6px;margin:6px 0}
+.cwu{border-left:2px solid var(--line);padding-left:10px}
+.cwi{display:flex;flex-wrap:wrap;align-items:center;column-gap:8px}
+.cwi>.meta{flex:1 1 auto}
+@media(max-width:560px){.shbody{padding-left:14px}}
+#page:has(.tpkbar) .shday:last-of-type{padding-bottom:120px}
 </style>
 <style id="tidy2">
 .pgrid>span.pstep{grid-column:span 2;min-width:0}
@@ -6030,15 +6062,15 @@ function vOrders(){
  const myFree=S.work.filter(w=>w.status==='done'&&w.doneBy===S.me&&!w.rep).length;
  const tot=st=>S.bills.filter(b=>st==='draft'?b.status==='draft':b.status!=='draft').reduce((a,b)=>a+calc(b).charge,0);
  const nl=lateInvs().length;
- return `<div class="row between"><h1>Orders</h1>${priceRead()?B('quotes',I.clip+'Quotes','icon'):''}</div>${segRow()}${role()==='office'?clockBar():''}
+ return `<div class="row between"><h1>Orders</h1>${priceRead()?B('quotes',I.clip+'Quotes','icon'):''}</div>${segRow()}${ofc?tpkDoneCard()+vShifts()+draftList():''}${role()==='office'?clockBar():''}
  ${nl?`<div class="hint warnh">${nl} invoice${nl>1?'s need':' needs'} a follow-up. ${B('ot','See them','primary sm','inv')}</div>`:''}
- ${ofc?tpkDoneCard():''}${reviewBox()}${pendBox('orders')}${readyCard()}${showPrice?ordNext(rs):''}${myFree?`<div class="hint">You finished ${myFree} job${myFree>1?'s':''} yourself that ${myFree>1?'are':'is'} not in an order yet. ${B('myrep','Submit my order','primary')}</div>`:boss()?B('myrep',I.plus+'Make an order','icon'):''}
+ ${reviewBox()}${pendBox('orders')}${ofc?'<details class="pmlist oall"'+(ui.oq||ui.oAll?' open':'')+'><summary>All orders and invoices</summary>':readyCard()}${showPrice?ordNext(rs):''}${myFree?`<div class="hint">You finished ${myFree} job${myFree>1?'s':''} yourself that ${myFree>1?'are':'is'} not in an order yet. ${B('myrep','Submit my order','primary')}</div>`:boss()?B('myrep',I.plus+'Make an order','icon'):''}
  ${showPrice?`<div class="stat"><div><b>${moneyK(tot('draft'))}</b>Waiting to verify</div><div><b>${moneyK(tot('ok'))}</b>Verified</div><div><b>${moneyK(S.bills.reduce((a,b)=>a+calc(b).profit,0))}</b>Profit, all orders</div></div>
  <div class="row">${B('of','All','chip'+(f==='all'?' on':''),'all')}${B('of','To verify '+nd,'chip'+(f==='draft'?' on':''),'draft')}${B('of','Verified','chip'+(f==='ok'?' on':''),'ok')}</div>`:''}
  <input id="oq" type="search" placeholder="Order, customer, tech or notes" value="${esc(ui.oq||'')}" aria-label="Search orders">
- ${role()==='office'&&rs.length?ordRows(cut?rs.filter(r=>days.includes(r.date)):rs,showPrice,cut?rs.length:0):(days.map(d=>`<h2>${dayLabel(d,true)}</h2><div class="repgrid">`+rs.filter(r=>r.date===d).map(r=>{const b=billOf(r),ot=ordTitle(r);return `<div id="order-${esc(r.id)}" class="card${ui.open===r.id?' open':''}"><button type="button" class="wmain" style="padding:0" data-a="rOpen" data-v="${r.id}"><span class="wtop"><span class="wtitle">${esc(ot.t||'Order '+(r.no||''))}</span>${retOn(r)?pill('p-urgent','Sent back'):showPrice&&b?(b.status==='draft'?pill('p-Needs','To verify'):pill('p-done','Verified')):isRead(r)?pill('p-done','Read'):pill('p-doing','New')}</span><span class="meta">${esc(r.locs||'No customer')} · ${esc(P(r.by)?.name||'')} · ${r.time}${showPrice&&b&&b.priced!==false?' · <b>'+money(calc(b).charge)+'</b>':''}</span><span class="meta">Order ${esc(r.no||'(number coming)')}${ot.x?' · extra work':''}</span></button>
+ ${(days.map(d=>`<h2>${dayLabel(d,true)}</h2><div class="repgrid">`+rs.filter(r=>r.date===d).map(r=>{const b=billOf(r),ot=ordTitle(r);return `<div id="order-${esc(r.id)}" class="card${ui.open===r.id?' open':''}"><button type="button" class="wmain" style="padding:0" data-a="rOpen" data-v="${r.id}"><span class="wtop"><span class="wtitle">${esc(ot.t||'Order '+(r.no||''))}</span>${retOn(r)?pill('p-urgent','Sent back'):showPrice&&b?(b.status==='draft'?pill('p-Needs','To verify'):pill('p-done','Verified')):isRead(r)?pill('p-done','Read'):pill('p-doing','New')}</span><span class="meta">${esc(r.locs||'No customer')} · ${esc(P(r.by)?.name||'')} · ${r.time}${showPrice&&b&&b.priced!==false?' · <b>'+money(calc(b).charge)+'</b>':''}</span><span class="meta">Order ${esc(r.no||'(number coming)')}${ot.x?' · extra work':''}</span></button>
   ${ui.open===r.id?`${showPrice&&b?`<details class="pmlist"><summary>What the tech sent</summary><pre>${esc(r.text)}</pre></details>`:`<pre>${esc(r.text)}</pre>`}${retFix(r)}${retOn(r)&&r.by!==S.me?`<div class="hint warnh">Sent back to ${esc(fName(P(r.by))||'the tech')}: ${esc(r.ret.why)}</div>`:''}${retHist(r)}${repPhotos(r.jobs)}${showPrice?payHrsRows(r.jobs):''}${showPrice?S.bills.filter(x=>repsOf(x).includes(r.id)).map(billCard).join(''):''}<div class="row">${B('copyRep','Copy order','grow',r.id)}</div>${edLink('reports',r.id)}${b?edLink('bills',b.id).replace('Edit history','Invoice edit history'):''}`:''}</div>`}).join('')+'</div>').join('')+(cut?B('oAll','Show all '+rs.length+' orders','ghost'):'')||`<div class="empty">${q||f!=='all'?'No orders match.':'No orders yet. When a tech submits one, it shows up here.'}</div>`)}
- ${timesheet()}
+ ${ofc?'</details>':''}${timesheet()}
  ${showPrice?pricingCard():''}${ofc?tpkBar():''}`;
 }
 /* ===== Office view for someone new to HVAC (Daniel, Dec 21): plain words for parts, units and work ===== */
@@ -6111,44 +6143,103 @@ function partFrom(p){
  return '';
 }
 
-/* ===== Orders as rows (Daniel, Dec 21): one row per order with the tech, the day and the customer.
-   The arrow opens the row to its finished tasks. Pick tasks from any rows, from several techs, and make one invoice for the customer.
-   ui.oxp: open rows. ui.tpk: {jobId: ['*'] for the whole job, or task ids}. ui.tph: {jobId: billed hours typed for part of a job}. ===== */
+/* ===== Shifts Completed (Daniel, Dec 22): the office Orders page starts with every finished shift.
+   A shift is one tech's day at one site. Dates first, then one row per tech and site with a box and an arrow.
+   Opened, each unit is a line with all of that tech's work on it and its own box.
+   Ticked lines from any techs and days at one site go on one invoice. Hours come from the times the techs put in.
+   ui.tpk: {jobId: ['*'] for the whole job, or unit ids}. ui.tph: {jobId: billed hours typed for some units of a job}. ui.shx: open shift rows. ===== */
 const tpkBill=id=>S.bills.find(b=>!b.kind&&!b.proj&&(b.jobs||[]).includes(id));
-function tpkGroup(w,b){const g=b&&movable(b)?taskSplitGroups(b).find(x=>x.w.id===w.id):null;return g&&g.done.length>1?g:null}
-/* Why a job can't be picked, in plain words. '' when it can. */
+const tpkUnits=w=>(w.units||[]).filter(u=>U(u)&&!U(u).ghost);
+/* Why a job can't be picked, in plain words. '' when it can. A job not on an order yet can be picked: it gets its order when the invoice is made. */
 function tpkWhy(w){
  if(!w||w.status!=='done')return 'Not finished yet.';
  if(pjQ(w))return 'Part of an install. Bill it from Installs.';
+ if(!acctAdmin())return 'Only an accounting admin can put work on invoices.';
+ if(viewing())return 'You are viewing as someone else.';
  const b=tpkBill(w.id);
- if(!b)return 'No invoice yet.';
- if(b.status!=='draft')return 'Already on invoice '+invNo(b)+', verified.';
- if(b.sent||b.qbInv||(b.pays||[]).length)return 'Already on invoice '+invNo(b)+', sent.';
+ if(!b){if(w.rep||onOrder(w.id))return 'Its invoice is still being made. Open it again in a moment.';if(w.planOf)return 'Planned as its own invoice. Make it from the visit first.';return canMakeOrders()?'':'Only the office can make orders.'}
+ if(b.status!=='draft')return 'Invoiced on '+invNo(b)+(b.sent?', sent':', verified')+'.';
+ if(b.picked)return 'On invoice '+invNo(b)+', waiting to verify.';
+ if(b.sent||b.qbInv||(b.pays||[]).length)return 'Invoiced on '+invNo(b)+', sent.';
  if(b.priced===false)return 'Still being priced. Open it again in a moment.';
  if(billRet(b).length)return 'Sent back to the tech for a fix.';
  if(billReq(b).length)return 'Waiting on a part price.';
- if(!acctAdmin())return 'Only an accounting admin can put work on invoices.';
- if(viewing())return 'You are viewing as someone else.';
- return movable(b)?'':'This invoice can\u2019t be changed right now.';
+ return movable(b)?'':'Its invoice can\u2019t be changed right now.';
 }
-function tpkClean(){const pk=ui.tpk||(ui.tpk={});for(const id of Object.keys(pk)){const w=WK(id);if(!pk[id]||!pk[id].length||!w||tpkWhy(w)){delete pk[id];continue}if(!pk[id].includes('*')){const g=tpkGroup(w,tpkBill(id));const ok=g?pk[id].filter(t=>g.done.some(d=>d.id===t)):[];if(!ok.length)delete pk[id];else pk[id]=g&&ok.length>=g.done.length?['*']:ok}}return pk}
+/* Some units of a job can go on their own only when its invoice has one labor line for it, with hours and a price. Otherwise the job goes as a whole. */
+/* The hours a job will bill: its labor line, the hours on it, or for work with no order yet its share of the tech's logged time there. */
+function tpkJobHrs(w){const b=tpkBill(w.id),l=b&&b.lines.find(x=>x.job===w.id&&/^Labor\b/.test(x.desc||''));if(l)return +l.qty||0;if(+w.hours>0)return +w.hours;
+ const x=readyGroups().find(g=>g.k===w.loc+'|'+(w.doneOn||'')),t=x&&x.techs.find(t=>t.who===(w.doneBy||w.who||''));if(!t)return 0;const h=+rdyHrsT(x,t)||0,known=t.jobs.reduce((a,j)=>a+(+j.hours||0),0),open=t.jobs.filter(j=>!(+j.hours>0)).length;return open&&h>known?Math.floor((h-known)*100/open)/100:0}
+function tpkCanPart(w){if(tpkUnits(w).length<2)return false;const b=tpkBill(w.id);if(!b)return tpkJobHrs(w)>0;
+ const ls=b.lines.filter(l=>l.job===w.id&&!l.part&&!l.bulk&&!l.proj&&!l.quote&&/^Labor\b/.test(l.desc||''));return ls.length===1&&+ls[0].qty>0&&Number.isFinite(+ls[0].price)&&+ls[0].price>=0}
+function tpkClean(){const pk=ui.tpk||(ui.tpk={});for(const id of Object.keys(pk)){const w=WK(id);if(!pk[id]||!pk[id].length||!w||tpkWhy(w)){delete pk[id];continue}
+ if(!pk[id].includes('*')){const us=tpkUnits(w),ok=pk[id].filter(u=>us.includes(u));if(!ok.length)delete pk[id];else pk[id]=ok.length>=us.length||!tpkCanPart(w)?['*']:ok}}return pk}
 const tpkJobs=()=>Object.keys(tpkClean());
-const tpkKey=()=>{const j=tpkJobs()[0],b=j&&tpkBill(j);return b?billCompat(b):''};
-/* Billed hours for part of a job: what the office typed, or the share by number of tasks, to the quarter hour. */
-function tpkHrs(w,g){const t=(ui.tph||{})[w.id];if(t!=null&&String(t).trim()!=='')return String(t).trim();const sel=(ui.tpk[w.id]||[]).length,q=+g.line.qty,h=Math.round(q*sel/g.done.length*4)/4;return h>0&&h<q?String(h):''}
-/* Splits part-picked jobs (on whatever S is) and lists, for each draft, the job ids that go on the one invoice. */
+const tpkLocOf=id=>{const w=WK(id),b=tpkBill(id);return b?billCompat(b):w?'new|'+w.loc:''};
+/* The site and billing of what is picked. Work not on an order yet matches by site only, and its invoice is checked when it is made. */
+const tpkKey=()=>{const j=tpkJobs();const b=j.map(tpkBill).find(Boolean);return b?billCompat(b):j.length?'new|'+WK(j[0]).loc:''};
+const tpkFits=id=>{const k=tpkKey();if(!k)return true;const w=WK(id),b=tpkBill(id);if(k.startsWith('new|'))return w&&w.loc===k.slice(4)&&(!b||b.loc===w.loc);return b?billCompat(b)===k:w&&w.loc===k.split('|')[0]};
+/* Billed hours for some units of a job: what the office typed, or the share by units, to the hundredth. */
+function tpkHrs(w){const t=(ui.tph||{})[w.id];if(t!=null&&String(t).trim()!=='')return String(t).trim();const q=tpkJobHrs(w),sel=(ui.tpk[w.id]||[]).length,n=tpkUnits(w).length,h=Math.round(q*sel/n*100)/100;return h>0&&h<q?String(h):''}
+/* Orders for picked work that has none yet. One order per tech's shift, with all of that tech's finished work there that day, so the shift's hours are shared the way the office's Make the order does. */
+function tpkShiftsToOrder(){const need=new Map();
+ for(const id of tpkJobs()){const w=WK(id);if(!w||tpkBill(id))continue;const k=w.loc+'|'+(w.doneOn||'');const x=readyGroups().find(g=>g.k===k);if(!x)continue;const t=x.techs.find(t=>t.who===(w.doneBy||w.who||''));if(t)need.set(k+'|'+t.who,{x,t})}
+ return [...need.values()]}
+/* The same thing makeOrders does, without asking the server for an order number, for the dry run. */
+function tpkOrderDry({x,t}){const o={ids:t.jobs.map(w=>w.id),by:t.who,day:x.day,hrs:rdyHrsT(x,t)};
+ {const hrs=+o.hrs||0,js0=o.ids.map(WK).filter(Boolean),known=js0.reduce((a,w)=>a+(+w.hours||0),0),open=js0.filter(w=>w.loc&&!(+w.hours>0));if(hrs>known&&open.length){const c=Math.round((hrs-known)*100),each=Math.floor(c/open.length);open.forEach((w,i)=>w.hours=String((each+(i<c-each*open.length?1:0))/100))}}
+ const groups=submissionGroups(planSplit(o.ids.map(WK).filter(Boolean)));
+ for(let k of Object.keys(groups)){const ws=groups[k];k=k.split('|')[0];if(k==='_')continue;const r={id:'dry-'+uid(),no:'',by:o.by,date:today(),jobs:ws.map(w=>w.id),locs:L(k).name};ws.forEach(w=>w.rep=r.id);S.reports.unshift(r);const b=makeBill(k,ws,r);S.bills.unshift(b)}}
+/* Some units of a job become a job of their own on the same order, with the billed hours the office typed. Parts and refrigerant put on those units go with them. Pay stays the same in total. */
+function unitSplitCore(b,reqs){
+ const changed={error:'The invoice or the units changed. Check the shifts again.'};
+ if(!movable(b)||!S.bills.includes(b))return changed;
+ const ids=[];
+ for(const {job,units,hours} of reqs){
+  const w=WK(job);if(!w||!(b.jobs||[]).includes(job)||!tpkCanPart(w))return changed;
+  const all=tpkUnits(w),pick=units.filter(u=>all.includes(u));if(!pick.length||pick.length>=all.length)return changed;
+  const line=b.lines.find(l=>l.job===w.id&&!l.part&&!l.bulk&&!l.proj&&!l.quote&&/^Labor\b/.test(l.desc||''));
+  const hs=String(hours??'').trim(),qty=Number(hs);
+  if(!/^(?:\d+\.?\d{0,2}|\.\d{1,2})$/.test(hs)||!(qty>0&&qty<+line.qty))return {error:'Type the billed hours for the units you picked of '+billTitle(w)+' ('+pName(payWho(w))+'): above 0 and below '+(+line.qty)+', up to two decimals.'};
+  const part=qty/+line.qty,set=new Set(pick),cp=x=>JSON.parse(JSON.stringify(x));
+  const w2=cp(w);w2.id=uid();w2.splitFrom=w.id;w2.units=pick.slice();w2.pics=[];delete w2.onote;w2.notes='';
+  const tagsOf=us=>us.map(u=>U(u).tag).join(', ');
+  /* A task named for its units, like "Filter cleaning: A/C-1, A/C-2", is renamed for the units each copy keeps. */
+  const retag=(t,us)=>{const old=tagsOf(t.u||[]);return old&&String(t.t).endsWith(': '+old)?String(t.t).slice(0,-old.length)+tagsOf(us):t.t};
+  w2.tasks=[];const keep=[];
+  (w.tasks||[]).forEach(t=>{if(!t.u||!t.u.length){keep.push(t);if(t.done)w2.tasks.push({...cp(t),id:uid()});return}
+   const a=t.u.filter(u=>set.has(u)),r=t.u.filter(u=>!set.has(u));
+   if(a.length)w2.tasks.push({...cp(t),id:uid(),u:a,t:retag(t,a)});if(r.length)keep.push({...t,u:r,t:retag(t,r)})});
+  w.tasks=keep;
+  w2.checks={};pick.forEach(u=>{if(w.checks&&w.checks[u])w2.checks[u]=w.checks[u];if(w.checks)delete w.checks[u]});
+  w.units=all.filter(u=>!set.has(u)).concat((w.units||[]).filter(u=>!all.includes(u)));
+  /* Parts put on a picked unit move with it. Parts on no unit stay with the rest of the job. */
+  const mv=(w.parts||[]).filter(p=>p&&set.has(p.unit));w.parts=(w.parts||[]).filter(p=>!mv.includes(p));w2.parts=mv;
+  const used=new Set();mv.forEach(p=>{const l=b.lines.find(l=>!used.has(l)&&l.job===w.id&&(l.part||l.cust)&&String(l.desc||'').includes(p.name));if(l){used.add(l);l.job=w2.id}});
+  b.lines.forEach(l=>{if(l.job===w.id&&l.unit&&set.has(l.unit))l.job=w2.id});
+  const sh=(x,k)=>{if(x[k]==null||x[k]==='')return;const t=+x[k]||0,m=+(t*part).toFixed(2);w2[k]=typeof x[k]==='number'?m:String(m);x[k]=typeof x[k]==='number'?+(t-m).toFixed(2):String(+(t-m).toFixed(2))};sh(w,'hours');sh(w,'ph');
+  const i=b.lines.indexOf(line),pre=(d=>{const j=d.indexOf(': ');return j>0?d.slice(0,j):'Labor'})(String(line.desc||'Labor')),dsc=x=>pre+': '+billTitle(x)+' ('+tagsOf(x.units)+')'+((x.tasks||[]).some(t=>t.done)?' · '+taskSum(x.tasks.filter(t=>t.done),x):'');
+  b.lines.splice(i,1,{...line,qty:+(+line.qty-qty).toFixed(8),desc:dsc(w)},{...line,job:w2.id,qty,desc:dsc(w2)});
+  S.work.splice(S.work.indexOf(w)+1,0,w2);
+  S.reports.forEach(r=>{const j=(r.jobs||[]).indexOf(w.id);if(j>=0)r.jobs.splice(j+1,0,w2.id)});
+  pick.forEach(u=>{const h=(U(u).history||[]).find(x=>x.job===w.id);if(h)h.job=w2.id});
+  S.partreq.forEach(r=>{if(r.job===w.id&&set.has(r.unit))r.job=w2.id});
+  b.jobs.splice(b.jobs.indexOf(w.id)+1,0,w2.id);ids.push(w2.id)}
+ b.title=(b.jobs||[]).map(WK).filter(Boolean).map(billTitle).join('; ');
+ return {ids}}
+/* Splits what is picked (on whatever S is) and lists, for each draft, the job ids that go on the one invoice. */
 function tpkSplit(){
  const pk=tpkClean(),jobs=Object.keys(pk);
- if(!jobs.length)return {error:'Pick at least one task.'};
+ if(!jobs.length)return {error:'Pick at least one line.'};
  const byBill=new Map();
- for(const id of jobs){const w=WK(id),b=tpkBill(id);if(!w||!b||tpkWhy(w))return {error:'Something you picked changed. Check the orders again.'};if(!byBill.has(b))byBill.set(b,[]);byBill.get(b).push(w)}
+ for(const id of jobs){const w=WK(id),b=tpkBill(id);if(!w||!b||tpkWhy(w))return {error:'Something you picked changed. Check the shifts again.'};if(!byBill.has(b))byBill.set(b,[]);byBill.get(b).push(w)}
  if(new Set([...byBill.keys()].map(billCompat)).size>1)return {error:'These are for different sites, or they bill differently. One invoice can only have work for one site that bills one way.'};
  const moves=[],what=[];
  for(const [b,ws] of byBill){const reqs=[],ids=[];
-  for(const w of ws){const sel=pk[w.id],g=tpkGroup(w,b);
-   if(sel.includes('*')||!g){ids.push(w.id);what.push(billTitle(w));continue}
-   reqs.push({job:w.id,ids:sel.slice(),hours:tpkHrs(w,g)});what.push(...g.done.filter(t=>sel.includes(t.id)).map(t=>t.t))}
-  if(reqs.length){const r=taskSplitCore(b,reqs);if(r.error)return r;ids.push(...r.ids)}
+  for(const w of ws){const sel=pk[w.id];
+   if(sel.includes('*')){ids.push(w.id);what.push(billTitle(w));continue}
+   reqs.push({job:w.id,units:sel.slice(),hours:tpkHrs(w)});what.push(billTitle(w)+' ('+sel.map(u=>U(u).tag).join(', ')+')')}
+  if(reqs.length){const r=unitSplitCore(b,reqs);if(r.error)return r;ids.push(...r.ids)}
   moves.push({b,ids})}
  const autoK=tpkAutos(moves);
  /* A draft whose every job was picked can be the one invoice. The one with the most jobs wins. */
@@ -6162,6 +6253,8 @@ function tpkGather(t,moves,skip,autoK){
  for(const m of moves){if(m===skip||m.b===t||!S.bills.includes(m.b))continue;mvJobs(m.b,t,m.ids)}
  const ws=(t.jobs||[]).map(WK).filter(Boolean),byDay={};ws.forEach(w=>{if(pjQ(w))return;(byDay[w.doneOn||'']??=new Set()).add(payWho(w))});
  if(Object.values(byDay).some(x=>x.size>1)){delete t.guys;const g=billGuys(t).n;if(g>1){const autos=new Set(t.lines.filter(l=>autoK&&autoK.has(tpkLnKey(l))));const kept=setGuys(t,g,{autos});t.flags=[...new Set([...(t.flags||[]),'Crew of '+g+' on the same day, so labor and the truck charge use the '+CRW_N[crwI(g)]+' rate.'+(kept?' '+kept+(kept===1?' price someone typed was':' prices someone typed were')+' kept as typed. Check them.':'')])]}}
+ /* More than one tech, or a unit worked on twice: the customer sees each unit once and the labor as one line. */
+ if(tpkTechs(t).length>1||custWork(t).some(u=>u.multi))t.clean=1;
  return t}
 const tpkTechs=t=>[...new Set((t.jobs||[]).map(WK).filter(Boolean).map(payWho).filter(Boolean))];
 /* A new draft at the same site without a new order number, for the dry run only. */
@@ -6169,83 +6262,144 @@ const tpkNewDry=(from,ids)=>{const nb={id:'dry-'+uid(),loc:from.loc,rep:from.rep
 /* What Make one invoice would do, worked out on a copy so nothing changes. */
 let tpkPvC=null;
 function tpkPreview(){
- const ck=JSON.stringify([ui.tpk||{},ui.tph||{},S.bills.length,S.work.length]);if(tpkPvC&&tpkPvC.k===ck&&Date.now()-tpkPvC.at<1500)return tpkPvC.v;
+ const ck=JSON.stringify([ui.tpk||{},ui.tph||{},S.bills.length,S.work.length,S.reports.length]);if(tpkPvC&&tpkPvC.k===ck&&Date.now()-tpkPvC.at<1500)return tpkPvC.v;
  const v=tpkPreview_();tpkPvC={k:ck,at:Date.now(),v};return v}
 function tpkPreview_(){
  const keep=S,u0=JSON.stringify({tpk:ui.tpk||{},tph:ui.tph||{}});let out;
- try{S=JSON.parse(JSON.stringify(keep));IXV++;const r=tpkSplit();
-  if(r.error)out=r;else{const t=r.full?r.full.b:tpkNewDry(r.moves[0].b,r.moves[0].ids);tpkGather(t,r.moves,r.full||r.moves[0],r.autoK);out={charge:calc(t).charge,techs:tpkTechs(t),loc:t.loc,n:r.what.length,from:r.moves.length,isNew:!r.full,one:r.full&&r.moves.length===1?r.full.b.id:null}}}
- catch(e){out={error:'That could not be worked out. Check the hours you typed.'}}
+ try{S=JSON.parse(JSON.stringify(keep));IXV++;tpkShiftsToOrder().forEach(tpkOrderDry);IXV++;const r=tpkSplit();
+  if(r.error)out=r;else{const t=r.full?r.full.b:tpkNewDry(r.moves[0].b,r.moves[0].ids);tpkGather(t,r.moves,r.full||r.moves[0],r.autoK);const cw=custWork(t);out={charge:calc(t).charge,techs:tpkTechs(t),loc:t.loc,n:r.what.length,isNew:!r.full,one:r.full&&r.moves.length===1&&!tpkShiftsToOrder.n?r.full.b.id:null,merged:cw.filter(u=>u.multi).length}}}
+ catch(e){console.warn(e);out={error:'That could not be worked out. Check the hours you typed.'}}
  finally{S=keep;IXV++;const u=JSON.parse(u0);ui.tpk=u.tpk;ui.tph=u.tph}
  return out}
 async function tpkMake(btn){
  if(ui.tpkBusy||viewing())return;tpkPvC=null;const pv=tpkPreview();if(pv.error){toast(pv.error);render();return}
  ui.tpkBusy=true;if(btn){btn.disabled=true;btn.textContent='Making it\u2026'}
  try{
-  const r=tpkSplit();if(r.error){toast(r.error);render();return}
+  /* Work with no order yet gets its orders first, one per tech's shift, the same as Make the order. */
+  for(const {x,t} of tpkShiftsToOrder()){if(t.jobs.some(w=>w.status!=='done'||w.rep||onOrder(w.id)))continue;await makeOrders({ids:t.jobs.map(w=>w.id),by:t.who,day:x.day,hrs:rdyHrsT(x,t),notes:'',fu:[],title:'',office:true})}
+  if(S.bills.some(b=>b.priced===false))priceBills();
+  const r=tpkSplit();if(r.error){save();render();toast(r.error);return}
   let t;
   if(r.full)t=tpkGather(r.full.b,r.moves,r.full,r.autoK);
   else{/* No draft was picked whole, so the work gets a new invoice with its own order number, like Move to a new invoice. */
    const m=r.moves[0];t=await mvNew(m.b,m.ids);
    if(!t){save();render();toast('The new invoice could not be made. Nothing else moved. Try again.');return}
    tpkGather(t,r.moves,m,r.autoK)}
-  (t.splitLog=t.splitLog||[]).push({by:S.me,at:new Date().toISOString(),tasks:r.what.slice(0,40),pick:r.moves.length});
+  (t.splitLog=t.splitLog||[]).push({by:S.me,at:new Date().toISOString(),tasks:r.what.slice(0,40),pick:r.moves.length});t.picked=1;
   ui.tpk={};ui.tph={};ui.tpkDone=t.id;save();render();
   const who=tpkTechs(t).map(id=>fName(P(id))).filter(Boolean);
   toast('One invoice for '+L(t.loc).name+(who.length>1?' with work from '+andJoin(who):'')+'.');
  }finally{ui.tpkBusy=false}
 }
 
-/* One order as a row: tech, day, customer. The arrow opens it to its jobs and finished tasks. */
-function ordRow(r,showPrice,bm){
- const b=bm?bm.get(r.id):S.bills.find(x=>repsOf(x).includes(r.id)),op=!!(ui.oxp||{})[r.id],ws=(r.jobs||[]).map(WK).filter(Boolean);
- const st=retOn(r)?pill('p-urgent','Sent back'):showPrice&&b?(b.status==='draft'?pill('p-Needs','To verify'):pill('p-done','Verified')):isRead(r)?pill('p-done','Read'):pill('p-doing','New');
- const pk=ui.tpk||{},npk=ws.reduce((a,w)=>{const s=pk[w.id]||[];return a+(s.includes('*')?Math.max(1,(w.tasks||[]).filter(t=>t.done).length):s.length)},0),shr=b&&repsOf(b).length>1?repsOf(b).length-1:0;
- return `<div id="order-${esc(r.id)}" class="orow${op?' open':''}${npk?' picked':''}"><button type="button" class="orhead" data-a="oxp" data-v="${esc(r.id)}" aria-expanded="${op}"><span class="orchev" aria-hidden="true">›</span><span class="orwho"><b>${esc(P(r.by)?.name||'Someone')}</b><span class="meta">${esc(short(r.date))}</span></span><span class="orloc">${esc(r.locs||'No customer')}${shr&&showPrice?`<span class="meta">Invoice ${esc(invNo(b))}, shared with ${shr} other order${shr>1?'s':''}</span>`:''}${npk?`<span class="orpk">${npk} ${npk===1?'task':'tasks'} picked</span>`:''}</span><span class="orend">${showPrice&&b&&b.priced!==false?'<b>'+money(calc(b).charge)+'</b>':''}${st}</span></button>
- ${op?`<div class="orbody">${ws.length?ws.map(w=>tpkJob(w)).join(''):'<div class="meta">No jobs on this order.</div>'}
-  <div class="row">${ws.some(w=>!tpkWhy(w)&&!(pk[w.id]||[]).includes('*'))?B('tpkAll','Pick all of this order','ghost sm',r.id):''}${ws.some(w=>(pk[w.id]||[]).length)?B('tpkNone','Unpick this order','ghost sm',r.id):''}</div>
-  <div class="ordet">${B('rOpen',(ui.open===r.id?'Hide':'See')+' order '+esc(r.no||'(number coming)')+' and its invoice','ordetb',r.id)}${ui.open===r.id?ordOpenBody(r,b,showPrice):''}</div></div>`:''}</div>`}
-/* One job in an open row: what was done, on which units, the parts and where they came from, in plain words. */
-function tpkJob(w){
- const why=tpkWhy(w),b=tpkBill(w.id),g=why?null:tpkGroup(w,b),sel=(ui.tpk||{})[w.id]||[],all=sel.includes('*'),key=tpkKey(),other=!why&&key&&b&&billCompat(b)!==key&&!sel.length;
- const dis=why||other?' disabled':'';
- const done=(w.tasks||[]).filter(t=>t.done);
- const units=(w.units||[]).map(U).filter(Boolean);
- const tasks=g?`<div class="tpklist">${g.done.map(t=>`<label class="check tpkt"><input type="checkbox" data-tpk="${esc(w.id)}|${esc(t.id)}"${all||sel.includes(t.id)?' checked':''}${dis}><span>${esc(taskSum([t],w))}</span></label>`).join('')}</div>`
-  :done.length?`<ul class="tpkdone">${done.map(t=>`<li>${esc(taskSum([t],w))}</li>`).join('')}</ul>`:'';
- const part=!all&&sel.length&&g;
- const hrs=part?`<label class="f tpkh">Billed hours for the tasks you picked<input type="text" inputmode="decimal" autocomplete="off" data-tph="${esc(w.id)}" value="${esc(tpkHrs(w,g))}" aria-label="Billed hours for the tasks you picked"></label><div class="meta">${esc(fName(P(payWho(w))))} put ${hrW(+g.line.qty)} on this job. The picked tasks become a job of their own with these hours. The rest stays on its invoice. Pay does not change.</div>`:'';
- const parts=(w.parts||[]).filter(p=>p&&p.name&&!p.fk);
- const wh=workHelp(w.title+' '+done.map(t=>t.t).join(' '));
- return `<div class="tpkjob${sel.length?' on':''}"><label class="check tpkw${why?' nobox':''}">${why?'':`<input type="checkbox" data-tpk="${esc(w.id)}|*"${all?' checked':''}${dis} aria-label="All of ${esc(billTitle(w))}">`}<span><b>${esc(billTitle(w))}</b><span class="meta">${esc(fName(P(payWho(w)))||'')}${+w.hours>0?' · '+hrW(+w.hours):''}${w.doneOn?' · done '+esc(short(w.doneOn)):''}</span></span></label>
- ${why||other?`<div class="meta tpkwhy">${esc(why||'This is for another site or bills another way, so it can\u2019t go on the invoice you are making.')}</div>`:''}
- ${units.length?`<div class="tpkunits">${units.map(u=>`<div><b>${esc(u.tag)}</b> <span class="meta">${esc(u.type||'')}${unitHelp(u)?': '+esc(unitHelp(u)):''}</span></div>`).join('')}</div>`:''}
- ${tasks}${hrs}
- ${parts.length?`<div class="tpkparts"><div class="f">Parts</div>${parts.map(p=>{const h=partHelp(p.name),fr=partFrom(p);return `<div class="tpkpart"><b>${esc(pQty(p)+p.name)}</b>${h?`<div class="meta">${esc(h)}</div>`:''}${fr?`<div class="meta">${esc(fr)}</div>`:''}</div>`}).join('')}</div>`:''}
- ${wh.length?`<div class="meta tpkwh">${wh.map(esc).join(' ')}</div>`:''}
- ${offNote(w)?`<div class="meta"><b>Note for the office:</b> ${esc(offNote(w))}</div>`:''}</div>`}
-/* The old open order: what the tech sent, the invoice and its tools. */
-function ordOpenBody(r,b,showPrice){return `${showPrice&&b?`<details class="pmlist"><summary>What the tech sent</summary><pre>${esc(r.text)}</pre></details>`:`<pre>${esc(r.text)}</pre>`}${retFix(r)}${retOn(r)&&r.by!==S.me?`<div class="hint warnh">Sent back to ${esc(fName(P(r.by))||'the tech')}: ${esc(r.ret.why)}</div>`:''}${retHist(r)}${repPhotos(r.jobs)}${showPrice?payHrsRows(r.jobs):''}${showPrice?S.bills.filter(x=>repsOf(x).includes(r.id)).map(billCard).join(''):''}<div class="row">${B('copyRep','Copy order','grow',r.id)}</div>${edLink('reports',r.id)}${b?edLink('bills',b.id).replace('Edit history','Invoice edit history'):''}`}
+/* ===== What the customer sees on a combined invoice (Daniel, Dec 22): each unit once with its work, near-same wording merged,
+   and labor as one line, so it doesn't show which tech was on which unit. The office still sees who did what and the hours.
+   Only the wording changes. The lines, hours, prices and records stay as they are, and the totals must match to the cent. ===== */
+const WK_STOP=new Set(['the','a','an','and','of','on','for','to','in','at','unit','units','all','done','work','with']);
+const WK_SYN={chang:'replac',swap:'replac',replace:'replac',replac:'replac',new:'replac',install:'replac',clean:'clean',cleaner:'clean',wash:'wash',washer:'wash'};
+const wkStem=x=>{x=x.replace(/(ing|ed|es|s)$/,'');if(x.length>4)x=x.replace(/e$/,'');return WK_SYN[x]||x};
+/* Two names are the same work when their main words match, like "Filter cleaning" and "Cleaned filters". Different words are never merged. */
+const wkNameKey=s=>[...new Set(String(s||'').toLowerCase().replace(/[^a-z0-9]+/g,' ').split(' ').filter(x=>x&&!WK_STOP.has(x)).map(wkStem))].sort().join(' ');
+/* The work on one unit of a job, by name, without the unit list that some names end with. */
+function unitWork(w,u){const tag=U(u)?.tag||'',strip=t=>{t=String(t||'');const i=t.lastIndexOf(': ');return i>0&&tag&&t.slice(i+2).split(', ').includes(tag)?t.slice(0,i):t};
+ const ts=(w.tasks||[]).filter(t=>t.done&&(!t.u||!t.u.length||t.u.includes(u)));const names=ts.map(t=>strip(t.t)).filter(Boolean);
+ return names.length?names:[w.wt||billTitle(w)]}
+/* Each unit once, with its work merged. b.cwApart keeps an office pick to show two names apart. */
+function custWork(b){const out=new Map(),ws=(b.jobs||[]).map(WK).filter(Boolean),apart=b.cwApart||{};
+ const add=(k,tag,name,w)=>{const g=out.get(k)||out.set(k,{k,tag,items:[],jobs:new Set(),multi:false}).get(k);g.jobs.add(w.id);const key=wkNameKey(name)||name;const ak=k+'|'+key;
+  let it=!apart[ak]&&g.items.find(x=>x.key===key);if(!it){it={key:apart[ak]?ak+'|'+g.items.length:key,ak,name,names:new Set(),by:new Set()};g.items.push(it)}it.names.add(name);it.by.add(payWho(w))};
+ ws.forEach(w=>{const us=tpkUnits(w);if(us.length)us.forEach(u=>unitWork(w,u).forEach(n=>add(u,U(u).tag,n,w)));else add('job:'+w.id,'',billTitle(w),w)});
+ const rows=[...out.values()];rows.forEach(g=>{g.multi=g.items.some(x=>x.by.size>1||x.names.size>1)||g.jobs.size>1&&g.items.length<g.jobs.size});
+ return rows.sort((a,b)=>(a.tag?0:1)-(b.tag?0:1)||String(a.tag).localeCompare(String(b.tag),undefined,{numeric:true}))}
+/* The invoice's lines as the customer sees them: labor at one price on one line, the same part or charge on one line. Null when the totals would not match. */
+function custLines(b){const out=[],by=new Map();
+ const q=l=>/\(after hours\)/.test(l.desc||'')?' (after hours)':'',cov=l=>/\(covered\)/.test(l.desc||'')?' (covered)':/\(extra work/.test(l.desc||'')?' (extra work)':'';
+ for(const l of b.lines){let k,desc;
+  if(/^Labor\b/.test(l.desc||'')&&l.job&&!l.quote&&!l.proj){desc='Labor'+q(l)+cov(l);k='L|'+desc+'|'+(+l.price)}
+  else if(isTrip(l)&&!l.quote){desc=String(l.desc).replace(/\s*\(crew of \d+\)/,'');k='T|'+desc+'|'+(+l.price)}
+  else if((l.part||l.cust)&&!l.quote&&!l.u){desc=l.desc;k='P|'+desc+'|'+(+l.price)}
+  else{out.push({...l});continue}
+  const x=by.get(k);if(x){x.qty=+(x.qty+(+l.qty||0)).toFixed(4)}else{const n={desc,qty:+l.qty||0,price:+l.price,part:l.part,cust:l.cust};by.set(k,n);out.push(n)}}
+ const sum=ls=>Math.round(ls.reduce((a,l)=>a+(+l.qty||0)*(+l.price||0),0)*100);
+ return sum(out)===sum(b.lines)?out:null}
+const cleanOn=b=>!!(b&&b.clean&&custLines(b));
+/* billText stays as the server's emails have it. A combined invoice copied or mailed by hand uses the combined wording. */
+const custBillText=b=>cleanOn(b)?billText({...b,title:cleanTitle(b),lines:custLines(b).map(l=>({...l,qty:+(+l.qty).toFixed(2)}))}).replace(/(\n\n)(?=[^\n]*  [\d.]+ x )/,'\n\nWork done\n'+workText(b).join('\n')+'\n\n'):billText(b);
+const cleanTitle=b=>[...new Set(custWork(b).flatMap(g=>g.items.map(x=>x.name)))].join(', ').slice(0,200);
+const workText=b=>custWork(b).map(g=>(g.tag?g.tag+': ':'')+g.items.map(x=>x.name).join(', '));
+/* On the invoice card: what the customer sees, and for the office who did each piece and what was merged. */
+function cleanBox(b){if(!b||b.kind||b.proj||!(b.jobs||[]).length)return '';const ed=editableDraft(b),cw=custWork(b),many=tpkTechs(b).length>1||cw.some(g=>g.multi);if(!many&&!b.clean)return '';
+ const ls=custLines(b),on=!!b.clean&&!!ls;
+ return `<details class="lsec2 cwbox"${on?' open':''}><summary><b>What the customer sees</b> <span class="meta">${on?'Combined: each unit once, labor on one line':'Every line, as the techs sent them'}</span></summary>
+ ${ed?`<div class="row">${B('cwSet','Combined','chip'+(on?' on':''),b.id+'|1')}${B('cwSet','Every line','chip'+(on?'':' on'),b.id+'|0')}</div>`:''}
+ ${b.clean&&!ls?'<div class="hint warnh">The combined lines would not add up to this invoice, so the customer sees every line. Check the prices.</div>':''}
+ ${on?`<div class="cwlist">${cw.map(g=>`<div class="cwu"><b>${esc(g.tag||'Other work')}</b>${g.items.map(x=>`<div class="cwi"><span>${esc(x.name)}</span><span class="meta">${esc(andJoin([...x.by].map(id=>fName(P(id))).filter(Boolean)))}${x.names.size>1?' · merged: '+esc([...x.names].join(' + ')):''}</span>${ed&&(x.names.size>1||x.by.size>1)?B('cwApart','Keep apart','ghost sm',b.id+'|'+x.ak):ed&&b.cwApart&&b.cwApart[x.ak]?B('cwJoin','Merge again','ghost sm',b.id+'|'+x.ak):''}</div>`).join('')}</div>`).join('')}</div>
+  <div class="f">Charges the customer sees</div>${ls.map(l=>`<div class="row between"><span>${esc(l.desc)}${+l.qty!==1?' <span class="meta">'+(+(+l.qty).toFixed(2))+(/^Labor/.test(l.desc)?' hrs':'')+' × '+money(l.price)+'</span>':''}</span><span>${money(l.qty*l.price)}</span></div>`).join('')}
+  ${emOn('invoice',b.loc)?'<div class="hint warnh">Automatic emails are on for this customer, and they still send every line. Copy or mail the invoice by hand to send the combined one.</div>':''}<div class="meta">Who worked on what and each tech's hours stay here for the office. Pay is not changed. Labor shows the hours on this invoice added together, for everyone who worked.</div>`:''}</details>`}
+
+/* ===== The page ===== */
+/* Finished shifts: one per tech, day and site. */
+function shiftList(){const g=new Map();
+ for(const w of S.work){if(w.status!=='done'||!w.loc||pjQ(w)||goneJob&&goneJob(w))continue;const who=payWho(w)||'',day=w.doneOn||w.date||'',k=day+'|'+who+'|'+w.loc;const x=g.get(k)||g.set(k,{k,day,who,loc:w.loc,jobs:[]}).get(k);x.jobs.push(w)}
+ return [...g.values()]}
+/* The unit lines of a shift: each unit once, with every job of that shift on it. */
+function shiftLines(x){const m=new Map();
+ x.jobs.forEach(w=>{const us=tpkUnits(w);if(us.length)us.forEach(u=>{const ln=m.get(u)||m.set(u,{k:u,tag:U(u).tag,u,parts:[]}).get(u);ln.parts.push(w)});else m.set('job:'+w.id,{k:'job:'+w.id,tag:'',u:null,parts:[w]})});
+ return [...m.values()].sort((a,b)=>(a.tag?0:1)-(b.tag?0:1)||String(a.tag).localeCompare(String(b.tag),undefined,{numeric:true}))}
+const lnPicked=ln=>ln.parts.every(w=>{const s=(ui.tpk||{})[w.id]||[];return s.includes('*')||(ln.u&&s.includes(ln.u))});
+const lnAny=ln=>ln.parts.some(w=>{const s=(ui.tpk||{})[w.id]||[];return s.includes('*')||(ln.u&&s.includes(ln.u))});
+const lnWhy=ln=>{const ws=ln.parts.map(tpkWhy);return ws.every(Boolean)?ws[0]:''};
+const lnFits=ln=>ln.parts.some(w=>!tpkWhy(w)&&tpkFits(w.id));
+/* Start and finish times from the shift the tech logged there, and the hours. */
+function shiftTimes(x){const sh=myShifts(x.who,x.day).filter(s=>s.loc===x.loc&&s.start&&s.end);const known=x.jobs.reduce((a,w)=>a+(+w.hours||0),0);
+ const t=sh.length?fmtT(sh[0].start)+' to '+fmtT(sh[sh.length-1].end):'',ms=sh.length?totMs(sh):0,h=ms>0?Math.round(ms/36e5*100)/100:known;return {t,h}}
+function shiftRow(x){const lines=shiftLines(x),op=!!(ui.shx||{})[x.k],ok=lines.filter(ln=>!lnWhy(ln)),fit=ok.filter(lnFits);
+ const all=fit.length&&fit.every(lnPicked),some=lines.some(lnAny),done=!ok.length,tm=shiftTimes(x);
+ const inv=[...new Set(x.jobs.map(tpkBill).filter(b=>b&&b.status!=='draft').map(invNo))];
+ const box=done?`<span class="shdone" aria-hidden="true">✓</span>`:`<input type="checkbox" class="shbox" data-shk="${esc(x.k)}"${all?' checked':''}${!fit.length?' disabled':''} aria-label="All of ${esc(pName(x.who))} at ${esc(L(x.loc).name)} on ${esc(short(x.day))}"${some&&!all?' data-mixed="1"':''}>`;
+ return `<div class="shrow${op?' open':''}${some?' picked':''}${done?' shinv':''}" id="shift-${esc(x.k.replace(/[^a-z0-9]/gi,'-'))}"><div class="shhead"><button type="button" class="shchev" data-a="shx" data-v="${esc(x.k)}" aria-expanded="${op}" aria-label="${op?'Close':'Open'} ${esc(pName(x.who))}'s tasks">›</button>${box}<button type="button" class="shtxt" data-a="shx" data-v="${esc(x.k)}"><b>${esc(pName(x.who))}</b> <span>· ${esc(L(x.loc).name)} · ${lines.length} ${lines.length===1?'task':'tasks'}</span><span class="meta">${tm.t?esc(tm.t)+' · ':''}${tm.h?hrW(tm.h)+' logged':'No hours logged'}${done?' · '+(inv.length?'Invoiced on '+esc(inv.join(', ')):esc(lnWhy(lines[0])||'')):''}</span></button></div>
+ ${op?`<div class="shbody">${lines.map(ln=>shLine(x,ln)).join('')}${shHours(x)}${(ts=>ts.length?`<div class="meta shtypes">${ts.map(t=>esc(t+': '+UNIT_HELP[t])).join('<br>')}</div>`:'')([...new Set(lines.map(ln=>ln.u&&U(ln.u).type).filter(t=>t&&UNIT_HELP[t]))])}</div>`:''}</div>`}
+function shLine(x,ln){const why=lnWhy(ln),fit=lnFits(ln),on=lnPicked(ln),names=[...new Set(ln.parts.flatMap(w=>ln.u?unitWork(w,ln.u):[billTitle(w)]))];
+ const together=ln.u&&ln.parts.some(w=>!tpkWhy(w)&&!tpkCanPart(w)&&tpkUnits(w).length>1);
+ const parts=ln.parts.flatMap(w=>(w.parts||[]).filter(p=>p&&p.name&&!p.fk&&(ln.u?p.unit===ln.u||(!p.unit&&tpkUnits(w)[0]===ln.u):true)));
+ return `<div class="shln${on?' on':''}"><label class="check">${why?'<span class="shdone" aria-hidden="true">✓</span>':`<input type="checkbox" data-shl="${esc(x.k)}|${esc(ln.k)}"${on?' checked':''}${!fit&&!on?' disabled':''}>`}<span><span class="shlt">${ln.tag?'<b>'+esc(ln.tag)+':</b> ':''}${esc(names.join(', '))}</span>${why?`<span class="meta">${esc(why)}</span>`:!fit&&!on?'<span class="meta tpkwhy">Another site or billing, so not on the invoice you are making.</span>':''}${together?'<span class="meta">Goes with the rest of this job\u2019s units: the job has one price.</span>':''}</span></label>
+ ${parts.length?`<div class="shparts">${parts.map(p=>{const h=partHelp(p.name),fr=partFrom(p);return `<div><b>${esc(pQty(p)+p.name)}</b>${h?` <span class="meta">${esc(h)}</span>`:''}${fr?` <span class="meta">${esc(fr)}</span>`:''}</div>`}).join('')}</div>`:''}</div>`}
+/* Hours for the part of a job that was picked, filled in from the units' share. */
+function shHours(x){const rows=x.jobs.filter(w=>{const s=(ui.tpk||{})[w.id]||[];return s.length&&!s.includes('*')});if(!rows.length)return '';
+ return rows.map(w=>{const s=ui.tpk[w.id],tot=tpkJobHrs(w);
+  return `<label class="f tpkh">Billed hours for ${esc(s.map(u=>U(u).tag).join(', '))} of ${esc(billTitle(w))}<input type="text" inputmode="decimal" autocomplete="off" data-tph="${esc(w.id)}" value="${esc(tpkHrs(w))}" aria-label="Billed hours for the units you picked"></label><div class="meta">${tot?hrW(tot)+' on this job for '+tpkUnits(w).length+' units. ':''}Filled in by the units' share. The rest stays on its invoice. Pay does not change.</div>`}).join('')}
+function vShifts(){const f=ui.shf||'open',all=shiftList(),open=x=>shiftLines(x).some(ln=>!lnWhy(ln));
+ const xs=all.filter(x=>f==='all'||open(x)).sort((a,b)=>String(b.day).localeCompare(String(a.day))||pName(a.who).localeCompare(pName(b.who))||String(L(a.loc).name).localeCompare(String(L(b.loc).name)));
+ const days=[...new Set(xs.map(x=>x.day))],cut=!ui.shAll&&days.length>10,ds=cut?days.slice(0,10):days;
+ return `<h2 class="shtitle">Shifts Completed</h2><div class="meta">Open a shift to see each unit. Tick what goes on the invoice, from any tech or day at one site, then make one invoice.</div>
+ <div class="row">${B('shf','Not invoiced '+all.filter(open).length,'chip'+(f==='open'?' on':''),'open')}${B('shf','All','chip'+(f==='all'?' on':''),'all')}</div>
+ ${ds.map(d=>{const ys=xs.filter(x=>x.day===d);return `<div class="shday"><div class="shdh"><b>${esc(mdY(d).replace(/\/\d{4}$/,''))}</b> <span class="meta">${esc(WD[dObj(d).getDay()])} · ${ys.length} ${ys.length===1?'Shift':'Shifts'}</span></div>${ys.map(shiftRow).join('')}</div>`}).join('')||`<div class="empty">${f==='open'?'Every finished shift is on an invoice.':'No finished shifts yet.'}</div>`}
+ ${cut?B('shAll','Show older shifts','ghost'):''}`}
+/* Drafts waiting to verify, short: customer, number, total. */
+function draftList(){const ds=S.bills.filter(b=>b.status==='draft'&&!b.kind&&(b.jobs||[]).length).sort((a,b)=>String(b.date).localeCompare(String(a.date)));if(!ds.length)return '';
+ return `<h2>Invoices to verify · ${ds.length}</h2><div class="drlist">${ds.map(b=>{const n=billIssues(b),who=tpkTechs(b).map(id=>fName(P(id))).filter(Boolean);return `<button type="button" class="drrow" data-a="bchk" data-v="${esc(b.id)}"><span><b>${esc(L(b.loc).name)}</b><span class="meta">${esc(invNo(b))} · ${esc(short(b.date))}${who.length?' · '+esc(andJoin(who)):''}${n?' · '+n+' to check':''}</span></span><b>${money(calc(b).charge)}</b></button>`}).join('')}</div>`}
 /* The bar that shows what is picked and makes the invoice. */
 function tpkBar(){
  const jobs=tpkJobs();if(!jobs.length)return '';
  const pv=tpkPreview(),w0=WK(jobs[0]),who=[...new Set(jobs.map(id=>fName(P(payWho(WK(id))))).filter(Boolean))];
- const n=jobs.reduce((a,id)=>{const s=ui.tpk[id];if(s.includes('*')){const w=WK(id),d=(w.tasks||[]).filter(t=>t.done).length;return a+(d||1)}return a+s.length},0);
- return `<div class="selbar ubar tpkbar" role="region" aria-label="Picked tasks"><div class="ubrow"><b class="ubn">${n} ${n===1?'task':'tasks'} for ${esc(L(w0.loc).name)}<small>${who.length?'From '+esc(andJoin(who)):''}${pv.error?'':' · '+money(pv.charge)}</small></b>${B('tpkClear','×','ghost x','')}</div>${pv.error?`<div class="tpkerr">${esc(pv.error)}</div>`:''}<div class="ubarst">${!pv.error&&pv.one?B('bchk','Already on one invoice. Review it','primary',pv.one):B('tpkMake','Make one invoice','primary',pv.error?'':'go')}</div></div>`}
+ const n=shiftList().reduce((a,x)=>a+shiftLines(x).filter(lnAny).length,0);
+ return `<div class="selbar ubar tpkbar" role="region" aria-label="Picked lines"><div class="ubrow"><b class="ubn">${n} ${n===1?'line':'lines'} for ${esc(L(w0.loc).name)}<small>${who.length?'From '+esc(andJoin(who)):''}${pv.error?'':' · '+money(pv.charge)}${!pv.error&&pv.merged?' · '+pv.merged+' '+(pv.merged===1?'unit':'units')+' shown once':''}</small></b>${B('tpkClear','×','ghost x','')}</div>${pv.error?`<div class="tpkerr">${esc(pv.error)}</div>`:''}<div class="ubarst">${!pv.error&&pv.one?B('bchk','Already on one invoice. Review it','primary',pv.one):B('tpkMake','Make one invoice','primary',pv.error?'':'go')}</div></div>`}
 /* After it is made: where to review it. */
 function tpkDoneCard(){const t=ui.tpkDone&&S.bills.find(b=>b.id===ui.tpkDone);if(!t)return '';
  const who=tpkTechs(t).map(id=>fName(P(id))).filter(Boolean);
- return `<div class="hint tpkdonecard"><b>Invoice ${esc(invNo(t))} for ${esc(L(t.loc).name)} is ready to review.</b> ${who.length>1?'It has work from '+esc(andJoin(who))+'. ':''}Total ${money(calc(t).charge)}.<div class="row">${B('bchk','Review it','primary sm',t.id)}${B('tpkDoneX','Close','ghost sm','')}</div></div>`}
-function ordRows(rs,showPrice,cut){const bm=billMap();
- return `<div class="meta">Tap a row to see what was done. Tick the tasks you want, from any orders and any techs, then make one invoice for the customer.</div>
- <div class="orlist">${rs.slice().sort((a,b)=>String(b.date).localeCompare(String(a.date))||String(b.at||'').localeCompare(String(a.at||''))).map(r=>ordRow(r,showPrice,bm)).join('')}</div>${cut?B('oAll','Show all '+cut+' orders','ghost'):''}`}
-document.addEventListener('change',e=>{const t=e.target;if(!t.dataset||!t.dataset.tpk)return;e.stopPropagation();
- const [jid,tid]=t.dataset.tpk.split('|'),w=WK(jid),pk=ui.tpk||(ui.tpk={});if(!w||tpkWhy(w)){render();return}
- const b=tpkBill(jid),key=tpkKey();if(t.checked&&key&&b&&billCompat(b)!==key){t.checked=false;toast('That is for another site or bills another way. Make that invoice on its own.');return}
- const g=tpkGroup(w,b);let cur=(pk[jid]||[]).slice();
- if(tid==='*')cur=t.checked?['*']:[];
- else{if(cur.includes('*'))cur=g?g.done.map(x=>x.id):[];cur=t.checked?[...new Set([...cur,tid])]:cur.filter(x=>x!==tid)}
- if(cur.length)pk[jid]=cur;else delete pk[jid];if(ui.tph)delete ui.tph[jid];ui.tpkDone=null;tpkClean();render()},true);
+ return `<div class="hint tpkdonecard"><b>Invoice ${esc(invNo(t))} for ${esc(L(t.loc).name)} is ready to review.</b> ${who.length>1?'It has work from '+esc(andJoin(who))+'. ':''}Total ${money(calc(t).charge)}.${t.clean?' The customer sees each unit once and the labor on one line.':''}<div class="row">${B('bchk','Review it','primary sm',t.id)}${B('tpkDoneX','Close','ghost sm','')}</div></div>`}
+/* Ticks: a shift's box takes every line that can go; a line's box takes that unit on every job of the shift. */
+function tpkSetLine(x,ln,on){const pk=ui.tpk||(ui.tpk={});
+ ln.parts.forEach(w=>{if(tpkWhy(w)||on&&!tpkFits(w.id))return;let cur=(pk[w.id]||[]).slice();const us=tpkUnits(w);
+  if(!ln.u||!tpkCanPart(w))cur=on?['*']:[];
+  else{if(cur.includes('*'))cur=us.slice();cur=on?[...new Set([...cur,ln.u])]:cur.filter(u=>u!==ln.u)}
+  if(cur.length)pk[w.id]=cur;else delete pk[w.id];if(ui.tph)delete ui.tph[w.id]})}
+document.addEventListener('change',e=>{const t=e.target;if(!t.dataset||!(t.dataset.shl||t.dataset.shk))return;e.stopPropagation();
+ const k=t.dataset.shk||t.dataset.shl.split('|').slice(0,3).join('|'),x=shiftList().find(s=>s.k===k);if(!x){render();return}
+ const lines=shiftLines(x);
+ if(t.dataset.shk){const ok=lines.filter(ln=>!lnWhy(ln));if(t.checked&&!ok.some(lnFits)){t.checked=false;toast('That is another site or bills another way. Make that invoice on its own.');return}ok.forEach(ln=>tpkSetLine(x,ln,t.checked))}
+ else{const lk=t.dataset.shl.split('|').slice(3).join('|'),ln=lines.find(l=>l.k===lk);if(!ln){render();return}if(t.checked&&!lnFits(ln)){t.checked=false;toast('That is another site or bills another way. Make that invoice on its own.');return}tpkSetLine(x,ln,t.checked)}
+ ui.tpkDone=null;tpkClean();render()},true);
 document.addEventListener('input',e=>{const t=e.target;if(!t.dataset||!t.dataset.tph)return;e.stopPropagation();(ui.tph||(ui.tph={}))[t.dataset.tph]=t.value;clearTimeout(ui.tphT);ui.tphT=setTimeout(()=>{const a=document.activeElement;render();if(a&&a.dataset&&a.dataset.tph){const x=document.querySelector('[data-tph="'+a.dataset.tph+'"]');if(x&&x!==a){x.focus();try{x.setSelectionRange(x.value.length,x.value.length)}catch(_){}}}},500)},true);
 const PR=()=>S.price;
 /* Rates by crew size. Accounting admins set the usual ones under Pricing, and a customer can have its own.
@@ -6349,8 +6503,10 @@ const custNote=w=>w&&!w.quick?String(w.notes||''):'';
 const offUnit=(w,c)=>!!(w&&w.quick&&c&&c.note&&c.note===offNote(w));
 function visitJob(w,out,pv){out.push(billTitle(w)+(xbOf(w)?' (extra work, outside your service agreement)':''));(w.tasks||[]).filter(x=>x.done).forEach(x=>out.push('  Done: '+x.t));(w.units||[]).forEach(i=>{const u=U(i),c=(w.checks||{})[i]||{};if(!u)return;out.push('  '+u.tag+' ('+String(u.type||'').toLowerCase()+'): '+(visitFinding(c))+((c.done||[]).length?'. '+c.done.join(', '):'')+(c.note&&!offUnit(w,c)?'. '+c.note:'')+(+c.lbs>0?'. Added '+c.lbs+' lb '+(c.ref||u.ref||'refrigerant'):''))});
   if((w.parts||[]).length)out.push('  Parts used: '+w.parts.map(p=>pQty(p)+p.name).join(', '));if(custNote(w))out.push('  Notes: '+custNote(w));out.push('');return out}
-function visitText(b){const ws=(b.jobs||[]).map(WK).filter(Boolean),l=L(b.loc),bl=BL(b.loc),who=[...new Set(ws.map(payWho).filter(Boolean))].map(pName).join(' and ');
+function visitText(b){const ws=(b.jobs||[]).map(WK).filter(Boolean),l=L(b.loc),bl=BL(b.loc),cl=cleanOn(b),who=cl?'':[...new Set(ws.map(payWho).filter(Boolean))].map(pName).join(' and ');
  const out=['Dunham HVAC · (951) 312-5767','Visit report for '+(l?.name||'')+(l?.site?', '+l.site:''),longDate(ws[0]?.doneOn||b.date)+(who?' · '+who:''),''];
+ /* A combined invoice lists each unit once, with no word of who was on which unit. */
+ if(cl){workText(b).forEach(t=>out.push(t));const pts=ws.flatMap(w=>(w.parts||[]).filter(p=>p&&p.name&&!p.fk).map(p=>pQty(p)+p.name));if(pts.length)out.push('Parts used: '+[...new Set(pts)].join(', '));const ns=[...new Set(ws.map(custNote).filter(Boolean))];if(ns.length)out.push('Notes: '+ns.join(' '));out.push('')}else
  ws.forEach(w=>visitJob(w,out));
  /* Photos stay with the team: the customer's visit report doesn't mention them. */
  if(bl.bill==='contract'&&ws.length&&ws.every(w=>w.xb))out.push('This work is outside your service agreement, so it is billed on top of your monthly price.');else if(bl.bill==='contract'){const m=(ws[0]?.doneOn||b.date).slice(0,7);out.push('This visit is part of your service agreement'+(agVisits(bl)?' ('+agVisits(bl)+')':'')+'. Visits in '+monName(m)+' so far: '+agDone(b.loc,m)+'.')}
@@ -6389,7 +6545,7 @@ const billCard=b=>{const ed=b=>b.status==='draft'&&acctAdmin(),dr=b=>b.status===
    <div class="lgrid"><label class="f">Qty<input id="bl-${b.id}-${i}-q" type="number" inputmode="decimal" step="0.25" data-bl="${b.id}|${i}|qty" value="${l.qty}"></label><label class="f">Our cost<input id="bl-${b.id}-${i}-c" type="number" inputmode="decimal" data-bl="${b.id}|${i}|cost" value="${l.cost}"></label><label class="f">We charge<input id="bl-${b.id}-${i}-p" type="number" inputmode="decimal" data-bl="${b.id}|${i}|price" value="${l.price}"></label></div>
    ${lnMk(b,l,i)}<div class="row between"><span class="meta">Line total ${money(l.qty*l.price)} · cost ${money(l.qty*l.cost)}${+l.cost>0?' · '+(BL(b.loc).bill==='contract'&&!(+l.price>0)&&!l.xb?'paid by the monthly price':mkLabel(l)):''}</span>${B('rmLine','Remove','ghost',b.id+'|'+i)}</div>`
    :`<div class="row between"><span>${esc(l.desc)}</span><span>${money(l.qty*l.price)}</span></div><div class="meta">${l.qty} × ${money(l.price)} · our cost ${money(l.qty*l.cost)}</div>`}${lnHelp(l)}${bkNote(l,'b',b.id,i,ed(b))}${qbLineRow(b,l,i)}</div>`).join('')}
-  ${relatedSites(b)}${tripChoices(b)}${taskSplitTool(b)}${ed(b)?`<div class="row">${B('addLine',I.plus+'Add line','ghost icon',b.id)}${b.lines.some(isTrip)?'':B('addTrip',I.plus+'Trip charge','ghost icon',b.id)}${B('bkStart',I.plus+'Bulk material','ghost icon','b|'+b.id)}</div>`+bkForm('b',b.id):''}
+  ${cleanBox(b)}${relatedSites(b)}${tripChoices(b)}${taskSplitTool(b)}${ed(b)?`<div class="row">${B('addLine',I.plus+'Add line','ghost icon',b.id)}${b.lines.some(isTrip)?'':B('addTrip',I.plus+'Trip charge','ghost icon',b.id)}${B('bkStart',I.plus+'Bulk material','ghost icon','b|'+b.id)}</div>`+bkForm('b',b.id):''}
   ${billPurch(b)}
   ${ed(b)?`<label class="f">Sales tax on parts %<input id="bt-${b.id}" type="number" inputmode="decimal" step="0.25" min="0" data-btax="${b.id}" value="${b.tax??''}" placeholder="0"></label>`:''}
   ${taxLine(b)}<div class="totals">${c.tax?`<div><span>Parts tax ${b.tax}%</span><b>${money(c.tax)}</b></div>`:''}<div><span>Our cost</span><b>${money(c.cost)}</b></div><div><span>We charge</span><b>${money(c.charge)}</b></div><div><span>Profit</span><b class="${c.margin<20&&BL(b.loc).bill!=='contract'?'lowm':''}">${money(c.profit)} · ${c.margin}%</b></div></div>${agNote(b)}
@@ -6416,7 +6572,7 @@ function vBills(){
    <div class="lgrid"><label class="f">Qty<input id="bl-${b.id}-${i}-q" type="number" inputmode="decimal" step="0.25" data-bl="${b.id}|${i}|qty" value="${l.qty}"></label><label class="f">Our cost<input id="bl-${b.id}-${i}-c" type="number" inputmode="decimal" data-bl="${b.id}|${i}|cost" value="${l.cost}"></label><label class="f">We charge<input id="bl-${b.id}-${i}-p" type="number" inputmode="decimal" data-bl="${b.id}|${i}|price" value="${l.price}"></label></div>
    ${lnMk(b,l,i)}<div class="row between"><span class="meta">Line total ${money(l.qty*l.price)} · cost ${money(l.qty*l.cost)}${+l.cost>0?' · '+(BL(b.loc).bill==='contract'&&!(+l.price>0)&&!l.xb?'paid by the monthly price':mkLabel(l)):''}</span>${B('rmLine','Remove','ghost',b.id+'|'+i)}</div>`
    :`<div class="row between"><span>${esc(l.desc)}</span><span>${money(l.qty*l.price)}</span></div><div class="meta">${l.qty} × ${money(l.price)} · our cost ${money(l.qty*l.cost)}</div>`}${lnHelp(l)}${bkNote(l,'b',b.id,i,ed(b))}${qbLineRow(b,l,i)}</div>`).join('')}
-  ${relatedSites(b)}${tripChoices(b)}${taskSplitTool(b)}${ed(b)?`<div class="row">${B('addLine',I.plus+'Add line','ghost icon',b.id)}${b.lines.some(isTrip)?'':B('addTrip',I.plus+'Trip charge','ghost icon',b.id)}${B('bkStart',I.plus+'Bulk material','ghost icon','b|'+b.id)}</div>`+bkForm('b',b.id):''}
+  ${cleanBox(b)}${relatedSites(b)}${tripChoices(b)}${taskSplitTool(b)}${ed(b)?`<div class="row">${B('addLine',I.plus+'Add line','ghost icon',b.id)}${b.lines.some(isTrip)?'':B('addTrip',I.plus+'Trip charge','ghost icon',b.id)}${B('bkStart',I.plus+'Bulk material','ghost icon','b|'+b.id)}</div>`+bkForm('b',b.id):''}
   ${billPurch(b)}
   ${ed(b)?`<label class="f">Sales tax on parts %<input id="bt-${b.id}" type="number" inputmode="decimal" step="0.25" min="0" data-btax="${b.id}" value="${b.tax??''}" placeholder="0"></label>`:''}
   ${taxLine(b)}<div class="totals">${c.tax?`<div><span>Parts tax ${b.tax}%</span><b>${money(c.tax)}</b></div>`:''}<div><span>Our cost</span><b>${money(c.cost)}</b></div><div><span>We charge</span><b>${money(c.charge)}</b></div><div><span>Profit</span><b class="${c.margin<20&&BL(b.loc).bill!=='contract'?'lowm':''}">${money(c.profit)} · ${c.margin}%</b></div></div>${agNote(b)}
@@ -7597,10 +7753,10 @@ function moneyClick(a,v,btn){
  case 'oAll':ui.oAll=1;return 1;
  case 'ivopen':ui.ivopen=ui.ivopen===v?null:v;ui.ivpay=null;msg='';return 1;
  case 'ivSent':{const b=bl();b.sent=today();toast('Marked sent. Follow up on '+longDate(fuOn(b))+' if it is not paid.');return 1}
- case 'ivMail':{const b=bl(),em=invEmail(b),open=()=>{const href='mailto:'+em+'?subject='+encodeURIComponent('Invoice '+invNo(b)+' from Dunham HVAC')+'&body='+encodeURIComponent(invText(b));setTimeout(()=>{location.href=href},50)};if(!b.sent)b.sent=today();if(emOn('invoice',b.loc)){emSend('invoice',b.id,emInvFacts(b,'invoice'),open);return 1}open();toast('Opening your email. Marked sent.');return 1}
+ case 'ivMail':{const b=bl(),em=invEmail(b),open=()=>{const href='mailto:'+em+'?subject='+encodeURIComponent('Invoice '+invNo(b)+' from Dunham HVAC')+'&body='+encodeURIComponent(cleanOn(b)?invText(b).replace(billText(b),custBillText(b)):invText(b));setTimeout(()=>{location.href=href},50)};if(!b.sent)b.sent=today();if(emOn('invoice',b.loc)){emSend('invoice',b.id,emInvFacts(b,'invoice'),open);return 1}open();toast('Opening your email. Marked sent.');return 1}
  case 'ivRem':{const b=bl(),em=invEmail(b),open=()=>{const href='mailto:'+em+'?subject='+encodeURIComponent('Reminder: invoice '+invNo(b)+' from Dunham HVAC')+'&body='+encodeURIComponent(remText(b));setTimeout(()=>{location.href=href},50)};const facts=emInvFacts(b,'reminder');(b.fus=b.fus||[]).push({date:today(),by:S.me,how:'email'});if(emOn('reminder',b.loc)){emSend('reminder',b.id,facts,open);return 1}open();toast('Opening your email. Next reminder '+longDate(fuOn(b))+'.');return 1}
  case 'ivFu':{const b=bl();(b.fus=b.fus||[]).push({date:today(),by:S.me,how:'call'});toast('Noted. Next reminder '+longDate(fuOn(b))+' if it is still not paid.');return 1}
- case 'ivCopy':copy(invText(bl()),btn);return 0;
+ case 'ivCopy':{const x=bl();copy(cleanOn(x)?invText(x).replace(billText(x),custBillText(x)):invText(x),btn);return 0}
  case 'ivPay':{const b=bl();ui.ivpay={b:b.id,amt:Math.max(0,balOf(b)),date:today(),how:'Check',ref:''};msg='';return 1}
  case 'ivHow':if(ui.ivpay)ui.ivpay.how=v;return 1;
  case 'ivPayX':ui.ivpay=null;msg='';return 1;
@@ -10554,7 +10710,7 @@ function partsChange(t){
 }
 
 let rendering=false;
-function render(){if(rendering){setTimeout(render,0);return}rendering=true;try{render_();try{lockPaint()}catch(e){console.warn(e)}try{document.querySelectorAll('.chipscroll').forEach(r=>{const c=r.querySelector('.chip.on');if(c&&c.offsetLeft+c.offsetWidth>r.clientWidth)r.scrollLeft=c.offsetLeft-16})}catch(e){}try{sugPrep();document.querySelectorAll('input:not([autocomplete]):not([type=email]):not([type=tel]):not([type=checkbox]):not([type=radio]):not([type=date]):not([type=number]):not([type=file]),textarea:not([autocomplete])').forEach(e=>e.setAttribute('autocomplete','off'));const st=sugId&&document.getElementById(sugId);if(st&&document.activeElement===st)sugShow(st);else sugHide()}catch(_){}syncHist();/* A bar of picked items floats over the bottom of the page. Leave room under the page for it, so the last row can scroll clear of it. */{const sb=pageEl.querySelector('.selbar');if(sb){const need=Math.ceil(innerHeight-sb.getBoundingClientRect().top+16);pageEl.style.paddingBottom=need>110?need+'px':''}else if(pageEl.style.paddingBottom)pageEl.style.paddingBottom=''}/* The page got shorter while scrolled near its end: keep the bottom bars at the bottom on iPhone. */if(window.fixSettle&&scrollY>document.documentElement.scrollHeight-innerHeight+1)requestAnimationFrame(fixSettle);/* Saving the screen position reads the scroll, which makes the phone lay out the page again. Do it once things settle. */clearTimeout(savePlaceT);savePlaceT=setTimeout(savePlace,400);if(ui.scrollNext){ui.scrollNext=0;const nx=[...document.querySelectorAll('main .card.unit')].find(e=>!/\b(Good|Needs|Down)\b/.test(e.className));if(nx){const r=nx.getBoundingClientRect();if(r.top>innerHeight-120)nx.scrollIntoView({behavior:scrollMode(),block:'center'})}}}catch(e){console.error(e);try{sheet=null;sheetEl.innerHTML='';document.body.style.overflow='';pageEl.innerHTML=`<div class="card" style="margin-top:20px"><h2>This screen hit a problem</h2><div class="meta">Check sync status before leaving. If this keeps happening, tell Daniel: ${esc(String(e&&e.message||e))}</div><button type="button" class="primary" data-a="home">Back to home</button></div>`}catch(_){}}finally{rendering=false}}
+function render(){if(rendering){setTimeout(render,0);return}rendering=true;try{render_();try{lockPaint()}catch(e){console.warn(e)}try{document.querySelectorAll('input[type=checkbox]').forEach(e=>{const m=e.hasAttribute('data-mixed');if(e.indeterminate!==m)e.indeterminate=m})}catch(e){}try{document.querySelectorAll('.chipscroll').forEach(r=>{const c=r.querySelector('.chip.on');if(c&&c.offsetLeft+c.offsetWidth>r.clientWidth)r.scrollLeft=c.offsetLeft-16})}catch(e){}try{sugPrep();document.querySelectorAll('input:not([autocomplete]):not([type=email]):not([type=tel]):not([type=checkbox]):not([type=radio]):not([type=date]):not([type=number]):not([type=file]),textarea:not([autocomplete])').forEach(e=>e.setAttribute('autocomplete','off'));const st=sugId&&document.getElementById(sugId);if(st&&document.activeElement===st)sugShow(st);else sugHide()}catch(_){}syncHist();/* A bar of picked items floats over the bottom of the page. Leave room under the page for it, so the last row can scroll clear of it. */{const sb=pageEl.querySelector('.selbar');if(sb){const need=Math.ceil(innerHeight-sb.getBoundingClientRect().top+16);pageEl.style.paddingBottom=need>110?need+'px':''}else if(pageEl.style.paddingBottom)pageEl.style.paddingBottom=''}/* The page got shorter while scrolled near its end: keep the bottom bars at the bottom on iPhone. */if(window.fixSettle&&scrollY>document.documentElement.scrollHeight-innerHeight+1)requestAnimationFrame(fixSettle);/* Saving the screen position reads the scroll, which makes the phone lay out the page again. Do it once things settle. */clearTimeout(savePlaceT);savePlaceT=setTimeout(savePlace,400);if(ui.scrollNext){ui.scrollNext=0;const nx=[...document.querySelectorAll('main .card.unit')].find(e=>!/\b(Good|Needs|Down)\b/.test(e.className));if(nx){const r=nx.getBoundingClientRect();if(r.top>innerHeight-120)nx.scrollIntoView({behavior:scrollMode(),block:'center'})}}}catch(e){console.error(e);try{sheet=null;sheetEl.innerHTML='';document.body.style.overflow='';pageEl.innerHTML=`<div class="card" style="margin-top:20px"><h2>This screen hit a problem</h2><div class="meta">Check sync status before leaving. If this keeps happening, tell Daniel: ${esc(String(e&&e.message||e))}</div><button type="button" class="primary" data-a="home">Back to home</button></div>`}catch(_){}}finally{rendering=false}}
 // Only animate navigation, never typing, saves or background refreshes.
 let navMotion,lastScreen;
 function screenTransition(c,tabs){
@@ -10944,7 +11100,7 @@ if(a==='chatLeave'){if(viewing())return;if(!confirm('Leave this chat? You will s
    const kept=setGuys(b,rv.n,a==='bGuysAll'?'all':undefined);toast(a==='bGuysAll'?'All prices updated for '+rv.n+(rv.n===1?' guy':' guys'):'Crew changed. '+kept+(kept===1?' typed price kept':' typed prices kept'));break}
   case 'bGuysNo':ui.guysRev=null;break;
   case 'blPrice':{const[bid,li,k]=v.split('|'),bl=S.bills.find(q=>q.id===bid),l=bl&&bl.lines[+li];if(!l||bl.status!=='draft'||!acctAdmin())break;l.price=k==='cost'?+l.cost:mkPrice(l.cost,bl.loc);break}
-  case 'copyBill':return copy(billText(S.bills.find(q=>q.id===v)),b);
+  case 'copyBill':return copy(custBillText(S.bills.find(q=>q.id===v)),b);
   case 'copyVisit':return copy(visitText(S.bills.find(q=>q.id===v)),b);
   case 'rall':{const free=S.work.filter(w=>w.status==='done'&&w.doneBy===S.me&&!w.rep).map(w=>w.id);ui.unsel=ui.unsel.length?[]:free;break}
   case 'sendRep':submitOrders(b);return;
@@ -10991,8 +11147,11 @@ if(a==='chatLeave'){if(viewing())return;if(!confirm('Leave this chat? You will s
   case 'rdyAll':rdyMake(readyGroups().map(x=>x.k),b);return;
   case 'oJump':{const r=S.reports.find(q=>q.id===v);if(!r)break;const b=S.bills.find(x=>repsOf(x).includes(r.id));if(ui.of==='ok'&&b&&b.status==='draft')ui.of='draft';if(ui.oq){const q=ui.oq.toLowerCase();if(!qmatch(q,r.no+' '+r.title+' '+r.locs+' '+(P(r.by)?.name||'')+' '+(r.text||'')))ui.oq=''}ui.oAll=true;ui.open=r.id;readMark(r);setTimeout(()=>{const e=document.getElementById('order-'+r.id);if(e)e.scrollIntoView({behavior:scrollMode(),block:'start'})},40);break}
   case 'oxp':{const o=ui.oxp||(ui.oxp={});if(o[v])delete o[v];else{o[v]=1;const r=S.reports.find(q=>q.id===v);if(r)readMark(r)}break}
-  case 'tpkAll':{const r=S.reports.find(q=>q.id===v);if(!r)break;const pk=ui.tpk||(ui.tpk={});let key=tpkKey(),skip=0;(r.jobs||[]).map(WK).filter(Boolean).forEach(w=>{if(tpkWhy(w))return;const bl=tpkBill(w.id);if(key&&billCompat(bl)!==key){skip++;return}pk[w.id]=['*'];if(ui.tph)delete ui.tph[w.id];key=key||billCompat(bl)});ui.tpkDone=null;if(skip)toast(skip+(skip>1?' jobs are':' job is')+' for another site or bills another way, so not picked.');break}
-  case 'tpkNone':{const r=S.reports.find(q=>q.id===v);if(r&&ui.tpk)(r.jobs||[]).forEach(id=>{delete ui.tpk[id];if(ui.tph)delete ui.tph[id]});break}
+  case 'shx':{const o=ui.shx||(ui.shx={});if(o[v])delete o[v];else o[v]=1;break}
+  case 'shf':ui.shf=v;break;
+  case 'shAll':ui.shAll=1;break;
+  case 'cwSet':{const[bid,on]=v.split('|'),bl=S.bills.find(q=>q.id===bid);if(!bl||!editableDraft(bl))return;if(on==='1')bl.clean=1;else delete bl.clean;save();break}
+  case 'cwApart':case 'cwJoin':{const i=v.indexOf('|'),bl=S.bills.find(q=>q.id===v.slice(0,i)),k=v.slice(i+1);if(!bl||!editableDraft(bl))return;const ap={...(bl.cwApart||{})};if(a==='cwApart')ap[k]=1;else delete ap[k];if(Object.keys(ap).length)bl.cwApart=ap;else delete bl.cwApart;save();break}
   case 'tpkClear':ui.tpk={};ui.tph={};break;
   case 'sbList':ui.range='all';sheet={k:'blist',id:v,fresh:1};break;
   case 'tpkDoneX':ui.tpkDone=null;break;
