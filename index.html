@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="20261222200000">
+<meta name="build" content="20261223010000">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <script>try{var t=localStorage.getItem("dunham-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
@@ -881,10 +881,13 @@ a.btnlink.dgl{white-space:nowrap;flex:none}
 @media(max-width:560px){.card>.wtop:has(>span.pills>:nth-child(3)){flex-wrap:wrap}.card>.wtop:has(>span.pills>:nth-child(3))>div{flex:1 1 100%;min-width:0}.card>.wtop:has(>span.pills>:nth-child(3))>.pills{flex:1 1 100%;max-width:none;margin-left:0;justify-content:flex-start;flex-wrap:wrap}}
 </style>
 <style id="sched-day">
-.schseg{display:flex;align-self:stretch;margin:2px 0 4px}.schseg button{flex:1 1 0;min-width:0;white-space:nowrap;padding-inline:8px}
+.schseg{display:flex;align-self:stretch;margin:2px 0 4px}.schseg button{flex:1 1 auto;min-width:0;white-space:nowrap;padding-inline:6px}@media(max-width:400px){.schseg button{font-size:15px}}@media(max-width:350px){.schseg button{font-size:13px;padding-inline:4px}}
 .schn{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 6px;border-radius:10px;background:#c8414a;color:#fff;font-size:13px;font-weight:700;vertical-align:1px}
 .schwk{flex-wrap:nowrap}.schwk>button{min-width:48px}.schwk>.row{flex-wrap:nowrap;justify-content:center}
 .schday{display:flex;flex-direction:column;gap:2px;margin-top:4px}.schday h2{margin:0}
+.schact{display:flex}.schact>.assignbtn{flex:1 1 auto}.schact>.assignbtn+.assignbtn{border-left:1px solid var(--line);flex:0 1 auto;padding-inline:18px;text-align:center}.pmc .schact>.assignbtn+.assignbtn{flex:1 1 auto}
+button.schdelb{align-self:center}.assignbtn.dangerx,.siteActions>button.dangerx{color:var(--red)}.dropj{display:flex;flex-direction:column;gap:2px}button.tg2{flex-direction:column;line-height:1.25;min-height:56px}
+.pmh{margin:10px 2px 0;font-size:17px;color:var(--navy)}.pmc>.wmain{cursor:default;display:flex;flex-direction:column}.pmbk{align-self:flex-start;text-align:left;white-space:normal;min-height:32px;padding:2px 0;color:var(--blue);background:none;border:0;font-size:15px;font-weight:600}.pmu>summary{min-height:40px;display:flex;align-items:center;cursor:pointer;color:var(--ink,var(--navy));font-size:15px}
 .schc .wmain{gap:4px}.schwho{color:var(--navy);font-size:16px}.schwho .unseen{color:var(--warn)}
 .schst{font-size:14px;font-weight:600;color:var(--navy)}.schst.ready{color:var(--good)}.schst.wait{color:var(--muted)}
 button.schadd{align-self:stretch;justify-content:center;min-height:48px}
@@ -1379,7 +1382,7 @@ function rememberRow(t,r){if(!verTable(t)||!r||!r.id)return;const k=t+'|'+r.id;i
 /* ===== Edit history: who changed what, when, from what to what ===== */
 const ED_MAX=200,AUD_MAX=3000,ED_SETK=['price','book','billing','prefs','clock','acct','emails','plateai'],ED_SETN={emails:'Customer emails',plateai:'Nameplate reader',acct:'Accounting setup',price:'Prices and rates',book:'Parts price list',billing:'Customer billing',prefs:'Company settings',clock:'Clock rules'};
 const ED_T={locs:'Location',units:'Unit',work:'Job',reports:'Order',bills:'Invoice',shifts:'Hours',quotes:'Quote',purchases:'Receipt',partreq:'Part request',stock:'Stock',settings:'Settings',team:'Team'};
-const ED_L={ret:'Sent back for a fix',retLog:'Sent back history',free:'Clock from anywhere',pin:'Site pin',inAt:'Clock in spot',outAt:'Clock out spot',inByp:'Bypass code used to clock in',outByp:'Bypass code used to clock out',noPin:'No site pin',noArrive:'Drive ended early',editBy:'Time fixed by',sites:'Job sites',locs:'Can add locations',partsBy:'Orders parts',priceBy:'Prices and finds parts',fpart:'Filter part',filterLast:'Filters last done',fk:'Upkeep item',took:'Taken from stock',pq:'How many',feats:'Also is or has',can_survey:'Can map sites',pics:'Photos',fuDays:'Follow up every (days)',fu:'Follow up every (days)',pays:'Payments',paidOn:'Paid on',doneBy:'Done by',lastDiag:'Last diagnosis',linesAuto:'Lines made from work picked',autoSkip:'Skipped visits',applied:'Logged',req:'Part request',cust:'Customer',plate:'Nameplate photo',priced:'Priced',proj:'Install project',rep:'Order',sell:'Sell price',shared:'Parts swap',specs:'Specs',stock:'Stock part',install:'Install project',gen:'Work picked',part:'Part',how:'How it was paid',act:'Action',owner:'Whose part',purchase:'Bought for this job',addr:'Address',loc:'Location',who:'Assigned to',by:'By',doneOn:'Done on',qty:'Qty',pn:'Part number',cat:'Category',desc:'Description',amt:'Amount',lbs:'Refrigerant lbs',ref:'Refrigerant',lv:'Level',rems:'Reminders',svc:'Work picked',qd:'Quote date',reimb:'Pay back',pay:'Paid with',checks:'Units',diag:'Diagnosis',comp:'Parts checked',sym:'Symptoms',read:'Readings',st:'Status',ot:'Overtime',min:'Low stock alert at',place:'Kept at',item:'Part',hours:'Hours',notes:'Notes',note:'Note',status:'Status',result:'Result',kind:'Work type',title:'Title',scope:'Scope',lines:'Lines',valid:'Good until',date:'Date',due:'Due',warranty:'Warranty ends',installed:'Installed',serial:'Serial',model:'Model',make:'Make',size:'Size',belt:'Belt',filters:'Filters',where:'Where',tag:'Tag',type:'Type',name:'Name',site:'Site',contact:'Contact',access:'Access',plan:'Plan',history:'History',photo:'Photo',start:'Clocked in',end:'Clocked out',breaks:'Breaks',vendor:'Store',receipt:'Receipt',parts:'Parts',units:'Units',jobs:'Jobs',total:'Total',tax:'Tax',cost:'Cost',price:'Price',urgent:'Urgent',tasks:'Checklist',done:'Done',archived:'Archived',retired:'Retired',auto:'Schedule by itself',phone:'Phone',email:'Email',role:'Role',crew:'Crew',bill:'Billing',flat:'Flat rate',billto:'Bill to',trip:'Trip charge',markup:'Markup %',refCost:'Refrigerant cost',refPrice:'Refrigerant price',sent:'Sent',paid:'Paid',text:'Order text',company:'Company',mine:'Personal',for:'For',job:'Job',unit:'Unit',every:'Every',per:'Weeks or months',what:'Reminder',n:'How often',filterEvery:'Filter every',filterPer:'Filter weeks or months',pmEvery:'Maintenance every',pmPer:'Maintenance weeks or months',since:'Customer since',x:'Map spot',y:'Map spot',acct_admin:'Accounting admin',crw:'Rates by crew size',trk:'Truck charge',labPer:'Labor per guy or crew',trkPer:'Truck charge per guy or crew',mk:'Parts markup % for this customer',smU:'Small parts under',smX:'Small parts times cost',guys:'Guys on this visit',can_price:'Can see prices',active:'Can sign in'};
+const ED_L={ret:'Sent back for a fix',retLog:'Sent back history',free:'Clock from anywhere',pin:'Site pin',inAt:'Clock in spot',outAt:'Clock out spot',inByp:'Bypass code used to clock in',outByp:'Bypass code used to clock out',noPin:'No site pin',noArrive:'Drive ended early',editBy:'Time fixed by',sites:'Job sites',locs:'Can add locations',partsBy:'Orders parts',priceBy:'Prices and finds parts',fpart:'Filter part',filterLast:'Filters last done',pmLast:'Maintenance last done',fk:'Upkeep item',took:'Taken from stock',pq:'How many',feats:'Also is or has',can_survey:'Can map sites',pics:'Photos',fuDays:'Follow up every (days)',fu:'Follow up every (days)',pays:'Payments',paidOn:'Paid on',doneBy:'Done by',lastDiag:'Last diagnosis',linesAuto:'Lines made from work picked',autoSkip:'Skipped visits',applied:'Logged',req:'Part request',cust:'Customer',plate:'Nameplate photo',priced:'Priced',proj:'Install project',rep:'Order',sell:'Sell price',shared:'Parts swap',specs:'Specs',stock:'Stock part',install:'Install project',gen:'Work picked',part:'Part',how:'How it was paid',act:'Action',owner:'Whose part',purchase:'Bought for this job',addr:'Address',loc:'Location',who:'Assigned to',by:'By',doneOn:'Done on',qty:'Qty',pn:'Part number',cat:'Category',desc:'Description',amt:'Amount',lbs:'Refrigerant lbs',ref:'Refrigerant',lv:'Level',rems:'Reminders',svc:'Work picked',qd:'Quote date',reimb:'Pay back',pay:'Paid with',checks:'Units',diag:'Diagnosis',comp:'Parts checked',sym:'Symptoms',read:'Readings',st:'Status',ot:'Overtime',min:'Low stock alert at',place:'Kept at',item:'Part',hours:'Hours',notes:'Notes',note:'Note',status:'Status',result:'Result',kind:'Work type',title:'Title',scope:'Scope',lines:'Lines',valid:'Good until',date:'Date',due:'Due',warranty:'Warranty ends',installed:'Installed',serial:'Serial',model:'Model',make:'Make',size:'Size',belt:'Belt',filters:'Filters',where:'Where',tag:'Tag',type:'Type',name:'Name',site:'Site',contact:'Contact',access:'Access',plan:'Plan',history:'History',photo:'Photo',start:'Clocked in',end:'Clocked out',breaks:'Breaks',vendor:'Store',receipt:'Receipt',parts:'Parts',units:'Units',jobs:'Jobs',total:'Total',tax:'Tax',cost:'Cost',price:'Price',urgent:'Urgent',tasks:'Checklist',done:'Done',archived:'Archived',retired:'Retired',auto:'Schedule by itself',phone:'Phone',email:'Email',role:'Role',crew:'Crew',bill:'Billing',flat:'Flat rate',billto:'Bill to',trip:'Trip charge',markup:'Markup %',refCost:'Refrigerant cost',refPrice:'Refrigerant price',sent:'Sent',paid:'Paid',text:'Order text',company:'Company',mine:'Personal',for:'For',job:'Job',unit:'Unit',every:'Every',per:'Weeks or months',what:'Reminder',n:'How often',filterEvery:'Filter every',filterPer:'Filter weeks or months',pmEvery:'Maintenance every',pmPer:'Maintenance weeks or months',since:'Customer since',x:'Map spot',y:'Map spot',acct_admin:'Accounting admin',crw:'Rates by crew size',trk:'Truck charge',labPer:'Labor per guy or crew',trkPer:'Truck charge per guy or crew',mk:'Parts markup % for this customer',smU:'Small parts under',smX:'Small parts times cost',guys:'Guys on this visit',can_price:'Can see prices',active:'Can sign in'};
 const lsnap={settings:{}};let audMine=[];S.audit=[];
 const edIsO=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
 const canAudit=()=>{const p=ix('p',S.people,S.demo?S.me:(S.real||S.me));return !!p&&!!(p.acct_admin||p.it||p.role==='admin'||p.role==='super')};
@@ -2467,11 +2470,11 @@ function dueCard(stats={}){
  ${covered.map(d=>B('unit',esc(L(d.u.loc).name+' · '+d.u.tag+' · '+d.kind+' due '+longDate(d.next)),'ghost',d.u.id)).join('')}
  ${missing.length?'<div class="meta">Filter interval set, no confirmed service date. Check the unit before scheduling.</div>':''}
  ${missing.map(u=>B('unit',esc(L(u.loc).name+' · '+u.tag),'ghost',u.id)).join('')}</details>`:'';
- if(!items.length)return check?`<div class="card">${check}</div>`:'';
+ if(!items.length)return check?`<div class="card">${check}${canSched()?B('remAll','See every unit’s reminders','ghost sm'):''}</div>`:'';
  const late=stats.late;
  return `<div class="card"><div class="wtop"><h2>Coming due · ${items.length}</h2><span class="meta">${late?`<b style="color:var(--red)">${late} overdue</b> · `:''}next 3 weeks</span></div>
  ${items.slice(0,ui.dueAll?items.length:2).map(it=>`<div class="row between" style="flex-wrap:wrap;gap:6px 8px;border-top:1px solid var(--line);padding-top:8px"><span style="flex:1 1 170px;min-width:0"><b><span style="white-space:nowrap">${esc(it.u.tag)}</span> · ${esc(it.kind)}</b><br><span class="meta">${esc(L(it.u.loc).name)} · due ${longDate(it.next)} · ${it.every} · last done ${longDate(it.last)}${it.u.auto?' · goes on the schedule on its own '+longDate(addD(it.next,-7)<today()?today():addD(it.next,-7)):''}</span></span><span class="row" style="flex-wrap:nowrap;margin-left:auto">${it.next<today()?pill('p-Down','Overdue'):''}${B('dueNew','Schedule','sm',it.u.id+'|'+it.kind+'|'+(it.next<today()?today():it.next))}</span></div>`).join('')}
- ${items.length>2?B('dueAll',ui.dueAll?'Show less':'Show all '+items.length,'ghost'):''}${check}</div>`;
+ ${items.length>2?B('dueAll',ui.dueAll?'Show less':'Show all '+items.length,'ghost'):''}${check}${canSched()?B('remAll','See every unit’s reminders','ghost sm'):''}</div>`;
 }
 function toolsFold(id,title,body,detail=''){
  return body?`<details class="pulse toolsFold" id="fold-${esc(id)}"><summary>${esc(title)}${detail?`<span class="meta">${esc(detail)}</span>`:''}</summary><div class="foldBody">${body}</div></details>`:''
@@ -2561,7 +2564,7 @@ function schCard(g,o={}){const w=g.find(x=>x.who===S.me&&x.status!=='done')||g.f
  const who=mine?(ns.length?'With '+andNames(ns):''):ns.length?andNames(ns):o.need?'':'<span class="unseen">Nobody assigned yet</span>';
  const bits=[l?esc(l.name):needCust(w)?'<b class="unseen">No customer yet</b>':'To-do',o.when?esc(o.when(w)):'',us.length?(ck?ck+' of '+us.length+' checked':us.length+' unit'+(us.length>1?'s':'')):'',ts.length?ts.filter(x=>x.done).length+' of '+ts.length+' task'+(ts.length>1?'s':''):'',!done&&partWait(w)&&!o.need?'Part not here yet':'',!mine&&!o.need&&g.some(asgOpen)?'<b class="unseen">Change not seen yet</b>':''].filter(Boolean).join(' · ');
  const pills=(g.some(x=>x.urgent)&&!done?pill('p-urgent','Urgent'):'')+(mine&&asgOpen(w)?pill('p-Needs',w._asg.k==='new'?'New':'Changed'):'')+(done?pill('p-done','Done'):doing?pill('p-doing','In progress'):''),st=o.need?schStage(w):null;
- return `<article class="wcard schc${done?' done':doing?' doing':''}${g.some(x=>x.urgent)&&!done?' urgent':''}"><button type="button" class="wmain" data-a="work" data-v="${w.id}"><span class="wtop"><span class="wtitle">${esc(w.title)}</span>${pills?`<span class="pills">${pills}</span>`:''}</span>${who?`<b class="schwho">${who}</b>`:''}<span class="meta">${bits}</span>${st&&st.t?`<span class="schst ${st.g}">${esc(st.t)}</span>`:''}${w.instr&&!o.need?`<span class="meta">${esc(clipT(w.instr.split('\n')[0],90))}</span>`:''}</button>${o.act&&needCust(w)&&csCan(w)?`<button type="button" class="assignbtn addcust" data-a="csOpen" data-v="${w.id}">+ Add the customer</button>`:''}${o.act?`<button type="button" class="assignbtn" data-a="assign" data-v="${w.id}">${o.act(w)}</button>`:''}</article>`}
+ return `<article class="wcard schc${done?' done':doing?' doing':''}${g.some(x=>x.urgent)&&!done?' urgent':''}"><button type="button" class="wmain" data-a="work" data-v="${w.id}"><span class="wtop"><span class="wtitle">${esc(w.title)}</span>${pills?`<span class="pills">${pills}</span>`:''}</span>${who?`<b class="schwho">${who}</b>`:''}<span class="meta">${bits}</span>${st&&st.t?`<span class="schst ${st.g}">${esc(st.t)}</span>`:''}${w.instr&&!o.need?`<span class="meta">${esc(clipT(w.instr.split('\n')[0],90))}</span>`:''}</button>${o.act&&needCust(w)&&csCan(w)?`<button type="button" class="assignbtn addcust" data-a="csOpen" data-v="${w.id}">+ Add the customer</button>`:''}${o.act?`<div class="schact"><button type="button" class="assignbtn" data-a="assign" data-v="${w.id}">${o.act(w)}</button>${canDrop()?`<button type="button" class="assignbtn dangerx" data-a="drop" data-v="${w.id}" aria-label="Delete ${esc(w.title)}">Delete</button>`:''}</div>`:o.del&&!done?`<button type="button" class="assignbtn dangerx" data-a="drop" data-v="${w.id}" aria-label="Delete ${esc(w.title)}">Delete</button>`:''}</article>`}
 /* Closed until tapped. It stays the way you left it until you tap the Schedule tab again. */
 function schFold(k,name,n,why,body,o={}){const op=(ui.ufold||{})['sch-'+k];
  return n?`<details class="card ufold schf" id="schf-${k}" data-fold="sch-${k}"${op===undefined?o.open?' open':'':op?' open':''}><summary><span class="schfh"><b>${name} · ${n}</b>${o.tag||''}<span class="meta">${why}</span></span></summary><div class="blist">${body}</div></details>`:''}
@@ -2575,29 +2578,106 @@ function schPlan(){const st=schSets(),urg=st.need.filter(w=>w.urgent).length,rea
   +schFold('none','Booked, nobody assigned',st.none.length,'On the schedule with no person on it.',cards(st.none,()=>canAssign()?'+ Assign someone':'Change the day'))
   +schFold('need','Units that need work',st.need.length,'Found on a visit, not booked yet. These can wait months for a price, an approval or a part.',schNeed(st.need),{tag:(urg?`<span class="schtag urg">${urg} urgent</span>`:'')+(ready?`<span class="schtag ok">${ready} ready to schedule</span>`:'')});
  const team=ofc?teamNowCard():'';
- return `${B('new',I.plus+'Add work to the schedule','primary icon',ui.day>=today()?ui.day:today())}${custHint()}${lists||'<div class="empty">Nothing is waiting to be planned.</div>'}${ofc?boardFollowUps()+(team?`<details class="pulse" id="sch-team"><summary><b>Where everyone is</b></summary><div class="boardtop">${team}</div></details>`:''):''}`}
+ return `${B('new',I.plus+'Add work to the schedule','primary icon',ui.day>=today()?ui.day:today())}${custHint()}${lists||'<div class="empty">Nothing is waiting to be planned.</div>'}${ofc?boardFollowUps()+(team?`<details class="pulse" id="sch-team"><summary><b>Where everyone is</b></summary><div class="boardtop">${team}</div></details>`:''):''}${trashLink()}`}
 /* A tech's changes and offers: one line above the week, open on its own only when something is urgent. */
 function schChg(){const h=asgBox(),n=(h.match(/class="asgi/g)||[]).length;return h?schFold('chg','Changes to your jobs',n||1,'Tap Got it on each, so the office knows you saw it.',h,{open:/class="card asg urgent"/.test(h)}):''}
 function vSched(){
  const mine=role()==='tech',plan=!mine&&canSched(),head=`<h1>${mine?'My schedule':'Schedule'}</h1>`,due=plan?schDue():0;
- const seg=plan?`<div class="segsm schseg" role="group" aria-label="Schedule">${B('schV',"What's booked",ui.schV==='plan'?'':'on','day')}${B('schV','Plan work'+(due?` <span class="schn">${due}</span>`:''),ui.schV==='plan'?'on':'','plan')}</div>`:'';
- if(plan&&ui.schV==='plan')return head+seg+schPlan();
+ const seg=plan?`<div class="segsm schseg" role="group" aria-label="Schedule">${B('schV',"What's booked",ui.schV==='plan'||ui.schV==='rem'?'':'on','day')}${B('schV','Plan work'+(due?` <span class="schn">${due}</span>`:''),ui.schV==='plan'?'on':'','plan')}${B('schV','Reminders',ui.schV==='rem'?'on':'','rem')}</div>`:'';
+ if(plan&&ui.schV==='plan')return head+seg+schPlan();if(plan&&ui.schV==='rem')return head+seg+pmList();
  const wk=ui.wk||0,days=[...Array(7)].map((_,i)=>D(wk*7+i)),on=ui.day,by={};
  days.concat(on).forEach(d=>by[d]=by[d]||schDay(d));
  const gs=by[on],dn=gs.filter(g=>g.every(w=>w.status==='done')).length,no=mine?0:gs.filter(g=>g.every(w=>!w.who)).length,jobN=n=>n+' job'+(n===1?'':'s');
  const own=mine?S.work.filter(w=>w.who===S.me&&w.status!=='done'):[],old=own.filter(w=>w.date<today()).sort((a,b)=>a.date.localeCompare(b.date)),up=own.filter(w=>w.date>D(wk*7+6)&&w.date<=D(wk*7+45)).sort((a,b)=>a.date.localeCompare(b.date));
  const range=dObj(days[0]).toLocaleDateString('en-US',{month:'short',day:'numeric'})+' to '+dObj(days[6]).toLocaleDateString('en-US',{month:'short',day:'numeric'});
- const wd=dObj(on).toLocaleDateString('en-US',{weekday:'long'}),when=w=>short(w.date);
+ const wd=dObj(on).toLocaleDateString('en-US',{weekday:'long'}),when=w=>short(w.date),can=plan&&canDrop()&&dn<gs.length,del=can&&ui.schDel===on;
  return `${head}${seg}${mine?schChg():''}<div class="row between schwk">${B('wk','‹','',String(wk-1))}<span class="row"><span class="meta">${wk===0?'This week':range}</span>${wk!==0||on!==today()?B('wk','Today','ghost sm','0'):''}</span>${B('wk','›','',String(wk+1))}</div>
  <div class="week">${days.map(d=>{const n=by[d].length;return `<button type="button" class="day${n?' bookedDay':''}${d===on?' on':''}" data-a="day" data-v="${d}" aria-pressed="${d===on}" aria-label="${longDate(d)}, ${n?jobN(n):mine?'free':'open'}">${WD[dObj(d).getDay()]}<b>${dObj(d).getDate()}</b><span class="dayload">${n?`<span class="dn">${n}</span><span class="dw"> job${n>1?'s':''}</span>`:`<span class="dw">${mine?'Free':'Open'}</span>`}</span></button>`}).join('')}</div>
  <div class="schday"><h2>${dObj(on).toLocaleDateString('en-US',{weekday:'long',month:'short',day:'numeric'})}</h2><span class="meta">${[gs.length?jobN(gs.length):mine?'Free':'Nothing booked',dn?dn+' done':'',no?`<b class="unseen">${no} with nobody assigned</b>`:''].filter(Boolean).join(' · ')}</span></div>
- ${gs.map(g=>schCard(g)).join('')||`<div class="empty">${mine?'Nothing assigned to you this day.':'Nothing is booked this day.'}</div>`}
- ${mine?B('task',I.plus+'New task','ghost icon schadd'):plan?B('new',I.plus+'Add work to '+wd,'ghost icon schadd',on):''}
+ ${gs.map(g=>schCard(g,{del})).join('')||`<div class="empty">${mine?'Nothing assigned to you this day.':'Nothing is booked this day.'}</div>`}
+ ${mine?B('task',I.plus+'New task','ghost icon schadd'):plan?B('new',I.plus+'Add work to '+wd,'ghost icon schadd',on):''}${can?B('schDel',del?'Done deleting':'Delete something from this day','ghost sm schdelb',on):''}${plan&&del?trashLink():''}
  ${schFold('mold','From earlier days',old.length,'Yours, past their day and not finished.',old.map(w=>schCard([w],{when})).join(''))}${schFold('mup','Coming up after this week',up.length,'Already on your schedule.',up.map(w=>schCard([w],{when})).join(''))}`;
 }
 /* Pick a day for a job. A crew moves together. Picking a day by hand makes it a booking, even before anyone is on it. */
 function schMove(w,d){if(!w||w.status==='done'||!/^\d{4}-\d\d-\d\d$/.test(d||''))return 0;const was=w.date,nb=neverBooked(w);
  (w.crew?crewOf(w).filter(x=>x.status!=='done'&&x.date===was):[w]).forEach(x=>{x.date=d;if(nb)x.onday=1;asgNow(x)});return 1}
+
+/* ===== Take a job off the schedule (Daniel, Dec 22): on the job's page, on a day and on Plan work. The whole crew's job goes together.
+   A copy goes to Recently deleted first, so it can come back. Finished work is deleted from Orders instead. ===== */
+const canDrop=()=>canSched()&&!viewing();
+const dropSet=w=>w?(w.crew?crewOf(w).filter(x=>x.status!=='done'&&x.date===w.date):[w]).filter(x=>x.status!=='done'):[];
+function dropWhy(w){if(!canDrop())return viewing()?'View only: you are viewing as someone else.':'Only whoever does the schedule can delete a job.';
+ if(!w)return 'This job is not here anymore.';if(w.status==='done')return 'This job is finished. Delete it from Orders instead.';
+ const g=dropSet(w);if(g.some(pjQ))return 'This is part of an install. Change it from Installs.';
+ const b=g.map(x=>tpkBill(x.id)).find(Boolean);if(b)return 'It is on invoice '+invNo(b)+'. Undo or delete that invoice first.';
+ return ''}
+const dropRep=w=>dropSet(w).find(x=>x.repeat||x.repeatWk);
+const dropBegun=w=>dropSet(w).some(x=>x.status!=='todo'||Object.keys(x.checks||{}).length||(x.tasks||[]).some(t=>t.done)||picsOf(x).length||(x.parts||[]).length);
+/* The day a repeating job would come up next: its own rhythm, and never a day that already went by. */
+function dropNext(x){if(!x)return '';const day=x.repeatDay||dObj(x.date).getDate();let d=x.date,i=0;do{i++;d=x.repeatWk?addD(x.date,7*x.repeatWk*i):addM(x.date,x.repeat*i,day)}while(d<=today()&&i<600);return d}
+const trashLink=()=>{const n=(S.trash||[]).filter(e=>canDel()||e.kind==='visit').length;return n&&canDrop()?B('trash','Recently deleted · '+n,'ghost sm schdelb',''):''};
+function shDrop(id){const w=WK(id),why=dropWhy(w);
+ if(why)return `<h1>${w?escT(w.title):'Job'}</h1><div class="hint">${esc(why)}</div><div class="row">${B('close','Close','grow')}</div>`;
+ const g=dropSet(w),rep=dropRep(w),begun=dropBegun(w),l=w.loc&&L(w.loc),d=delSet(g.map(x=>x.id)),ns=g.map(x=>x.who&&fName(P(x.who))).filter(Boolean),tell=g.filter(x=>x.who&&x.who!==S.me).map(x=>fName(P(x.who))).filter(Boolean),nx=rep&&!begun?dropNext(rep):'';
+ const ck=[...new Set(g.flatMap(x=>(x.units||[]).filter(i=>unitLogged(x,i))))].length,td=g.reduce((a,x)=>a+(x.tasks||[]).filter(t=>t.done).length,0),ph=picCount(g.map(x=>x.id)),pt=g.reduce((a,x)=>a+(x.parts||[]).length,0),n1=(n,t)=>n?n+' '+t+(n>1?'s':''):'';
+ const did=[n1(ck,'unit')&&n1(ck,'unit')+' checked',n1(td,'task')&&n1(td,'task')+' done',n1(ph,'photo'),n1(pt,'part')].filter(Boolean),tags=w.auto?(w.units||[]).map(i=>U(i)?.tag).filter(Boolean):[];
+ const every=rep?(rep.repeatWk?everyTxt(rep.repeatWk,'w'):everyTxt(rep.repeat,'m')):'';
+ return `<h1>Delete this job?</h1><div class="dropj"><b>${escT(w.title)}</b><div class="meta">${[l?esc(l.name):'No customer',neverBooked(w)?'Not booked yet':esc(dayLabel(w.date)),ns.length?esc(andNames(ns)):'Nobody assigned'].join(' · ')}</div></div>
+ ${begun?`<div class="hint warnh"><b>Work has started on it.</b> ${did.length?esc(andJoin(did))+(did.length>1||/s( |$)/.test(did[0])?' go':' goes')+' with it.':''}</div>`:''}
+ ${rep?`<div class="hint">It repeats ${esc(every)}. ${nx?'Skip only this one, or delete it so it stops coming back.':'Deleting it also stops the repeat.'}</div>`:''}
+ ${w.auto?`<div class="hint">The app added this from the reminder on ${esc(andNames(tags.length>4?tags.slice(0,3).concat((tags.length-3)+' more'):tags)||'a unit')}. Only this visit goes. The reminder stays on the Reminders list, and this visit will not add itself again.</div>`:''}
+ <div class="meta">${[g.length>1?'It goes for the whole crew.':'',w.crew&&crewOf(w).length>g.length?'Parts of it that are finished stay.':'',d.prs.length?d.prs.length+' part '+(d.prs.length===1?'request goes':'requests go')+' with it.':'',d.stock.length?'The stock it used goes back.':'',tell.length?esc(andNames(tell))+' '+(tell.length>1?'get':'gets')+' a note that it is off the schedule.':'','You can bring it back from Recently deleted.'].filter(Boolean).join(' ')}</div>
+ ${nx?B('dropSkip','Skip only this one<span class="tgs">Next one '+esc(longDate(nx))+'</span>','primary tg2',id):''}
+ ${B('dropGo',rep?'Delete it and stop the repeat':'Delete it','danger',id)}
+ <div class="row">${B('assign',canAssign()?'Move or give to someone else':'Move to another day','ghost grow',id)}${B('close','Keep it','grow')}</div>`}
+function dropSkip(id){const w=WK(id),why=dropWhy(w),x=!why&&!dropBegun(w)&&dropRep(w);if(why||!x){toast(why||'Work has started on it, so it can’t be skipped.');return}
+ const nd=dropNext(x);if(!nd)return;if(!x.repeatWk&&!x.repeatDay)x.repeatDay=dObj(x.date).getDate();if(schMove(w,nd)){save();sheet=null;toast('Skipped. The next one is '+longDate(nd)+'.')}}
+async function dropGo(id){const w=WK(id),why=dropWhy(w);if(why){toast(why);render();return}if(ui.dropBusy)return;ui.dropBusy=1;
+ try{const g=dropSet(w),ids=g.map(x=>x.id),l=w.loc&&L(w.loc),lab=w.title+(l?' at '+l.name:'')+(neverBooked(w)?'':', '+short(w.date));
+  if(await delDo('visit',lab,w.loc||null,delSet(ids))){g.forEach(jobGoneNote);save();sheet=null;ui.wsel=(ui.wsel||[]).filter(i=>!ids.includes(i));if(cur().v==='work'&&ids.includes(cur().a))back();toast('Deleted. Bring it back from Recently deleted.')}
+ }finally{ui.dropBusy=0}render()}
+
+/* ===== Every unit's reminders in one list, soonest first (Daniel, Dec 22). Units at one site with the same reminder due the same day share a card.
+   A reminder counts from the day it was last done, so units with no such day are listed apart, and an admin can put it in for many at once. ===== */
+function pmData(){const m=new Map(),none=new Map(),odd=[],add=(M,k,o,u,x)=>{const g=M.get(k)||M.set(k,{key:k,...o,items:[]}).get(k);g.items.push({u,...x})};
+ S.units.filter(u=>!u.retired&&!u.ghost&&S.locs.some(l=>l.id===u.loc&&!l.archived&&!l.ghost)).forEach(u=>{const ds=dueList(u);
+  ds.forEach(d=>{const k=d.rem?'rem':d.fk==='main'?'filter':'pm';add(m,['d',u.loc,k,d.kind,d.next,d.every].join('|'),{loc:u.loc,k,kind:d.kind,next:d.next,last:d.last,every:d.every},u,d.rem?{rem:d.rem}:{})});
+  [['pm','Maintenance'],['filter',isMetal(u)?'Wash filters':'Filter change']].forEach(([k,kind])=>{const n=+every(u,k);if(n>0&&!ds.some(d=>!d.rem&&(d.fk==='main'?'filter':'pm')===k))add(none,['n',u.loc,k,kind].join('|'),{loc:u.loc,k,kind},u,{ev:n*(perOf(u,k)==='w'?1:100),evt:everyTxt(n,perOf(u,k))})});
+  (u.rems||[]).forEach(r=>{if(!(r.what||'').trim()||!r.last||!(+r.n>0))odd.push(u)})});
+ const tag=(a,b)=>a.u.tag.localeCompare(b.u.tag,undefined,{numeric:true}),nm=g=>L(g.loc).name;[...m.values(),...none.values()].forEach(g=>g.items.sort(tag));
+ return {due:[...m.values()].sort((a,b)=>a.next.localeCompare(b.next)||nm(a).localeCompare(nm(b))||a.kind.localeCompare(b.kind)),none:[...none.values()].sort((a,b)=>nm(a).localeCompare(nm(b))||a.k.localeCompare(b.k)*-1),odd:[...new Set(odd)]}}
+/* The visit that already covers it: one with these units on it, or a maintenance visit at the site that has no units picked yet. */
+function pmBooked(g){const us=new Set(g.items.map(x=>x.u.id)),fit=j=>{const k=defKind(j);return isPMJob(j)||g.k==='filter'&&k==='Filter change'||nk(j.title).includes(nk(g.kind))||(j.tasks||[]).some(t=>nk(t.t)===nk(g.kind))};
+ const js=S.work.filter(j=>j.status!=='done'&&!j.walk&&j.loc===g.loc&&!needsWork(j)&&fit(j)&&(!(j.units||[]).length||j.units.some(i=>us.has(i)))).sort((a,b)=>(a.date<today())-(b.date<today())||a.date.localeCompare(b.date)),j=js.find(x=>x.units.length)||js[0];if(!j)return null;
+ const n=j.units.filter(i=>us.has(i)).length,late=j.date<today();return {j,t:(late?'A visit was set for '+short(j.date)+' and is not finished':'On the schedule '+short(j.date))+(!j.units.length?', no units picked yet':n<us.size?', '+n+' of '+us.size+' units':'')}}
+const pmTags=(g,n=3)=>{const t=g.items.map(x=>x.u.tag);return t.length>n+1?t.slice(0,n).join(', ')+' and '+(t.length-n)+' more':andNames(t)};
+function pmCard(g){const n=g.items.length,late=g.next&&g.next<today(),soon=g.next&&!late&&g.next<=D(30),bk=pmBooked(g),op=(ui.ufold||{})['sch-'+g.key],ev=g.next?g.every:(es=>es.length>1?es[0][1]+' to '+es[es.length-1][1].replace(/^every /,''):es[0][1])([...new Map(g.items.map(x=>[x.ev,x.evt])).entries()].sort((a,b)=>a[0]-b[0])),can=boss()&&!viewing();
+ return `<article class="wcard schc pmc"><div class="wmain"><span class="wtop"><span class="wtitle">${esc(g.kind)}</span>${late?pill('p-Down','Overdue'):soon?pill('p-Needs','Due soon'):''}</span><b class="schwho">${g.next?'Due '+esc(longDate(g.next)):'No last date yet'}</b><span class="meta">${[esc(locName(L(g.loc))),esc(ev),g.next?'last done '+esc(longDate(g.last)):''].filter(Boolean).join(' · ')}</span>${bk?`<button type="button" class="linkish pmbk" data-a="work" data-v="${bk.j.id}">${esc(bk.t)}</button>`:''}
+ ${n===1?`<div class="row">${B('unit',esc(g.items[0].u.tag),'chip',g.items[0].u.id)}</div>`:`<details class="pmu" data-fold="sch-${esc(g.key)}"${op?' open':''}><summary>${n} units: ${esc(pmTags(g))}</summary><div class="row">${g.items.map(x=>B('unit',esc(x.u.tag),'chip',x.u.id)).join('')}</div></details>`}</div>
+ <div class="schact">${canSched()&&!viewing()?`<button type="button" class="assignbtn" data-a="pmGo" data-v="${esc(g.key)}">${bk?'Schedule another':'Schedule'}</button>`:''}${can?`<button type="button" class="assignbtn" data-a="pmSet" data-v="${esc(g.key)}">${g.next?'Change last date':'Put in the last date'}</button>`:''}</div></article>`}
+function pmList(){const all=pmData(),locs=[...new Set(all.due.concat(all.none).map(g=>g.loc))],lf=locs.includes(ui.pmLoc)?ui.pmLoc:'',f=g=>!lf||g.loc===lf,due=all.due.filter(f),none=all.none.filter(f),odd=all.odd.filter(u=>!lf||u.loc===lf);
+ const cnt=gs=>gs.reduce((a,g)=>a+g.items.length,0),late=due.filter(g=>g.next<today()),soon=due.filter(g=>g.next>=today()&&g.next<=D(30)),later=due.filter(g=>g.next>D(30)),nu=new Set(none.flatMap(g=>g.items.map(x=>x.u.id))).size;
+ const sec=(t,gs)=>gs.length?`<h2 class="pmh">${t} · ${cnt(gs)}</h2>${gs.map(pmCard).join('')}`:'';
+ return `<div class="meta">Every maintenance, filter and other reminder on the units, soonest first.</div>
+ ${locs.length>1?`<label class="f">Customer<select id="pmLoc" data-pmloc="1"><option value="">All customers</option>${locs.map(L).sort((a,b)=>a.name.localeCompare(b.name)).map(l=>`<option value="${esc(l.id)}"${l.id===lf?' selected':''}>${esc(locName(l))}</option>`).join('')}</select></label>`:''}
+ ${sec('Overdue',late)}${sec('Due in the next 30 days',soon)}${sec('Later',later)}
+ ${none.length?`<h2 class="pmh">No last date yet · ${nu} unit${nu>1?'s':''}</h2><div class="hint">These have a reminder, but nobody has put in when it was last done, so the app can’t tell when it is due. ${boss()?'Put the date in once and it works out the rest.':'Mark or Daniel can put the date in.'}</div>${none.map(pmCard).join('')}`:''}
+ ${odd.length?`<div class="hint">Unfinished reminders, with no words or no date: ${odd.slice(0,8).map(u=>B('unit',esc(u.tag),'linkish',u.id)).join(', ')}${odd.length>8?' and '+(odd.length-8)+' more':''}</div>`:''}
+ ${due.length||none.length?'':'<div class="empty">No unit has a reminder yet. Add one on a unit, under Reminders.</div>'}`}
+const pmFind=k=>{const a=pmData();return a.due.concat(a.none).find(g=>g.key===k)};
+/* New work from a reminder, with its units on it. The office gets its own form, with the reason ticked. */
+function remDraft(loc,ids,kind,date,title){const pm=kind==='Maintenance',fl=/^(Filter change|Wash filters)$/.test(kind);
+ draft={title:title||(pm?'Preventive maintenance':kind),loc,units:ids.slice(),date:date&&date>today()?date:today(),who:null,urgent:false,why:[pm?'pm':fl?'filt':'oth'],rem:{loc,units:ids.slice(),kind,t:pm?'':kind}};if(pm&&!nwPlain(draft))draft.wt='Preventive maintenance';msg='';sheet={k:'new',fresh:1}}
+function pmSetOpen(k){const g=pmFind(k);if(!g||!boss()||viewing())return;ui.pm={loc:g.loc,k:g.k,kind:g.kind,items:g.items.map(x=>({u:x.u.id,...(x.rem?{rem:x.rem}:{})})),on:g.items.map(x=>x.u.id),date:g.last||''};msg='';sheet={k:'pmset',fresh:1}}
+function shPmSet(){const p=ui.pm;if(!p)return '';const us=p.items.map(x=>U(x.u)).filter(Boolean),n=p.on.length;
+ return `<h1>When was it last done?</h1><div class="meta">${esc(p.kind)} · ${esc(L(p.loc).name)}</div>
+ <label class="f">Last done<input id="pmd" type="date" data-pmd="1" max="${today()}" value="${esc(p.date)}"></label>
+ ${us.length>1?`<div class="row between"><b>On ${n} of ${us.length} units</b>${B('pmAll',n===us.length?'Untick all':'Tick all','ghost sm')}</div><div class="meta">Untick any that were done another day.</div><div class="tiles">${us.map(u=>`<button type="button" class="tile${p.on.includes(u.id)?' on':''}" data-a="pmPick" data-v="${u.id}" aria-pressed="${p.on.includes(u.id)}">${esc(u.tag)}<small>${esc(TYPES[u.type]?u.type:'')}</small></button>`).join('')}</div>`:us.length?`<div>${esc(us[0].tag)}</div>`:''}
+ <div class="meta">${p.k==='rem'?'The reminder starts over from this day.':'The reminder counts from this day. If a later visit is logged in the app, that visit counts instead.'}</div>
+ ${msg?`<div class="err" role="alert">${esc(msg)}</div>`:''}<div class="row">${B('close','Cancel','grow')}${B('pmSave','Save','primary grow')}</div>`}
+function pmSave(){const p=ui.pm;if(!p||!boss()||viewing())return;if(!/^\d{4}-\d\d-\d\d$/.test(p.date||'')){msg='Pick the day it was last done.';return}if(p.date>today()){msg='That day has not happened yet.';return}if(!p.on.length){msg='Tick at least one unit.';return}
+ let n=0;p.items.forEach(x=>{const u=U(x.u);if(!u||!p.on.includes(x.u))return;if(x.rem){const q=(u.rems||[]).find(q=>q.id===x.rem);if(!q)return;q.last=p.date}else if(p.k==='filter')u.filterLast=p.date;else u.pmLast=p.date;n++});
+ ui.autoT=0;ui.pm=null;msg='';sheet=null;save();toast('Saved for '+n+' unit'+(n===1?'':'s')+'.')}
 
 // One location, optional buildings. Never infer membership from map coordinates.
 const siteRows=l=>Object.entries(l?.siteBuildings||{}).filter(([id,n])=>/^b[a-z0-9_-]+$/i.test(id)&&typeof n==='string'&&n.trim());
@@ -2715,6 +2795,8 @@ const addM=(s,m,anchor)=>{
  d.setDate(Math.min(day,d.getDate()));
  return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)
 };
+/* Last maintenance: a visit logged in the app, or the date an admin put in for work done before the app, whichever is later. */
+const pmDone=u=>{const h=lastOf(u,['Maintenance']);return u.pmLast&&(!h||u.pmLast>h.date)?{date:u.pmLast}:h};
 const longDate=s=>dObj(s).toLocaleDateString('en-US',{month:'short',day:'numeric',year:dObj(s).getFullYear()===new Date().getFullYear()?undefined:'numeric'});
 function componentVisit(u,filter){
  const primary=filter?fItems(u).find(i=>i.k==='main'):null;
@@ -2733,7 +2815,7 @@ function componentVisit(u,filter){
  }
  return found;
 }
-function dueList(u){const out=[];[['pm','Maintenance',['Maintenance']],['filter',isMetal(u)?'Wash filters':'Filter change',['Filter change']]].forEach(([k,name,kinds])=>{const m=every(u,k);if(!m)return;const h=k==='filter'?componentVisit(u,true):lastOf(u,kinds),hd=h?.date||(k==='filter'?lastOf(u,['Replacement'])?.date:null);if(!hd)return;const o={kind:name,last:hd,next:nextBy(hd,m,perOf(u,k)),every:everyTxt(m,perOf(u,k))};if(k==='filter')o.fk='main';out.push(o)});(u.rems||[]).forEach(r=>{const n=+r.n;if(!n||!r.last||!(r.what||'').trim())return;const o={kind:r.what.trim(),last:r.last,next:nextBy(r.last,n,r.per),every:everyTxt(n,r.per),rem:r.id};if(r.fx)o.fk=r.fx;out.push(o)});return out}
+function dueList(u){const out=[];[['pm','Maintenance',['Maintenance']],['filter',isMetal(u)?'Wash filters':'Filter change',['Filter change']]].forEach(([k,name,kinds])=>{const m=every(u,k);if(!m)return;const h=k==='filter'?componentVisit(u,true):pmDone(u),hd=h?.date||(k==='filter'?lastOf(u,['Replacement'])?.date:null);if(!hd)return;const o={kind:name,last:hd,next:nextBy(hd,m,perOf(u,k)),every:everyTxt(m,perOf(u,k))};if(k==='filter')o.fk='main';out.push(o)});(u.rems||[]).forEach(r=>{const n=+r.n;if(!n||!r.last||!(r.what||'').trim())return;const o={kind:r.what.trim(),last:r.last,next:nextBy(r.last,n,r.per),every:everyTxt(n,r.per),rem:r.id};if(r.fx)o.fk=r.fx;out.push(o)});return out}
 const WT={'Preventive maintenance':{k:'Maintenance',s:['Change the air filters','Wash the air filters','Dust the panels','Check the belts','Grease the bearings','Clean the condenser coils','Clear the drain lines','Check refrigerant pressures','Tighten electrical connections','Test the thermostat']},
  'Service call':{k:'Diagnosis',s:['No cooling','No heat','Making noise','Leaking water','Will not turn on','Find the problem']},
  'Repair':{k:'Repair',s:['Replace a bearing','Replace a belt','Replace a motor','Replace a capacitor','Replace a contactor','Fix a refrigerant leak','Fix the drain']},
@@ -3851,6 +3933,9 @@ const TR=[
  'Tap a day to see what is booked that day: the job, who is on it and where. The number on a day is how many jobs it has. A crew counts as one job.',
  'Whoever does the schedule taps Plan work to add jobs, give a job a day and a person, and see what is past its day.',
  'Units that need work, on Plan work, holds repairs found on a visit that are not booked. Tap Schedule this when one is ready, and pick a day and a person.',
+ 'To take a job off the schedule, open it and tap Delete, or tap Delete something from this day under a day. The whole crew comes off it together. It waits in Recently deleted, at the bottom of Plan work, so you can bring it back.',
+ 'A job that repeats asks first: skip only this one, or delete it and stop the repeat.',
+ 'Reminders, next to Plan work, lists the maintenance and filter reminders on every unit, soonest first. Tap Schedule on one to book it. An admin can put in the last date for many units at once.',
  'A job can go on the schedule before you know the customer. It says No customer yet until you tap Add the customer, on the job, or on Plan work.',
  'Repeating jobs, like monthly filter changes, show up on their own.']},
 {id:'chat',t:'Chat and private threads',w:'all',s:[
@@ -4797,7 +4882,7 @@ function vWork(id){
  ${w.tasks&&w.tasks.length?`<h2>Tasks · ${w.tasks.filter(x=>x.done).length} of ${w.tasks.length} done</h2>${w.tasks.map((x,i)=>`<label class="check task${x.done?' done':''}"><input type="checkbox" id="wt-${i}" data-wt="${id}|${i}"${x.done?' checked':''}${lock?' disabled':''}><span>${esc(x.t)}${x.k&&new Set(w.tasks.map(q=>q.k)).size>1?` <span class="meta">${esc(x.k)}</span>`:''}${x.note?`<span class="meta" style="display:block">${esc(x.note)}</span>`:''}${x.extra?` <span class="meta">Added on site${tkBy(x)&&P(tkBy(x))?' by '+esc(fName(P(tkBy(x)))):''}</span>`:''}${x.u&&x.u.length&&w.units.length>1&&!x.u.every(q=>x.t.includes(U(q)?.tag))?` <span class="meta">${x.u.map(q=>esc(U(q)?.tag||'')).join(', ')}</span>`:''}</span></label>${picStrip('t|'+id+'|'+i,x,{lock,label:x.t,addText:'Photos',sm:1})}`).join('')}`:''}
  ${(w.left||[]).length?`<div class="hint">${leftLines(w).map(esc).join('<br>')}${w.carry&&WK(w.carry)?' '+B('work','Open the catch-up job','sm',w.carry):''}</div>`:''}${!lock?(w.tasks&&w.tasks.length||ui.wtShow===id||w.plain&&w.loc?`${wtExtra(w)}<div class="wladd" style="padding:0"><input id="wta-${id}" placeholder="${onSiteW(w)?(w.plain&&!(w.tasks||[]).length?'What did you do? Type it here':'Did something extra? Type it here'):'Add a task to this job'}" aria-label="New task">${w.units.length>1?`<select id="wtu-${id}" aria-label="Unit"><option value="">All units</option>${w.units.map(u=>`<option value="${u}">${esc(U(u)?.tag||'')}</option>`).join('')}</select>`:''}${onSiteW(w)?B('wtAdd','I did it','',id)+B('wtAdd','Still to do','ghost',id+'|0'):B('wtAdd','Add','',id+'|0')}</div>`:''):''}
  ${!lock||picsOf(w).length?`<div class="f">${w.tasks&&w.tasks.length?'Other photos for this job':'Photos for this job'}</div>${picStrip('j|'+id,w,{lock,label:w.title})}`:''}
- ${!lock&&w.status==='todo'?B('start','Start job','primary',id):''}${(()=>{const g=x=>'<span class="tgs">'+x+'</span>',t=[];if(canSched()&&!done)t.push(B('assign',canAssign()?'Assign or move'+g('Change the person or day'):'Change the day'+g('And urgent or details'),'tg',id));if(!lock&&!(w.tasks&&w.tasks.length)&&ui.wtShow!==id&&!(w.plain&&w.loc))t.push(B('wtNew','Split into tasks'+g('A short list to check off'),'tg',id));if(priceRead()&&w.loc)t.push(B('mkquote','Make a quote'+g('Price it for the customer'),'tg','w:'+id));if(chatOn()&&!viewing())t.push(B('chatAbout','Talk about it'+g(chTalkSub('work',id,'Chat about this job')),'tg','work|'+id));const assign=(canSched()&&!done?t.shift():'')+(csUnitsCan(w)&&(canSched()||w.who===S.me)?B('csUnits',(w.units.length?'Add or take off units':'Add units')+g(w.units.length?w.units.length+' on this job':'The ones worked on'),'tg',id):'')+(giveCan(w)&&!giveLive(w)&&!toffLive(w)?B('give','Give to someone'+g(openTks(w).length?'The job or some tasks':'They take it before it moves'),'tg',id):'');const tools=t.length>1?toolsFold('work-'+id,'Job tools','<div class="toolgrid">'+t.join('')+'</div>'):t.join('');
+ ${!lock&&w.status==='todo'?B('start','Start job','primary',id):''}${(()=>{const g=x=>'<span class="tgs">'+x+'</span>',t=[];if(canSched()&&!done)t.push(B('assign',canAssign()?'Assign or move'+g('Change the person or day'):'Change the day'+g('And urgent or details'),'tg',id));if(!lock&&!(w.tasks&&w.tasks.length)&&ui.wtShow!==id&&!(w.plain&&w.loc))t.push(B('wtNew','Split into tasks'+g('A short list to check off'),'tg',id));if(priceRead()&&w.loc)t.push(B('mkquote','Make a quote'+g('Price it for the customer'),'tg','w:'+id));if(chatOn()&&!viewing())t.push(B('chatAbout','Talk about it'+g(chTalkSub('work',id,'Chat about this job')),'tg','work|'+id));const assign=(canSched()&&!done?t.shift():'')+(csUnitsCan(w)&&(canSched()||w.who===S.me)?B('csUnits',(w.units.length?'Add or take off units':'Add units')+g(w.units.length?w.units.length+' on this job':'The ones worked on'),'tg',id):'')+(giveCan(w)&&!giveLive(w)&&!toffLive(w)?B('give','Give to someone'+g(openTks(w).length?'The job or some tasks':'They take it before it moves'),'tg',id):'')+(canDrop()&&!done?B('drop','Delete'+g('Take it off the schedule'),'tg dangerx',id):'');const tools=t.length>1?toolsFold('work-'+id,'Job tools','<div class="toolgrid">'+t.join('')+'</div>'):t.join('');
  return assign||tools?'<div class="siteActions">'+assign+tools+'</div>':''})()}</div>${w.crew?crewCard(w):''}`;
  const planH=(()=>{const x=(w.crew?'':crewCard(w))+invPlanCard(w);return x?'<div class="sech">Crew and billing</div>'+x:''})();
  if(w.units.length){
@@ -6628,11 +6713,11 @@ function delLinePlan(x,ln){const whole=ln.parts.filter(w=>!ln.u||tpkUnits(w).len
  /* jobs that stay are listed so the confirm counts them, and so their orders keep them */
  d.part=part;return {d,mod}}
 /* Bring it back: refused when something it would put back is there again. Work put in again since is named first, so it isn't billed twice. */
-function rstWhy(e){if(!canDel())return 'Only an accounting admin can bring deleted work back.';
+function rstWhy(e){if(!canDel()&&!(e.kind==='visit'&&canDrop()))return 'Only an accounting admin can bring deleted work back.';
  for(const k of ['work','reports','partreq','bills'])for(const id of (e.ids[k]||[]))if(S[k].some(x=>x.id===id))return 'It is already back.';
  for(const m of e.mod||[]){const w=WK(m.id);if(!w){const o=(S.trash||[]).find(x=>x!==e&&(x.ids.work||[]).includes(m.id));return o?'Bring back “'+(o.label||'the other deleted work')+'” first.':'A job it changed was removed since. Bring it back by hand.'}if(unSig(w,Object.keys(w).filter(f=>f[0]!=='_'))!==m.post)return billTitle(w)+' was changed since, so it can\u2019t be put back as it was.'}
  return ''}
-function rstAgain(e){const out=[],ws=[...(e.recs.work||[]),...(e.mod||[]).map(m=>m.pre)];
+function rstAgain(e){if(e.kind==='visit')return [];const out=[],ws=[...(e.recs.work||[]),...(e.mod||[]).map(m=>m.pre)];
  for(const w of ws){const key=wkKey(w);for(const x of S.work){if(x.id===w.id||x.status!=='done'||x.loc!==w.loc||wkKey(x)!==key)continue;const us=(w.units||[]).filter(u=>(x.units||[]).includes(u));
   if(us.length||!(w.units||[]).length&&x.doneOn===w.doneOn)out.push(billTitle(x)+(us.length?' on '+us.map(u=>U(u).tag).join(', '):'')+' by '+pName(payWho(x))+' on '+short(x.doneOn||''))}}
  return [...new Set(out)]}
@@ -6668,9 +6753,9 @@ async function delGo(k){const [t,...r]=k.split('|');ui.delAsk=null;
  if(t==='l'){const lk=r.slice(3).join('|'),ln=shiftLines(x).find(l=>l.k===lk);if(!ln||delLineWhy(x,ln)){render();return}const {d,mod}=delLinePlan(x,ln),lab=(ln.tag||billTitle(ln.parts[0]))+', '+pName(x.who)+' at '+L(x.loc).name+' on '+short(x.day);
   if(await delDo('unit',lab,x.loc,d,mod))toast(lab+' is deleted. Bring it back from Recently deleted.');render();return}}
 /* Recently deleted: everything deleted, newest first, kept until someone brings it back. */
-function shTrash(){const es=(S.trash||[]).slice().sort((a,b)=>String(b.at).localeCompare(String(a.at)));
- return `<div class="wtop"><div><h1>Recently deleted</h1><div class="meta">Everything deleted from Orders stays here until someone brings it back.</div></div>${B('close','Close','ghost')}</div>
- ${es.length?`<div class="drlist">${es.map(e=>{const why=rstWhy(e),ag=!why&&ui.rstAsk===e.id?rstAgain(e):[];return `<div class="card trrow"><div><b>${esc(e.label||'Deleted work')}</b><div class="meta">Deleted ${esc(dayLabel((e.at||'').slice(0,10),true))} by ${esc(pName(e.by))} · ${(e.ids.work||[]).length+(e.mod||[]).length} ${((e.ids.work||[]).length+(e.mod||[]).length)===1?'job':'jobs'}${(e.ids.reports||[]).length?' · '+(e.ids.reports.length===1?'order ':'orders ')+esc(andJoin((e.recs.reports||[]).map(r=>r.no||r.title))):''}${(e.ids.bills||[]).length?' · invoice '+esc(andJoin(e.inv&&e.inv.length?e.inv:(e.recs.bills||[]).map(invNo))):''}</div></div>
+function shTrash(){const es=(S.trash||[]).filter(e=>canDel()||e.kind==='visit').slice().sort((a,b)=>String(b.at).localeCompare(String(a.at)));
+ return `<div class="wtop"><div><h1>Recently deleted</h1><div class="meta">Everything deleted from the Schedule and Orders stays here until someone brings it back.</div></div>${B('close','Close','ghost')}</div>
+ ${es.length?`<div class="drlist">${es.map(e=>{const why=rstWhy(e),ag=!why&&ui.rstAsk===e.id?rstAgain(e):[];return `<div class="card trrow"><div><b>${esc(e.label||'Deleted work')}</b><div class="meta">Deleted ${esc(dayLabel((e.at||'').slice(0,10),true))} by ${esc(pName(e.by))} · ${e.kind==='visit'?((e.ids.work||[]).length>1?'crew of '+e.ids.work.length:'1 job'):(e.ids.work||[]).length+(e.mod||[]).length+' '+(((e.ids.work||[]).length+(e.mod||[]).length)===1?'job':'jobs')}${(e.ids.reports||[]).length?' · '+(e.ids.reports.length===1?'order ':'orders ')+esc(andJoin((e.recs.reports||[]).map(r=>r.no||r.title))):''}${(e.ids.bills||[]).length?' · invoice '+esc(andJoin(e.inv&&e.inv.length?e.inv:(e.recs.bills||[]).map(invNo))):''}</div></div>
   ${why?`<div class="meta">${esc(why)}</div>`:ui.rstAsk===e.id?`<div class="hint warnh"><b>Bring it back?</b> ${ag.length?esc('This was put in again since: '+andJoin(ag)+'. Bringing it back could bill it twice.')+' ':''}It goes back where it was${(e.stock||[]).length?', and the parts come out of stock again':''}.<div class="row">${B('rstGo','Bring it back','primary sm',e.id)}${B('rstNo','Keep it deleted','ghost sm','')}</div></div>`:`<div class="row">${B('rstAsk','Bring it back','ghost sm',e.id)}</div>`}</div>`}).join('')}</div>`:'<div class="empty">Nothing is deleted.</div>'}`}
 
 /* ===== What the customer sees on a combined invoice (Daniel, Dec 22): each unit once with its work, near-same wording merged,
@@ -8544,8 +8629,8 @@ const nextBy=(s,n,per)=>per==='w'?addD(s,n*7):addM(s,n);
 const everyTxt=(n,per)=>per==='w'?(n==1?'every week':'every '+n+' weeks'):(n==1?'every month':n==12?'every year':'every '+n+' months');
 const autoKey=(u,d)=>'auto-'+u.loc+'-'+d.kind.toLowerCase().replace(/[^a-z0-9]+/g,'-')+'-'+d.next;
 function autoSched(){
- if(!boss()||viewing())return 0;let n=0;const lim=D(7);
- S.units.filter(u=>u.auto&&!u.retired).forEach(u=>dueList(u).forEach(d=>{if(d.next>lim)return;const key=autoKey(u,d);if((u.autoSkip||[]).includes(key))return;
+ if(!boss()||viewing())return 0;let n=0;const lim=D(7),off=new Set((S.trash||[]).flatMap(e=>e.ids&&e.ids.work||[]));/* a visit someone deleted does not add itself again */
+ S.units.filter(u=>u.auto&&!u.retired).forEach(u=>dueList(u).forEach(d=>{if(d.next>lim)return;const key=autoKey(u,d);if((u.autoSkip||[]).includes(key)||off.has(key))return;
   const w=WK(key);if(w){if(w.status!=='done'&&!w.units.includes(u.id)&&!S.work.some(j=>j.status!=='done'&&j.units.includes(u.id))){w.units.push(u.id);n++}return}
   if(S.work.some(j=>j.status!=='done'&&j.units.includes(u.id)))return;
   S.work.push({id:key,title:d.kind,loc:u.loc,units:[u.id],date:d.next<today()?today():d.next,who:null,urgent:false,ot:false,status:'todo',checks:{},hours:'',parts:[],notes:d.kind+' was due '+longDate(d.next)+'. Added to the schedule on its own.',auto:true});n++}));
@@ -9396,11 +9481,12 @@ ${(()=>{const RP=[['0','Does not repeat'],['w1','Every week'],['w2','Every 2 wee
    [key, the job's name, the kind of work it counts as, what the button says] */
 const WHYS=[['pm','Preventive maintenance','Preventive maintenance','Regular maintenance'],['call','Service call','Service call','Something is wrong'],['fix','Repair','Repair','Repair or replace a part'],['filt','Filter change','','Filters or cooler pads'],['drain','Drain cleaning','','Drain cleaning'],['coil','Coil cleaning','','Coil cleaning'],['water','Cooling tower water treatment','','Cooling tower water'],['inst','Install','','Install something new'],['parts','Deliver parts','Pick up parts','Drop off or pick up parts'],['svy','Site survey','','Look at the site'],['oth','Service visit','','Something else']];
 const nwPlain=d=>role()==='office'&&!d.full;
-function whySet(d){const ws=WHYS.filter(x=>(d.why||[]).includes(x[0]));d.title=ws.map(x=>x[1]).join(' + ');d.wt=(ws.find(x=>x[2])||[])[2]||'';if(!d.wt)delete d.wt;d.tasks=[];d.units=[];d.autoT=false}
+function whySet(d){const ws=WHYS.filter(x=>(d.why||[]).includes(x[0]));d.title=ws.map(x=>x[1]).join(' + ');d.wt=(ws.find(x=>x[2])||[])[2]||'';if(!d.wt)delete d.wt;d.tasks=[];d.units=[];d.autoT=false;/* started from a reminder: its units stay on it */const m=d.rem;if(m&&m.loc===d.loc){d.units=m.units.slice();if(m.t&&ws.length===1&&(ws[0][0]==='oth'||ws[0][0]==='filt'))d.title=m.t}}
 function shNewPlain(){const d=draft,l=d.loc&&L(d.loc),w=d.why||[];
  return `<h1>Schedule a visit</h1>
  <label class="f">Customer<select id="nl" data-d="loc"><option value="">${d.noLoc?'Not known yet, add it later':'Pick the customer'}</option>${locsAZ().map(q=>`<option value="${esc(q.id)}"${q.id===d.loc?' selected':''}>${esc(locName(q))}</option>`).join('')}</select></label>
  ${l?`${l.addr?`<div class="meta">${esc(l.addr)}</div>`:''}${l.access||l.contact?`<div class="hint">The techs already see this for the site: ${esc([l.access,l.contact&&'Contact: '+l.contact].filter(Boolean).join(' '))}</div>`:''}`:d.noLoc?'':B('nwLater','I don’t know it yet, add it later','ghost sm')}
+ ${d.rem&&d.rem.loc===d.loc?`<div class="hint">From the reminder: ${esc(d.rem.kind)} on ${esc((t=>t.length>4?t.slice(0,3).join(', ')+' and '+(t.length-3)+' more':andNames(t))(d.rem.units.map(i=>U(i)?.tag).filter(Boolean)))}. The units go on the visit.</div>`:''}
  <div class="f">Why are we going?<span class="meta" style="display:block">Tap one or more. The techs put in the units and the exact work when they get there.</span></div><div class="row">${WHYS.map(x=>B('nwWhy',x[3],'chip'+(w.includes(x[0])?' on':''),x[0])).join('')}</div>
  <label class="f">What did the customer say?<textarea id="nsaid" data-d="said" rows="2" placeholder="Like: No heat in the front office since Monday">${esc(d.said||'')}</textarea></label>
  <label class="f">Day<input id="nd" type="date" data-d="date" value="${d.date}"></label>${dayChips(d.date)}
@@ -9438,7 +9524,7 @@ function shAssign(id){
  ${re?'':day+(crew?'<div class="meta">The whole crew moves together.</div>':'')}
  <label class="check"><input id="au" type="checkbox" data-aw="${id}|urgent"${w.urgent?' checked':''}>Urgent</label>
  ${w.status!=='done'&&canSched()&&!viewing()?`<label class="f">Details for the whole order<textarea id="ai" data-awi="${id}" rows="2" placeholder="Like: Gate code at the front desk">${esc(w.instr||'')}</textarea><span class="meta">For the team. The customer does not see it.</span></label>`:''}
- <div class="row">${role()==='admin'?B('del','Delete','grow danger',id):''}${B('close','Done','primary grow')}</div>`;
+ <div class="row">${canDrop()&&w.status!=='done'?B('drop','Delete','grow danger',id):''}${B('close','Done','primary grow')}</div>`;
 }
 const SPEC={
  plate:['Nameplate',[['make','Make'],['model','Model'],['serial','Serial'],['mfg','Manufactured','month'],['installed','Installed','date'],['warranty','Warranty until','date'],['installer','Installed by'],['where','Where it is']]],
@@ -9498,7 +9584,7 @@ function shUnit(id){
   <div class="meta">${[st.visits+' visit'+(st.visits===1?'':'s')+' in all',st.parts.length+' part'+(st.parts.length===1?'':'s')+' used',(st.lbs||0)+' lb of refrigerant added',st.gap?'about '+st.gap+' days between repairs':''].filter(Boolean).join(' · ')}</div>
   ${st.repairs>=3&&st.gap&&st.gap<90?`<div class="hint" style="background:var(--warn-soft);color:var(--warn)">${st.repairs} repairs, about every ${st.gap} days. Worth a replacement quote.</div>`:''}
   ${st.lbs>=5?`<div class="hint" style="background:var(--warn-soft);color:var(--warn)">${st.lbs} lb of refrigerant added over time. Likely a leak.</div>`:''}
-  <dl class="specdl">${[['Last maintenance',['Maintenance']],['Last repair',['Repair','Diagnosis']],[isMetal(u)?'Last filter wash':'Last filter change',['Filter change']],['Last belt change',['Belt change']]].map(([x,ks])=>{const hh=ks[0]==='Filter change'?componentVisit(u,true):ks[0]==='Belt change'?componentVisit(u,false):lastOf(u,ks);return `<dt>${x}</dt><dd>${hh?longDate(hh.date)+(hh.by?' · '+esc(hh.by):''):'Not recorded'}</dd>`}).join('')}${(()=>{const ups=upItems(u);return dueList(u).map(d=>{const i=ups.find(x=>(d.fk&&x.k===d.fk)||(d.rem&&x.k==='r:'+d.rem)),p=i&&i.plan;return `<dt>Next ${esc(d.kind.toLowerCase())}</dt><dd>${longDate(d.next)} · ${d.every}${d.next<=D(14)?' '+pill(d.next<today()?'p-Down':'p-Needs',d.next<today()?'Overdue':'Due soon'):''}${p?`<div class="meta">${esc(p.wash?p.txt:'Uses '+p.txt)}</div>`:''}</dd>`}).join('')})()}</dl>
+  <dl class="specdl">${[['Last maintenance',['Maintenance']],['Last repair',['Repair','Diagnosis']],[isMetal(u)?'Last filter wash':'Last filter change',['Filter change']],['Last belt change',['Belt change']]].map(([x,ks])=>{const hh=ks[0]==='Filter change'?componentVisit(u,true):ks[0]==='Belt change'?componentVisit(u,false):ks[0]==='Maintenance'?pmDone(u):lastOf(u,ks);return `<dt>${x}</dt><dd>${hh?longDate(hh.date)+(hh.by?' · '+esc(hh.by):''):'Not recorded'}</dd>`}).join('')}${(()=>{const ups=upItems(u);return dueList(u).map(d=>{const i=ups.find(x=>(d.fk&&x.k===d.fk)||(d.rem&&x.k==='r:'+d.rem)),p=i&&i.plan;return `<dt>Next ${esc(d.kind.toLowerCase())}</dt><dd>${longDate(d.next)} · ${d.every}${d.next<=D(14)?' '+pill(d.next<today()?'p-Down':'p-Needs',d.next<today()?'Overdue':'Due soon'):''}${p?`<div class="meta">${esc(p.wash?p.txt:'Uses '+p.txt)}</div>`:''}</dd>`}).join('')})()}</dl>
 </section>
   ${boss()?`<details class="usec ufold" id="ufold-rem-${id}" data-fold="rem"${(ui.ufold||{})['rem']||ui.remOpen===id?' open':''}><summary><b>Reminders</b><span class="meta">${esc(remSum(u))}</span></summary>${remRows(u,id,1)}</details>`:''}
   ${(()=>{const t=[],sub=x=>`<span class="tgs">${x}</span>`,np=(u.photo?1:0)+(u.plate?1:0)+(u.more||[]).length;
@@ -9614,7 +9700,7 @@ function complete(w,stay,noHrs){
 
 const pageEl=document.getElementById('page'),sheetEl=document.getElementById('sheet'),toastEl=document.getElementById('toastbox'),navEl=document.getElementById('nav'),whoEl=document.getElementById('who');
 const GONE_A=/^(res|more|allGood|addPart|rmPart|complete|start|wtAdd|wtDid|wtNew|wtype|diag|dgSave|dgRes|mkquote|projBuy|asgAck|pqOpen|jobF|catOpen|rjr|fuAdd)$/;
-const UNDO=/^(agBill|picRm|ivPaySave|ivPayRm|projBill|projJob|chgRm|remRm|qst|qdel|qlrm|rmPart|archLoc|qjob|swSave|invRecvSave|invCountSave|stAdj|stQ|uselSet|walkRest|oAllGood|addMany|bulkSave|bulkDel|complete|del|pqSt|pqReadyGo|pqStock|pqDel|stUseGo|stMoveGo|stDel|puDel|qtAdd|setWho|dgSave|puSave|prSave|retire|retireGo|unretire|unitDel)$/;
+const UNDO=/^(agBill|picRm|ivPaySave|ivPayRm|projBill|projJob|chgRm|remRm|qst|qdel|qlrm|rmPart|archLoc|qjob|swSave|invRecvSave|invCountSave|stAdj|stQ|uselSet|walkRest|oAllGood|addMany|bulkSave|bulkDel|complete|pqSt|pqReadyGo|pqStock|pqDel|stUseGo|stMoveGo|stDel|puDel|qtAdd|setWho|dgSave|puSave|prSave|retire|retireGo|unretire|unitDel)$/;
 function toast(t){clearTimeout(toastT);const u=!!ui.undoSnap;toastEl.innerHTML=`<div class="toast${u?' hasundo':''}" role="status"><span>${esc(t)}</span>${u?'<button type="button" class="undo" data-a="undo">Undo</button>':''}</div>`;toastT=setTimeout(()=>{toastEl.innerHTML='';ui.undoSnap=null},u?6000:2800)}
 function copy(t,b){const no=()=>{b.textContent='Press and hold the text to copy'};try{if(!navigator.clipboard||!navigator.clipboard.writeText)return no();navigator.clipboard.writeText(t).then(()=>{b.textContent='Copied'}).catch(no)}catch(e){no()}}
 /* ===== Diagnose mode ===== */
@@ -11613,7 +11699,7 @@ function render_(){
  mountMap();fsMount();placeKeep(mark);
  screenTransition(c,tabs);
  const st=sheetEl.querySelector('.sheet')?.scrollTop||0,smark=sheet&&!sheet.fresh?placeMark(sheetEl.querySelector('.sheet'),sheetEl.querySelector('.sheet')):null;
- patch(sheetEl,sheet?`<div class="sheetwrap${sheet.fresh?' anim':''} sk-${sheet.k}" data-a="close"><div class="sheet" role="dialog" aria-modal="true"><div class="grab"></div>${sheet.k==='siteName'?siteNamePanel(sheet):sheet.k==='sentOrder'?sentOrder(sheet.id):sheet.k==='recv'?shRecv():sheet.k==='search'?shSearch():sheet.k==='person'?shPerson(sheet.id):sheet.k==='contacts'?shContacts():sheet.k==='cat'?shCat():sheet.k==='rev'?shRev():sheet.k==='bulk'?shBulk():sheet.k==='blist'?shBList(sheet.id):sheet.k==='pqd'?shPq(sheet.id):sheet.k==='bchk'?shBchk(sheet.id):sheet.k==='trash'?shTrash():sheet.k==='hinv'?shHinv():sheet.k==='std'?shStd(sheet.id):sheet.k==='stmatch'?shStMatch():sheet.k==='diag'?shDiag():sheet.k==='buy'?shBuy():sheet.k==='preq'?shReq():sheet.k==='stock'?shStock():sheet.k==='task'?shTask():sheet.k==='walk'?shWalk():sheet.k==='viewas'?shViewAs():sheet.k==='menu'?shMenu():sheet.k==='qblink'?shQbLink():sheet.k==='mails'?shMails():sheet.k==='plateai'?shPlateAI():sheet.k==='new'?shNew():sheet.k==='assign'?shAssign(sheet.id):sheet.k==='cust'?shCust(sheet.id):sheet.k==='give'?shGive(sheet.id):shUnit(sheet.id)+edLink('units',sheet.id)}</div></div>`:'');
+ patch(sheetEl,sheet?`<div class="sheetwrap${sheet.fresh?' anim':''} sk-${sheet.k}" data-a="close"><div class="sheet" role="dialog" aria-modal="true"><div class="grab"></div>${sheet.k==='siteName'?siteNamePanel(sheet):sheet.k==='sentOrder'?sentOrder(sheet.id):sheet.k==='recv'?shRecv():sheet.k==='search'?shSearch():sheet.k==='person'?shPerson(sheet.id):sheet.k==='contacts'?shContacts():sheet.k==='cat'?shCat():sheet.k==='rev'?shRev():sheet.k==='bulk'?shBulk():sheet.k==='blist'?shBList(sheet.id):sheet.k==='pqd'?shPq(sheet.id):sheet.k==='bchk'?shBchk(sheet.id):sheet.k==='trash'?shTrash():sheet.k==='drop'?shDrop(sheet.id):sheet.k==='pmset'?shPmSet():sheet.k==='hinv'?shHinv():sheet.k==='std'?shStd(sheet.id):sheet.k==='stmatch'?shStMatch():sheet.k==='diag'?shDiag():sheet.k==='buy'?shBuy():sheet.k==='preq'?shReq():sheet.k==='stock'?shStock():sheet.k==='task'?shTask():sheet.k==='walk'?shWalk():sheet.k==='viewas'?shViewAs():sheet.k==='menu'?shMenu():sheet.k==='qblink'?shQbLink():sheet.k==='mails'?shMails():sheet.k==='plateai'?shPlateAI():sheet.k==='new'?shNew():sheet.k==='assign'?shAssign(sheet.id):sheet.k==='cust'?shCust(sheet.id):sheet.k==='give'?shGive(sheet.id):shUnit(sheet.id)+edLink('units',sheet.id)}</div></div>`:'');
  if(sheet){const se=sheetEl.querySelector('.sheet');if(!sheet.fresh)se.scrollTop=st;else se.scrollTop=0;sheet.fresh=0;if(smark&&smark.scr===se)placeKeep(smark)}
  if(ui.restoreY!=null){const y=ui.restoreY;ui.restoreY=null;restoreBoard();void document.documentElement.scrollHeight;scrollTo(0,y);
   const tok=ui.scrollTok={c:cur(),n:stack.length,sh:!!sheet};requestAnimationFrame(()=>{if(ui.scrollTok!==tok)return;ui.scrollTok=null;if(cur()!==tok.c||stack.length!==tok.n||!!sheet!==tok.sh)return;if(Math.abs(scrollY-y)>2)scrollTo(0,y)})}
@@ -11717,13 +11803,23 @@ if(a==='chatLeave'){if(viewing())return;if(!confirm('Leave this chat? You will s
     if(v==='reports'&&curSeg()!=='orders'){ui.ot='orders';ui.ivopen=null;ui.ivpay=null;anim=true;scrollTo(0,0);break}
     scrollTo({top:0,behavior:scrollMode()});return
    }
-   unzoom();stack=[{v}];anim=true;msg='';ui.typeF='All';if(v==='sched'||v==='mine'){ui.schV='day';ui.earl=null;if(ui.ufold)for(const k in ui.ufold)if(k.startsWith('sch-'))delete ui.ufold[k]}scrollTo(0,0);break;
+   unzoom();stack=[{v}];anim=true;msg='';ui.typeF='All';if(v==='sched'||v==='mine'){ui.schV='day';ui.schDel=null;ui.pmLoc='';ui.earl=null;if(ui.ufold)for(const k in ui.ufold)if(k.startsWith('sch-'))delete ui.ufold[k]}scrollTo(0,0);break;
   case 'back':back();break;
   case 'close':if(sheet&&sheet.k==='diag')ui.dg=null;sheet=null;msg='';break;
   case 'range':ui.range=v;break;
   case 'bList':sheet={k:'blist',id:v,fresh:1};break;
   case 'day':ui.day=v;break;
-  case 'schV':ui.schV=v==='plan'?'plan':'day';scrollTo(0,0);break;
+  case 'schV':ui.schV=v==='plan'||v==='rem'?v:'day';ui.schDel=null;ui.pmLoc='';scrollTo(0,0);break;
+  case 'schDel':ui.schDel=ui.schDel===v?null:v;break;
+  case 'drop':if(!WK(v))break;msg='';sheet={k:'drop',id:v,fresh:1};break;
+  case 'dropSkip':dropSkip(v);break;
+  case 'dropGo':dropGo(v);return;
+  case 'pmGo':{const g=pmFind(v);if(g&&canSched()&&!viewing())remDraft(g.loc,g.items.map(i=>i.u.id),g.kind,g.next);break}
+  case 'pmSet':pmSetOpen(v);break;
+  case 'pmPick':if(ui.pm)ui.pm.on=ui.pm.on.includes(v)?ui.pm.on.filter(i=>i!==v):[...ui.pm.on,v];break;
+  case 'pmAll':if(ui.pm)ui.pm.on=ui.pm.on.length===ui.pm.items.length?[]:ui.pm.items.map(i=>i.u);break;
+  case 'pmSave':pmSave();break;
+  case 'remAll':if(!canSched())break;stack=[{v:'sched'}];sheet=null;ui.schV='rem';anim=true;scrollTo(0,0);break;
   case 'asDay':{const aw=sheet&&WK(sheet.id);if(!aw||!canSched()||viewing())break;if(schMove(aw,v))save();break}
   case 'wk':ui.wk=+v;ui.day=v==='0'?today():D(+v*7);break;
   case 'locArrange':{const p=locOrderPref();if(cur().v!=='places'||p.sort!=='custom')return;p.arrange=!p.arrange;break}
@@ -11795,8 +11891,6 @@ if(a==='chatLeave'){if(viewing())return;if(!confirm('Leave this chat? You will s
   case 'crwU':case 'crwT':{const from=WK(x),to=WK(z);if(!crewCan()||!from||!to)break;const fx=a==='crwT'&&from.tasks&&from.tasks[+y],chk=a==='crwU'&&from.checks&&from.checks[y]&&from.checks[y].result,ok=a==='crwU'?crewMoveUnit(from,y,to,true):crewMoveTask(from,+y,to);if(ok){ui.crwSel=ui.crwSel||{};if(to.crew)ui.crwSel[to.crew]=to.id;crewLog(from,to,a==='crwU'?(U(y)?.tag||'a unit'):'"'+(fx&&fx.t||'a fix')+'"');if(to.who&&to.who!==S.me)asgNow(to);save();toast((a==='crwU'?(U(y)?.tag||'Unit'):'Fix')+' now with '+(to.who?fName(P(to.who)):'nobody yet')+(chk&&from.who?'. The check '+fName(P(from.who))+' already did stays in their name.':''))}else toast('That one is already started or done, so it stays.');break}
   case 'crwEven':{const ew=WK(v);if(!ew||!crewCan())break;if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Tap again to split';return}const n=crewEven(ew);if(n){crewOf(ew).forEach(q=>{if(q.who&&q.who!==S.me)asgNow(q)});save();toast(n+' unit'+(n>1?'s':'')+' moved so everyone has about the same.')}else toast('Nothing to move. The units left are started or done.');break}
   case 'setWho':{const sw=WK(sheet.id);if(!canAssign()||viewing()){toast('Only '+asgWho()+' can give out work.');break}if(v&&sw.crew&&crewOf(sw).some(x=>x!==sw&&x.who===v)){toast(fName(P(v))+' is already on this crew.');break}const ow=sw.who||null,late=v&&!sw.crew&&sw.status!=='done'&&sw.date<today();if(late)sw.date=today();sw.who=v||null;if(ow!==sw.who){delete sw.offer;delete sw.offerNo;delete sw.toff;delete sw.toffNo}if(ow!==sw.who&&sw.status!=='todo'&&!viewing())crewLog(null,sw,'the job',ow);asgNow(sw);sheet=null;toast(v?'Assigned to '+P(v).name+(late?', today':''):'Moved to Unassigned');break}
-  case 'del':if(sheet.del){const dw=WK(v);jobGoneNote(dw);if(dw&&dw.auto)dw.units.forEach(i=>{const u=U(i);if(u)(u.autoSkip=u.autoSkip||[]).push(dw.id)});S.work=S.work.filter(w=>w.id!==v);sheet=null;if(cur().v==='work'&&cur().a===v)back();toast('Deleted');break}
-   sheet.del=1;b.textContent='Tap again to delete';return;
   case 'new':{const d={title:'',loc:'',units:[],date:cur().v==='sched'?ui.day:today(),who:null,urgent:false};
    if(v.startsWith('@'))d.loc=v.slice(1);else if(v.startsWith('u:')){const u=U(v.slice(2));d.loc=u.loc;d.units=[u.id]}else if(v.startsWith('us:')){const ids=v.slice(3).split(',').filter(x=>ix('u',S.units,x));d.loc=U(ids[0]).loc;d.units=ids;ui.usel=[];ui.uselSt=false}else if(/^\d{4}-/.test(v))d.date=v;
    draft=d;msg='';sheet={k:'new',fresh:1};break}
@@ -11886,7 +11980,7 @@ if(a==='chatLeave'){if(viewing())return;if(!confirm('Leave this chat? You will s
    }
    return
   }
-  case 'dueNew':{const u=U(x);draft={title:y+' '+u.tag,loc:u.loc,units:[u.id],date:z,who:null,urgent:false};msg='';sheet={k:'new',fresh:1};break}
+  case 'dueNew':{const u=U(x);remDraft(u.loc,[u.id],y,z,y+' '+u.tag);break}
   case 'pick':draft.units=draft.units.includes(v)?draft.units.filter(i=>i!==v):[...draft.units,v];break;
   case 'pickAll':{const ids=S.units.filter(u=>!u.retired&&u.loc===draft.loc&&u.type===v).map(u=>u.id),all=ids.every(i=>draft.units.includes(i));draft.units=all?draft.units.filter(i=>!ids.includes(i)):[...new Set([...draft.units,...ids])];break}
   case 'who':{const mo=(draft.more||[]).filter(x=>x!==draft.who);if(!v){draft.who=null;draft.more=[];break}if(!canAssign()){draft.who=asgTo(v);draft.more=[];break}
@@ -11900,7 +11994,7 @@ if(a==='chatLeave'){if(viewing())return;if(!confirm('Leave this chat? You will s
   case 'csU':if(ui.cs){const u=ui.cs.units;ui.cs.units=u.includes(v)?u.filter(q=>q!==v):[...u,v]}break;
   case 'csSave':csSave(v);break;
   case 'csNone':{const cw=WK(v);if(!cw||!csCan(cw)||cw.loc)break;crewOf(cw).forEach(x=>{if(!x.loc)x.noCust=1});save();sheet=null;ui.cs=null;toast('Kept as a to-do with no customer.');break}
-  case 'saveNew':if(nwPlain(draft)){const d=draft;if(!d.loc&&!d.noLoc&&!((d.why||[]).length===1&&d.why[0]==='parts')){msg='Pick the customer, or tap I don’t know it yet.';break}if(!(d.why||[]).length){msg='Tap why we are going.';break}if(d.why.includes('oth')&&d.why.length===1&&!String(d.said||'').trim()){msg='Say in a few words why we are going.';break}whySet(d);const sd=String(d.said||'').trim();d.instr=[sd,String(d.instr||'').trim()].filter(Boolean).join('\n');d.said=''}
+  case 'saveNew':if(nwPlain(draft)){const d=draft;if(!d.loc&&!d.noLoc&&!((d.why||[]).length===1&&d.why[0]==='parts')){msg='Pick the customer, or tap I don’t know it yet.';break}if(!(d.why||[]).length){msg='Tap why we are going.';break}if(d.why.includes('oth')&&d.why.length===1&&!String(d.said||'').trim()&&!(d.rem&&d.rem.loc===d.loc)){msg='Say in a few words why we are going.';break}whySet(d);const sd=String(d.said||'').trim();d.instr=[sd,String(d.instr||'').trim()].filter(Boolean).join('\n');d.said=''}
    if(!draft.title.trim()&&(draft.tasks||[]).length){draft.title=autoTitle(draft);draft.autoT=true}if(!draft.title.trim()){msg='Type what needs doing.';break}
    S.work.push({id:uid(),title:draft.title.trim(),...(canSched()?{officeOrder:true}:{}),...(nwPlain(draft)?{plain:1}:{}),...wtFields(draft),loc:draft.loc||null,units:draft.loc?draft.units:[],date:draft.date||today(),who:asgTo(draft.who),urgent:draft.urgent,ot:!!draft.ot,repeat:+draft.repeat||0,repeatWk:+draft.repeatWk||0,status:'todo',checks:{},hours:'',parts:[],notes:'',...(draft.loc&&BL(draft.loc).bill==='contract'&&draft.xb?{xb:draft.xb,...(draft.xb==='flat'&&draft.xp!==''&&draft.xp!=null?{xp:+draft.xp||0}:{})}:{})});
    {const w0=S.work[S.work.length-1],more=draft.who&&canAssign()?(draft.more||[]).filter(x=>x&&x!==draft.who):[];more.forEach(pid=>crewAdd(w0,pid));draft.more=[];
@@ -12030,7 +12124,7 @@ if(a==='chatLeave'){if(viewing())return;if(!confirm('Leave this chat? You will s
   case 'delNo':ui.delAsk=null;break;
   case 'delGo':delGo(v);return;
   case 'trash':ui.rstAsk=null;sheet={k:'trash',fresh:1};break;
-  case 'rstAsk':{const e=(S.trash||[]).find(x=>x.id===v);if(!e)break;if(rstAgain(e).length){ui.rstAsk=v;break}if(rstDo(e))toast('It is back where it was.');ui.rstAsk=null;break}
+  case 'rstAsk':{const e=(S.trash||[]).find(x=>x.id===v);if(!e)break;if(rstAgain(e).length){ui.rstAsk=v;break}if(rstDo(e))toast(e.kind==='visit'&&e.recs.work[0]?'It is back on '+dayLabel(e.recs.work[0].date)+'.':'It is back where it was.');ui.rstAsk=null;break}
   case 'rstNo':ui.rstAsk=null;break;
   case 'rstGo':{const e=(S.trash||[]).find(x=>x.id===v);ui.rstAsk=null;if(!e)break;const why=rstWhy(e);if(why){toast(why);break}if(rstDo(e))toast('It is back where it was.');break}
   case 'undoRow':ui.undoAsk=v;ui.bchkAll=false;sheet={k:'bchk',id:v,fresh:1};break;
@@ -12160,6 +12254,8 @@ document.addEventListener('change',e=>{
  if(moneyChange(t))return;
  if(t.dataset.d==='repeat'){const v=t.value;if(v==='c'){draft.rpc=1;draft.rpn=draft.rpn||2;draft.rpp=draft.rpp||'w'}else{draft.rpc=0;draft.repeat=v[0]==='m'?+v.slice(1):0;draft.repeatWk=v[0]==='w'?+v.slice(1):0}render();return}
  if(t.dataset.cs&&ui.cs){if(t.tagName==='SELECT'){ui.cs[t.dataset.cs]=t.value;if(t.dataset.cs==='loc'){const cw=WK(ui.cs.id);ui.cs.units=cw&&(cw.loc||'')===t.value?crewOf(cw).flatMap(x=>x.units||[]):[]}msg='';render()}else ui.cs[t.dataset.cs]=t.value;return}
+ if(t.dataset.pmloc){ui.pmLoc=t.value;render();return}
+ if(t.dataset.pmd){if(ui.pm)ui.pm.date=t.value;return}
  if(t.dataset.d==='loc'){if(t.value)draft.noLoc=0;draft.loc=t.value;draft.units=[];draft.unote={};(draft.tasks||[]).forEach(x=>x.u=[]);render();return}
  if(t.dataset.d==='xb'){draft.xb=t.value;render();return}
  if(t.dataset.d==='urgent'||t.dataset.d==='ot'){draft[t.dataset.d]=t.checked;return}
